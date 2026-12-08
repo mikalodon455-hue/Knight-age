@@ -1,0 +1,56 @@
+name: Inspect Knight Age XAPK
+
+on:
+  workflow_dispatch:
+    inputs:
+      xapk_url:
+        description: "Direct HTTPS download URL for the original XAPK"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool unzip file
+
+      - name: Download and validate XAPK
+        env:
+          XAPK_URL: ${{ inputs.xapk_url }}
+        run: |
+          case "$XAPK_URL" in https://*) ;; *) echo "A direct HTTPS URL is required"; exit 1 ;; esac
+          curl -fL --retry 3 "$XAPK_URL" -o knight-age-original.xapk
+          unzip -t knight-age-original.xapk
+
+      - name: Extract and inspect package
+        run: |
+          mkdir extracted decoded report
+          unzip -q knight-age-original.xapk -d extracted
+          MAIN_APK="$(find extracted -maxdepth 1 -type f -name '*.apk' ! -name 'config.*.apk' | head -n 1)"
+          test -n "$MAIN_APK"
+          echo "Main APK: $MAIN_APK" | tee report/summary.txt
+          find extracted -maxdepth 1 -type f -printf '%f\n' | sort | tee report/package-files.txt
+          file "$MAIN_APK" | tee -a report/summary.txt
+          apktool d -f "$MAIN_APK" -o decoded
+          cp decoded/AndroidManifest.xml report/AndroidManifest.xml
+          {
+            echo "=== Manifest orientation and immersive-related declarations ==="
+            grep -nEi 'TemMidlet|screenOrientation|configChanges|immersive|fullscreen|navigation|statusBar' decoded/AndroidManifest.xml || true
+            echo
+            echo "=== Smali references ==="
+            grep -RniE 'setRequestedOrientation|SYSTEM_UI_FLAG|IMMERSIVE_STICKY|WindowInsets|FLAG_FULLSCREEN|hideNavigationBar' decoded/smali* 2>/dev/null | head -n 300 || true
+          } > report/code-search.txt
+          echo "Inspection only: no APK has been modified or signed." >> report/summary.txt
+
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: knight-age-inspection-report
+          path: report/
+          retention-days: 7
