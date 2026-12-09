@@ -214,3 +214,8 @@ The server-selection deep-dive now maps outer response IDs -103 through -100 in 
 ## Deep-dive update — outer -103 selectable-list protocol
 
 The detailed report now documents outer message `-103` as a request/response family. Its outbound builder writes a one-byte subcommand and, for nonzero subcommands, one extra byte. Inbound subcommand 0 supplies a count-prefixed list of appearance-bearing records and transitions the client into UI state 18; subcommands 1 and 2 update per-object state using an ID or category. The list strongly resembles character/preview selection, but exact record semantics and the selected-record-to-world transition are not yet proven. See `research/server-selection-control-plane.md`, section 24.
+
+
+## Deep-dive update — -103/0 request trigger and nested list records
+
+The detailed report now links a UI action (`b0/y.C`, selected index 3) to the outbound outer `-103` request with subcommand 0; the client then invokes its loading-state helper. The matching response populates the list UI. Each nested record component is a signed short plus signed int resolved through a local type table, with special remapping/scaling for types 22 and 23. The exact menu label and record semantics remain open. See `research/server-selection-control-plane.md`, section 25.
