@@ -515,3 +515,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Verificación cruzada completa REA #37/#38 (sección 101):** se recuperó el proyecto decodificado íntegro de #38 y se compararon 3814 archivos extraídos contra #37: 580 Smali y 3814 archivos totales, todos idénticos por contenido/hash y ruta; cero archivos exclusivos o modificados. Los SHA-256 de los APK originales sí difieren, por lo que la equivalencia demostrada aplica a los proyectos decodificados (código, manifiesto, recursos y assets), no a los contenedores APK ni al servidor. Las conclusiones estáticas anteriores basadas en esos archivos pueden considerarse contrastadas con ambas ejecuciones.
+
+
+- **Índice global de emisores fuera de a0/b (sección 102):** se identificaron constructores outbound adicionales en Z/c, Z/u, a/b, b0/B, b0/K, b0/j, b0/l, b0/e, b0/y, a0/a, f0/a y m/l, con sus outer IDs y escrituras observadas. Es inventario de navegación, no semántica cerrada; los métodos con múltiples ramas o escrituras delegadas requieren análisis individual. Aplicable a #37/#38 por equivalencia decodificada verificada.
