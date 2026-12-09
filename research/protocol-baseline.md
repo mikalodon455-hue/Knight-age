@@ -680,3 +680,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 54 / 0x36 (sección 160):** entityId int32 + unsigned byte skillIndex + hasta 10 signed-byte índices G1. Resuelve Z/M de NR_skill, llama G0 con modo por bit 0x02 de mapa y asigna objetos a L0/E0, limpia I0 y fija dirección. Secuencia de acción/animación, sin daño explícito. REA #38/#37.
+
+
+- **Outer 50 / 0x32 (sección 161):** signed-byte count + registros short ID, UTF title, UTF description. Llena `P2` con `b0/k`; `d` indica marcador/recurso local `id+". "`. La UI dibuja título y marca de descarga si falta; al seleccionar guarda marcador y muestra descripción dividida. Catálogo descargable, categoría exacta pendiente. REA #38/#37.
