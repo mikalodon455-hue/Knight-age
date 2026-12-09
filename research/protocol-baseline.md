@@ -239,3 +239,8 @@ A localization pass refined section 27: callback `0x272e` is attached to `Z/Y.P3
 ## Deep-dive update — state-18 records reference `NRitem0` definitions
 
 A further trace shows that the records returned by `-103/0` reference `Z/q` definitions through `Z/r.a`, a local table populated by `a0/a.h` and persisted through the `NRitem0` path. Each definition contains typed fields (two signed bytes, two modified-UTF strings, an int32, two shorts, and a boolean); the UI uses the definition strings and typed `Z/o` components to render row/detail information. This makes an item/object catalogue interpretation more likely than a player-character list, but does not yet prove whether state 18 is inventory, shop, group, or another screen. Keep the protocol labels neutral. See `research/server-selection-control-plane.md`, section 29.
+
+
+## Deep-dive update — state-18 entries expose race and power requirements
+
+The detail builder b0/y.m(Z/l) provides stronger semantics for the records returned by -103/0: the referenced Z/q.c byte selects a race restriction line (Earth, Namekian, or Saiyan); Z/q.i is displayed as **Power required** and compared with the player's b0/e.m value, which is displayed as **Your power** when the requirement is unmet; Z/q.e is shown as a description. This supports a skill/ability-like catalogue interpretation, but does not conclusively identify the state-18 screen or the -103/1 action. Do not call it a skill-learning or purchase packet until navigation and action semantics are traced. REA #37 decoded Smali evidence only. See research/server-selection-control-plane.md, section 30.
