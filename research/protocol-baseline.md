@@ -521,3 +521,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Esquema Z/x refinado (sección 103):** NRmap define cada Z/x en orden `c(byte), e(UTF), d(long), a(byte), b(byte), g(byte)`; `f) se carga de forma diferida. `d) restaura `h) en el reset local; `e) se muestra junto al tiempo; `a/b/c/g) alimentan tolerancias y ramas de movimiento/animación; `f) carga `/Mob/{id}/data` e `img.png`. Si falta el recurso raíz, `b0/u.n()` solicita outer 11 (0x0B) + short de índice. No confundir con -32 ni -74. Aplicable a #37/#38.
+
+
+- **Request/response Mob cerrado (sección 104):** `b0/u.n()` solicita outer 11 (0x0B) + signed short índice Z/x; `a0/a.n()` recibe el mismo outer con short ID, byte mode, datos Mob en una de dos rutas (`Lm/f.e` o `Lm/f.b`), imagen length-prefixed, byte frameMode y tabla de grupos opcional. Actualiza dimensiones `t/u) de instancias G1, referencias F0 de entidades y F0 local con el mismo índice. Mismo outer, payload distinto por dirección. Aplicable a #37/#38.
