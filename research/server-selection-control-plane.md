@@ -7250,3 +7250,151 @@ Outer 20/subtipo 2:
 No convertir los argumentos `f0/a.V/W` en coordenadas de mundo ni multiplicarlos por 24. Son valores de layout derivados del tamaño de pantalla. Mantener el modo como signed byte de entrada y normalizar exactamente: 1→1, 2→2, cualquier otro→0.
 
 Fuentes: `smali/a0/a.smali` (handler outer 20, subtipo 2); `smali/com/blue/dragonball/MainActivity.smali` (inicialización `V=T/2`, `W=U/2`); `smali/b0/l.smali` (`l(IIIIIIIS[LZ/F;)V)); `smali/Z/h.smali` (`a()`, `k(I)`, `r()`); `smali/Z/f.smali` (`d(La0/b;)`, `f()`); `smali/g0/a.smali` (carga y dibujo de sprite sheet). Evidencia REA #38.
+
+
+## 170. Catálogo detallado del motor de efectos Z/h, modos 16–26 y activación desde outer -45 (REA #38)
+
+**Alcance de evidencia:** inspección del Smali decodificado por REA #38. Esta sección demuestra la implementación del cliente. No revela la semántica autoritativa de cada acción en el servidor ni asigna nombres de habilidades a los códigos numéricos.
+
+### 170.1. Estructura del motor y ciclo de vida
+
+`Z/h` es una máquina de estados de efectos visuales. Los campos más relevantes observados en sus consumidores son:
+- `f`: modo de efecto (se compara con 0–3, 9–11 y 16–26).
+- `g`: variante del modo.
+- `e`: clave numérica que entra en el nombre del recurso `Skills_{grupo}_{e}_{frame}`.
+- `I`: entidad de referencia para efectos asociados a un actor.
+- `K`: objetivo puntual `Z/F`; `J`: lista opcional de objetivos.
+- `Y`: array de hojas de sprites `g0/a`; `a`: vector de partículas/elementos `Z/F`.
+- `s`: contador de actualización; `E`: duración configurada; `F`: marca temporal de inicio; `G`: marca de finalización.
+- `r`: bucket de dibujo/actualización, no un tipo de habilidad.
+
+El constructor genérico `b0/l.l(...)` crea `Z/h`, llama a `c()` para resolver los recursos, llama a `a()` para inicializar el estado y lo registra. `b0/l.k(Z/h)` selecciona cuatro vectores de `Z/f`: `r=0 → Z/f.d`, `r=1 → Z/f.b`, `r=2 → Z/f.c`, cualquier otro valor → `Z/f.a`. El constructor asociado `b0/l.m(...)` crea una instancia vinculada a una copia/estado de entidad y puede recibir un objetivo puntual.
+
+Cada bucket se actualiza desde `Z/f.f()`: recorre sus objetos en orden inverso, incrementa `s`, despacha la rutina de actualización por modo y retira los objetos marcados `G` o que fallen en el procesamiento. El dibujo se realiza por separado mediante `Z/f.d(La0/b)`, con rutinas distintas para sprites simples, composiciones y partículas. `Z/f.e()` marca para terminar los objetos del bucket correspondiente. Por tanto, creación, actualización, render y limpieza son fases separadas.
+
+### 170.2. Tabla corregida de recursos de sprites
+
+`Z/h.c()` construye nombres exactos con el formato `Skills_{grupo}_{e}_{frame}` y llama a `LM/a.q(nombre)`. Si no encuentra ese recurso, usa una hoja local `/e/e_{fallback}.png`. La tabla obtenida directamente del packed-switch es:
+
+| Modo `f` | Variante `g` | Grupo y frames `Skills` | Fallback local si no existe |
+|---:|---:|---|---|
+| 16 | 0 | grupo 24, frame 7 | `e_28.png` |
+| 16 | 1 | grupo 24, frame 2 | `e_23.png` |
+| 16 | otros | no construye `Y` | sin fallback asignado por esta rama |
+| 17 | cualquiera | grupo 25, frame 2 | `e_16.png` |
+| 18 | cualquiera | grupo 24, frame 0 | `e_9.png` |
+| 19 | cualquiera | grupo 25, frame 0 | `e_14.png` |
+| 20 | cualquiera | grupo 26, frame 0 | `e_21.png` |
+| 21 | cualquiera | grupo 24, frame 1 | `e_10.png` |
+| 22 | cualquiera | grupo 25, frame 1 | `e_15.png` |
+| 23 | cualquiera | grupo 26, frame 1 | `e_22.png` |
+| 24 | cualquiera | grupo 24, frames 2, 3, 4 | `e_11.png`, `e_12.png`, `e_13.png` |
+| 25 | cualquiera | grupo 25, frames 3, 4, 5, 6 | `e_17.png`, `e_18.png`, `e_19.png`, `e_20.png` |
+| 26 | 0 | grupo 26, frames 4, 3 | `e_26.png`, `e_24.png` |
+| 26 | 1 | grupo 26, frames 5, 3 | `e_26.png`, `e_24.png` |
+| 26 | 2 | grupo 26, frames 6, 3 | `e_27.png`, `e_24.png` |
+
+Esta tabla corrige cualquier asignación provisional distinta que se haya hecho durante la lectura inicial. En particular, el modo 16 usa grupo 24 (frame dependiente de `g`) y el modo 20 usa grupo 26.
+
+Ruta de resolución: `LM/a.q(nombre)` consulta `m/l.b(nombre, caché)`; esta busca una clave local `{clientType}ImgByName_Erree{nombre}` mediante `LM/a.C`. Si hay bytes guardados, el primer byte se usa como metadato/ancho de frame y el bitmap se decodifica; si no, se intenta el recurso empaquetado `/x{clientType}/{nombre}` mediante el AssetManager. El número de frames se obtiene dividiendo el ancho del bitmap por ese byte. Si `LM/a.q` no obtiene una imagen, `Z/h.c()` construye el fallback `Lg0/a(int)`, que carga `/e/e_{n}.png`. No se ha demostrado que el catálogo `ImageSource` ni el paquete numérico -110 sean la fuente de esos nombres `Skills_`.
+
+### 170.3. Comportamiento de actualización y dibujo por modo
+
+- **16:** usa el primer sprite de `Y`; el modo de mezcla cambia según `g` (0 usa `0x21`, otros usan 3). Su actualización mueve los elementos `Z/F` hijos mediante sus velocidades y los retira cuando llegan a su límite; la instancia principal termina al alcanzar su límite interno `i`. No se asigna un nombre de habilidad.
+- **17:** al inicializar, ajusta la posición según el ancho/alto del sprite y el parámetro `p`; su vida se controla por `E` en milisegundos si `E>0`, o por el total de frames multiplicado por `k` si no. Se usa también como efecto hijo de otras secuencias.
+- **18:** sigue la posición del actor `I`; establece un patrón de frames `c[]`. Con `g=0`, el patrón repite 0,1,2 en bloques de tres; con otra variante cubierta por la rama, repite 3,4,5,6. La rutina `e()` dibuja el frame indicado por `c[s % c.length]`.
+- **19–20:** siguen al actor y dibujan el frame por el contador `s/k`; admiten duración `E` o terminación por agotamiento de frames.
+- **21–23:** se anclan al actor y actualizan continuamente su posición. Los offsets confirmados son: modo 21: `x = actor.p - facing*3`, `y = actor.q`; modo 22: `x = actor.p + facing*20`, `y = actor.q - 4`; modo 23: `x = actor.p`, `y = actor.q - 50`. Al inicializar reproducen, respectivamente, los sonidos ID 31, 38 y 37 a volumen 0,5. La vida se limita por `E` o por cantidad de frames.
+- **24:** usa una composición con sprites y una secuencia de subframes. La inicialización registra dimensiones del primer sprite y distancia horizontal al objetivo `K`, crea un patrón inicial de seis pasos y reproduce sonido ID 32 a volumen 0,5. `x()` avanza la composición en pasos de 20 unidades hasta el límite calculado, sigue la posición del actor y cambia a una segunda secuencia de frames antes de terminar. El renderer `g()` compone las partes; se documenta como efecto compuesto enlazado a objetivo, no se le asigna el nombre “rayo” u otra habilidad.
+- **25:** `n()` crea hasta 15 registros `Z/F` dirigidos a las coordenadas de `K`. Distribuye sus inicios por retrasos `j = E/15`; calcula velocidades horizontal y vertical para cada registro. `w()` activa cada elemento cuando llega su retraso, crea un efecto hijo modo 17 cerca del actor, mueve cada registro hacia su destino y lo marca completado al llegar. El último elemento usa una pareja de sprites distinta y sonidos ID 34/33 (hex 0x22/0x21). Se puede describir estructuralmente como una secuencia escalonada de quince proyectiles, sin inferir el nombre de la habilidad.
+- **26:** `p()` inicializa una secuencia multifase con arrays de frames/estados y distribuye `P` objetivos a intervalos angulares `O = 360/P` (P es la longitud de `J`, o 1 si no hay lista). Calcula arrays de posiciones `S/T` alrededor del centro y genera efectos hijos modo 16; reproduce sonido ID 35 a volumen 0,5. `y()` avanza las fases, ajusta los ángulos/posiciones y al completar aplica las coordenadas calculadas a los objetos o entidades listados en `J`. Para referencias de tipo 0 localiza un `b0/u` por ID y escribe flags/posiciones `K,j0,L,M`; para el otro tipo localiza un `b0/e` y escribe `C4,U1,E4,F4`. El significado de esos flags sigue sin resolverse. Esta operación confirma redistribución/actualización de objetivos, no una categoría de habilidad concreta.
+
+### 170.4. Activación desde red y correspondencia con modos 18–26
+
+El dispatcher de paquetes de `a0/a.n(Y/a)` asigna outer **-45 (0xD3)** a la familia de acciones. Para el subtipo 0x15, la estructura leída es:
+1. subtipo signed byte (= 21), ID de entidad actor signed int32 y código signed short;
+2. dos signed shorts inicializan las coordenadas `b/c` del objetivo `Z/F`;
+3. dos signed shorts adicionales, un signed byte y un signed-byte count;
+4. por cada entrada: signed byte `a`; si `a==0`, un signed byte ID de objeto en `l`; en otro caso, un signed int32 ID de entidad en `l`;
+5. un signed byte final, con fallback -1 si no puede leerse.
+
+El actor se resuelve contra la entidad local o el registro de entidades y recibe `b0/e.i(1, código, objetivo, shortA, shortB, byteA, listaObjetivos, byteFinal)`. La rutina solo crea los efectos descritos cuando su parámetro de activación es 1. La asociación observada es:
+
+| Código signed short recibido | Primer efecto | Segundo efecto |
+|---:|---|---|
+| 0x18 | modo 18, variante 1 | modo 24, variante 0, con objetivo puntual |
+| 0x19 | modo 19, variante 1 | modo 25, variante 0, con objetivo puntual |
+| 0x1A | modo 20, variante 0 | modo 26, con la lista `J` de objetivos |
+
+El subtipo 0x14 de outer -45 es diferente: lee un paquete corto de parámetros de acción y llama a `b0/e.h(...)` en el actor para actualizar estado/animación; no debe fusionarse con el parser de objetivos del subtipo 0x15.
+
+No se ha probado una correspondencia uno-a-uno entre cada byte de las peticiones outbound outer -45 y estos subtipos/eventos inbound. Tampoco se conocen los nombres server-side de los códigos 0x18/0x19/0x1A, ni sus fórmulas de daño. Los eventos visuales y de posición deben mantenerse separados de los paquetes que sincronizan HP/KI.
+
+### 170.5. Conclusiones y límites
+
+1. Los modos 16–26 ya no deben tratarse como una caja negra común: cada uno tiene una ruta de recursos, actualización y dibujo diferenciada.
+2. Los códigos 0x18–0x1A del evento inbound -45 se traducen de forma demostrable a parejas de efectos locales 18/24, 19/25 y 20/26.
+3. Los subtipos de objetivos pueden referenciar tanto objetos `b0/u` como entidades `b0/e`; el modo 26 escribe coordenadas/flags sobre ambos tipos.
+4. Una secuencia visual o de movimiento no demuestra daño, consumo de KI ni semántica de combate autoritativa. Esos datos deben seguirse en las rutas separadas de HP/KI y de impacto.
+
+Fuentes inspeccionadas: `smali/Z/h.smali` (`a,c,m,n,o,p,q,t,v,w,x,y)); `smali/Z/f.smali` (`d,e,f`); `smali/b0/l.smali` (`l,m,k`); `smali/b0/e.smali` (`h,i`); `smali/a0/a.smali` (handler outer -45/subtipo 0x14–0x15); `smali/LM/a.smali` (`q`); `smali/m/l.smali` (`b`); `smali/h0/c.smali` (`d`). Evidencia REA #38 solamente para esta sección.
+
+
+## 171. Sincronización ImageSource (outer -111) y transferencia binaria numérica (outer -110) (REA #38)
+
+**Alcance de evidencia:** Smali REA #38. Los dos protocolos se procesan en la fase de predespacho `LM/a.V(LY/a;)`, invocada desde el lector central `a0/a.n(LY/a;)` antes del dispatcher general del mismo mensaje. El lector de conexión de `G/i` entrega los paquetes a `a0/a.n`. Esto vincula las ramas -111/-110 con el flujo normal de recepción del cliente.
+
+### 171.1. Outer -111 (0x91): catálogo ImageSource
+
+**Entrada recibida:** `LM/a.V` reconoce outer -111 y lee:
+1. signed short `count`;
+2. por cada entrada: modified UTF `name` + signed byte `type`.
+
+Crea `b0/o(name,type)` y reemplaza el vector estático `b0/o.c` con la lista recibida. Después ejecuta `b0/o.a()` y `b0/o.b()`.
+
+**Carga del índice previo:** `b0/o.a()` lee mediante `LM/a.C("ImageSource")` el archivo privado versionado `ImageSource2.5.0`, si existe. Ese archivo tiene formato:
+- signed short count;
+- count veces: modified UTF name + signed byte type.
+
+Las entradas recuperadas se guardan en `b0/o.d`. En el mismo método el cliente llama a `La0/b.S(listaVacia)`, que construye otro outer -111 con signed short count = 0. Por tanto, la respuesta local observada a la recepción de una lista es un mensaje outer -111 vacío; el código inspeccionado no demuestra que el cliente devuelva el catálogo persistido.
+
+**Persistencia del catálogo recibido:** `b0/o.b()` serializa `b0/o.c` como signed short count + pares modified UTF name/signed byte type y lo escribe con `LM/a.Y("ImageSource", bytes)`, quedando bajo la clave local versionada `ImageSource2.5.0`.
+
+**Asimetría de serialización:** el emisor `La0/b.S(Vector)` escribe signed short count y, por cada elemento, solo el modified UTF `name`; no escribe el byte `type`. La rama receptora, en cambio, sí espera un byte `type` por entrada. No se debe modelar ambos sentidos como estructuras simétricas.
+
+**Límite semántico:** en el código inspeccionado `b0/o.d` y el tipo de `b0/o` no aparecen conectados al lookup `LM/a.q → m/l.b` que resuelve `Skills_{grupo}_{e}_{frame}`. No se ha demostrado que ImageSource sea la descarga de las imágenes de habilidades. Esta ruta confirma sincronización/persistencia de nombres y tipos, no el transporte de bytes de cada imagen.
+
+### 171.2. Outer -110 (0x92): recurso binario identificado por int32
+
+La rama de outer -110 lee primero un signed byte de modo:
+
+- **Modo 1:** lee un int32 `resourceId`, lo convierte a cadena decimal y llama a `LM/a.C(String.valueOf(resourceId))`. Si el recurso existe en el almacenamiento local, llama a `La0/b.v0(resourceId, bytes)`; si falta, llama a `La0/b.v0(-1, null)`.
+- **Modo 0:** lee int32 `resourceId`, signed short `length` y `length` bytes. Persiste los bytes mediante `LM/a.Y(String.valueOf(resourceId), bytes)`.
+
+El emisor `La0/b.v0(int, byte[])` construye outer -110 con:
+1. signed byte 1;
+2. int32 ID;
+3. si `bytes != null`: signed short longitud y bytes crudos.
+
+En consecuencia, la respuesta local a un modo 1 contiene [1, resourceId, length, bytes] cuando hay caché, o [1, -1] cuando no existe. El modo 0 es la ruta observada para almacenar un blob recibido.
+
+Las funciones `LM/a.C` y `LM/a.Y` operan sobre almacenamiento privado con sufijo de versión `2.5.0`. La semántica del ID numérico, el formato interno de esos blobs y qué subsistema los solicita siguen sin estar identificados.
+
+### 171.3. No confundir los tres mecanismos de recursos
+
+Quedan diferenciados tres caminos que podrían parecer equivalentes, pero no tienen un puente demostrado:
+1. **Sprites de habilidades:** nombres `Skills_{grupo}_{e}_{frame}`, lookup por `LM/a.q`, caché `{clientType}ImgByName_Erree{nombre}` o AssetManager `/x{clientType}/{nombre}`, con fallback local `/e/e_n.png`.
+2. **Catálogo ImageSource:** lista de nombres UTF + byte de tipo, guardada como `ImageSource2.5.0`; el emisor -111 transmite solo nombres.
+3. **Blobs numéricos:** clave int32 convertida a texto, formato outer -110 y almacenamiento local bajo esa clave.
+
+No se debe asumir que el paquete -111 entrega imágenes, que el -110 alimenta automáticamente `Skills_`, o que el byte `type` de ImageSource especifica el formato de un blob numérico sin localizar una llamada que conecte esas rutas.
+
+### 171.4. Pendientes concretos
+
+- Encontrar el disparador server-side que inicia la lista ImageSource y el motivo del mensaje vacío enviado por el cliente.
+- Identificar quién consume `b0/o.d` y el significado del byte `type` fuera de la propia persistencia.
+- Identificar emisores/consumidores funcionales de los IDs numéricos -110.
+- Localizar el flujo que puede escribir claves `{clientType}ImgByName_Erree{nombre}` o demostrar que solo se abastece desde archivos empacados.
+- Comprobar si otros clientes/versiones del APK usan una variante de estos formatos.
+
+Fuentes: `smali/G/i.smali` (reader → `a0/a.n`); `smali/a0/a.smali` (`n` predespacho); `smali/LM/a.smali` (`V,C,Y`); `smali/b0/o.smali` (`a,b`); `smali/a0/b.smali` (`S,v0`); `smali/m/l.smali` (`b`); `smali/h0/c.smali` (`d`). Evidencia REA #38 solamente para esta sección.
