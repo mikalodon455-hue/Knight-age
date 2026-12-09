@@ -71,6 +71,9 @@ jobs:
       - name: Fix resource download screen state
         run: python3 patches/fix_resource_download_screen_state.py
 
+      - name: Require complete resource file reads
+        run: python3 patches/fix_partial_resource_reads.py
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o output-unsigned.apk
