@@ -50,6 +50,9 @@ jobs:
       - name: Apply conservative effect-render optimization
         run: python3 patches/optimize_effect_lookup.py
 
+      - name: Apply direct sprite lookup optimization
+        run: python3 patches/optimize_sprite_lookup.py
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o output-unsigned.apk
