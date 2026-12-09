@@ -300,3 +300,10 @@ The exact active-screen transition occurs after -28/15's grid and scene data par
 REA #37's Smali confirms that the map's auxiliary `b0/J.h` array is a row-major integer bitfield separate from tile values `b0/J.g`. The client tests individual masks to select renderer behavior: `0x20` and `0x80` draw animated 24×24 overlays; `0x10` and `0x200` route through a special overlay helper; `0x100` skips a rendering branch; and `0x40` gates a conditional rendering path. These are observed effects, not semantic names for terrain types.
 
 The client also mutates this array locally: movement/position logic tests `0x400`, ORs `0x200` into nearby cells under a branch, and clears only `0x200` through `b0/J.h(pixelX,pixelY)`. Thus the auxiliary array is not necessarily a read-only copy of initial server data. Exact gameplay meanings and any separate incremental server update packet remain unresolved. See section 40 of `research/server-selection-control-plane.md`.
+
+
+### Deep-dive update — counted scene metadata families (section 41)
+
+REA #37's `a0/a.g()` parser now has a more precise scene-metadata layout. Following the local-player's two signed-short coordinates, it reads a signed-byte count of `Z/X` records (four signed shorts, two booleans, modified UTF), then a second signed-byte count of heterogeneous `b0/u` records. The latter records contain a fixed sequence of booleans, short/byte values, two int64 values and a final boolean; some fields are consumed without being retained, so their wire positions must still be preserved.
+
+The `b0/u` parser dispatches subtype codes `0x46`, `0x47`, and `0x48` to different helper classes and conditionally creates another helper when a boolean is true. This proves the scene metadata contains multiple record families/subtypes, but does not identify them as NPCs, doors, portals, monsters, or decorations. See section 41 of `research/server-selection-control-plane.md`.
