@@ -648,3 +648,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -95 / 0xA1 (sección 148):** subcmd0 crea `b0/u` ligado a entidad; 1 enlaza dos objetos; 2/3 asocian objetivo y magnitudes/feedback; 4/6 cierran `F0`; 5 ejecuta definición `NR_skill` sobre objeto y recalcula progreso; 7 retira objetos por propietario. El ciclo `b0/u.D()` puede aplicar E/F a HP/KI mediante `b0/e.z()` en fase temporizada. El servidor proporciona las magnitudes; no hay fórmula local de daño demostrada. REA #38/#37.
+
+
+- **Outer -8..-13 (sección 149):** -8 entityId + byte A0 + shorts h3/i3; -9 actualiza progreso de G1 y puede finalizar/mostrar feedback; -10 asocia objeto con entidad, calcula delta HP desde newHP y actualiza KI; -11 aplica deltas HP/KI y crea partículas Z/m; -12 cierra objeto y muestra amount + partículas; -13 actualiza flags y progreso h/i del objeto. Los índices son unsigned byte en G1. REA #38/#37.
