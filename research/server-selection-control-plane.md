@@ -6661,3 +6661,41 @@ El handler resuelve la entidad con `b0/l.D(entityId)`. Si no existe, cierra el m
 El paquete crea un único efecto asociado a la posición actual de una entidad. El significado exacto de `effectParameter` y el mapping de offsets a píxeles/frames dependen del renderer `Z/m`; no se etiqueta como daño ni como skill.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_c`); `smali/Z/m.smali`; `smali/b0/l.smali` (`D(id)`, `E1`). Evidencia #38/#37.
+
+
+### 154. Método común b0/e.z(JJZZ): aplicación local de HP/KI y feedback de daño (REA #38/#37)
+
+Este método es el consumidor común de magnitudes de HP/KI recibidas por varios paquetes de combate y objetos de escena. No es un cálculo de daño: aplica dos deltas ya suministrados.
+
+#### 154.1. Operación numérica
+
+Con parámetros `hpDelta`, `kiDelta`, `showStyle`, `suppressOrMode`:
+
+1. Guarda los dos booleanos en `V/U`.
+2. Calcula `L = L - hpDelta` (HP actual).
+3. Calcula `K = K - kiDelta` (KI actual).
+4. Si el resultado de HP o KI queda negativo, lo fija en cero.
+5. Reinicia los contadores/timers globales de feedback de daño `b0/l.y0/x0/v0/u0`.
+
+No aplica defensa, armadura, crítico, resistencia, multiplicadores ni una fórmula a partir de atributos. Los deltas entran como argumentos.
+
+#### 154.2. Feedback visual
+
+- Si `hpDelta<=0`, presenta la cadena localizada `Z/Y.v2` en la posición de la entidad.
+- Si `hpDelta>0`, construye el texto `"-" + hpDelta` y lo muestra con estilo distinto según el booleano `showStyle`.
+- El segundo booleano y el estado `B0` controlan si se muestra el texto en pantalla.
+- Si `hpDelta>0`, cambia `F2=6` para la reacción/estado de daño.
+- Siempre dispara efecto local ID **80** mediante `m/o.d(80,entity,1)`.
+- Si `W=true`, limpia ese flag y restablece `W2/X2` mediante `J0(short,short)`.
+
+#### 154.3. Consumidores identificados
+
+- Outer -95/subcmd 2/3 y outer -11 usan este método para aplicar magnitudes a una entidad objetivo.
+- El ciclo de objeto `b0/u.D()` puede invocarlo al alcanzar una fase de animación.
+- Los paquetes outer 56 y outer -30 HP update usan otras rutas para asignar HP absoluto y mostrar feedback, por lo que no deben forzarse a este método.
+
+#### 154.4. Conclusión para el modelo de combate
+
+El cliente ejecuta la resta y los efectos de presentación, pero el valor de daño/curación que entra en `z()` viene de la red o de un controlador de objeto alimentado por la red. No se encontró en este método una fórmula de daño basada en ataque/defensa. La fórmula autoritativa, si existe, debe estar en el servidor o en otro cliente/servidor distinto.
+
+Fuentes: `smali/b0/e.smali` (`z(JJZZ)`); `smali/b0/u.smali` (`D()`); `smali/a0/a.smali` (handlers outer -95/-11); `smali/m/o.smali`. Evidencia #38/#37.
