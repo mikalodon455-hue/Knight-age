@@ -606,3 +606,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **NR_skill: consumidores de Z/L (sección 134):** Z/L.a es ID de sprite; b/e/h son referencias a tres secuencias locales de sprites; c/d, f/g e i/j son offsets X/Y de esas tres capas; k selecciona helper adicional en tabla v1 (1–99) o w1 (>=100); l/m son offsets del helper. `f0()` dibuja el sprite base y hasta tres capas; `e1()` avanza las etapas y crea `Z/b` (helper ligado a entidad) o `Z/E` (efecto móvil dirigido, con ajuste angular y velocidad de punto fijo). Es comportamiento de presentación/movimiento cliente-side; no demuestra cálculo de daño ni efecto servidor. REA #38/#37.
+
+
+- **Outer -45 outbound (sección 135):** `C0(byte)` emite outer -45 + un byte. Auditoría de 19 callsites en `b0/e`: G0 (10), O0 (2), P0/Q0/U0/V0 (4), h1 (3). Códigos observados 0,1,2,3,4,6,7,8,9,10. Corrección de sección 132: tipo Z/N.a=14 emite 7 y llama h1(true); tipo 12 emite 8; tipo 21 emite 10 y tipo 19 emite 9. Otros métodos envían 2,3,4 en condiciones de estado/temporizador. Semántica servidor pendiente. REA #38/#37.
