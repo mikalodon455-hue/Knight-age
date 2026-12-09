@@ -6993,3 +6993,32 @@ Efectos:
 El cliente demuestra un panel de progreso por etapas con valores y textos suministrados por el servidor. No demuestra qué actividad del juego produce el progreso ni qué condición del servidor provoca el avance de etapa.
 
 Fuentes: `smali/a0/a.smali` (`:pswitch_40`, `:pswitch_41`, `:sswitch_6`); `smali/Z/T.smali`; `smali/b0/e.smali` (`M0`, `q0`, `A1/B1`); `smali/Z/z.smali`; `smali/b0/y.smali` (renderer de q0). Evidencia #38/#37 y original pristine.
+
+
+### 164. Outer 38 (0x26): diálogo persistente Z/z por ID (REA #38/#37)
+
+**Enrutamiento:** packed-switch de `a0/a.n` asigna outer **38** a `:pswitch_43`.
+
+#### 164.1. Payload
+
+1. signed short `dialogId`;
+2. modified UTF `text`, decodificado con `b0/C.c`;
+3. intenta leer signed short `dialogCode`; si falla, conserva el valor por defecto.
+
+#### 164.2. Actualización o creación
+
+- Recorre `b0/l.H1`, colección de diálogos `Z/z`.
+- Si encuentra un objeto cuyo `Z/z.k5.a == dialogId`, llama `m/b.f(text,existingDialog)`, actualiza la UI mediante `b0/y.N()` y termina. Es una continuación/actualización del diálogo existente.
+- Si no existe:
+  - crea un nuevo `Z/z` con `dialogId` y el contexto/canal actual de `b0/l.E2`;
+  - si el tipo interno del diálogo es 5, actualiza `b0/e.y=5`;
+  - asigna `dialogCode` a `b0/e.C0` si la lectura opcional tuvo éxito;
+  - llama `m/b.f(text,newDialog)` y refresca la UI.
+
+#### 164.3. Interpretación
+
+Es un mensaje server-driven de diálogo con identidad persistente: el short permite continuar un diálogo ya abierto o crear uno nuevo. El texto se entrega al sistema `m/b`, que gestiona el contenido/ventana. No es una entidad activa del mundo ni un mensaje de chat ordinario.
+
+El significado de `dialogId`, `dialogCode` y de los tipos internos de `Z/z` sigue pendiente de asociar con NPC/actividad específica.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_43`); `smali/Z/z.smali`; `smali/m/b.smali` (`f(String,Z/z)`); `smali/b0/l.smali` (`H1/E2`); `smali/b0/y.smali` (`N()`). Evidencia #38/#37 y original pristine.
