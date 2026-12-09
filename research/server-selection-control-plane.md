@@ -4690,3 +4690,44 @@ Así, mapTable es una tabla local de colocación de fondos/recursos, no el grid 
 - `smali/b0/J.smali`: definición `a(short)`.
 - Datos crudos de `assets/mymap/mapTable39`, `mapTable40`, `mapTable41`.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 113. Decodificación de los tres mapas base locales 39–41 (REA #37/#38)
+
+**Ampliación de secciones 39 y 112:** los tres archivos numéricos de `assets/mymap/` se verificaron byte por byte con los loaders `b0/J.j()` y `b0/j.k(byte[])`.
+
+#### 113.1. Formato y dimensiones
+
+Cada archivo tiene 706 bytes:
+
+1. byte 0: ancho = 32.
+2. byte 1: alto = 22.
+3. 704 bytes restantes: una celda por posición, en orden lineal row-major.
+
+Se cumple `32 * 22 = 704` y `706 = 2 + 704`. Los loaders leen las dos dimensiones iniciales y consumen el resto como grid.
+
+#### 113.2. Distribución de valores
+
+| Archivo | Dimensiones | Celdas | Valor 0 | Valores distintos |
+|---|---:|---:|---:|---:|
+| 39 | 32×22 | 704 | 451 | 19 |
+| 40 | 32×22 | 704 | 451 | 18 |
+| 41 | 32×22 | 704 | 463 | 25 |
+
+Los valores de celda son bytes sin signo en el loader `b0/j.k()`; los IDs no nulos son índices de tile/recurso para los consumidores locales. El valor 0 ocupa la mayoría de celdas, pero no se asigna un significado visual universal a cero sin verificar el renderer y el atlas de cada clientType.
+
+Valores distintos observados:
+- Mapa 39: 0, 2, 3, 4, 5, 6, 7, 8, 12, 13, 21, 22, 25, 26, 27, 35, 36, 37, 39.
+- Mapa 40: 0, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 25, 26, 27, 38.
+- Mapa 41: 0–11, 13–17, 19–26 (con huecos 12 y 18).
+
+#### 113.3. Relación con mapTable
+
+Los archivos 39/40/41 son grids base locales; los archivos mapTable39/40/41 son tablas separadas con colocaciones de fondos por `resourceId,tileX,tileY` (sección 112). No fusionar los 704 bytes de terreno con los triples de fondo.
+
+#### 113.4. Alcance
+
+- Datos crudos: `assets/mymap/39`, `40`, `41`.
+- Loaders: `b0/J.j()` y `b0/j.k(byte[])`.
+- Proyecto decodificado #37/#38 idéntico.
+- El inventario confirma la estructura de los mapas base empaquetados; no demuestra que esos mapas sean los grids vivos de una partida, que siguen llegando por outer -28/subcomando 15.
