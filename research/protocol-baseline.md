@@ -229,3 +229,8 @@ Section 26 of `research/server-selection-control-plane.md` refines the `-103/0` 
 ## Deep-dive update — state-18 record selection request
 
 The server-selection deep-dive now traces the selected-record confirmation callback. The client stores the chosen `Z/l` record, opens a contextual menu, and callback `0x272e` sends outer `-103` with payload `[signed byte 1, signed byte selectedIndex]`; it then clears the transient UI overlay. Callback `0x272f` closes the primary connection instead. The inbound `-103/1` handler reads an int32 object ID plus a signed byte and updates an object's state; despite the matching subcommand number, it is not yet proven to be the selection acknowledgement. The transition into the world and its bootstrap packets remain open. See `research/server-selection-control-plane.md`, section 27.
+
+
+## Deep-dive correction — state-18 menu label semantics
+
+A localization pass refined section 27: callback `0x272e` is attached to `Z/Y.P3`, which is “Tinggalkan” (“Leave”) in the Indonesian string set; callback `0x272f` is attached to `Z/Y.t1`, “Kembali” (“Back”), and closes the primary connection. Therefore `-103/1 + selectedIndex` is a selected-record action request, but it should not be called a generic confirmation or character-selection packet. The underlying game action and record type remain unknown. See `research/server-selection-control-plane.md`, section 28.
