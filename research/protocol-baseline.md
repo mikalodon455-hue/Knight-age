@@ -145,3 +145,14 @@ The two values above are **subcommands inside higher-level messages**, not the o
 - Outer message ID **0x18** selects `a0/a.y(Y/a)`. That handler reads an inner subcommand byte and passes it to `a0/a.r(byte, Y/a)`; when that subcommand is **127** (`0x7f`), the branch reads the UTF server-list string and calls `b0/E.m`. It then reads a further byte and may process per-server metadata.
 - Therefore, the confirmed control-message paths are **outer -29 / inner 2** and **outer 0x18 / inner 0x7f**. Do not model 2 or 127 as top-level TCP packet IDs.
 - The second path continues beyond the list string: it reads a count and then per-entry byte/short data into `b0/E.q` and `b0/E.r`. The purpose and schema of those additional fields are not yet mapped; preserve them as an unresolved extension rather than discarding them in a server emulator.
+
+
+## Follow-up — request/response pair for the server list (2026-12-09)
+
+The outbound half of the `-29 / inner 2` exchange is now identified:
+
+- `a0/b.y0()` constructs a message with `a0/b.Z((byte)2)`. That helper creates outer message ID **-29** and writes inner subcommand **2** as the first payload byte.
+- The method then writes, in order, the client-type preference (`LM/a.m`), `a0/b.h`, a boolean false, screen width and height as 32-bit integers, another boolean false, the `Lf0/a.u` boolean, and a UTF platform/version string formed as `getPlatformName() + "|2.5.0"`. It also attempts to include/use the bundled `res/info` resource in the same setup path; its exact contribution needs another pass because the decompiled branch is unusual.
+- `a0/a.l(true)` invokes `a0/b.y0()` and then `a0/b.e()`, placing this request in the connection-start/login setup path.
+- The matching inbound path is central dispatcher outer ID **-29** -> `a0/a.i()` -> inner subcommand **2** -> UTF server-list string -> `b0/E.m()` -> update the local `NRlink3` cache. The response handler consumes one additional byte, whose semantics remain unknown.
+- This is now a confirmed request/response pair for server-list/config bootstrap on the main client channel. It gives a concrete message schema for implementing the control-plane response, while the exact extra byte and resource-info field remain unresolved.
