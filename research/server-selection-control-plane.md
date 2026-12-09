@@ -5476,3 +5476,54 @@ El handler `:pswitch_2e`:
 Si mode no es cero, no procesa strings en esta rama. El significado de la confirmación depende del texto y del callback enviados; no se asigna un nombre fijo a esta familia.
 
 Fuente: `a0/a.smali` (`:pswitch_2e`), `Z/Y.smali` (`g1/h1)), `f0/a.smali`. Proyecto #37/#38 idéntico.
+
+
+### 132. Outer -45 (0xD3): sincronización de habilidades y eventos asociados a entidad (REA #37/#38)
+
+**Alcance:** se correlacionaron el handler inbound de `a0/a.n`, el catálogo local `NR_skill`, el método de entidad `b0/e.G0(Z/M,int)` y el serializador outbound `a0/b.C0(byte)`. Los proyectos decodificados #37 y #38 son idénticos según la comparación integral de la sección 101.
+
+#### 132.1. Relación con el catálogo de habilidades
+
+- `b0/l.u1:[Z/M]` se construye desde el archivo local `NR_skill` en `b0/l.z0()`; cada entrada es una definición `Z/M` indexada por su ID.
+- El handler inbound outer **-45 (0xD3)** utiliza ese arreglo para resolver el índice recibido y, en el subtipo 0, invoca `b0/e.G0(definición, modo)` sobre la entidad correspondiente.
+- Por esa referencia directa a `NR_skill`, esta familia se clasifica como sincronización/eventos de habilidades. No se asignan nombres de habilidades ni efectos de gameplay a IDs individuales sin decodificar además sus definiciones y consumidores.
+
+#### 132.2. Payload inbound: cabecera común y subtipos
+
+El dispatcher `a0/a.n(LY/a)` enruta -45 a `:pswitch_15`. El prefijo común es:
+
+1. signed byte `subtype`;
+2. signed int32 `entityId`;
+3. signed short `skillIndex`/clave.
+
+Ramas observadas:
+
+- **Subtype 0:** si la entidad destino no es la local, resuelve `b0/l.D(entityId)`, obtiene `b0/l.u1[skillIndex]` y llama a `G0(definition, mode)`. El modo depende del bit `0x02` de la celda del mapa bajo la entidad: modo 0 si está presente, modo 1 si no; en esta segunda rama asigna además `O1=20`. Después consume dos bloques contados:
+  - primer bloque: signed-byte count y pares de signed bytes. Para índices de habilidad 42–48, el primer byte selecciona una instancia de `b0/l.G1`; la marca `d=true`, asigna el segundo byte a `e` y registra `f=System.currentTimeMillis()`;
+  - segundo bloque: signed-byte count y pares int32 entity ID + signed byte. Para índices 42–48 hay efectos adicionales condicionados a que el ID sea el del jugador local y a flags locales; no se generaliza su significado.
+  - La rama local no ejecuta la llamada remota a `G0` en el mismo punto del parser.
+- **Subtype 20:** después de la cabecera lee signed byte, signed byte, signed short, un signed byte convertido a boolean, otro signed byte y un último byte de lectura tolerante a error. Resuelve la entidad por ID (singleton local o registro remoto) y llama a `b0/e.h(short, boolean, byte, byte, byte, short)`.
+- **Subtype 21:** crea un registro `Z/F`, lee dos signed shorts en él y dos signed shorts adicionales; resuelve la entidad. Luego intenta leer un byte, un signed-byte count y una lista de `Z/F`: cada elemento tiene signed-byte tipo y un valor que es signed byte si tipo==0, o int32 en caso contrario. Lee un byte final (si falla esa lectura, usa -1) y llama a `b0/e.i(...)` con el registro principal, la lista y esos parámetros.
+- Otros valores de subtype no tienen una rama de procesamiento identificada en este bloque.
+
+#### 132.3. Payload outbound y relación con G0
+
+- `a0/b.C0(byte)` construye outer **-45 (0xD3)** y escribe exactamente un signed byte antes de enviarlo por el canal de juego.
+- En `b0/e.G0`, que procesa definiciones de `Z/K`/`Z/N` asociadas al estado de habilidad, se observaron llamadas a `C0` con los valores 0, 1, 3, 4, 6, 8, 9 y 10 bajo condiciones distintas:
+  - tipos 10 y 11 → byte 4;
+  - tipo 6 → byte 0 y activa `b0/l.S`;
+  - tipo 8 → alterna entre byte 1 (inicio) y byte 3 (cierre/reset), usando `Y0` y una marca temporal local;
+  - tipo 13 → byte 6 en la rama habilitada;
+  - tipo 14 → byte 8 y después `h1(false)`;
+  - tipo 21 → byte 10;
+  - tipo 12 → byte 4;
+  - tipo 19 → byte 9.
+- Esta tabla refleja los call sites verificados dentro de `G0`, no todos los posibles emisores de `C0` en el proyecto. No se demuestra que cada byte sea un ACK del subtipo inbound homónimo ni se conoce todavía el significado funcional de cada código.
+
+#### 132.4. Límites y consecuencias para una réplica
+
+- Mantener separados el subtipo inbound (byte + entityId + skillIndex + payload variable) y el formato outbound (un único byte). Aunque comparten outer ID, sus formatos y direcciones son distintos.
+- Conservar los tres subtipos 0/20/21, la resolución local/remota de entidades, la selección de modo por bit de mapa, los bloques contados y la lectura opcional/tolerante a error.
+- Quedan pendientes: esquema completo de `Z/M` y `Z/N`, nombres/efectos de cada habilidad, interpretación de los bytes outbound y el vínculo exacto entre cada solicitud y su respuesta.
+
+Fuentes: `smali/a0/a.smali` (`n(LY/a)`, `:pswitch_15`); `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0(LZ/M;I)`, `h(...)`, `i(...)`); `smali/b0/l.smali` (`z0()`, carga de `NR_skill`). Evidencia #37/#38.
