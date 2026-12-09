@@ -587,3 +587,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Cobertura M/a.V (sección 125):** dispatcher gameplay/session contiene 40 outer IDs: 15 ramas directas y 25 en cinco packed-switch. Se registra la lista completa decimal/hex y se enlaza la cobertura funcional de -128, -127 y -103..-100. No confundir con `a0/a.n`; un ID ausente aquí puede pertenecer a otro dispatcher. Aplicable a #37/#38.
+
+
+- **Cobertura a0/a.n (sección 126):** dispatcher inbound principal contiene 109 outer IDs: 16 comparaciones directas, un sparse-switch y 92 valores en 15 packed-switch. Se registra la cobertura completa por rangos y se enlazan login, Mob, fondos, apariencia, progreso, sesión, mapa y ciclo de entidades. No confundir con el dispatcher M/a.V. Aplicable a #37/#38.
