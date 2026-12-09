@@ -1,0 +1,53 @@
+name: Inspect Knight Age APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check input APK
+        run: |
+          test -f input/game.apk || {
+            echo "Missing input/game.apk. Upload the original APK to this path first."
+            exit 1
+          }
+
+      - name: Install Apktool
+        run: |
+          curl -L --fail -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          java -jar apktool.jar --version
+
+      - name: Decode APK
+        run: |
+          java -jar apktool.jar d input/game.apk -o decoded --force
+
+      - name: Collect effect and DEX references
+        run: |
+          mkdir -p report
+          find decoded -type f | grep -Ei 'effect|\.dex$|\.smali$' > report/relevant-files.txt || true
+          grep -RniE 'Effect\.update|lowGraphic|isPaintAura|isPaintAura2|effectdata|Shield|Tie' decoded/smali* > report/effect-references.txt || true
+          cp decoded/AndroidManifest.xml report/
+          zip -qr decoded-project.zip decoded
+
+      - name: Upload inspection artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: knight-age-apk-inspection
+          path: |
+            report/
+            decoded-project.zip
+          retention-days: 7
