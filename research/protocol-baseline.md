@@ -204,3 +204,8 @@ The same report now clarifies that metadata string `X` is rendered as presentati
 ## Deep-dive update — login request layout
 
 The dedicated server-selection report now documents the client-side login submission serializer and its call sites. The manual form path uses outer message ID `-29` with a caller-supplied inner subcommand byte, then modified-UTF account and password strings, fixed version string `2.5.0`, and a final caller-supplied signed byte. Saved-account and response-driven retry paths use the same serializer with different argument combinations. This is a client wire-layout finding only: the meanings of the subcommand/mode bytes, the full authentication response table, and the server-side verification behavior remain unresolved. Account/password values are excluded from the report. See `research/server-selection-control-plane.md`, section 22.
+
+
+## Deep-dive update — authentication response branches
+
+The server-selection deep-dive now maps outer response IDs -103 through -100 in the login response dispatcher. In particular, -102 reads a byte and can trigger a retry using locally stored account/password values; -101 reads a modified-UTF string, stores it under the selected server's `userAo<index>` preference, and resubmits using an empty password and a mode byte. The opaque string is deliberately not labeled as a token or credential because its semantic type is not proven. The complete response state machine and successful transition to character selection remain under investigation. See `research/server-selection-control-plane.md`, section 23.
