@@ -5075,3 +5075,43 @@ Los textos `Tinggalkan` (Abandonar) y `Kembali` (Volver) aparecen en otros menú
 - `smali/Z/Y.smali`: localización `I1 = "Ganti bendera"`.
 - `smali/M/a.smali`: respuesta outer -103/subcmd 1.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 122. Campos de Z/q consumidos por la lista de banderas y renderer de filas (REA #37/#38)
+
+**Objetivo:** precisar qué campos de las definiciones `Z/q` usa el estado 18 identificado en sección 121.
+
+#### 122.1. Esquema de definición
+
+El loader `a0/a.h(DataInputStream,boolean)` crea definiciones `Z/q` con:
+
+- `a:S`: ID/índice de definición.
+- `b:B`, `c:B`: bytes de categoría/condición.
+- `d:String`, `e:String`: dos textos modified UTF decodificados.
+- `f:S`, `g:S`: dos shorts de recurso/parámetro.
+- `h:boolean`: flag booleano de definición.
+- `i:int`: parámetro entero.
+
+Las definiciones se almacenan en `Z/r.a` por clave Short y son referenciadas por `Z/l.b`.
+
+#### 122.2. Campos usados en el estado 18
+
+- `q.d`: se concatena y se dibuja como nombre/título de la opción.
+- `q.f`: se pasa a `h0/h.b(...)` como ID de sprite para dibujar el icono de la fila.
+- `q.e`: se incorpora a cadenas de detalle/descripcion en el panel asociado.
+- `q.a`: se usa en comparaciones de identidad/duplicados y en lógica de selección de registros.
+- `q.b` y `q.c`: intervienen en ramas de categoría/compatibilidad y en la preparación del detalle de la opción.
+- `q.i`: participa en la construcción de cadenas/datos adicionales de la ficha.
+- `q.g) y `q.h) están presentes en la definición y tienen consumidores en otros subsistemas; no se les asigna significado exclusivo de bandera.
+
+#### 122.3. Relación con el protocolo
+
+Outer -103/subcmd 0 no envía las definiciones completas `Z/q` en cada respuesta: cada `Z/l` contiene una clave short que se resuelve contra el catálogo local `Z/r.a`, más los `Z/o` asociados. Por tanto, para reconstruir el selector de banderas hay que disponer tanto del catálogo NRitem0 como de la respuesta dinámica que enumera qué registros se muestran.
+
+El callback -103/1 envía el índice de fila, no el ID `q.a` ni el sprite `q.f`. La respuesta del servidor devuelve el valor de bandera aplicado a una entidad (sección 121). No sustituir el índice wire por el ID de definición sin demostrar una conversión intermedia.
+
+#### 122.4. Límites
+
+El catálogo `Z/q` se reutiliza en más pantallas; los campos no son exclusivos de banderas. El análisis identifica los usos en el renderer del estado 18 y no afirma que `q.c) sea el valor de bandera que se envía en el paquete.
+
+Fuentes: `smali/Z/q.smali`, `smali/Z/r.smali`, `smali/b0/y.smali`, `smali/a0/a.smali`. Proyecto decodificado #37/#38 idéntico.
