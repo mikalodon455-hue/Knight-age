@@ -4058,3 +4058,48 @@ Los métodos `Z(byte)` y `a0(byte)` son fábricas de paquetes: escriben el byte 
 - Se añadieron siete emisores que usan las fábricas: 56 métodos emisores identificados en `a0/b` en esta pasada.
 - Este recuento no incluye mensajes construidos en otras clases ni garantiza que cada método sea alcanzable en la sesión normal.
 - Algunos métodos públicos no muestran callsites directos en los 580 archivos recuperados. No se etiquetan como «muertos»: pueden pertenecer a rutas externas, callbacks indirectos o código heredado.
+
+
+### 101. Equivalencia íntegra de los proyectos decodificados REA #37 y #38
+
+**Hallazgo de verificación cruzada:** se recuperó ahora el artefacto completo `decoded-project-optimized.zip` de REA #38, que antes no estaba disponible en el entorno local. Se extrajeron ambos proyectos y se compararon archivo por archivo.
+
+#### 101.1. Resultado exacto
+
+| Comprobación | REA #37 | REA #38 | Resultado |
+|---|---:|---:|---|
+| Archivos Smali | 580 | 580 | todos idénticos |
+| Archivos totales bajo `decoded/` | 3814 | 3814 | todos idénticos |
+| Rutas presentes solo en #37 | 0 | — | ninguna |
+| Rutas presentes solo en #38 | — | 0 | ninguna |
+| Archivos con contenido/hash diferente | 0 | 0 | ninguno |
+| `AndroidManifest.xml` SHA-256 | `6d5e29bbef457dd335c6183cec6349f4a77623acef3dc4af798fc90ba6c27642` | mismo | idéntico |
+
+Se compararon rutas, tamaños y SHA-256 de los 3814 archivos extraídos. No se encontró una sola diferencia en código Smali, manifiesto, recursos, assets u otros archivos decodificados.
+
+#### 101.2. Los APK originales sí tienen hashes distintos
+
+Los SHA-256 del APK analizado por cada ejecución siguen siendo diferentes:
+
+- REA #37: `ba8e035a9b95c9efd66c39f0f8f491ed124eb6a0b4eadc4b53587d2071a7206d`.
+- REA #38: `02945b5e8041903f56e960bdc73ccc2a374d91780dedb4f726d0725cae4db71d`.
+
+Los ZIP de los proyectos decodificados también tienen SHA-256 distintos porque el contenedor ZIP puede diferir en orden, compresión o metadatos; eso no contradice que los 3814 archivos internos extraídos sean idénticos.
+
+#### 101.3. Consecuencia para la investigación
+
+- Las conclusiones basadas en Smali, manifiesto, recursos y assets del proyecto decodificado #37 quedan ahora **contrastadas también contra #38**.
+- Esto elimina la incertidumbre anterior de que #38 solo tuviera su informe REA sin fuente decodificada disponible.
+- No demuestra que los APK binarios sean idénticos: sus hashes son distintos y no se ha aislado todavía qué diferencia de empaquetado/firma/ZIP explica esa variación.
+- Tampoco demuestra nada sobre la implementación del servidor remoto.
+- En adelante, para hallazgos del cliente basados en los 3814 archivos decodificados, el alcance correcto es REA #37 + #38, salvo que una sección indique una limitación distinta.
+
+#### 101.4. Reproducibilidad local
+
+- #37: `/mnt/data/rea37/project/decoded/`.
+- #38: `/mnt/data/rea38/project/decoded/`.
+- Smali #37: `/mnt/data/rea37/full/decoded/smali/`.
+- Smali #38: `/mnt/data/rea38/full/decoded/smali/`.
+- Artefacto #38 recuperado en esta sesión: `/mnt/data/rea-run-38.zip`.
+
+La comparación fue realizada sobre archivos extraídos, no solo sobre tamaños o listas de nombres.
