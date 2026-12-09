@@ -1307,3 +1307,48 @@ The reset method clears G1 as a whole; this is stronger evidence than merely obs
 - `smali/b0/l.smali`: `A0()` scene reset and collection clearing.
 - `smali/a0/b.smali`: outbound outer -32 one-short resource request.
 - `smali/g0/b.smali`, `smali/G/i.smali`, `smali/G/m.smali`: connection framing, encrypted/encoded channel mode, inbound queue/dispatch.
+
+
+## 49. NR_effect binary definition table and consumers
+
+**Evidence scope:** REA #37 decoded Smali only. Parser: `b0/l.x0()`; record model: `Z/e`; consumers include `m/g`, `m/o`, `Z/z`.
+
+The resource blob `NR_effect` is parsed as a structured table, not a flat image or opaque byte array.
+
+Wire schema:
+1. signed short effect-group count.
+2. For each group:
+   - one signed short consumed but not retained by this parser;
+   - signed byte element count;
+   - for each element: signed short stored as `Z/e.c`, signed byte stored as `Z/e.a`, signed byte stored as `Z/e.b`.
+
+The parser stores the groups in `b0/l.y1` as `La0/b` wrappers, each holding an array of `Z/e` entries. The discarded short is still part of the wire format and must be consumed.
+
+Consumer evidence: `m/g.c` and `m/o` factory methods select a group from `y1` using the supplied effect index minus one, then create transient effect/animation instances in separate collections owned by `m/d`. The runtime effect instances use the selected group's `Z/e` entries during update/draw. Other call sites in `Z/z` and entity rendering also consult `y1`. This ties the table to client-side effect/animation composition, rather than only to the 0x46/47/48 scene subtype resources.
+
+Field semantics of each short/byte are not fully named by the source. Treat them as effect-part/resource reference and two per-entry parameters only as structural placeholders, not as confirmed semantic labels.
+
+## 50. NR_dart projectile-definition table
+
+**Evidence scope:** REA #37 decoded Smali only. Parser: `b0/l.w0()`; record model: `Z/d`; runtime consumer includes `m/n`.
+
+The `NR_dart` blob is parsed as a count-prefixed array of projectile/dart definitions:
+1. signed short definition count.
+2. For each definition:
+   - signed short consumed but not retained;
+   - signed short -> `Z/d.h`;
+   - signed short -> `Z/d.i`, multiplied by 256 before storage;
+   - signed short -> `Z/d.g`;
+   - five count-prefixed short collections, stored respectively in `Z/d.c`, `d`, `e`, `f`, and two nested short arrays `a` and `b`.
+
+For the two nested arrays, each outer entry begins with a signed-short inner length followed by that many signed shorts. All counts and entries are read as signed shorts. No string or raw image bytes are embedded in this table.
+
+The parser stores the definitions in `b0/l.w1`. A runtime consumer in `m/n` indexes this table when processing projectile/dart visual data. The class name and dedicated table support describing these as dart/projectile definitions; exact units and meanings of each short array remain unresolved. Preserve the ×256 scaling on field `i` and all six array sections exactly.
+
+## 49–50 source files inspected
+
+- `smali/b0/l.smali`: `x0()` parses NR_effect; `w0()` parses NR_dart.
+- `smali/Z/e.smali`: three-field effect entry.
+- `smali/Z/d.smali`: dart definition fields and arrays.
+- `smali/m/g.smali`, `smali/m/o.smali`, `smali/m/n.smali`: runtime consumers of effect/dart definitions.
+- `smali/Z/z.smali`, `smali/b0/e.smali`: additional effect-table consumers.
