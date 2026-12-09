@@ -3301,3 +3301,70 @@ Cuando `f0=true`, G0 también toma ramas específicas por el tipo byte de la def
 - smali/b0/l.smali: ciclo de actualización/dibujo de `G1`.
 - smali/b0/J.smali: estado y flags de mapa usados por el render.
 - smali/m/o.smali y smali/m/e.smali: efectos auxiliares generados por b0/u.
+
+
+### 87. Progreso b0/u: origen de h/i, actualizaciones de red y límites matemáticos (REA #37)
+
+#### 87.1. Fórmula exacta y comportamiento aritmético
+
+La rutina `b0/u.E()` calcula:
+
+`f0 = (int) ((h * 100L) / i)`
+
+- `h` e `i` son campos `long` con signo; la multiplicación por 100 y la división se ejecutan como `long`, y el resultado se convierte a `int`. Es división entera: se descarta la parte fraccionaria, no se redondea.
+- No aparece una limitación explícita de `f0` al intervalo 0–100. Valores negativos o superiores a 100 pueden sobrevivir en `f0`; si `f0 >= 100`, también se copia a `g0`.
+- No hay guarda contra `i == 0` dentro de E(): la división produciría `ArithmeticException`. Por tanto, el emisor/creador debe garantizar un denominador distinto de cero o alguna ruta externa debe evitar invocar E() con ese valor. Esto es un riesgo estático identificado, no una caída observada en ejecución.
+- La rutina pone `i0=0` dos veces en el flujo normal (redundante), y conserva `g0` cuando el porcentaje es >=100.
+- Ejemplo: h=299, i=1000 produce f0=29; h=300 produce 30; h=599 produce 59; h=600 produce 60. El umbral es exacto y truncado.
+
+#### 87.2. Recursos gráficos reales
+
+La inicialización de `b0/l` asigna:
+- `N2` → `/mainImage/tm-do.png`
+- `O2` → `/mainImage/tm-vang.png`
+- `P2` → `/mainImage/tm-xam.png`
+- `Q2` → `/mainImage/tm-xanh.png`
+
+E() selecciona N2 para f0<30, O2 para 30<=f0<60 y Q2 para f0>=60. P2 existe como recurso, pero E() no lo selecciona en la rutina inspeccionada. Los nombres de archivo se conservan literalmente; no asignar significado de gameplay por traducción del nombre.
+
+#### 87.3. Datos de entrada en la creación del objeto
+
+El constructor principal `b0/u.<init>(IZZZIIJJSSBB)` recibe dos longs consecutivos en p7 y p9:
+- p7 se guarda en `h`.
+- p9 se guarda en `i`.
+Después llama inmediatamente a E(). En el parser `a0/a.g(LY/a;)`, los valores llegan de dos llamadas `DataInputStream.readLong()`, separados por un `readByte()` que se consume pero no se conserva en los argumentos del constructor. Por tanto, el par inicial h/i forma parte de los datos recibidos para cada registro de b0/u; el byte intermedio es otro campo del protocolo aún sin semántica confirmada.
+
+#### 87.4. Actualizaciones posteriores: mensajes outer -84 y -85
+
+- **Outer -84 (0xAC):** lee un índice unsigned-byte en la colección `b0/l.G1`; si el objeto existe, lee un long y lo asigna directamente a `b0/u.i`. En esa rama no se observa una llamada inmediata a E(). Esto permite cambiar el denominador/objetivo del porcentaje independientemente de h, aunque el refresco visual puede depender de otra actualización posterior.
+- **Outer -85 (0xAB):** se enruta a un handler con subcomandos internos. Entre sus ramas, se asignan longs a `h` y luego se llama a E(); otras ramas asignan el mismo long tanto a h como a i y llaman a E(), dejando el cálculo en 100% si el valor no es cero. El handler también contiene cambios de posición, asociación entre objetos y entidades, y efectos; no debe reducirse a un único mensaje de progreso.
+- En una rama de -85 se lee un long adicional después de actualizar h; si vale 1, el handler termina anticipadamente; si es mayor que 1, llama a B() antes de continuar. El significado de ese long auxiliar sigue sin nombre.
+- Otros caminos locales pueden modificar h: C() lo reinicia a 0 y cambia n/o/p/q; una ruta de reinicialización toma h desde `Z/x.d`. Estos caminos no demuestran que el cliente sea autoridad del progreso: los mensajes entrantes siguen siendo la evidencia principal de sincronización.
+- Se localizó además una actualización de `i` por outer -84. El valor exacto de cada subcomando de -85 y la correspondencia de todos los longs con eventos de juego quedan pendientes de mapear exhaustivamente.
+
+#### 87.5. C0(byte) ya resuelto a nivel de serialización
+
+La implementación `a0/b.C0(byte)`, llamada por G0() en la sección 85, construye un mensaje outer -45 (0xD3), escribe un único byte (el argumento) y entrega el mensaje a `g0/b.j(LY/a;)`. Por tanto:
+- Los valores 0,1,2,3,4,6,7,10 vistos en G0() son subcódigos/códigos de acción del mensaje -45, no IDs de paquete independientes.
+- La serialización local confirmada es exactamente: outer opcode -45 seguido de un byte.
+- El significado de cada valor y el comportamiento del receptor del servidor no se deducen del cliente; permanecen opacos.
+
+#### 87.6. Consecuencias para una futura implementación compatible
+
+Para reproducir el comportamiento observado, un servidor compatible debe preservar como mínimo:
+1. Los dos longs h/i al crear cada objeto b0/u.
+2. La actualización de i por -84 con índice de objeto y long.
+3. Las ramas de -85 que actualizan h y disparan E(), distinguiendo los subcomandos y sus campos.
+4. La aritmética entera truncada, los umbrales 30/60/100, el estado persistente g0 y la posibilidad de valores fuera de 0–100.
+5. La separación entre el estado numérico h/i, la selección visual N2/O2/Q2 y las acciones outer -45 invocadas por G0().
+
+No implementar aún nombres como «construcción», «captura», «carga» o «fabricación»: la estructura prueba progreso cuantificado y recursos visuales asociados, pero no identifica el sistema de juego concreto.
+
+#### 87.7. Límites y archivos inspeccionados
+
+- REA #37 Smali; no hay contraste a nivel de código con REA #38.
+- `smali/b0/u.smali`: constructor, B(), C(), D(), E().
+- `smali/a0/a.smali`: parser de registros b0/u y dispatcher de mensajes -84/-85.
+- `smali/b0/l.smali`: rutas de recursos N2/O2/P2/Q2.
+- `smali/a0/b.smali`: serializador C0(byte).
+- `smali/b0/e.smali`: llamadas G0() que generan las acciones -45.
