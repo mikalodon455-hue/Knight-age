@@ -3257,3 +3257,47 @@ Cuando `f0=true`, G0 también toma ramas específicas por el tipo byte de la def
 - smali/Z/K.smali y smali/Z/N.smali: campos de temporización y definición usados por G0.
 - smali/b0/l.smali: tabla `u1` y acumuladores globales.
 - smali/LD/a.smali: contadores locales consultados por ramas de tipos 6/7.
+
+
+### 86. Ciclo de vida de b0/u: actualización, dibujo, progreso y vínculo con entidad (REA #37)
+
+#### 86.1. Actualización periódica D() y progreso E()
+
+- `b0/u.D()` retorna inmediatamente si `K=true`; de lo contrario llama primero a `e()` y luego evalúa flags de estado y el frame global `f0/a.M` para programar efectos auxiliares.
+- Si `o0=true`, cada quinto frame global crea `m/o` selector 0x71 en las coordenadas j/k del objeto, con repetición 1.
+- Si `p0=true`, cada décimo frame global crea un `m/e` en la posición del objeto. La rama construye un efecto con parámetros y coordenadas del objeto; su significado visual exacto no se etiqueta.
+- La rutina de progreso `E()` calcula `f0 = (h*100)/i` con aritmética long entera, conserva `g0` al alcanzar 100 o más, reinicia `i0` y elige recurso de UI `h0` por umbral: N2 para menos de 30, O2 para 30–59 y Q2 para 60 o más.
+- Es un porcentaje de progreso del objeto b0/u. No es HP ni energía: no se ha encontrado conexión de E() con atributos de combate.
+
+#### 86.2. Dibujo v(renderer)
+
+- `b0/u.v(renderer)` retorna si `j0=true`. Para objetos con `K=true`, dibuja una variante estática mediante descriptor `Z/x` + `m/f` o mediante `h0/h.b`, según flag `a`.
+- En las demás ramas, el método evalúa flags R, n, coordenadas N/O y estado del mapa `b0/J`; selecciona diferentes rutas de dibujo, recortes y overlays usando las primitivas de `La0/b`.
+- El objeto puede dibujarse usando su posición de escena j/k o coordenadas alternativas de render L/M, según estado. Esto confirma que b0/u es un objeto visual/escena con actualización y render propios; no demuestra que todos sean NPC, puertas o elementos interactivos.
+
+#### 86.3. Vinculación explícita con una entidad: z(entity)
+
+- `b0/u.z(entity)` establece `Y=true`, limpia `m0`, guarda la referencia de entidad en `D`, reinicia o/p/S, asigna `n=3` y calcula dirección `l=+1` si la coordenada p de la entidad es mayor que j del objeto; en caso contrario l=-1.
+- El método continúa calculando desplazamiento relativo y estados de aproximación usando la diferencia horizontal entre entidad.p y objeto.j y la tabla local `b0/C.a`. La rutina no registra una nueva entidad en D1 ni envía por sí sola un paquete de red; configura el vínculo del objeto con una entidad existente.
+- Esto proporciona una relación concreta entre la familia de objetos b0/u y las entidades b0/e: un objeto puede guardar una entidad asociada y derivar orientación/estado desde su posición. No basta para asignar el nombre «montura» o «compañero».
+
+#### 86.4. Relación con los mensajes ya documentados
+
+- Outer -4 carga referencias a objetos b0/u en `entity.L0`, puede seleccionar el primer objeto como `entity.E0` y también puede cargar referencias a entidades en `entity.M0/I0`.
+- G0(Z/M,mode) consulta E0/I0 para validar o reajustar relaciones y puede invocar L0().
+- La colección `b0/l.G1` se actualiza mediante `b0/u.D()` y dibuja mediante `b0/u.v(renderer)`; por tanto, los objetos referenciados por -4 participan en un ciclo activo de escena, no son solo metadatos de UI.
+- La evidencia establece referencias y ciclo de vida, pero no la semántica de cada subtipo C=0x46/0x47/0x48 ni los campos de los objetos.
+
+#### 86.5. Límites
+
+- No se ha identificado el significado de K, R, n ni de los flags o0/p0/j0 en lenguaje de juego.
+- El cálculo de progreso depende de h/i y de recursos visuales; no identificarlo como construcción, captura, carga o vida sin evidencia adicional.
+- Evidencia REA #37 Smali; no contrastada a nivel de código con REA #38.
+
+## 86 source files inspected
+
+- smali/b0/u.smali: `D()`, `E()`, `v(La0/b;)`, `z(Lb0/e;)` y `C()`.
+- smali/b0/e.smali: campos E0/I0/L0/M0 y G0().
+- smali/b0/l.smali: ciclo de actualización/dibujo de `G1`.
+- smali/b0/J.smali: estado y flags de mapa usados por el render.
+- smali/m/o.smali y smali/m/e.smali: efectos auxiliares generados por b0/u.
