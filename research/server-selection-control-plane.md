@@ -4940,3 +4940,61 @@ Como h e i reciben el mismo long, la fórmula normalmente produce 100 si el prod
 - `smali/a0/a.smali`: `:pswitch_2b` (outer -95), `:pswitch_21` (outer -84), `:pswitch_57` (outer -9), `:pswitch_5a` (outer -12), `:pswitch_5b` (outer -13), tablas packed-switch.
 - `smali/b0/u.smali`: `C()`, `B()`, `E()`.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 119. Renderizado real de la barra de progreso: selección E0, ancho y animación g0/i0 (REA #37/#38)
+
+**Objetivo:** seguir `f0) hasta el renderer y separar el porcentaje calculado de la animación visual.
+
+#### 119.1. Condiciones de visibilidad
+
+El método `b0/u.v(La0/b)` dibuja la barra solo cuando:
+
+1. Esta instancia es exactamente la seleccionada `b0/e.a0().E0`.
+2. `n != 1).
+3. `h > 0).
+4. `h0) no es null.
+
+Por tanto, el progreso no se dibuja permanentemente sobre todas las instancias de `b0/l.G1`; la barra pertenece al objeto actualmente seleccionado en `E0).
+
+#### 119.2. Conversión de porcentaje a píxeles
+
+- Obtiene el ancho del bitmap de `h0).
+- Lo divide por el factor global de recursos `La0/b.h` para obtener ancho lógico `W).
+- Calcula el ancho de relleno base como `W * f0 / 100`, con multiplicación y división enteras de 32 bits.
+- Dibuja la base con `b0/l.P2`, la zona de relleno y el sprite `h0` en la posición del objeto `j/k), ajustada por `u).
+
+No limita el resultado de `f0) a 0–100 antes de convertirlo a píxeles. La geometría final del helper puede recortar visualmente el resultado, pero el valor fuente sigue fuera de rango si la ecuación lo produjo así.
+
+#### 119.3. Animación de reducción g0/i0
+
+Si `g0 < f0), el renderer usa directamente el ancho derivado de `f0).
+
+Si `g0 >= f0`, entra en la animación de reducción:
+
+1. Consulta `f0/a.M % 6`.
+2. Si el resto es mayor que 2, incrementa `i0`; si no, conserva `i0).
+3. Resta `i0) a `g0) y calcula el ancho temporal con `W * g0 / 100).
+4. Si `g0 <= 0), lo pone en 0.
+5. Si `g0 < f0), lo vuelve a elevar a `f0).
+6. Limita `i0) a un máximo de 2.
+
+Así, `g0/i0) son estado de animación visual, no el denominador ni un segundo porcentaje de servidor. La animación lleva un valor anterior `g0) hacia el valor actual `f0) cuando `g0) es mayor; el porcentaje autoritativo/cacheado sigue siendo `f0).
+
+#### 119.4. Relación con E() y la ecuación
+
+- `E()` calcula `f0) y selecciona la textura `h0) por umbrales 30/60.
+- `v()` consume `f0), `g0), `i0), `h0) para dibujar.
+- `D()` no recalcula `f0) cada tick, pero `v()` sí puede animar `g0/i0) cada frame mientras la barra esté visible.
+- Esto explica por qué el estado visual puede cambiar frame a frame sin que la ecuación h/i se vuelva a ejecutar.
+
+#### 119.5. Formato temporal separado
+
+El HUD `b0/l.j0()` también puede presentar `Z/x.e) y formatear `b0/u.h) mediante `M/a.r(long)`. Esa ruta es una representación textual temporal separada de la barra porcentual; no sustituye a `f0).
+
+#### 119.6. Fuentes y alcance
+
+- `smali/b0/u.smali`: `v(La0/b)`, `E()`.
+- `smali/b0/l.smali`: `j0(La0/b)`, textura `P2), label `Z/x.e).
+- `smali/M/a.smali`: `r(long)`.
+- Proyecto decodificado #37/#38 idéntico.
