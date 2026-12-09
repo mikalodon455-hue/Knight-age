@@ -4315,3 +4315,56 @@ El mismo outer ID se usa en ambas direcciones con payload distinto. Esta pareja 
 El cliente demuestra el formato que solicita y el que espera recibir, pero no demuestra la implementación de almacenamiento del servidor. La lectura de imagen usa un único `read(byte[],0,length)`, sin bucle explícito para completar lecturas parciales.
 
 Fuente: `smali/a0/a.smali` (`:pswitch_c` dentro de `n(LY/a)`), `smali/a0/b.smali` (`F(short)`), `smali/h0/a.smali` (caché/render). Proyecto #37/#38 idéntico.
+
+
+### 106. Formato binario interno de los recursos Mob: Lm/f, Lm/k y grupos de frames (REA #37/#38)
+
+**Objetivo:** documentar cómo se interpreta el bloque de datos que llega en outer 11, sin confundir los campos homónimos de `Lm/f` con los longs `b0/u.h/i` de progreso.
+
+#### 106.1. Tabla de recortes/sprites: Lm/k
+
+El primer campo del bloque es un signed byte `N`, seguido de N registros `Lm/k`. Cada registro contiene:
+
+| Campo | Lectura en modo normal | Lectura cuando outer 11 `mode == 1` |
+|---|---|---|
+| `a` | signed byte | signed byte |
+| `b` | unsigned byte convertido a short | unsigned byte convertido a short |
+| `c` | unsigned byte convertido a short | unsigned byte convertido a short |
+| `d` | unsigned byte convertido a short | unsigned byte convertido a short |
+| `e` | unsigned byte convertido a short | unsigned byte convertido a short |
+
+Corrección importante: la ruta alternativa `Lm/f.e(mode,bytes)` lee `b/c` como unsigned bytes solo cuando `mode == 1); para otros valores los lee como signed shorts. `d/e` siguen siendo unsigned bytes en ambos casos. La ruta `Lm/f.b(DataInputStream)` lee siempre la forma compacta de bytes.
+
+#### 106.2. Grupos de frames: LH/b
+
+Después de los registros `Lm/k`, el parser lee un signed short `G` que determina la cantidad de grupos `LH/b`. Para cada grupo:
+
+1. signed byte `F`: cantidad de frames.
+2. Reserva tres arreglos de longitud F:
+   - `short[] x` (guardado en `LH/b.c`);
+   - `short[] y` (guardado en `LH/b.b`);
+   - `byte[] spriteIndex` (guardado en `LH/b.d`).
+3. Por cada frame lee, en orden, signed short x, signed short y y signed byte spriteIndex.
+
+El `spriteIndex` se usa para consultar el arreglo `Lm/k`. En el primer grupo, el parser calcula los límites geométricos de los frames usando x/y y los tamaños `d/e` del recorte referenciado. Los resultados se guardan en `Lm/f.h) y `Lm/f.i).
+
+**Importante:** `Lm/f.h/i` son dimensiones derivadas del recurso Mob. No son los longs `b0/u.h/i` usados en la ecuación de progreso.
+
+#### 106.3. Tabla final de índices de animación
+
+Tras los grupos, el parser lee un signed short `A` y reserva `short[A]` en `Lm/f.d`.
+
+- Para el formato Mob normal, `Lm/f.f` queda en su valor inicial 0; se leen A signed shorts directamente en `d`.
+- En la ruta general compartida, si `Lm/f.f >= 0xC9` (201), el parser construye además 16 grupos `e[][]` a partir de esos shorts, con agrupación especial alrededor del umbral 500. Esa rama existe en el parser común de efectos, pero no se activa con el `Lm/f` nuevo creado por `b0/u.n()` para un recurso Mob normal, donde `f) no se asigna.
+- El parser atrapa excepciones y retorna; por ello una implementación compatible debe validar longitudes y no asumir que una tabla truncada quedó completa.
+
+#### 106.4. Conexión con el tamaño de las instancias b0/u
+
+Al recibir outer 11, el handler copia `Lm/f.h/i` a `b0/u.t/u` para cada instancia que usa el mismo índice `C). Esas dimensiones luego sirven al renderer/layout de la instancia. El progreso `h/i) de `b0/u` es un par de longs distinto, guardado en otros campos y procesado por `E()`.
+
+#### 106.5. Fuentes y alcance
+
+- `smali/m/f.smali`: `b(DataInputStream)`, `e(byte,byte[])`.
+- `smali/m/k.smali`: cinco campos enteros del recorte.
+- `smali/a0/a.smali`: outer 11 y copia de dimensiones.
+- Proyecto decodificado #37/#38 idéntico.
