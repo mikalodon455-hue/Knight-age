@@ -403,3 +403,57 @@ The returned `La/b.c` short array is not merely cached: `b0/I` iterates through 
 ## 21. Verification note
 
 The response mapping was derived from the actual packed-switch table at the end of `a0/a.smali`: outer ID -63 maps to `:pswitch_48`. That handler reads `readShort()`, `readByte()`, then conditionally `readShort()` repeated count times, and inserts the object into the completed cache. This is a direct opcode-to-handler mapping, not an inference from the request constructor alone.
+
+
+## 22. Login submission — outbound credential payload now confirmed
+
+The account-submit path is now partially resolved at the byte-layout level. This section documents only client serialization and call sites; it does not imply anything about password hashing, server-side authentication rules, or account validity.
+
+### 22.1 Outer packet and payload layout
+
+`a0/b.V(String, String, byte)` constructs an outer message with ID **-29** (`0xe3`). It writes these payload fields in exact order:
+
+| Order | Type | Meaning |
+|---:|---|---|
+| 1 | signed byte | login subcommand supplied by caller |
+| 2 | modified UTF | account/user string |
+| 3 | modified UTF | password string |
+| 4 | modified UTF | fixed client version string `2.5.0` |
+| 5 | signed byte | caller-supplied mode/flag; semantic meaning not yet established |
+
+The outer ID is created by `a0/b.Z(byte)`, which sets frame message type -29 and writes the supplied byte as the first payload byte. The message is submitted through the current `g0/b` connection.
+
+**Important:** outer -29 is overloaded. The server-list bootstrap uses inner subcommand 2 with a structured device/config payload; login uses the same outer ID with a different inner subcommand and two UTF strings. A parser must branch on the inner byte before interpreting the remaining payload.
+
+### 22.2 Confirmed call sites
+
+- `h0/d` form submission reads the account and password input values and calls the serializer with those strings and a mode byte. This is the interactive login path.
+- `b0/E.e(int,Object)` has a saved-account branch that loads `userAo<selectedIndex>` and calls the serializer with an empty password and a nonzero mode byte. This is a separate automatic/saved-account path, not a normal manual password submission.
+- `M/a` contains response-driven retry paths. One branch reads a UTF string from an incoming message, stores it under the selected server's `userAo<index>` preference, and resubmits using an empty password and a mode byte. Another branch loads local `acc` and `pass` preferences and submits them with mode 0 after reading a one-byte server response flag. These paths show that the client can retry or resume authentication based on server responses, but the precise meaning of the response flag and subcommands still needs mapping.
+
+Account and password values are deliberately not reproduced or logged.
+
+### 22.3 What is and is not established
+
+Confirmed:
+- Login serializer uses outer -29.
+- First payload byte is a caller-provided subcommand.
+- Two modified-UTF strings follow (account, then password).
+- Fixed version string `2.5.0` follows.
+- A final signed byte follows.
+- Interactive and saved-account flows use the same serializer.
+
+Not established:
+- Whether the password is transmitted as entered, transformed elsewhere before the call, or protected by a transport/security layer.
+- Semantic names/meaning of each login subcommand and final mode byte.
+- Complete inbound authentication response table.
+- Whether successful login immediately enters character selection or passes through another state.
+- Any server-side password verification or account-storage behavior.
+
+### 22.4 Next trace targets
+
+1. Map every caller's subcommand byte and final mode byte without exposing values from user preferences.
+2. Resolve incoming outer -29 dispatch branches corresponding to login results, including the response branch that reads a UTF account string and the branch that reads a one-byte result.
+3. Trace the success branch into character selection and world entry.
+4. Trace subsequent character-list/character-create/select messages and their response handlers.
+5. Verify the same behavior against both REA APK artifacts (#37 and #38) before treating it as version-stable.
