@@ -787,3 +787,32 @@ The target b0/i.i(...) initializes internal arrays and screen-relative geometry 
 ### 33.3 Relevance to world entry
 
 These packets demonstrate that the gameplay dispatcher already handles entity-scoped state and a separate short-array subsystem. They are useful candidates for later world-state reconstruction, but neither handler alone proves the login-to-world transition or initial map/player spawn. Evidence scope: REA #37 decoded Smali only.
+
+
+### 34. Entity effect lifecycle and the -127 subsystem — deeper trace (REA #37)
+
+#### 34.1 Outer -128 records are animated effect instances
+
+The earlier subtype-0 parser creates an `m/e` instance and appends it to the target entity's `b0/e.V3` vector. The follow-up trace confirms this is an entity-owned visual-effect lifecycle, not merely an opaque event log:
+
+- `m/e` keeps an effect/type ID in field `a`, animation/frame counters and position-related values, plus a reference to the owning `b0/e` entity.
+- Its resource lookup `m/e.b(id)` searches the shared effect-definition collection `m/e.z`.
+- When a definition is not already loaded, the constructor builds a resource path under `/x{clientType}/effectdata/{effectId}/data` and prepares the corresponding `m/f` definition. This is the client-side resource/animation definition path; it does not reveal the server's authoring rules.
+- `m/e.e()` advances/updates the effect instance. Entity method `b0/e.N0()` iterates `V3` and calls it.
+- The entity/world render path iterates `V3` and calls `m/e.d(canvas)`, which delegates drawing to the resolved `m/f` definition when its drawable resource is present.
+- `b0/e.p0(-1, ...)` clears the entity's entire `V3` collection. For a nonnegative first argument, the method searches by effect ID (field `m/e.a`) and removes the matching instance.
+
+This confirms outer -128 subtype 0 creates an entity-scoped animated effect; subtype 1 and subtype 2 operate on that same effect collection (update/remove by effect ID and clear-all respectively, as previously traced). The five payload fields read by subtype 0 still cannot be assigned reliable semantic names beyond their constructor destinations; do not infer damage, duration, or effect category from their primitive types alone.
+
+#### 34.2 Outer -127 and b0/i: dedicated visual/UI subsystem, purpose unresolved
+
+The -127 receiver is not a generic world-map parser. The deeper trace confirms:
+
+- `b0/i.p()` lazily creates a singleton and initializes fixed UI/resource state, including `/e/e_1.png`, `/e/e_0.png`, and an optional `/e/e_2.png` resource; it also initializes screen-relative coordinate constants and internal byte/array state.
+- Subtype 0 calls `b0/i.i(shortArray, byte, int32, short)`. That method returns immediately for an empty short array; otherwise it derives geometry from current screen dimensions and the current `b0/e` scene dimensions, sets internal layout/scroll parameters, and allocates four integer work arrays of length 175 before processing the supplied short values.
+- Subtype 1 stores its short array in `b0/i.H` and sets the singleton state byte `b0/i.i` to 3.
+- The singleton has substantial drawing, update, and input/state methods, but the inspected packet handler and resource names do not establish its exact screen or gameplay purpose. Treat it as a dedicated client visual/UI subsystem fed by -127, not as confirmed map tiles, zone data, inventory, or spawn data.
+
+#### 34.3 Implications for world-entry reconstruction
+
+We now have a concrete distinction: -128 carries per-entity animated-effect lifecycle operations, while -127 feeds a separate singleton visual/UI subsystem. Neither packet is sufficient evidence of the first world-entry message. The next trace should follow the actual scene/entity construction and the call that changes the active screen from the login/selection flow into the in-world renderer. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
