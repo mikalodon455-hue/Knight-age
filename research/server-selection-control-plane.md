@@ -1190,3 +1190,83 @@ This establishes that `b0/u` records have a per-frame update pass and a distinct
 - `smali/a0/b.smali`: outer -32 resource-ID request constructor.
 - `smali/b0/l.smali`: independent scene update/draw loops.
 - `smali/b0/u.smali`: per-frame update and subtype draw dispatch.
+
+
+## 43. Scene-object subtype families 0x46, 0x47 and 0x48
+
+**Evidence scope:** REA #37 decoded Smali only. Main parser: `a0/a.g(Y/a)`; base class: `b0/u`; subtype helpers: `b0/d`, `b0/a`, `b0/c`.
+
+The three subtype bytes are not merely labels. After parsing the shared `b0/u` record, the client creates a distinct helper object for the matching subtype:
+
+| Wire subtype | Helper object | Helper constructor receives | Resource family observed |
+|---|---|---|---|
+| `0x46` | `b0/d` | record index, one integer/config value, two int64 values, two signed-short positions | `/effectdata/101/data`, `/effectdata/101/img.png`; class also contains a second path pair for effect 100 |
+| `0x47` | `b0/a` | record index, two signed-short positions, two int64 values | `/effectdata/108/data`, `/effectdata/108/img.png` |
+| `0x48` | `b0/c` | record index, two signed-short positions, two int64 values | `/effectdata/109/data`, `/effectdata/109/img.png` |
+
+The parent `b0/u` stores the wire subtype in field `C`, its common position in `j/k`, and the two 64-bit values in `h/i`. For 0x46 the parser additionally passes the common integer field `G` into `b0/d`. Each subtype helper has its own arrays, update/draw overrides and effect-data/image loading paths. This establishes three different effect/scene-object implementations, not three proven gameplay labels.
+
+The parser can also construct a `b0/x` helper when the record's conditional boolean is true. That helper is separate from the 0x46/47/48 subtype helpers; do not conflate it with one of those three.
+
+**What remains unknown:** what each effect-data family depicts, whether any subtype corresponds to a named gameplay entity, and the semantic units/meaning of the int64 values. The client source shows resource IDs and rendering machinery, not server-side definitions. No NPC/door/portal/monster label is assigned.
+
+## 44. Position/state updates for active scene objects
+
+**Evidence scope:** REA #37 decoded Smali only. Relevant code: `M/a.V(Y/a)`, helper `M/a.M(Y/a,int)`, and `b0/u`/subclass methods.
+
+The main gameplay dispatcher contains a path that calls `M/a.M` with a selector value. That helper begins by reading a signed byte and using it as an index into `b0/l.G1`, then casts the selected entry to `b0/u`. Therefore these updates address scene-object instances by their position in the active G1 vector, not by the world-entity int32 ID used by the -5/-4/-3 entity family.
+
+Confirmed helper behavior by selector:
+
+- Selector 10 reads two signed shorts. For a `b0/x` instance it compares the new point with the helper's current `j/k` and `v0/w0` positions; depending on distance and sentinel `-1`, it updates the main position or the alternate target position and sets movement/state field `n` (values 2 or 5).
+- Selectors 11 through 20 read a signed-byte count, then repeated int32 entity IDs and int64 values. IDs are resolved to the local player or another registered entity; the parser then reads one trailing signed byte and calls `b0/x.I(entityArray,longArray,selector-10,trailingByte)`. This is a relationship/participant-style update for the 0x-boss/helper subclass, but the exact meaning of the longs and trailing byte is not proven.
+- Selector 21 reads two signed shorts into `b0/x.v0/w0` and sets parent state `n=4`.
+- Selector 23 clears parent state `n=0`.
+
+The broader dispatcher also updates per-object flags and calls `b0/u.x()`, `w()`, or `y()` on indexed G1 objects for specific subtypes. These methods are state transitions/cleanup hooks; their semantic names are unavailable.
+
+**Implementation consequence:** preserve signed-byte vector index, signed-byte count, int32 entity IDs, int64 values, and the selector-specific conditional payload exactly. Do not replace the G1 index with an entity ID. Bounds and exception handling matter because the original helper indexes the vector directly inside a guarded parser.
+
+## 45. Missing scene/background resources and download path
+
+**Evidence scope:** REA #37 decoded Smali only.
+
+The background-instance renderer `h0/a` first tries local image/resource resolution. The paths already confirmed in section 42 are:
+- texture mode: `/mapBackGround/{resourceId}.png`
+- alternate mode: local byte asset `{mode}bgItem{resourceId}`
+
+When the required background image is absent, the caller can invoke `La0/b.F(short)`. That method constructs an outbound message with outer ID **-32** (`0xe0`) and writes exactly one signed short: the resource ID. It then selects a connection wrapper according to the resource-channel state and sends the message.
+
+A separate inbound data-loading path in the client reads length-prefixed byte arrays and persists named resource blobs such as `NR_dart`, `NR_arrow`, `NR_effect`, `NR_image`, `NR_part`, and `NR_skill`. Those stores establish that the client can receive and persist resource bundles, but the inspected code has not yet positively paired a particular inbound opcode/record with the one-short outer -32 request. In particular, do not claim that the named `NR_*` bundle is the direct response to -32.
+
+**Current conclusion:** request format is known (outer -32 + signed short resource ID); response packet, chunking/length framing for this specific request, cache filename mapping, and retry/error behavior remain unresolved. Keep request and bulk-resource ingestion as separate protocol families until a call/dispatcher pair proves their relationship.
+
+## 46. Lifecycle and registry behavior of G1 scene objects
+
+**Evidence scope:** REA #37 decoded Smali only.
+
+The `b0/l.G1` vector is a dedicated active registry for `b0/u` instances. The map-scene parser constructs the subtype object and adds the most specific helper to G1 (the subtype helper replaces the generic base instance when present). A conditional `b0/x` instance may also be added by a separate path.
+
+The scene manager runs two independent passes:
+1. update: iterate G1 and call virtual `b0/u.D()`; subclass overrides provide subtype-specific behavior;
+2. render: iterate G1 and call virtual `b0/u.v(La0/b)`; the base method checks visibility/state and then dispatches to subtype-specific draw logic.
+
+The base object also exposes explicit state/mutation methods (`A(short)`, `x()`, `w()`, `y()`, `z(entity)`) and query predicates. The dispatcher calls some of these methods in response to indexed update records. The registry is separate from:
+- `b0/l.D1`: active `b0/e` world entities;
+- background-instance objects `h0/a`;
+- `b0/l.E1` and other independent scene collections.
+
+This distinction is important for a server emulator: a background placement, a regular world entity, and a `b0/u` scene-effect/helper record are not interchangeable records. The client keeps separate collections and update/render paths.
+
+**Open:** exact insertion/removal opcodes for every subtype, whether the registry index is stable across all server updates, and exact subtype-specific visual semantics. No assumption of permanence or stable index across a scene reset should be made.
+
+## 43–46 source files inspected
+
+- `smali/a0/a.smali`: scene-record construction and subtype dispatch.
+- `smali/b0/u.smali`: common scene-object state, update and render dispatch.
+- `smali/b0/d.smali`, `smali/b0/a.smali`, `smali/b0/c.smali`: subtype-specific resource families and rendering.
+- `smali/b0/x.smali`: specialized helper movement/participant updates.
+- `smali/M/a.smali`: gameplay packet dispatch and indexed scene-object update parser.
+- `smali/a0/b.smali`: outbound outer -32 resource request.
+- `smali/b0/l.smali`: G1 registry update/render loops.
+- `smali/h0/a.smali`: background resource lookup and draw path.
