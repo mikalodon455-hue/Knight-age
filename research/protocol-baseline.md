@@ -490,3 +490,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **h se presenta como magnitud temporal (sección 93):** la interfaz `b0/l.j0` muestra `Z/x.e` junto a `LM/a.r(h)`; el formateador divide por 1000 y representa segundos.milisegundos. `Z/x.d` inicializa h en una rama de reinicio de `b0/u.D()`. Esto sugiere un proceso temporizado cuya barra se calcula con h/i, pero no determina si h es restante/transcurrido ni qué representa i. No etiquetar aún como construcción/cooldown/HP. REA #37 solamente.
+
+
+- **Procedencia del objeto temporizado (sección 94):** el arreglo `b0/u.r0:[Z/x]` se parsea desde outer -28/subcmd 6 por `a0/a.b` y se almacena como `NRmap`/`NRmapVersion`. Outer -28/subcmd 7 y `a0/a.c` son la ruta distinta `NRskill` (arreglo `LE/h`). Por tanto, h/i pertenece a instancias basadas en definiciones del catálogo NRmap, no se debe atribuir a NRskill. La mecánica exacta sigue abierta.
