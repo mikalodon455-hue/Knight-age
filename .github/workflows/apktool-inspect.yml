@@ -68,6 +68,9 @@ jobs:
       - name: Optimize particle list rendering
         run: python3 patches/optimize_particle_list_draw.py
 
+      - name: Fix resource download screen state
+        run: python3 patches/fix_resource_download_screen_state.py
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o output-unsigned.apk
