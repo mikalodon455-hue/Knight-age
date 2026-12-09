@@ -473,3 +473,56 @@ The response dispatcher `M/a.V(LY/a)` has a packed-switch table beginning at out
 These are confirmed **outer message IDs** from the packed-switch mapping, not login subcommand values. The client behavior supports the limited interpretation that -102 can trigger a credential retry and -101 can deliver a per-server saved account/session-like string used for a follow-up login. The string's semantic type is **unknown**; do not label it a token, session key, or password substitute without further evidence. Its value is sensitive and is not included in logs or documentation.
 
 This mapping also establishes that the login exchange is multi-step: the first outbound request is not necessarily the final authentication state. The meaning of the final byte in the outbound request and the complete success/failure/character-selection transition remain open.
+
+
+## 24. Outer -103 — list/selection response family and request builder
+
+The general gameplay/control dispatcher `M/a.V(Y/a)` maps outer ID **-103** (`0x99`) to `:pswitch_b`. This is a separate dispatcher from the startup `a0/a` dispatcher; opcode numbers must always be interpreted in the correct connection/message handler.
+
+### 24.1 Outbound request format
+
+`a0/b.I(byte, byte)` constructs outer **-103**. Its payload is:
+
+1. one signed byte `subcommand`;
+2. if and only if `subcommand != 0`, one additional signed byte argument.
+
+The method sends through the connection held by this `a0/b` wrapper. This establishes a compact request family with a one-byte subcommand and an optional one-byte parameter. The precise semantic names of nonzero subcommands and the meaning of the second byte remain unresolved. Several UI/input call sites invoke this builder; their state-dependent arguments still need to be mapped before assigning labels.
+
+### 24.2 Inbound subcommand 0 — list of preview/selection records
+
+The `-103` handler first reads a signed byte subcommand. When it is zero, it:
+
+1. Clears the current `b0/y.h0` vector.
+2. Reads a signed byte record count.
+3. For each record, creates a `Z/l` object and reads a signed short resource/appearance key.
+4. If that short is not `-1`, resolves it through `Z/r.a(short)` into a local `Z/q` definition, then reads a signed byte part count.
+5. If the part count is not `-1`, allocates an array of `Z/o` and parses each entry through `a0/a.u(Y/a)`.
+6. Adds the record object to the vector.
+7. Calls `b0/y.Z0()` and `b0/y.n1()` to rebuild the corresponding UI state.
+
+`Z0()` sets the UI screen/state field `D` to 18, sets its record count from the vector size, and calculates the visible list/grid layout. `n1()` resets/configures the screen's drawing/input state. The evidence therefore confirms that this response populates a dedicated selectable/preview list UI. Its association with character selection is strongly suggested by the character-part/appearance records, but the exact screen title and all record semantics still need to be tied to UI labels and selection callbacks before calling every record a playable character.
+
+Wire-layout caveats:
+- The record count and per-record part count are read as signed bytes.
+- A record whose first short is `-1` skips the following part-count/part-array fields.
+- A part count of `-1` skips the part array.
+- `a0/a.u` is a structured parser, not a raw fixed-size sprite ID read; its full nested schema remains to be documented.
+
+### 24.3 Inbound subcommand 1 — per-entity byte update
+
+When the subcommand is 1, the handler reads an int32 entity/object ID followed by a signed byte value. If the ID matches the current `b0/e` object, it updates that object's `y1` byte; otherwise it looks up the object through `b0/l.D(id)` and updates it if present. It then calls `b0/l.K(value, id)`.
+
+The update is confirmed; the semantic label of `y1`/the byte value is not established.
+
+### 24.4 Inbound subcommand 2 — category/value update
+
+When the subcommand is 2, the handler reads a signed byte category and a signed short value. It appends a `Z/B` pair containing those two values to `b0/l.I1`, then updates `z1` on matching objects in `b0/l.D1` whose `y1` equals the received category. It also updates the current object when its `y1` matches.
+
+This confirms a second state-update path keyed by a byte category. The meaning of the category and short value remains unknown; do not label it as a level, currency, health, or status without further call-site evidence.
+
+### 24.5 Current interpretation and next steps
+
+- Outer -103 is a request/response family, not inherently an authentication-success opcode.
+- Subcommand 0 is a server-supplied list of appearance-bearing selectable/preview records and transitions the client into UI state 18.
+- Subcommands 1 and 2 update per-object state keyed by ID/category.
+- Next, trace the state-18 selection callback to identify the exact outbound action when a record is chosen, and trace the server response that transitions from this list into the actual world. Also decode `a0/a.u` and map `Z/l`/`Z/o` fields to rendered labels and character-part slots.
