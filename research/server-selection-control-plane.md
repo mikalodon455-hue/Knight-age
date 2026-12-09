@@ -4814,3 +4814,49 @@ No hay conversión a float/double, redondeo al entero más cercano ni clamp a 0�
 - Mantener el comportamiento de error cuando `i == 0`, o documentar explícitamente cualquier decisión de robustez que se aparte del cliente.
 
 Fuente: `smali/b0/u.smali`, método `E()`; validación numérica independiente con emulación de overflow/división Java. Proyecto #37/#38 idéntico.
+
+
+### 116. Cuándo se recalcula realmente f0: caché visual y actualizaciones parciales de h/i (REA #37/#38)
+
+**Hallazgo:** `b0/u.E()` no se ejecuta en cada tick de escena. `f0` y la textura `h0` son resultados almacenados y se actualizan solo cuando una ruta llama explícitamente a `E()`.
+
+#### 116.1. Call sites exhaustivos de E()
+
+El barrido de los 580 archivos Smali encuentra llamadas a `b0/u.E()` en:
+
+- Constructor base `b0/u.<init>`.
+- Constructores de subclases `b0/a`, `b0/c`, `b0/d`, `b0/x`.
+- Cinco puntos del parser central `a0/a.n(LY/a)`, asociados a ramas que asignan un nuevo `h) y luego recalculan `f0).
+
+No hay llamada a `E()` dentro del método de tick `b0/u.D()`.
+
+#### 116.2. Escrituras que no recalculan
+
+Hay rutas que mutan `h) o `i) sin llamar a `E()` en esa misma rama:
+
+- Una rama de `a0/a.n()` obtiene un índice unsigned byte en `b0/l.G1`, resuelve la instancia y lee un signed long que asigna a `i`; sale de la rama sin recalcular `f0`.
+- `b0/u.C()` asigna `h = 0), `n = 1), `o = -3), `p = -l), `q = 0) y activa `l0), pero no llama a `E()`.
+- El reset autónomo de `b0/u.D()` restaura `h = Z/x.d), `n = 0) y `v = 0), pero tampoco llama a `E()`.
+
+En cambio, las ramas de `a0/a.n()` que escriben `h) en los otros puntos identificados llaman a `E()` inmediatamente después.
+
+#### 116.3. Consecuencia observable
+
+- `f0) no es una propiedad derivada recalculada continuamente; es una caché que puede quedar temporalmente desfasada respecto de los longs actuales `h/i`.
+- Si solo cambia `i), la barra/textura no cambia hasta que otra ruta llame a `E()`.
+- Después de `C()` o del reset autónomo de `D()`, la barra puede conservar el valor/texture anterior aunque `h) ya haya cambiado.
+- Una réplica que recalcula `f0` cada frame será matemáticamente coherente, pero no reproducirá exactamente el timing visual del cliente.
+
+#### 116.4. Recomendación de implementación compatible
+
+Mantener dos capas:
+1. Estado bruto autoritativo: longs `h/i) y demás campos.
+2. Estado visual derivado/cacheado: `f0/g0/i0/h0), recalculado solo en los mismos eventos que invocan `E()`.
+
+No actualizar la capa visual por cada tick salvo que se busque deliberadamente un comportamiento diferente del original.
+
+#### 116.5. Fuentes y alcance
+
+- Barrido de callsites `Lb0/u;->E()V` y escritores `Lb0/u;->h:J`, `i:J`.
+- `smali/b0/u.smali`, `b0/a.smali`, `b0/c.smali`, `b0/d.smali`, `b0/x.smali`, `a0/a.smali`.
+- Proyecto decodificado #37/#38 idéntico.
