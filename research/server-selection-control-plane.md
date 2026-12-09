@@ -6286,3 +6286,36 @@ El destino se resuelve primero contra el ID del jugador local `b0/e.a0().y`; si 
 - Outer 56 es el camino que combina de forma explícita entity ID, nuevo HP, feedback numérico y efecto visual opcional.
 
 Fuentes: `smali/a0/a.smali` (`:pswitch_3f`); `smali/b0/e.smali` (`y()`, `L`, `B0`); `smali/m/e.smali`; `smali/m/c.smali`; `smali/b0/l.smali` (`J0(...)`, `D(id)`). Evidencia #38/#37.
+
+
+### 147. Outer 84 (0x54): recuperación completa y reposicionamiento de entidad (REA #38/#37)
+
+**Enrutamiento:** `a0/a.n` packed-switch mapea outer **84** a `:pswitch_34`.
+
+#### 147.1. Payload
+
+1. signed int32 `entityId`;
+2. signed short `newX`;
+3. signed short `newY`.
+
+El handler resuelve primero el singleton local si el ID coincide con `b0/e.a0().y`; de lo contrario busca la entidad remota en `b0/l.D(entityId)`. Si no existe, termina la rama.
+
+#### 147.2. Mutación
+
+Antes de leer las coordenadas:
+- copia HP máximo `M` a HP actual `L`;
+- copia KI máximo `N` a KI actual `K`.
+
+Después:
+- asigna `newX/newY` a `p/q`;
+- llama a `b0/e.Y()`.
+
+`Y()` vuelve a asegurar HP/KI al máximo, establece `w=1`, limpia `v/u/t`, dispara el efecto local ID 109, limpia el objeto de selección `h0/k.b` y activa `b0/l.N1`.
+
+#### 147.3. Interpretación y límites
+
+Es una operación server→cliente de **recuperación total + reposicionamiento + reset de estado visual/UI** para una entidad. Es compatible con una reaparición/revive o un traslado restaurador, pero el código cliente no etiqueta el evento como “respawn”; no fijar ese nombre sin localizar el evento que lo origina.
+
+No es equivalente a outer 56: outer 56 actualiza HP y presenta el feedback de impacto; outer 84 restaura HP/KI a máximos, cambia coordenadas y reinicia estados.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_34`); `smali/b0/e.smali` (`Y()`, campos HP/KI y coordenadas); `smali/b0/l.smali`. Evidencia #38/#37.
