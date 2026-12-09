@@ -169,3 +169,11 @@ The second inbound path carries more than a replacement list:
 - After parsing, the handler calls `b0/E.p()`, clears several selection/UI flags, and then checks saved account/server preferences. It may proceed to the selected server's detail path or return to the server-selection screen.
 - The field meanings (status, four shorts, trailing UTF text) are not yet established. Keep their order and conditional presence exactly as above in any protocol implementation; do not guess labels or omit the conditional record.
 - Unlike the `-29 / inner 2` bootstrap response, this path is an extended server-list/status update that includes per-server metadata. The server-side trigger and normal timing remain unknown.
+
+
+## Follow-up — adjacent startup message after server-list bootstrap
+
+- The same `a0/a.l(true)` setup path calls `a0/b.e()` immediately after `a0/b.y0()`.
+- `a0/b.e()` emits outer message ID **0x7e** with a single UTF string sourced from `LM/a.l`, then sends it through the wrapper's currently selected `g0/b` connection.
+- The string's meaning is not established by this trace; do not call it a credential, token, or account identifier without further evidence. Its contents should be treated as potentially sensitive and excluded from logs/captures.
+- This is a separate startup message adjacent to the `-29 / inner 2` server-list bootstrap. No evidence yet links the inbound `0x18 / inner 0x7f` extended status update directly to this `0x7e` message.
