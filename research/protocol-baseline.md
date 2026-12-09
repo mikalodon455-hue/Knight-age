@@ -119,3 +119,19 @@ The expanded REA artifacts from runs #37 and #38 both completed successfully (31
 ### Corrected confidence statement
 
 The static client evidence currently supports: **built-in server-list string -> serialized app-private cache -> parsed server arrays -> selected host/port -> TCP connection**. It does not yet support the stronger claim that the server list is dynamically pushed by the game server. Keep that as an open hypothesis until a distinct remote packet handler or runtime trace demonstrates it.
+
+
+## Follow-up — remote server-list update packets confirmed (2026-12-09)
+
+A further call-site trace now proves that the client can receive a server list remotely; this resolves the open question above.
+
+- In `a0/a.smali`, a packet-dispatch branch checks packet type **2**, reads a UTF string from the packet payload, stores it in `b0/E.v`, invokes `LM/a.b()`, then calls `b0/E.m(E.v)` to parse and persist the received list into the `NRlink3` local cache. It then attempts to read one additional byte from the packet.
+- In the same class, static method `r(byte, Y/a)` has an explicit branch for packet type **127** (`0x7f)). That branch also reads a UTF string, stores it as `b0/E.v`, invokes `LM/a.b()`, and passes it to `b0/E.m`; subsequent code reads a further byte and updates server-selection state.
+- Thus `NRlink3` is indeed a local cache, but it can be populated from a server-supplied list via inbound packet handling. The cache's origin is not exclusively the built-in fallback. The earlier conclusion is refined: **local cache + built-in fallback + remote packet update path** are all present.
+- The UTF payload itself is a comma-separated server-list string parsed by `b0/E.m`: each server entry has `name:host:port:flag1:flag2:flag3`; the final two comma-separated fields are configuration/trailing bytes. The exact semantic meaning of the flags is still unknown.
+- Packet type 2 appears in the central incoming packet handler; packet type 127 is handled by the separate static dispatch method. Do not assume both are sent on the same connection or at the same stage until their caller and transport paths are traced.
+- This is strong evidence of a control/configuration plane for server selection, distinct from the selected gameplay TCP connection. It does not disclose the remote server's implementation or prove which service emits either packet.
+
+### Updated confidence
+
+Remote server-list delivery is now **confirmed from client code** (inbound packet payload -> UTF string -> parser -> cache writer). The precise request/response handshake, which server endpoint sends it, and whether both packet types are used in normal startup remain unresolved.
