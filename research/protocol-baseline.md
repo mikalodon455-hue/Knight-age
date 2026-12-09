@@ -572,3 +572,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Formateador temporal/textual M/a.r (sección 120):** algoritmo literal `iterations=trunc0(value/1000)+1), añade fragmentos `.mmm` y divide repetidamente; genera ceros a la izquierda para valores de varios miles (p. ej. 2000→`02.000`, 5000→`00005.000`). No es el cálculo h/i ni un formato MM:SS convencional. Conservar si se replica exactamente.
+
+
+- **Estado 18 identificado (sección 121):** la pantalla `b0/y.D==18` dibuja el título localizado `Ganti bendera` (Cambiar bandera). Outer -103/0 llena la lista de opciones `Z/l); callback 0x272e envía -103/1 con índice; respuesta trae entity ID + signed byte y actualiza la bandera de la entidad. No es selección de personajes ni inventario general. La tabla semántica de valores de bandera sigue pendiente.
