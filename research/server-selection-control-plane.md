@@ -6714,3 +6714,42 @@ La sección 144 identifica `w0:[Z/K]` en el snapshot outer -107/subcmd2. El traz
 Esto confirma que el cliente mantiene al menos cuatro estructuras diferentes con objetos relacionados con habilidades: `w0` (lista de perfil), `m0/n0` (colecciones de habilidades cargadas/activas), `V2/W2` (dos barras) y `p0` (selección activa). Sus sincronizaciones deben mantenerse separadas.
 
 Fuentes: `smali/b0/y.smali` (`J0()`, `m0(La0/b)`); `smali/a0/a.smali` (parser outer -107/subcmd2); `smali/Z/K.smali`, `smali/Z/N.smali`. Evidencia #38/#37.
+
+
+### 156. Outer 112 (0x70): menú server-driven de grupos y opciones (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **112** a `:sswitch_0`. Después del ID exterior lee un signed byte de subcomando.
+
+#### 156.1. Subcmd 0: texto/código del panel
+
+- Lee signed short y lo guarda en `b0/y.f2`.
+- Lee modified UTF y lo guarda en `b0/y.e2`.
+- No lee más campos en esta rama.
+
+#### 156.2. Subcmd 1: grupos y opciones
+
+- Lee signed byte `groupCount`.
+- Dimensiona:
+  - `b0/e.y0:[[String]]`;
+  - `b0/e.z0:[[short]]`;
+  - `b0/y.W1:[[String]]`.
+- Por cada grupo:
+  1. lee modified UTF `groupLabel`;
+  2. pasa el texto por `b0/C.n`, que puede dividirlo en dos strings; si solo devuelve uno, el segundo se deja vacío;
+  3. lee signed byte `optionCount`;
+  4. por cada opción lee signed short `optionValue` y modified UTF `optionLabel`.
+- Guarda las etiquetas y valores en arrays paralelos y asigna `W1` a `b0/y.P[25]`.
+- Llama `b0/y.l1()` y `n1()`; `l1()` configura la pantalla de menú y termina en estado `D=24`, mientras `n1()` prepara el panel/overlay.
+
+#### 156.3. Consumidores UI
+
+- `b0/y.O0()` calcula el número de filas y scroll a partir de `y0` para el grupo seleccionado.
+- `b0/y.T(canvas)` dibuja el valor short como icono/indicador y presenta el texto de cada opción.
+- `W1/P[25]` conserva la estructura de etiquetas del menú; `z0` conserva los valores numéricos asociados.
+- Los shorts son valores de opción suministrados por el servidor, no índices de entidad ni IDs de paquete.
+
+#### 156.4. Límites
+
+El paquete confirma una pantalla de menú con grupos y opciones cuyos textos/valores vienen del servidor. No se asigna a cada opción un significado (misión, tienda, viaje, entrenamiento, etc.) ni se afirma qué paquete se envía al elegirla; falta completar el trazado del callback de estado D=24.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_0`); `smali/b0/y.smali` (`l1()`, `O0()`, `n1()`, `T(La0/b)`); `smali/b0/e.smali` (y0/z0); `smali/b0/C.smali`. Evidencia #38/#37.
