@@ -843,7 +843,7 @@ The -6 branch reads one int32 entity ID and searches `b0/l.D1`. For the matching
 
 #### 35.3 Outer -7 — update an entity's coordinates
 
-The -7 branch reads an int32 entity ID, finds it in `b0/l.D1`, then reads two signed shorts and calls `entity.Z(x,y,0)`. The `Z` method compares the incoming coordinates with current `p/q`, computes movement deltas, and updates the entity's movement/position state. This confirms that `p/q` are positional coordinates and that -3 is an entity movement/update message.
+The -7 branch reads an int32 entity ID, finds it in `b0/l.D1`, then reads two signed shorts and calls `entity.Z(x,y,0)`. The `Z` method compares the incoming coordinates with current `p/q`, computes movement deltas, and updates the entity's movement/position state. This confirms that `p/q` are positional coordinates and that -7 is an entity movement/update message.
 
 #### 35.4 What this establishes — and what remains open
 
