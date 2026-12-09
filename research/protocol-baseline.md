@@ -597,3 +597,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Validación de assets (sección 129):** outer -93 entrega short count + bytes y llena `h0/a.r), usado para validar `bgItem{id}` mediante `length % 127`.
 - **ClientType (sección 130):** outer -92 entrega signed byte, actualiza `La0/b.h` y preferencia `lastZoomlevel`, con chequeo de `ResVersion`.
 - **Diálogo server (sección 131):** outer -98 entrega mode byte y, si cero, dos UTF; presenta confirmación Sí/No con callbacks concretos.
+
+
+- **Outer -45: sincronización de habilidades (sección 132):** inbound lleva subtype signed byte + entityId int32 + skillIndex signed short. Subtipo 0 resuelve `NR_skill`/`Z/M` y aplica `b0/e.G0` con modo condicionado por el bit 0x02 de la celda; también consume dos bloques contados que actualizan instancias `b0/u` para índices 42–48. Subtipos 20 y 21 actualizan estado/estructura de la entidad mediante `h(...)` e `i(...)`. Outbound reutiliza outer -45 con un solo signed byte mediante `a0/b.C0`; en `G0` se observaron códigos 0,1,3,4,6,8,9,10 según tipo/estado. No se conoce aún la semántica exacta de cada código. REA #37/#38.
