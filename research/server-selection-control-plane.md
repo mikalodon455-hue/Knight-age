@@ -6128,3 +6128,84 @@ Esto confirma que el paquete -3 es una actualización incremental de recursos en
 - La corrección se aplica también al baseline y prevalece sobre cualquier resumen anterior que mencione -4/-3 como remove/move.
 
 Fuentes: `smali/a0/a.smali` (tablas packed-switch de `n(LY/a)`, `:pswitch_53..`:pswitch_56`, comparación directa con -3); `smali/b0/e.smali` (`Z(III)`, `n()`); `smali/b0/l.smali` (`D(id)`, `D1`). Evidencia #38/#37.
+
+
+### 144. Outer -107 (0x95), subcomando 2: snapshot de perfil, equipo, habilidades y recursos del jugador (REA #38/#37)
+
+**Enrutamiento:** el dispatcher `a0/a.n(LY/a)` tiene un sparse-switch secundario que asigna outer **-107** a `:sswitch_f`. No es el dispatcher `M/a.V`; la ausencia de rama en `M/a.V` documentada en sección 32 no implica que el cliente no reciba -107 por `a0/a.n`.
+
+#### 144.1. Subcomandos 0 y 1
+
+Después de outer -107, el handler lee un signed byte:
+
+- 0: establece `b0/e.M1=false`.
+- 1: establece `b0/e.M1=true`.
+- 2: ejecuta el snapshot completo descrito a continuación.
+- Otros valores no tienen rama identificada en este handler.
+
+#### 144.2. Inicio y lista de objetos Z/l
+
+Subcomando 2:
+
+1. Llama a `b0/H.a()`.
+2. Lee signed short y lo asigna a `b0/e.e2`.
+3. Si `z==0`, limpia `i2=0`.
+4. Llama a `x0()` y `y0()` sobre el jugador para refrescar el estado/partes.
+5. Lee unsigned byte `itemCount` y crea `b0/e.v0:[Z/l]`.
+6. Para cada entrada:
+   - lee signed short `definitionId`;
+   - si es -1, deja la entrada vacía y pasa a la siguiente;
+   - si no, crea `Z/l`, resuelve `Z/q` con `Z/r.a(short)` y lo guarda en `Z/l.b`;
+   - lee signed int32 y lo guarda en `Z/l.g`;
+   - consume dos modified UTF que este handler no almacena;
+   - lee unsigned byte `partCount`; si es >0, crea `Z/o[]` y parsea cada parte con `a0/a.u(LY/a)`.
+   - según `Z/q.b`, si es 0 copia `Z/q.g` a `b0/e.g2`; si es 1 copia `Z/q.g` a `b0/e.f2`.
+- La lista es definition-backed: depende de `NRitem0`/ `Z/r.a` ya cargado y puede incluir subpartes `Z/o`. Es consistente con datos de equipo/objetos del jugador; no asignar nombres de slots a los valores 0/1 sin rastrear toda la tabla de categorías.
+
+#### 144.3. Snapshot de recursos y metadatos
+
+Tras la lista `v0`, lee en orden:
+
+1. signed int64 → `L` (HP actual);
+2. signed int64 → `M` (HP máximo);
+3. signed int64 → `K` (KI actual);
+4. signed int64 → `N` (KI máximo);
+5. signed int64 → `O`;
+6. modified UTF → `X`;
+7. modified UTF → `W0`;
+8. signed int64 → `m`;
+9. signed int64 → `R` (potential points);
+10. signed byte → `o`;
+11. signed short → `U0`;
+12. signed short → `t3`;
+13. signed int64 → `P`.
+
+Los nombres/roles de `O`, `X`, `W0`, `m`, `o`, `U0`, `t3` y `P` quedan pendientes. `L/M`, `K/N` y `R` tienen semántica confirmada por la HUD y el panel de potencial.
+
+#### 144.4. Lista w0 de acciones/habilidades
+
+- Lee signed byte `actionCount` y crea `b0/e.w0:[Z/K]`.
+- Por cada entrada lee signed short `actionId`.
+  - Si no es -1, resuelve el objeto `Z/K` por `Z/O.a(actionId)` y lo asigna al slot.
+  - Si es -1, crea un `Z/K` vacío, pone `a=null` y lee un modified UTF que guarda en `Z/K.l`.
+- Después lee signed byte `D` y signed short `F`.
+- El renderer/UI se reconstruye según el ancho de pantalla: puede crear una vista secundaria de habilidades o insertar un layout alternativo en la vista actual.
+- `w0` es un array diferente de `m0`, `n0`, `V2` y `W2`; no tratarlo como skillbar ni como catálogo `Z/N` sin seguir sus consumidores.
+
+#### 144.5. Qué establece
+
+Este paquete combina en una sola actualización:
+- estado de objetos/equipo con definiciones `Z/q` y partes `Z/o`;
+- HP y KI actuales/máximos;
+- saldo de potential points;
+- metadatos textuales del jugador;
+- una lista de acciones `Z/K` con placeholders de texto;
+- parámetros que controlan la disposición de la interfaz de habilidades.
+
+Es una de las rutas más completas de sincronización del perfil del jugador encontradas. No demuestra por sí sola el momento exacto en que se solicita ni si el servidor la envía siempre al entrar al mundo.
+
+#### 144.6. Relación con el outbound -107
+
+La sección 32 documenta un emisor cliente outer -107 sin payload en una rama alternativa de UI. El receptor de `a0/a.n` espera un subcomando byte. La coincidencia del ID y el uso de la misma conexión hacen plausible una relación request/update, pero no se ha demostrado una pareja causal exacta. Mantener separados el formato outbound vacío y el inbound `subcommand + payload`.
+
+Fuentes: `smali/a0/a.smali` (sparse-switch `-0x6b -> :sswitch_f`); `smali/b0/e.smali` (campos de perfil); `smali/Z/l.smali`, `smali/Z/q.smali`, `smali/Z/o.smali`; `smali/Z/K.smali`, `smali/Z/O.smali`; `smali/b0/y.smali`. Evidencia #38/#37.
