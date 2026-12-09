@@ -3491,3 +3491,42 @@ La división sigue siendo entera truncada en 64 bits, sin clamp explícito y sin
 - `smali/b0/u.smali`: cálculo E() y selección de textura.
 - `smali/b0/a.smali`, `b0/c.smali`, `b0/d.smali`, `b0/x.smali`: geometría y render de barra en `v(La0/b)`.
 - Evidencia REA #37 Smali; sin contraste de código con REA #38 ni validación visual en dispositivo.
+
+
+### 91. Inventario exhaustivo de escrituras de h/i y resets locales (REA #37)
+
+Se recorrieron las escrituras Smali de los campos `b0/u.h` y `b0/u.i` en los 580 archivos recuperados. La ecuación no depende exclusivamente de actualizaciones de red: hay inicialización por constructor, actualizaciones de protocolo y resets/reinicializaciones locales.
+
+#### 91.1. Matriz de procedencia
+
+| Ruta | Campo afectado | Valor/origen | Recalcula E() en la misma ruta |
+|---|---|---|---|
+| Constructor base `b0/u.<init>(...JJ...)` | h e i | Dos longs recibidos como argumentos del constructor | Sí, después de asignar ambos |
+| Constructores `b0/a`, `b0/c`, `b0/d`, `b0/x` | h e i | Dos longs del constructor específico | Sí |
+| Outer -84 (0xAC) | i | long recibido, objeto seleccionado por índice unsigned-byte en G1 | No en esa rama |
+| Outer -95 (0xA1), subcmd 0 | h e i al crear objeto | Un long del paquete se pasa como ambos valores al constructor del nuevo objeto | Sí, dentro del constructor |
+| Outer -95 (0xA1), subcmd 5 | h | Primer long de los dos longs leídos por esa rama | Sí |
+| Outer -9 (0xF7) | h | Primer long de la rama; luego se procesa un segundo long auxiliar | Sí |
+| Outer -13 (0xF3) | h e i | Un long recibido se copia a ambos campos | Sí |
+| Método local `C()` de b0/u y subclases | h | Cero | No se ve llamada inmediata a E() en el cuerpo de C() |
+| Ruta de reinicialización dentro de `b0/u.D()` | h | `Z/x.d` de la definición resuelta por `o()` | No se ve llamada inmediata a E() después de esa asignación |
+
+#### 91.2. Implicaciones importantes
+
+- `h` es el valor actual que alimenta el numerador; puede cambiar por mensajes -95/-9/-13, por reset local a cero o por reinicialización desde una definición `Z/x.d`.
+- `i` es el denominador/objetivo independiente; se inicializa por constructor, puede cambiar por -84 y se iguala a h en -13 o en la creación de objetos de la rama -95/0.
+- Las rutas que escriben h sin invocar E() inmediatamente pueden dejar temporalmente `f0` con el resultado anterior hasta otra actualización/recalculo. No asumir que cada escritura produce un refresco inmediato.
+- El segundo long de outer -9 no aparece asignado a i en la rama inspeccionada; su papel sigue siendo auxiliar/estado y se debe conservar por separado.
+- La búsqueda global de escrituras no encontró otras asignaciones directas a `b0/u.h` o `b0/u.i` fuera de los archivos/rutas listados en este inventario dentro de los 580 Smali recuperados. Esto es evidencia estática limitada al artefacto #37.
+
+#### 91.3. Riesgos de compatibilidad
+
+- No fusionar «actualizar progreso» con una única operación genérica: cada ruta tiene distinto orden de lectura, objeto objetivo y comportamiento de refresco.
+- No recalcular automáticamente E() después de toda escritura si se pretende reproducir el orden exacto del cliente; algunas rutas no lo hacen de inmediato.
+- No asumir que i permanece constante durante la vida del objeto: outer -84 puede cambiarlo de forma independiente.
+- `i==0` sigue sin guarda dentro de E(); no se ha probado si el servidor evita enviar cero en todos los caminos.
+
+#### 91.4. Archivos y alcance
+
+- Escrituras localizadas en `smali/b0/u.smali`, `b0/a.smali`, `b0/c.smali`, `b0/d.smali`, `b0/x.smali` y `a0/a.smali`.
+- Búsqueda sobre 580 Smali del artefacto REA #37. No contrastada a nivel de código con REA #38 ni con tráfico real.
