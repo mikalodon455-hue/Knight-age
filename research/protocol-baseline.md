@@ -192,3 +192,10 @@ Key refinements:
 
 
 The deep-dive was extended with byte-by-byte payload tables, parser pseudocode, signedness/conditional-field requirements, and the current negative result of the trigger search. Latest deep-dive commit: `0433426`. See `research/server-selection-control-plane.md`.
+
+
+## Deep-dive update — dynamic appearance resource protocol
+
+The dedicated report `research/server-selection-control-plane.md` now documents the complete client-side outer `-63` exchange. The client requests an appearance resource with a 16-bit ID; the server response carries the same 16-bit ID, a signed-byte count, and that many 16-bit sprite IDs. The client caches the returned list and the character renderer consumes each sprite ID through the normal sprite drawing path. This is a confirmed protocol exchange; the sprite pixel data itself is resolved separately by the client's resource system.
+
+The same report now clarifies that metadata string `X` is rendered as presentation text beside the character/server preview, while its semantic label remains unknown. The exact trigger for inbound outer `0x18` and the mapping of `iconHead_0..2` remain open questions.
