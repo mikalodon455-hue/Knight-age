@@ -23,8 +23,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
+      - name: Prepare Android build tools
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "build-tools;35.0.0"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/zipalign"
 
       - name: Download Chú Bé Rồng 2.5.0 APK
         run: |
@@ -54,7 +61,6 @@ jobs:
 
       - name: Align and sign APK
         run: |
-          sdkmanager "build-tools;35.0.0"
           BT="$ANDROID_HOME/build-tools/35.0.0"
           keytool -genkeypair -v -keystore build-key.jks -storepass android \
             -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
