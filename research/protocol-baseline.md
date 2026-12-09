@@ -374,3 +374,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -45 subtype-21 phase timer (section 63):** subtype 21 sets the entity's action mode, common short, descriptor, frame counter, and a client deadline computed as current milliseconds plus its signed-short delay parameter. Mode 1 composes effects for common short values 0x18–0x1A and loops through the separate `w4` frame sequence until the deadline. The update then switches to mode 2, which uses `x4` as an exit sequence and clears the active-action flag. This links subtype 20's frame arrays with subtype 21's timed phase transition, but does not establish a damage protocol or server-side timing rule. Evidence REA #37 only.
+
+
+- **Outer -45 subtype-20 frame lookup (section 64):** the client constructs its three frame arrays locally from byte `t4` and boolean `r4`; they are not transmitted as arrays. Four `t4` values (1, 2, 4, 3) have explicit branches, each with distinct initial/loop/exit sequences. The updater writes the selected byte to `g0`, which is passed into the entity render path. Common-short values 24, 25 and 26 also dispatch paired effect-helper IDs (18/21, 19/22, 20/23). Unknown `t4` values have no explicit fallback in this consumer. Evidence REA #37 only.
