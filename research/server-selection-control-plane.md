@@ -6753,3 +6753,42 @@ Fuentes: `smali/b0/y.smali` (`J0()`, `m0(La0/b)`); `smali/a0/a.smali` (parser ou
 El paquete confirma una pantalla de menú con grupos y opciones cuyos textos/valores vienen del servidor. No se asigna a cada opción un significado (misión, tienda, viaje, entrenamiento, etc.) ni se afirma qué paquete se envía al elegirla; falta completar el trazado del callback de estado D=24.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_0`); `smali/b0/y.smali` (`l1()`, `O0()`, `n1()`, `T(La0/b)`); `smali/b0/e.smali` (y0/z0); `smali/b0/C.smali`. Evidencia #38/#37.
+
+
+### 157. Outer 94 (0x5E): mensaje de sistema en el canal de chat (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **94** a `:sswitch_1`.
+
+- Payload: un modified UTF `messageText`.
+- El handler llama `b0/q.a(0,messageText)`.
+- `b0/q.a` decodifica el texto con `b0/C.c`, evita duplicar el último mensaje si es idéntico, limita el historial local a un máximo aproximado de 10 entradas (cuando excede el límite elimina las primeras cinco) y agrega el texto al canal `Z/j`.
+- El parámetro de canal es 0, por lo que este handler crea una línea de chat/mensaje de sistema sin entidad emisora.
+- No hay entity ID, coordenadas ni datos de avatar en este paquete.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_1`); `smali/b0/q.smali` (`a(ILjava/lang/String;)`); `smali/Z/j.smali`. Evidencia #38/#37.
+
+### 158. Outer 92 (0x5C): chat de sistema o mensaje de jugador con avatar (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **92** a `:sswitch_2`.
+
+#### 158.1. Payload
+
+1. modified UTF `senderName`;
+2. modified UTF `messageText`, decodificado con `b0/C.c`;
+3. si `senderName` no es cadena vacía:
+   - signed int32 `entityId`;
+   - cinco signed shorts en orden: `e2,d2,g2,h2,f2`;
+   - signed byte adicional consumido sin guardarse.
+4. Si `senderName` es vacío, no lee el bloque de entidad.
+
+#### 158.2. Efecto
+
+- **senderName vacío:** concatena el texto decodificado y lo añade al canal de sistema `b0/l.E2` mediante `b0/q.a(0,text)`.
+- **senderName no vacío:** crea una entidad de presentación `b0/e` con ID, partes/atributos `e2,d2,g2,h2,f2` y nombre `X=senderName`; agrega el mensaje al canal `b0/l.F2` con esa entidad asociada para mostrar la identidad/avatar del emisor.
+- Si el panel de chat está abierto en estado UI 8, actualiza el panel para mostrar el mensaje nuevo.
+
+#### 158.3. Límites
+
+El paquete es un mensaje de chat con datos opcionales de avatar. La entidad creada es de presentación para el canal de chat; este handler no la registra en `D1` como entidad activa del mundo ni le asigna HP/KI/posición.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_2`); `smali/b0/q.smali` (`a`, `b`); `smali/b0/e.smali`; `smali/Z/j.smali`. Evidencia #38/#37.
