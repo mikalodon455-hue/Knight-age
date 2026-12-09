@@ -3090,3 +3090,44 @@ Outer -5 (0xFB) remains the entity-registration handler documented earlier, and 
 - smali/m/o.smali: factories, avance y dibujo de animaciones.
 - smali/Z/e.smali: estructura de descriptor de frame.
 - smali/Z/V.smali: ciclo de vida de registros asociados al evento -65.
+
+
+### 82. Corrección: outer -4 es una actualización de entidad, no una retirada (REA #37)
+
+#### 82.1. Corrección explícita de la clasificación anterior
+
+- La clasificación previa de outer -4 como una ruta de retirada/eliminación de entidad fue incorrecta. Al seguir el dispatch real de `a0/a.n(Y/a)`, el ID `-4` (0xFC) entra en `:cond_16f` y no elimina elementos de `b0/l.D1`.
+- La ruta de retirada real documentada aquí es outer -6 (0xFA); outer -4 debe mantenerse como actualización/estado de entidad independiente. No inferir que -4 y -6 son dos variantes de despawn.
+
+#### 82.2. Formato y parser de outer -4
+
+1. Lee signed int32 entity ID y resuelve con `b0/l.D(id)`. Si no existe, cierra el mensaje y retorna sin consumir el resto.
+2. Lee la posición actual de la entidad `p/q`, consulta `b0/J.q(p,q)` y comprueba el bit `0x02` del valor de celda.
+3. Lee unsigned byte como índice en `b0/l.u1:[Z/M]`; llama `entity.G0(definition,0)` si el bit 0x02 está presente, o `entity.G0(definition,1)` si no está. Es una selección de definición/variante dependiente del flag de celda; el significado de gameplay de `Z/M` y de los modos 0/1 no está demostrado.
+4. Lee signed byte N, crea `entity.L0:[b0/u]` de tamaño N y, por cada elemento, lee signed byte index en `b0/l.G1` y guarda la referencia al objeto `b0/u` correspondiente.
+5. Para el primer objeto L0[0], compara la coordenada horizontal de la entidad `p` con `b0/u.j`: asigna `entity.x=1` si p<=j; en caso contrario asigna -1. Si no hay elementos, este cálculo no se ejecuta.
+6. Limpia `entity.I0`, asigna `entity.E0=L0[0]` (el código presupone/consume el primer elemento en esta rama) y comienza a leer hasta diez int32 adicionales como IDs de otras entidades.
+7. Cada ID adicional se resuelve como singleton local si coincide con `b0/e.a0().y`, o mediante `b0/l.D(id)` para el resto. Se guardan temporalmente en un array de diez referencias. La lectura está protegida por catch: si termina antes por excepción, conserva el número de elementos leídos.
+8. Si se leyó al menos una referencia, crea `entity.M0` con el tamaño real leído, copia esas referencias y asigna la primera a `entity.I0`; en ese caso limpia `entity.E0`. Esto establece una selección alternativa entre referencia principal a un objeto de escena (`E0`) y una lista de entidades relacionadas (`M0/I0`).
+
+#### 82.3. Qué puede afirmarse sobre su función
+
+- Outer -4 actualiza en una entidad existente una definición/variante `Z/M`, una lista de referencias a objetos `b0/u` y opcionalmente una lista de referencias a otras entidades.
+- La comparación de coordenadas determina una dirección/signo `x=1/-1` con respecto al primer objeto de escena; no es una operación de movimiento ni una eliminación.
+- `G0(Z/M,mode)` es una rutina de aplicación/actualización de estado de la entidad. Su lógica interna es compleja y depende de otros estados y referencias (E0, I0, M0, p0, f0); no etiquetar todavía como montar/desmontar, equipo, mascota, transformación o formación sin terminar el análisis de sus efectos.
+- El hecho de que use `b0/u` y referencias a otras entidades sugiere un estado relacional/adjunto, pero esa etiqueta es descriptiva y provisional, no un significado confirmado.
+- Esta corrección sustituye la interpretación anterior de outer -4 en las secciones de ciclo de vida: conservar -4 como paquete de actualización relacional/visual de entidad; conservar -6 como retirada condicional.
+
+#### 82.4. Evidencia y límites
+
+- Smali: `a0/a.n(LY/a;)V`, rama `:cond_16f`; `b0/e.G0(LZ/M;I)V`; campos `L0/E0/I0/M0/x`; tablas `b0/l.u1` y `b0/l.G1`.
+- La rama se identifica por el byte exterior `LY/a.a == -4`; sus lecturas son condicionales a que el ID exista en D1.
+- Evidencia REA #37; no contrastada a nivel de código con REA #38.
+
+## 82 source files inspected
+
+- smali/a0/a.smali: dispatch de outer -4 y parser `:cond_16f`.
+- smali/b0/e.smali: `G0(LZ/M;I)` y campos de relaciones/estado.
+- smali/b0/l.smali: resolución D(id), tabla `u1` y registro `G1`.
+- smali/b0/J.smali: consulta de flags de celda.
+- smali/b0/u.smali: coordenada `j` de objeto de escena.
