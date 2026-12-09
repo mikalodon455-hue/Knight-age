@@ -4034,3 +4034,27 @@ El método contiene una rama combinada para vectores de objetos y entidades simu
 - `smali/a0/b.smali`, barrido de todos los cuerpos de método que instancian o fabrican `LY/a`.
 - REA #37, 580 archivos Smali.
 - La secuencia de escrituras es un índice estático: no sustituye la documentación de ramas condicionales ni de bytes añadidos por helpers.
+
+
+#### 100.3. Ampliación: métodos que usan las fábricas Z()/a0() en vez de new-instance
+
+Una segunda pasada encontró siete métodos emisores adicionales que no aparecían en el barrido limitado a `new-instance LY/a`. Obtienen el paquete mediante `a0/b.Z(byte)` o `a0/b.a0(byte)` y después llaman a `Lg0/b.j(LY/a)`. Esta ampliación corrige el alcance del índice 100: la tabla principal era un inventario de constructores directos, no el inventario completo de emisores de `a0/b`.
+
+| Método | Outer | Payload confirmado |
+|---|---:|---|
+| `H0()` | 8 (0x08) | vacío |
+| `I0()` | 6 (0x06) | vacío |
+| `J0()` | 7 (0x07) | vacío |
+| `V(String,String,byte)` | 0 (0x00) | tres modified UTF (cuenta, clave, versión fija `2.5.0`) y un byte de modo |
+| `k0(int)` | 10 (0x0A) | un byte |
+| `o()` | 13 (0x0D) | vacío |
+| `y0()` | 2 (0x02) | byte clienttype, byte de configuración, boolean false, int32 ancho, int32 alto, boolean false, boolean de `f0/a.u), modified UTF `platformName + "|2.5.0"` |
+
+Los métodos `Z(byte)` y `a0(byte)` son fábricas de paquetes: escriben el byte recibido como primer byte interno del mensaje que crean. Por sí mismas no llaman al canal de envío. `V()` y `y0()` son dos usos distintos de la fábrica `Z()`: el primero construye la forma de autenticación/subcomando 0 y el segundo la forma de inicialización de lista de servidores/subcomando 2. No deben confundirse aunque compartan outer 0xE3.
+
+#### 100.4. Recuento y límites corregidos
+
+- 51 métodos aparecían en el primer barrido por construcción directa; dos de ellos son fábricas (`Z` y `a0`), no emisores finales.
+- Se añadieron siete emisores que usan las fábricas: 56 métodos emisores identificados en `a0/b` en esta pasada.
+- Este recuento no incluye mensajes construidos en otras clases ni garantiza que cada método sea alcanzable en la sesión normal.
+- Algunos métodos públicos no muestran callsites directos en los 580 archivos recuperados. No se etiquetan como «muertos»: pueden pertenecer a rutas externas, callbacks indirectos o código heredado.
