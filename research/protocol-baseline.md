@@ -636,3 +636,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -107/subcmd 2 (sección 144):** sparse-switch secundario de `a0/a.n`. Subcmd0/1 alternan `M1`; subcmd2 actualiza short e2, refresca partes, lee una lista de `Z/l` con definición `Z/q`, cantidad int32 y partes `Z/o`; luego L/M HP, K/N KI, O, X, W0, m, R potential, o, U0, t3, P; y un array `w0` de `Z/K` por short ID o placeholder UTF. Es snapshot de perfil/equipo/acciones y UI, distinto de outer -107 vacío outbound. REA #38/#37.
+
+
+- **Outer -112 (sección 145):** subcmd0 lee signed-byte índice en `G1` y llama `b0/u.j()` (restaura animación normal); subcmd1 lee índice + signed short spriteId y llama `A(spriteId)` (activa sprite estático alternativo). El renderer conmuta entre la animación definida por `Z/x` y el sprite estático. Es estado visual de objetos `b0/u`, no movimiento. REA #38/#37.
