@@ -6209,3 +6209,39 @@ Es una de las rutas más completas de sincronización del perfil del jugador enc
 La sección 32 documenta un emisor cliente outer -107 sin payload en una rama alternativa de UI. El receptor de `a0/a.n` espera un subcomando byte. La coincidencia del ID y el uso de la misma conexión hacen plausible una relación request/update, pero no se ha demostrado una pareja causal exacta. Mantener separados el formato outbound vacío y el inbound `subcommand + payload`.
 
 Fuentes: `smali/a0/a.smali` (sparse-switch `-0x6b -> :sswitch_f`); `smali/b0/e.smali` (campos de perfil); `smali/Z/l.smali`, `smali/Z/q.smali`, `smali/Z/o.smali`; `smali/Z/K.smali`, `smali/Z/O.smali`; `smali/b0/y.smali`. Evidencia #38/#37.
+
+
+### 145. Outer -112 (0x90): cambio de modo visual de objetos de escena b0/u (REA #38/#37)
+
+**Enrutamiento:** el sparse-switch secundario de `a0/a.n` asigna outer **-112** a `:sswitch_10`. El handler lee un signed byte de subcomando y modifica un objeto de la colección `b0/l.G1`.
+
+#### 145.1. Formatos inbound
+
+- **Subcmd 0:** lee un signed byte `objectIndex`, obtiene `b0/l.H(objectIndex)` (acceso directo a `G1.elementAt(index)`) y llama `b0/u.j()`.
+- **Subcmd 1:** lee un signed byte `objectIndex`, obtiene el mismo objeto, lee un signed short `spriteId` y llama `b0/u.A(spriteId)`.
+- Otros subcomandos no tienen rama identificada.
+
+#### 145.2. Efecto comprobado en el renderer
+
+- `b0/u.A(short)` hace `a=true` y guarda el short en `b`.
+- `b0/u.j()` hace `a=false`.
+- En el renderer `b0/u.v(canvas)`, el flag `a` decide entre dos rutas:
+  - `a=false`: dibuja la animación/recurso normal definido por `Z/x` y su helper `m/f`;
+  - `a=true`: dibuja un sprite estático usando el ID `b` mediante `h0/h.b(...)`.
+- Por tanto, subcmd0 restaura la ruta de animación normal y subcmd1 fuerza un sprite concreto en ese objeto. El paquete cambia el modo visual del objeto, no sus coordenadas ni su definición base.
+
+#### 145.3. Relación con el sistema de escena
+
+- `G1` es la colección de objetos `b0/u` que se actualiza con `D()` y se dibuja con `v(canvas)` (sección 42).
+- El índice wire es una posición signed-byte en esa colección, no un ID global de entidad.
+- El short `spriteId` es distinto del índice de objeto. No se convierte a coordenadas ni se interpreta como ID de `Z/q` sin evidencia adicional.
+- El uso de sprite alternativo puede representar un estado visual contextual (por ejemplo, objeto activado/abierto), pero no se asigna un nombre funcional a cada valor.
+
+#### 145.4. Reglas de replicación y pendientes
+
+- Preservar el signed byte de índice y el signed short de sprite ID.
+- Mantener la diferencia entre restaurar la animación (`a=false`) y activar el sprite alternativo (`a=true,b=spriteId`).
+- El acceso es directo a `G1.elementAt(index)`; no hay validación de rango en `b0/l.H(B)` antes del acceso.
+- Falta localizar qué eventos de juego generan subcmd0/1 y qué IDs de sprite representan los distintos estados.
+
+Fuentes: `smali/a0/a.smali` (sparse-switch `-0x70 -> :sswitch_10`); `smali/b0/l.smali` (`H(B)`, `G1`); `smali/b0/u.smali` (`A(S)`, `j()`, `v(La0/b)`). Evidencia #38/#37.
