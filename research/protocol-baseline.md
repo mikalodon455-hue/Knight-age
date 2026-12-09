@@ -551,3 +551,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Mapas base locales decodificados (sección 113):** `mymap/39`, `40`, `41` son cada uno 706 bytes: ancho 32, alto 22 y 704 celdas row-major. Se separan de mapTable39–41 (colocaciones de fondos) y del grid vivo recibido por outer -28/15. Aplicable a #37/#38.
+
+
+- **Escala de fondos x3/x4 (sección 114):** los 265 mapBackGround PNG comparten nombres; x4 es la variante x3 a aproximadamente 4/3 de resolución (258 pares exactos y 7 con redondeo entero). Son variantes de escala de la misma familia. No extrapolar sin comprobar a otras carpetas. Aplicable a #37/#38.
