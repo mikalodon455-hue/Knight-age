@@ -2399,3 +2399,104 @@ To continue without guessing:
 - `smali/b0/e.smali`: action controller, KI accounting and layout consumer.
 - `smali/b0/y.smali`: skill/option detail and player-stat rendering.
 - `smali/Z/S.smali`, `smali/Z/Q.smali`, `smali/Z/Y.smali`: localized stat labels.
+
+
+## 72. Exact HP/KI synchronization messages and player-stat snapshot
+
+**Evidence scope:** REA #37 decoded Smali only. Main sources: `a0/a.n()` (outer-message dispatcher), `a0/a.k()` (outer -30 subcommand parser), and the `b0/e` entity fields. This section documents client receive schemas and presentation behavior; it does not recover the server's damage calculation.
+
+### 72.1. Outer -30 (0xE2), subcommand 5: local-player current HP update
+
+The central dispatcher routes outer **-30** to `a0/a.k()`. That handler begins by reading one signed-byte subcommand. Subcommand **5** has this exact payload:
+
+1. signed int64: new current HP value.
+
+There is no entity ID in this branch; it updates the local-player singleton `b0/e.a0()`, field `L` (current HP). Before assignment, the handler saves the previous `L`. After assignment:
+- if the new value is greater, it builds a positive floating text amount `newHP - oldHP` with the localized **HP** label;
+- if the new value is lower, it builds a negative floating text amount `oldHP - newHP` with the localized **HP** label;
+- if unchanged, neither delta branch is taken.
+- the current value is copied to `b0/l.w0` after processing.
+
+The positive-change path has a local-entity/equipment conditional involving item definition key 0x138B and calls an additional effect helper; the meaning of that special item/effect remains unknown. The display suppression condition checks local entity byte `B0` against 1 for the positive-change popup; it does not change the fact that the packet carries an absolute current-HP value.
+
+**Important distinction:** this is not a packet carrying “damage = N”. It carries the new absolute HP, and the client derives the signed difference by comparing it with the previously stored value. A negative delta can reflect damage or another HP decrease; a positive delta can reflect healing or another increase.
+
+### 72.2. Outer -30 (0xE2), subcommand 6: local-player current KI update
+
+Subcommand **6** has the exact payload:
+
+1. signed int64: new current KI value.
+
+It updates the local-player singleton field `K` (current KI). As with HP, it compares the new absolute value with the old value and displays a signed difference beside the localized **KI** label:
+- increase: `newKI - oldKI` with a plus sign;
+- decrease: `oldKI - newKI` with a minus sign.
+It then copies the current KI value into `b0/l.t0`.
+
+The increase path contains a separate conditional for local item definition key 0x1389 and invokes an additional helper. The meaning of that item-specific behavior is not established.
+
+### 72.3. Outer -30 subcommands 9–15: entity HP/max-HP and related state updates
+
+These branches are entity-addressed. They begin with a signed int32 entity ID, resolved through the active entity registry `b0/l.D(id)`; a missing entity causes the handler to close/return rather than apply the rest of that record.
+
+| Subcommand | Payload after entity ID | Confirmed assignments / behavior |
+|---:|---|---|
+| 9 | int64, int64 | `L` current HP, then `M` maximum HP |
+| 10 | int64, int64, short, short, short | `L`, `M`, `I`, `J`, `i2`; if `i2 == -1` and entity state `z == 0`, local `i2` is reset to 0 |
+| 11 | int64, int64, short, short, short | `L`, `M`, `I`, `J`, `g2`; if `g2 == -1`, invokes `x0()` |
+| 12 | int64, int64, short, short, short | `L`, `M`, `I`, `J`, `f2`; if `f2 == -1`, invokes `y0()` |
+| 13 | int32, int64, int64, short, short | The ID is resolved to the local singleton when it matches the local ID, otherwise through the registry; assigns `L`, `M`, `I`, `J` |
+| 14 | int32, int64, byte, int64 (last int64 is read in a guarded tail) | Resolves entity; assigns `L`; byte value 1 invokes two local effect/status helpers, value 2 calls entity reset `y()`; then attempts to assign `M` |
+| 15 | int32, int64, int64, short, short | Resolves entity; assigns `L`, `M`, `p`, `q`; sets `w=1`, `v=3`, and invokes effect helper 0x6D |
+
+For subcommands 10–13, the short fields `I/J` are the same entity fields used by the passive HP/KI regeneration path (section 70). Their values are therefore relevant to later regeneration behavior, but the packet itself does not specify a time interval or rate. The trailing `i2/g2/f2) shorts are separate entity state/appearance selectors; do not treat them as health values.
+
+The subcommand-14 tail is wrapped in a local exception guard: the parser attempts the final int64 assignment to `M`, but malformed/truncated data can leave it unapplied after `L` has already been updated. A compatible parser should preserve the observed guarded-tail behavior rather than assume the pair is always atomic.
+
+### 72.4. Outer -42 (0xD6): broad local-player stat/resource snapshot
+
+The main dispatcher maps outer **-42** to a branch that reads a fixed sequence into the local-player singleton `b0/e.a0()`, then calls `b0/H.a()` to refresh/update the UI.
+
+The confirmed field order and wire widths are:
+
+| Order | Wire type | Destination |
+|---:|---|---|
+| 1–3 | int32 × 3 | `k3`, `l3`, `j3` |
+| 4–7 | int64 × 4 | `M` max HP, `N` max KI, `L` current HP, `K` current KI |
+| 8 | signed byte | `C` |
+| 9–11 | signed byte × 3 | `o3`, `p3`, `q3` |
+| 12–13 | int64 × 2 | `O` Attack, `P` Armor |
+| 14 | signed byte | `E` Crit |
+| 15 | int64 | `R` |
+| 16 | signed short | `u3` |
+| 17 | int32 | `m3` |
+| 18 | signed byte | `n3` |
+| 19 | signed byte | `D` Re.Dame |
+| 20 | signed short | `F` Crit Dame |
+
+The snapshot does not contain an entity ID in this branch; all values are written directly to the local-player singleton. The first three integers and fields `C/o3/p3/q3/R/u3/m3/n3` have not yet been assigned reliable UI/gameplay meanings. Preserve them in the wire model without inventing labels.
+
+The field widths differ from some other entity-update branches: here Attack and Armor are int64, Crit and Re.Dame are signed bytes, and Crit Dame is a signed short. Do not normalize these to one integer width in a protocol implementation.
+
+### 72.5. What this establishes—and what it still does not
+
+Confirmed:
+- The server can update the local player's current HP and current KI independently with absolute int64 values.
+- The client computes and displays the signed delta locally; the packet does not contain a damage/healing amount.
+- Entity-addressed subcommands can update current/max HP and regeneration-related fields.
+- Outer -42 provides a broad local-player snapshot containing current/max HP/KI and the named combat attributes Attack, Armor, Crit, Re.Dame, and Crit Dame.
+- The client UI refresh helper is called after the -42 snapshot.
+
+Not established:
+- Whether every HP decrease is caused by an attack; the client delta display alone cannot distinguish damage from scripted drains or other effects.
+- Whether the server sends subcommand 5/6 for every change or batches some changes into other snapshots.
+- The authoritative damage, armor mitigation, critical chance, critical multiplier, rounding, randomization, or buff/debuff formula.
+- The meanings of the remaining snapshot fields and the item-specific effect branches.
+
+**Implementation consequence:** implement separate parsers for outer -30 subcommands 5 and 6 (absolute local HP/KI), entity-addressed subcommands 9–15, and outer -42 (fixed local-player snapshot). Never interpret the HP popup difference as the wire damage amount. Keep server-provided current/max values authoritative and preserve signedness and widths exactly.
+
+## 72 source files inspected
+
+- `smali/a0/a.smali`: dispatcher `n()`, outer -30 handler `k()`, outer -42 stat snapshot branch.
+- `smali/b0/e.smali`: local/entity HP/KI fields and update consumers.
+- `smali/b0/l.smali`: cached local HP/KI values and active entity lookup.
+- `smali/Z/Y.smali`: localized HP/KI display labels.
