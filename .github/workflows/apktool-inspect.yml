@@ -74,6 +74,9 @@ jobs:
       - name: Require complete resource file reads
         run: python3 patches/fix_partial_resource_reads.py
 
+      - name: Reuse byte-identical downloaded resources
+        run: python3 patches/reuse_identical_downloaded_resources.py
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o output-unsigned.apk
