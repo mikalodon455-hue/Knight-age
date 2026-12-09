@@ -1,16 +1,17 @@
-name: Inspect Knight Age APK
+name: Build optimized Chú Bé Rồng APK
 
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/apktool-inspect.yml'
+      - 'patches/optimize_effect_lookup.py'
 
 permissions:
   contents: read
 
 jobs:
-  inspect:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,39 +23,59 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
+
       - name: Download Chú Bé Rồng 2.5.0 APK
         run: |
-          mkdir -p input
+          mkdir -p input report
           curl --location --fail --retry 3 \
             'https://d.apkpure.net/b/APK/com.bluedragonss.boysss?versionCode=292' \
-            --output input/game.apk
-          test "$(stat -c%s input/game.apk)" -gt 40000000
-          file input/game.apk
-          sha256sum input/game.apk
+            --output input/game-original.apk
+          test "$(stat -c%s input/game-original.apk)" -gt 40000000
+          sha256sum input/game-original.apk | tee report/original-sha256.txt
 
       - name: Install Apktool
         run: |
           curl -L --fail -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
           java -jar apktool.jar --version
 
-      - name: Decode APK
-        run: |
-          java -jar apktool.jar d input/game.apk -o decoded --force
+      - name: Decode original APK
+        run: java -jar apktool.jar d input/game-original.apk -o decoded --force
 
-      - name: Collect effect and DEX references
-        run: |
-          mkdir -p report
-          find decoded -type f | grep -Ei 'effect|\.dex$|\.smali$' > report/relevant-files.txt || true
-          grep -RniE 'Effect\.update|lowGraphic|isPaintAura|isPaintAura2|effectdata|Shield|Tie' decoded/smali* > report/effect-references.txt || true
-          cp decoded/AndroidManifest.xml report/
-          zip -qr decoded-project.zip decoded
+      - name: Apply conservative effect-render optimization
+        run: python3 patches/optimize_effect_lookup.py
 
-      - name: Upload inspection artifacts
+      - name: Rebuild APK
+        run: |
+          java -jar apktool.jar b decoded -o output-unsigned.apk
+          test -s output-unsigned.apk
+          ls -lh output-unsigned.apk
+
+      - name: Align and sign APK
+        run: |
+          sdkmanager "build-tools;35.0.0"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -v -keystore build-key.jks -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          "$BT/zipalign" -p 4 output-unsigned.apk output-aligned.apk
+          "$BT/apksigner" sign --ks build-key.jks --ks-pass pass:android \
+            --key-pass pass:android --out Chú-Be-Rong-2.5.0-optimized.apk output-aligned.apk
+          "$BT/apksigner" verify --verbose Chú-Be-Rong-2.5.0-optimized.apk
+          sha256sum Chú-Be-Rong-2.5.0-optimized.apk | tee report/optimized-sha256.txt
+
+      - name: Package source and reports
+        run: |
+          cp decoded/smali/m/e.smali report/m-e-optimized.smali
+          zip -qr decoded-project-optimized.zip decoded
+
+      - name: Upload optimized APK and source
         uses: actions/upload-artifact@v4
         with:
-          name: knight-age-apk-inspection
+          name: chube-rong-2.5.0-optimized-test
           path: |
-            input/game.apk
+            Chú-Be-Rong-2.5.0-optimized.apk
             report/
-            decoded-project.zip
+            decoded-project-optimized.zip
           retention-days: 7
