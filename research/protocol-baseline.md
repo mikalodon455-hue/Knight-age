@@ -362,3 +362,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -45 / 0xD3 (section 59):** common prefix is signed subtype byte + int32 entity ID + signed short. Subtype 0 and 6 resolve the short through the NR_skill table and invoke entity skill/action methods. Subtypes 20 and 21 carry extended entity action/effect descriptors. Subtypes 1–8 mutate separate entity state fields and timestamps. Subtype 0 also updates indexed G1 scene objects and entity references for skill IDs 0x2A–0x30. This is a client-observed entity skill/action-state family, not yet a proven damage protocol. Evidence REA #37 only.
+
+
+- **Outbound outer -45 (section 60):** client serializer `a0/b.C0(byte)` writes only one signed-byte selector after outer ID -45. The skill/action method `b0/e.G0()` emits selectors according to the selected definition type (observed selectors 0, 1, 3, 4, 5, 6, 8 and 9). This is directionally different from the richer inbound -45 schema in section 59; keep separate parsers. Evidence REA #37 only.
