@@ -371,3 +371,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -45 subtype-20 lifecycle (section 62):** subtype 20 initializes an entity-local timed action with a game-clock deadline (+10,000 ms), three separate byte-array frame sequences, and counters. The entity update loop checks expiry and invokes a three-mode frame/update routine: one sequence clamps at its end, one loops and may dispatch subtype 21, and one clamps then clears the active state. Some modes also adjust entity position/state and consult map-cell flags. This is client-side action/animation behavior; it does not prove a damage value or formula. Evidence REA #37 only.
+
+
+- **Outer -45 subtype-21 phase timer (section 63):** subtype 21 sets the entity's action mode, common short, descriptor, frame counter, and a client deadline computed as current milliseconds plus its signed-short delay parameter. Mode 1 composes effects for common short values 0x18–0x1A and loops through the separate `w4` frame sequence until the deadline. The update then switches to mode 2, which uses `x4` as an exit sequence and clears the active-action flag. This links subtype 20's frame arrays with subtype 21's timed phase transition, but does not establish a damage protocol or server-side timing rule. Evidence REA #37 only.
