@@ -1913,3 +1913,39 @@ This is a lifecycle relationship inferred from shared fields and direct calls be
 
 - `smali/b0/e.smali`: subtype-21 consumer `i()` and shared action-frame update `j()`.
 - `smali/b0/l.smali`: downstream effect-composition methods `m()` and `l()`.
+
+
+## 64. Outer -45 subtype 20: exact frame-sequence tables selected by byte t4
+
+**Evidence scope:** REA #37 decoded Smali only. Consumer: `b0/e.h(S,Z,B,B,B,S)`; update/draw consumers: `b0/e.j()` and `b0/e.e0(...)`.
+
+The subtype-20 consumer does not receive the three frame arrays as raw network arrays. It constructs them locally from the inbound byte `t4` and boolean `r4`. The resulting arrays feed the update routine, which copies their current byte into `g0`; the entity render path passes `g0` into `e0(...)` as the current appearance/frame selector.
+
+| t4 | r4 | v4 (initial sequence) | w4 (loop sequence) | x4 (exit sequence) |
+|---:|:---:|---|---|---|
+| 1 | false | [20,20,20,20,20,20,19] | [20] | [0] |
+| 1 | true | [31,31,31,31,31,31,30] | [31] | [12] |
+| 2 | false | [20] | [13,13,13,14,14,14] | [0] |
+| 2 | true | [31] | [26,26,26,27,27,27] | [12] |
+| 4 | false | [17,17,17,18,18,18] | [18] | [0] |
+| 4 | true | [7,7,7,12,12,12,12] | [12] | [12] |
+| 3 | false | [24,24,24,17,17,17,18,18,18] | [20] | [0] |
+| 3 | true | [23,23,23,7,7,7,12,12,12,12] | [31] | [12] |
+
+Only `t4` values 1, 2, 4 and 3 have explicit array-construction branches in this method. No default array-construction branch appears for other values; do not silently map unknown bytes to one of these four cases.
+
+### Common-short side-effect mapping in the same consumer
+
+The common signed short `u4` also selects two immediate effect-construction calls:
+- `0x18` (24) -> effect helper IDs 18 and 21;
+- `0x19` (25) -> helper IDs 19 and 22;
+- `0x1A` (26) -> helper IDs 20 and 23.
+
+These IDs are the first numeric argument passed to `b0/l.m()`; they are client effect-helper selectors, not proven skill IDs or damage types. The boolean `r4` selects between the paired frame sequences shown above and also influences movement/exit behavior described in section 62.
+
+**Implementation consequence:** subtype 20's payload is a compact selector set, not a transmitted animation array. Recreate the local lookup exactly for the four supported `t4` values and both `r4` branches, keep the common-short effect mapping separate, and preserve unknown values rather than guessing.
+
+## 64 source files inspected
+
+- `smali/b0/e.smali`: subtype-20 consumer `h()`, frame updater `j()`, and render method `e0()`.
+- `smali/b0/l.smali`: effect helper method `m()`.
