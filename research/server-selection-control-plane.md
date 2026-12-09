@@ -3452,3 +3452,42 @@ La división sigue siendo entera truncada en 64 bits, sin clamp explícito y sin
 1. Seguir las llamadas de actualización que cambian `h`/ `i` en cada subtipo concreto y distinguir las rutas de red de los resets locales.
 2. Determinar qué dibuja cada `v(renderer)` sobrescrito y cómo usa `f0/g0`, los recursos `mobHP` y los arreglos de frames.
 3. Completar la tabla de subcomandos de outer -95 y outer -9 sin asignar nombres de gameplay no demostrados.
+
+
+### 90. La ecuación h/i controla una barra gráfica real y no solo un contador (REA #37)
+
+**Hallazgo principal:** la rutina heredada `b0/u.E()` calcula `f0=(int)((h*100L)/i)`, y las rutinas de dibujo de `b0/a`, `b0/c`, `b0/d` y `b0/x` usan `f0` para determinar el ancho visible de una barra.
+
+#### 90.1. Geometría de la barra
+
+- Las cuatro implementaciones de `v(La0/b)` obtienen el ancho de la textura de relleno `h0` mediante `La0/b.K(h0)`.
+- Calculan el ancho objetivo como `(anchoTextura * f0) / 100`, con división entera.
+- Dibujan el fondo/segmentos con el recurso compartido `b0/l.P2` y el relleno con `b0/u.h0`, usando la primitiva de recorte/dibujo `La0/b.u(...)`.
+- La barra se posiciona respecto a `j` y `k-u`; el borde vertical usado por estas rutas está desplazado cinco píxeles respecto a esa coordenada vertical.
+- El dibujo de la barra está condicionado por `h>0`; un objeto con h no positivo puede omitir esa parte aunque el campo `f0` exista.
+
+#### 90.2. Diferencia de animación en b0/x
+
+- `b0/x.v(renderer)` usa también `g0` como ancho/valor visual rezagado cuando `g0>=f0`.
+- En esa rama reduce progresivamente `g0` mediante el contador local `F0`, con avance condicionado por el frame global; después lo limita para que no quede por debajo de `f0`.
+- Por tanto, en `b0/x` puede existir una cola visual de transición al disminuir el porcentaje. No se debe confundir `g0` con el valor de red `h` o `i`.
+- Las implementaciones de `b0/a`, `b0/c` y `b0/d` inspeccionadas dibujan el ancho a partir de `f0` sin esa misma rama de cola `g0` en sus fragmentos equivalentes.
+
+#### 90.3. Valores fuera del rango 0–100
+
+- `E()` no limita explícitamente `f0` a 0–100.
+- El renderer convierte ese valor en geometría mediante `ancho*f0/100`; cuando el ancho calculado supera la anchura de la textura, las rutinas separan el dibujo en segmentos en vez de imponer un clamp universal a 100.
+- Esto confirma que no se debe normalizar ni limitar `h/i` en una futura implementación compatible sin evidencia adicional del servidor.
+- No se ha probado visualmente el comportamiento con valores negativos, denominador cero o porcentajes extremos; esas son consecuencias estáticas de las operaciones encontradas, no resultados de una prueba en dispositivo.
+
+#### 90.4. Recursos y precaución semántica
+
+- El relleno toma el recurso `h0` seleccionado por `E()`: `N2` para f0<30, `O2` para 30–59 y `Q2` para f0>=60. Los archivos confirmados son `tm-do.png`, `tm-vang.png` y `tm-xanh.png`.
+- `P2` es el recurso común del marco/fondo de barra. El recurso `myTexture2dmobHP.png` que aparece en inicializadores de algunas subclases no es el relleno usado por estas llamadas concretas a `La0/b.u`; no usar solo su nombre para etiquetar h/i como HP.
+- La evidencia permite llamar a h/i «progreso cuantificado que controla una barra», pero no identifica el sistema de juego que representa.
+
+#### 90.5. Archivos y alcance
+
+- `smali/b0/u.smali`: cálculo E() y selección de textura.
+- `smali/b0/a.smali`, `b0/c.smali`, `b0/d.smali`, `b0/x.smali`: geometría y render de barra en `v(La0/b)`.
+- Evidencia REA #37 Smali; sin contraste de código con REA #38 ni validación visual en dispositivo.
