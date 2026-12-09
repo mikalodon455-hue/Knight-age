@@ -5979,3 +5979,52 @@ Los shorts `I/J/i2/f2/g2` se registran como campos distintos. Aunque algunos mé
 - La rama de subcmd 7 reutiliza el parser de cuerpo compartido `a0/a.p`, pero opera sobre una entidad ya encontrada; no confundirla con la creación inicial outer -5 de la sección 35.
 
 Fuentes: `smali/a0/a.smali` (`k(LY/a)`); `smali/b0/e.smali` (campos HP/KI, `p()`, `x0()`, `y0()`, `J()`); `smali/b0/l.smali` (`I0()`, `D(id)`); `smali/b0/y.smali` (HUD HP/KI); `smali/m/o.smali`; `smali/m/e.smali`. Evidencia #38/#37.
+
+
+### 141. Potencial: saldo, menú de inversión en HP/KI y solicitud outer -30/subcmd 16 (REA #38/#37)
+
+**Hallazgo:** el cliente tiene un saldo `b0/e.R` que la interfaz denomina explícitamente *potential points*. Ese saldo se usa para ofrecer aumentos de HP o KI; la elección se envía mediante outer -30/subcomando 16.
+
+#### 141.1. Evidencia del saldo R
+
+- En outer -30/subcmd 1, el cliente lee un byte de índice de grupo y un signed int64, almacena el grupo en `b0/e.k0` y el long en `b0/e.R`.
+- El panel `b0/y.B()` lee `b0/e.R` y lo presenta en mensajes localizados que literalmente dicen “potential points”.
+- El panel compara el saldo R con los costes disponibles antes de ofrecer las acciones. Si no alcanza, muestra el mensaje de que solo se dispone de cierta cantidad de potential points y que hay que entrenar para obtener más.
+- El valor base de incremento se mantiene en `b0/e.o3`; el panel construye opciones para incrementos de escala 1×, 10× y 100×, y crea callbacks UI 0x2328, 0x232E y 0x232F.
+- En la rama de HP el texto localizado termina en “for HP?”; en la rama de KI termina en “for KI?”. Por tanto, las dos rutas son inversión de puntos en esos dos recursos.
+
+#### 141.2. Payload outbound exacto
+
+`a0/b.E0(int statSelector, int potentialAmount)` construye:
+
+1. outer **-30 (0xE2)**;
+2. signed byte subcomando **16 (0x10)**;
+3. signed byte `statSelector` (el índice UI `x0`);
+4. signed short `potentialAmount`.
+
+Los callbacks UI observados envían:
+
+| Callback UI | Valor short enviado | Presentación |
+|---|---:|---|
+| 0x2328 | 3 | opción de incremento pequeña |
+| 0x232E | 10 | opción de incremento media |
+| 0x232F | 100 | opción de incremento grande |
+
+El selector `x0` elige la rama HP o KI; el valor short es la cantidad de puntos de potencial que el usuario acepta gastar. El código local construye los textos con el incremento que resultaría según `o3` y el coste asociado.
+
+#### 141.3. Relación con actualizaciones de estado
+
+- HP actual/máximo son `L/M`; KI actual/máximo son `K/N` (HUD confirmada).
+- El saldo de potencial es `R`, no `h0`. La interfaz de este menú lee `R`; no se debe confundir con el long `h0` del snapshot de recursos outer -30/subcmd 4.
+- Outer -30/subcmd 1 y el snapshot outer -42/subtipo de estado pueden establecer `R`; otros handlers pueden modificarlo incrementalmente, pero cada ruta debe documentarse por separado.
+- No se ha identificado en el dispatcher `a0/a.k` una respuesta inbound para subcmd 16. Es posible que el servidor responda mediante actualizaciones de HP/KI y saldo en otros mensajes, pero el emparejamiento request/response no está demostrado todavía.
+
+#### 141.4. Distinción de otros comandos de habilidades
+
+- Outer -30/subcmd 16 invierte potencial en HP/KI.
+- Outer -30/subcmd 23 añade un objeto `Z/K` aprendido al estado de habilidades.
+- Outer -30/subcmd 62 actualiza progreso/caché/reemplazo de una habilidad.
+- Outer -113 sincroniza las dos skillbars.
+No deben combinarse en un único comando genérico de “subir habilidad”.
+
+Fuentes: `smali/b0/y.smali` (`B()`, textos y callbacks 0x2328/0x232E/0x232F); `smali/a0/b.smali` (`E0(II)`); `smali/a0/a.smali` (`k(LY/a)`, subcmd1); `smali/b0/e.smali` (R, HP/KI). Evidencia #38/#37.
