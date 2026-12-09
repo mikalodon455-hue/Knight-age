@@ -1873,3 +1873,43 @@ Each invocation increments `y4`. The update logic therefore advances a local fra
 ## 62 source files inspected
 
 - `smali/b0/e.smali`: subtype-20 consumer `h()`, entity update loop `O0()`, and frame/update routine `j()`.
+
+
+## 63. Outer -45 subtype 21: timed phase transition and relationship to subtype 20
+
+**Evidence scope:** REA #37 decoded Smali only. Main methods: `b0/e.i(ISLZ/F;SSB[LZ/F;B)` (subtype-21 consumer) and `b0/e.j()` (shared action-frame update).
+
+### Subtype-21 timer setup
+
+The subtype-21 consumer always:
+1. stores its first integer argument in `z4` (the action-frame mode);
+2. stores its common signed short in `u4`;
+3. resets frame counter `y4=0`;
+4. stores its `Z/F` descriptor in `A4`;
+5. sets deadline `B4 = System.currentTimeMillis() + p4`, where `p4` is the fourth method argument (a signed short promoted to long).
+
+Only when the mode argument equals 1 does it continue into the effect-composition switch. For common short values 0x18, 0x19 and 0x1A it calls the previously documented `b0/l.m()` / `b0/l.l()` effect constructors with the descriptor, timing and other supplied parameters. Other common-short values do not enter those three specific branches.
+
+### Mode-1 to mode-2 transition
+
+While `z4==1`, `j()` loops through `w4` using `y4 % w4.length`. Once current time exceeds `B4`, it calls the same consumer with mode 2 and zero-valued remaining arguments. The consumer stores `z4=2`, resets `y4=0`, sets `A4` to null, calculates a new `B4` deadline, and returns before the mode-1 effect-composition branches.
+
+The next `j()` updates therefore use the separate `x4` sequence. That mode clamps to its final frame; if `r4` is true it also resets movement deltas and sets entity state `w=4`. It then clears the active-action flag `q4`. This connects the mode-1 looping phase to a finite mode-2 exit phase.
+
+### Combined subtype-20/subtype-21 lifecycle
+
+The code supports the following client-side sequence when both descriptors have been received:
+
+1. Subtype 20 establishes the timed-action state, flags, and three frame arrays (`v4/w4/x4`).
+2. Subtype 21 with mode 1 starts the `w4` looping phase, stores the effect descriptor and sets the phase deadline.
+3. On deadline, the update loop switches to mode 2.
+4. Mode 2 plays/clamps `x4` and clears `q4` when its exit conditions run.
+
+This is a lifecycle relationship inferred from shared fields and direct calls between the consumers/update method. It does not prove that every subtype-20 event is always followed by subtype 21, nor that the server uses the same timing. The method parameter `p4` is a client deadline offset; its user-facing unit/meaning is not independently named beyond the millisecond addition.
+
+**Implementation consequence:** parse subtype 20 and subtype 21 as separate inbound records but let their state transitions update the same entity-local action machine. Preserve `z4` mode, `u4`, `A4`, `B4`, `y4`, and the separate `w4/x4` arrays. Do not treat subtype 21 as a standalone damage packet.
+
+## 63 source files inspected
+
+- `smali/b0/e.smali`: subtype-21 consumer `i()` and shared action-frame update `j()`.
+- `smali/b0/l.smali`: downstream effect-composition methods `m()` and `l()`.
