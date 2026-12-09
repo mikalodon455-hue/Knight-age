@@ -481,3 +481,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Barra gráfica derivada de h/i (sección 90):** `b0/u.E()` calcula f0 y las subclases `b0/a`, `b0/c`, `b0/d`, `b0/x` convierten f0 en ancho de relleno `anchoTextura*f0/100`. El relleno usa N2/O2/Q2 por umbrales 30/60 y el fondo usa P2. `b0/x` añade una cola visual mediante g0/F0 al disminuir el valor. E() no limita f0 a 0–100 y el renderer puede segmentar anchos mayores que una textura. Esto confirma progreso visual cuantificado, no su etiqueta funcional (HP/XP/construcción/etc.). REA #37 solamente.
+
+
+- **Procedencia completa de h/i (sección 91):** el barrido de escrituras en 580 Smali confirma constructores, -84→i, -95/0→crea con h=i, -95/5→h, -9→h, -13→h=i, y resets locales C()→h=0 y b0/u.D()→h=Z/x.d. Algunas escrituras no llaman E() inmediatamente; no asumir refresco instantáneo ni que i sea inmutable. REA #37 solamente.
