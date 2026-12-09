@@ -3955,3 +3955,82 @@ El método contiene una rama combinada para vectores de objetos y entidades simu
 - `smali/b0/e.smali`: `e1()` y `u0()`.
 - REA #37, árbol de 580 archivos Smali.
 - Evidencia estática del cliente solamente; sin tráfico real y sin contraste de código con REA #38.
+
+
+### 100. Índice de serializers outbound centralizados en a0/b (REA #37)
+
+**Propósito:** inventariar los métodos de `a0/b.smali` que construyen o devuelven mensajes `LY/a`. Es un índice de navegación para el análisis posterior, no reemplaza la lectura de cada rama ni afirma que todos los paquetes salgan por esta clase. Los tipos de escritura listados son las operaciones `DataOutputStream` encontradas en el cuerpo; algunos métodos tienen ramas condicionales, bucles o escrituras de bytes crudos.
+
+| Método | Outer | Escrituras detectadas en orden de código |
+|---|---:|---|
+| `Z(byte)` | -29 (0xE3) | byte |
+| `a0(byte)` | -28 (0xE4) | byte |
+| `B()` | -38 (0xDA) | sin payload |
+| `C(byte,int)` | -80 (0xB0) | byte, int32 |
+| `C0(byte)` | -45 (0xD3) | byte |
+| `E(int)` | -76 (0xB4) | byte |
+| `E0(int,int)` | -30 (0xE2) | byte, byte, short |
+| `F(short)` | -32 (0xE0) | short |
+| `F0(byte)` | -41 (0xD7) | byte |
+| `G(byte,int,String)` | -46 (0xD2) | byte, short, modified UTF |
+| `G0()` | -87 (0xA9) | sin payload |
+| `H(short)` | -66 (0xBE) | short |
+| `I(byte,byte)` | -103 (0x99) | byte, byte |
+| `K0(byte,byte,byte,short)` | -43 (0xD5) | byte, byte, byte, short |
+| `L(byte,byte)` | -40 (0xD8) | byte, byte |
+| `M()` | -33 (0xDF) | sin payload |
+| `N(int)` | -79 (0xB1) | int32 |
+| `O(byte)` | -74 (0xB6) | byte |
+| `R(byte,int,byte,int)` | -86 (0xAA) | byte, int32, byte, int32; existe rama adicional de byte |
+| `S(Vector)` | -111 (0x91) | short y modified UTF dentro de bucle |
+| `T(byte,int)` | -49 (0xCF) | int32, byte |
+| `U(byte,int,byte,int,int)` | -100 (0x9C) | byte, short, byte, int32, int32; ramas adicionales short/byte/int32 |
+| `W()` | -101 (0x9B) | modified UTF, byte |
+| `X(byte)` | -34 (0xDE) | byte |
+| `Y(int,int,int)` | 22 (0x16) | byte, byte, byte |
+| `b0(int)` | -30 (0xE2) | byte, int32 |
+| `c(byte,byte)` | -127 (0x81) | byte, byte |
+| `c0(int)` | 33 (0x21) | short |
+| `d(int,int)` | 127 (0x7F) | byte, short |
+| `d0()` | 29 (0x1D) | sin payload |
+| `e()` | 126 (0x7E) | modified UTF |
+| `e0(byte)` | -108 (0x94) | byte |
+| `f0(int)` | -20 (0xEC) | short |
+| `g(byte,int)` | 6 (0x06) | byte, short |
+| `g0(byte,byte,int)` | -59 (0xC5) | byte, byte, int32 |
+| `h(byte[])` | -113 (0x8F) | byte y escritura de bytes crudos |
+| `h0()` | -23 (0xE9) | sin payload |
+| `i()` | -7 (0xF9) | byte, byte, short, short |
+| `i0(int)` | 21 (0x15) | byte |
+| `j(int,String)` | -72 (0xB8) | int32, modified UTF |
+| `j0(int)` | -67 (0xBD) | int32 |
+| `k(int)` | -54 (0xCA) | int32 |
+| `l(byte,int,int,int)` | -57 (0xC7) | byte, int32, int32, int32 |
+| `l0(int)` | 11 (0x0B) | short |
+| `m(int,int,String)` | -51 (0xCD) | byte, modified UTF, int32 |
+| `n(byte,int)` | -56 (0xC8) | int32, byte |
+| `o0(byte,byte,short)` | 7 (0x07) | byte, byte, short |
+| `q0(String)` | -47 (0xD1) | modified UTF |
+| `r0(int)` | 34 (0x22) | short |
+| `s0()` | -120 (0x88) | sin payload |
+| `t0()` | -121 (0x87) | sin payload |
+| `u0(array)` | -125 (0x83) | byte y modified UTF dentro de bucle |
+| `v0(int,byte[])` | -110 (0x92) | byte, int32, short y bytes crudos |
+| `w(byte,int)` | -99 (0x9D) | byte, int32 |
+| `w0(int)` | -118 (0x8A) | int32 |
+| `x0(String,String,String)` | 114 (0x72) | tres modified UTF |
+
+#### 100.1. Notas de lectura
+
+- Los valores negativos corresponden al byte firmado que aparece en Smali; se conserva también el hexadecimal del byte de red.
+- `E0(int,int)` y `b0(int)` comparten outer -30 pero no tienen el mismo payload. No unificar ambas formas.
+- `Z(byte)` y `a0(byte)` son fábricas de `LY/a`; su inclusión aquí identifica el byte de outer que reciben, no una operación de envío por sí sola.
+- La tabla no resuelve semántica de servidor. Los nombres de métodos están ofuscados y no se usan como etiquetas de gameplay.
+- La presencia de un método serializer no demuestra que se ejecute en el flujo de juego habitual. Para cada uno todavía hay que localizar los callsites, las guardas y la respuesta inbound.
+- Algunos mensajes se construyen fuera de `a0/b` (por ejemplo en `b0/e`, `b0/l`, `b0/y` y los dispatchers), por lo que este inventario no es un catálogo global cerrado.
+
+#### 100.2. Fuentes y alcance
+
+- `smali/a0/b.smali`, barrido de todos los cuerpos de método que instancian o fabrican `LY/a`.
+- REA #37, 580 archivos Smali.
+- La secuencia de escrituras es un índice estático: no sustituye la documentación de ramas condicionales ni de bytes añadidos por helpers.
