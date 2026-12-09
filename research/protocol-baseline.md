@@ -609,3 +609,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -45 outbound (sección 135):** `C0(byte)` emite outer -45 + un byte. Auditoría de 19 callsites en `b0/e`: G0 (10), O0 (2), P0/Q0/U0/V0 (4), h1 (3). Códigos observados 0,1,2,3,4,6,7,8,9,10. Corrección de sección 132: tipo Z/N.a=14 emite 7 y llama h1(true); tipo 12 emite 8; tipo 21 emite 10 y tipo 19 emite 9. Otros métodos envían 2,3,4 en condiciones de estado/temporizador. Semántica servidor pendiente. REA #38/#37.
+
+
+- **NR_skill por red y caché (sección 136):** outer -28/subcmd 7 entrega un catálogo versionado. El cliente parsea un byte de versión, datos auxiliares, grupos `LG/y`, definiciones `Z/N` y acciones `Z/K`; persiste el payload íntegro como `NR_skill` y el byte como `NRskillVersion`, después recarga tablas. `Z/N/Z/K` es una capa separada de `Z/M/Z/L` cargada por `b0/l.z0()`; no mezclar ambos catálogos. Request inicial y significado de campos pendientes. REA #38/#37.
