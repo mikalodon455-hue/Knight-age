@@ -249,3 +249,8 @@ The detail builder b0/y.m(Z/l) provides stronger semantics for the records retur
 ## Correction — outer -103/1 is “Change flag,” not “Leave”
 
 The menu entry that sends -103/1 is localized as Z/Y.I1 = **“Ganti bendera”** (“Change flag”) and uses callback 0x272e. The distinct Z/Y.P3 = **“Tinggalkan”** (“Leave”) entry uses callback 0x7d6, not -103/1. The -103/1 response supplies an entity ID and signed-byte value that updates b0/e.z1; that field is passed to the sprite renderer. Treat the response value as an opaque flag/marker sprite selector. See sections 28 and 31 of research/server-selection-control-plane.md.
+
+
+### Outer -107: alternate UI branch, empty outbound body
+
+REA #37 shows the alternate branch in `b0/y.C()` constructing outer message -107 (`0x95`) with no payload bytes, then updating UI/loading state. The central receive dispatcher `M/a.V()` has no mapped case for -107 in its inspected switch ranges. This does not establish server-side behavior or prove no other receive path exists. Keep -107 separate from the -103 list and change-flag subcommands. See section 32 of `research/server-selection-control-plane.md`.
