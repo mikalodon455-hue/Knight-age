@@ -569,3 +569,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Renderer de progreso (sección 119):** `b0/u.v()` solo dibuja la barra para la instancia seleccionada `E0), con `n!=1), `h>0) y `h0) cargado. Ancho lógico `W*f0/100). `g0/i0) animan una reducción hacia f0 por frames; no son otro porcentaje de servidor. El HUD puede mostrar además `Z/x.e) y el formato temporal de h, en una ruta separada. Aplicable a #37/#38.
+
+
+- **Formateador temporal/textual M/a.r (sección 120):** algoritmo literal `iterations=trunc0(value/1000)+1), añade fragmentos `.mmm` y divide repetidamente; genera ceros a la izquierda para valores de varios miles (p. ej. 2000→`02.000`, 5000→`00005.000`). No es el cálculo h/i ni un formato MM:SS convencional. Conservar si se replica exactamente.
