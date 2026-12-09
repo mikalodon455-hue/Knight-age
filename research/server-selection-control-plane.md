@@ -6933,3 +6933,63 @@ El único método de protocolo modificado es `a0/a.n(LY/a;)`, pero el diff se li
 - No se ha modificado el APK original ni se ha probado una sesión real de juego; esto es análisis estático de los binarios.
 
 Fuentes: REA pristine artifact del workflow `research-original-audit-20261209`; `report/original-sha256.txt`, `report/optimized-sha256.txt`, `report/rea-original/*`; comparación de los 580 archivos `.smali` entre `decoded-original` y `decoded`; scripts en `patches/`. Evidencia #37/#38 + original pristine.
+
+
+### 163. Outer 40/41/43: configuración, avance de etapa y progreso de panel Z/T (REA #38/#37)
+
+Este trío actualiza el objeto `b0/e.q0:Z/T`, que el renderer presenta como un panel de progreso por etapas. No se asigna un nombre funcional (entrenamiento, misión, evento) sin evidencia de la fuente de contenido.
+
+#### 163.1. Outer 40 (0x28): crear configuración de progreso
+
+Packed-switch `:pswitch_41`. Payload:
+1. signed short `c`;
+2. signed byte `a`;
+3. modified UTF `d` (decodificado);
+4. modified UTF `e` (decodificado);
+5. signed byte `count`;
+6. por entrada:
+   - modified UTF `f[i]` (decodificado);
+   - signed byte `Q1[i]`;
+   - signed short `R1[i]`;
+   - modified UTF `g[i]` (decodificado);
+   - inicializa `b[i]=-1`;
+7. signed short `h` (si falla la lectura, -1);
+8. hasta `count` signed shorts que rellenan `b[i]`; si la lectura falla, conserva los valores anteriores/fallback.
+
+Crea `Z/T(c,a,d,e,f,b,h,g)` y lo asigna a `q0`. Si existe `H0:Z/z`, llama `Z/z.k1()`; después llama `b0/e.M0()`. Ajusta `f0/a.N=150` como parámetro de transición UI.
+
+#### 163.2. Outer 41 (0x29): avanzar etapa
+
+Packed-switch `:pswitch_40`. No lee payload:
+- `f0/a.N=100`;
+- incrementa `q0.a` en 1;
+- pone `q0.h=0`;
+- llama `Z/z.k1()` y `b0/e.M0()`.
+
+Esto es una transición local de etapa y reinicio del contador de progreso.
+
+#### 163.3. Outer 43 (0x2B): actualizar progreso actual
+
+Sparse-switch `:sswitch_6`. Payload:
+1. signed short `progress`;
+2. intenta leer dos signed shorts adicionales.
+
+Efectos:
+- llama `b0/H.a()`;
+- asigna `q0.h=progress`;
+- fija `f0/a.N=50`;
+- si `H0` existe, llama `Z/z.k1()`;
+- los dos shorts opcionales se guardan en `b0/e.A1/B1`.
+
+#### 163.4. Renderer y semántica confirmada
+
+- El renderer lee `q0.h` como progreso actual y `q0.b[i]` como umbrales/objetivos por etapa.
+- Construye texto `h / b[i]`; cuando ambos coinciden, dibuja el estado de finalización con una ruta visual distinta.
+- Usa `q0.d/e/f/g` como textos descriptivos y `Q1/R1` como parámetros de cada línea.
+- `a` es un contador/índice de etapa incrementado por outer 41; `h` es el progreso dentro de la etapa.
+
+#### 163.5. Límites
+
+El cliente demuestra un panel de progreso por etapas con valores y textos suministrados por el servidor. No demuestra qué actividad del juego produce el progreso ni qué condición del servidor provoca el avance de etapa.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_40`, `:pswitch_41`, `:sswitch_6`); `smali/Z/T.smali`; `smali/b0/e.smali` (`M0`, `q0`, `A1/B1`); `smali/Z/z.smali`; `smali/b0/y.smali` (renderer de q0). Evidencia #38/#37 y original pristine.
