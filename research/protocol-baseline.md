@@ -627,3 +627,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Potential points (sección 141):** `b0/e.R` es el saldo llamado literalmente “potential points” por la UI. Outer -30/subcmd1 recibe grupo byte + int64 R. El menú ofrece invertir 3/10/100 puntos para aumentar HP o KI; outbound outer -30/subcmd16 lleva signed byte selector HP/KI + signed short cantidad. `R` no es `h0`. Respuesta inbound específica aún no emparejada. REA #38/#37.
+
+
+- **Outer -42 (sección 142):** snapshot de estado local con int32 k3/l3/j3; int64 M/N/L/K; bytes C/o3/p3/q3; int64 O/P; byte E; int64 R; short u3; int32 m3; bytes n3/D; short F. HP L/M, KI K/N y potential R confirmados; k3/l3/j3/o3 alimentan el menú de inversión. Llama a b0/H.a() para refrescar UI. REA #38/#37.
