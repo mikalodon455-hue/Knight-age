@@ -1784,3 +1784,45 @@ The same outer ID is therefore directionally asymmetric. An emulator must mainta
 - `smali/b0/e.smali`: skill/action caller `G0(LZ/M;I)` and its type-dependent selector sends.
 - `smali/Z/K.smali`, `smali/Z/N.smali`: skill/action definition structure and type byte.
 
+
+
+## 61. Consumers of outer -45 subtypes 20 and 21: timed action state and effect dispatch
+
+**Evidence scope:** REA #37 decoded Smali only. Consumer methods: `b0/e.h(S,Z,B,B,B,S)` and `b0/e.i(I,S,Z/F,S,S,B,Z/F[],B)`; downstream effect routines in `b0/l.m(...)` and `b0/l.l(...)`.
+
+### Subtype 20 consumer: persistent timed entity-action state
+
+The method `b0/e.h(...)` does more than store the inbound fields:
+
+- sets an active-action boolean `q4`;
+- sets an expiry timestamp `s4` to the global game-time value plus 10,000 ms;
+- stores the inbound signed short in `u4`;
+- stores the inbound boolean in `r4`;
+- stores one inbound byte in `t4`;
+- stores the inbound signed short parameter in integer field `x`;
+- resets two action counters `y4` and `z4` to zero;
+- refreshes local action timestamps/state.
+
+When the entity is in the applicable player-controlled/action mode (`f0`), the method also updates an internal long-valued resource/cost counter `K` based on the selected `Z/K -> Z/N.d` mode and `Z/K.i`. It decrements the local player's `U0` counter, sets scene-level flag `b0/l.v0`, resets `b0/l.u0`, and clamps `K` to zero if it would become negative. The code proves these are resource/action counters, but does not expose a safe semantic label such as mana, stamina, or health.
+
+This supports classifying subtype 20 as a timed entity action/skill state with a resource-accounting side effect, not as a raw damage record.
+
+### Subtype 21 consumer: short-code-specific effect composition
+
+The method `b0/e.i(...)` stores the subtype-21 descriptor and schedules its expiry using the supplied signed-short time parameter. It only enters the effect-composition branch when its first argument equals 1.
+
+For the common short values:
+- 0x18 (24): invokes `b0/l.m()` twice using the two parsed effect records/parameters;
+- 0x19 (25): invokes a separate pair of `b0/l.m()` calls with a different mode;
+- 0x1A (26): invokes `b0/l.m()` and then `b0/l.l()`, passing the parsed `Z/F` record's two short fields, the trailing byte, timing/parameter values, and optional `Z/F[]` array.
+
+The downstream routines construct/update transient scene/effect objects. This ties the 24–26 values to client-side effect composition, but does not identify a named skill, spell, hit, or damage category.
+
+**Boundary:** neither consumer parses or calculates an authoritative damage number. The fields that could represent damage, cost, duration, or visual parameters remain unnamed until their producers and all consumers are traced.
+
+## 61 source files inspected
+
+- `smali/b0/e.smali`: subtype-20 consumer `h()` and subtype-21 consumer `i()`.
+- `smali/b0/l.smali`: downstream transient effect composition methods `m()` and `l()`.
+- `smali/Z/F.smali`: descriptor record consumed by the subtype-21 path.
+
