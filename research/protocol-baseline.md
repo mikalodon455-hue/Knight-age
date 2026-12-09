@@ -695,3 +695,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 27 / 0x1B (sección 165):** inbound UTF descartado + signed-byte count + pares UTF label/signed-short optionValue. Crea botones callback UI 0x15AF3; al elegir, outbound outer27 + signed short optionValue. Menú genérico server-driven; acción final servidor. REA #38/#37.
+
+
+- **Outer 29 / 0x1D (sección 166):** signed-byte count; por entrada cuatro signed bytes n/o/p/q + byte hasDetails; si 1, UTF + int32 + UTF + int32. Llena arrays paralelos en b0/l y cambia UI a D=3. Lista de entradas de mapa/escena, semántica individual pendiente. REA #38/#37.
