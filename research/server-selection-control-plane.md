@@ -816,3 +816,35 @@ The -127 receiver is not a generic world-map parser. The deeper trace confirms:
 #### 34.3 Implications for world-entry reconstruction
 
 We now have a concrete distinction: -128 carries per-entity animated-effect lifecycle operations, while -127 feeds a separate singleton visual/UI subsystem. Neither packet is sufficient evidence of the first world-entry message. The next trace should follow the actual scene/entity construction and the call that changes the active screen from the login/selection flow into the in-world renderer. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
+
+
+### 35. Active world-entity lifecycle: add, remove, and coordinate update (REA #37)
+
+The central inbound parser `a0/a.n(Y/a)` has a packed-switch range beginning at outer ID `-13`. The branch at `-5` (0xfb) is a concrete entity-registration path; adjacent branches `-4` and `-3` implement removal and position update against the same registry.
+
+#### 35.1 Outer -5 — parse and register an entity
+
+Wire order observed:
+
+1. signed int32 entity ID, stored in `b0/e.y`.
+2. signed int32 entity class/type, stored in `b0/e.Y`. If it equals `-100`, instantiate subclass `b0/s`; otherwise instantiate `b0/e`. If it equals `-2`, set the special `w3` flag.
+3. Parse the shared entity body with `La0/a.p(entity, message)`.
+4. If that parser succeeds, read the remaining entity metadata and register the object in `b0/l.D1` unless an entity with the same ID is already present.
+
+The shared body parser consumes, in order: signed byte `G`; boolean `R0`; signed byte `B0`; signed byte index into `b0/l.J1` assigned to `k0`; signed byte `z`; signed short `e2`; modified UTF `X`; int64 `L` (also copied to `Q3`); int64 `M`; signed shorts `g2`, `f2`, `h2`; one signed byte; signed shorts `p`, `q` (also copied to `W2`, `X2`); signed shorts `I`, `J`; then a signed-byte optional-tail marker. When the marker is positive, the method consumes a further byte, two int32 values and a short, then reaches an exception path and returns failure; this unusual branch is not to be silently normalized in a compatible parser.
+
+After a successful body parse, the outer -5 handler also reads a signed byte into `v3`, a signed short used to set several entity flags/metadata (including special cases 0x15a–0x15f, 0x18c and 0x214), then a signed byte `y1`, a boolean `j`, and a trailing short/byte/short triple into `d4`, `h4`, `p4` (the triple is guarded by a local exception handler). It calls `b0/l.K(y1, entityId)` and `m/e.a(entity)` afterward.
+
+The entity registry is explicitly `b0/l.D1`: `b0/l.D(id)` linearly searches this vector by `b0/e.y`, and the world renderer iterates this same vector to update/draw entities. Thus -5 is confirmed as an active-world-entity create/register packet, not just a menu preview record. The body fields `p/q` are the entity's coordinates: the adjacent movement handler updates those same fields through `b0/e.Z(x,y,0)`, and rendering uses them as entity position inputs. Avoid assigning semantic names to the remaining obfuscated fields without further call-site evidence.
+
+#### 35.2 Outer -4 — remove an entity by ID
+
+The -4 branch reads one int32 entity ID and searches `b0/l.D1`. For the matching entity it may first enqueue a removal/transition effect using its current `p/q` coordinates, depending on entity flags; if the entity is not marked for retention, it removes that object from the registry. This is a world-entity removal path.
+
+#### 35.3 Outer -3 — update an entity's coordinates
+
+The -3 branch reads an int32 entity ID, finds it in `b0/l.D1`, then reads two signed shorts and calls `entity.Z(x,y,0)`. The `Z` method compares the incoming coordinates with current `p/q`, computes movement deltas, and updates the entity's movement/position state. This confirms that `p/q` are positional coordinates and that -3 is an entity movement/update message.
+
+#### 35.4 What this establishes — and what remains open
+
+We now have a concrete active-world object lifecycle: `-5` create/register, `-3` move/update coordinates, and `-4` remove. This is the first strong world-scene entity pipeline found in the inspected code. It still does not, by itself, identify the initial map/zone bootstrap, the exact message that changes the active screen, or which entity ID represents the local player. The evidence is from REA #37 decoded Smali only; REA #38 has not been source-level cross-checked for these branches.
