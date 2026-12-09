@@ -181,3 +181,86 @@ For a compatible private test server, preserve the observed wire contract:
 - `smali/b0/e.smali`: appearance-part renderer and dynamic part request path.
 - `smali/b0/l.smali`: `NR_part` indexed appearance-part table.
 - `smali/Z/j.smali`: UI rendering of the metadata object's `X` string and use of `e2`.
+
+
+## 11. Wire-layout reference for implementers
+
+The outer frame layer is documented in `protocol-baseline.md`: message type is decoded before payload dispatch, and ordinary messages use the ordinary frame header. The layouts below describe only the **payload** after the outer message ID.
+
+### 11.1 Outer -29 payload, request subcommand 2
+
+| Order | Type | Meaning / source |
+|---:|---|---|
+| 1 | signed byte | inner subcommand = 2 |
+| 2 | byte | client type from `LM/a.m` |
+| 3 | byte | client-side config from `a0/b.h` |
+| 4 | boolean | false |
+| 5 | int32 | screen width |
+| 6 | int32 | screen height |
+| 7 | boolean | false |
+| 8 | boolean | `f0/a.u` |
+| 9 | modified UTF | platform name + `|2.5.0` |
+| 10 | unresolved | code path references bundled `res/info`; exact serialized bytes not established |
+
+The immediately following outer `0x7e` is a separate message and is not part of this table.
+
+### 11.2 Outer -29 response, subcommand 2
+
+| Order | Type | Meaning |
+|---:|---|---|
+| 1 | modified UTF | comma-separated server-list configuration |
+| 2 | signed byte | consumed by client; semantic meaning unknown |
+
+### 11.3 Outer 0x18 response, subcommand 0x7f
+
+| Order | Type | Meaning |
+|---:|---|---|
+| 1 | signed byte | inner subcommand = 127 |
+| 2 | modified UTF | replacement server-list configuration |
+| 3 | signed byte | extension record count (N) |
+| repeated (N) times | signed byte | per-server icon selector (q[i]) |
+| conditional when (q[i] > -1) | signed short | `e2` part-table index |
+| conditional when (q[i] > -1) | signed short | `g2` part-table index |
+| conditional when (q[i] > -1) | signed short | `f2` part-table index |
+| conditional when (q[i] > -1) | signed short | `h2` dynamic part/resource key |
+| conditional when (q[i] > -1) | modified UTF | `X`, displayed as text in a UI/preview path; business meaning unknown |
+
+All primitive multi-byte values are Java `DataInputStream`/`DataOutputStream` encodings (big-endian). Strings are Java modified UTF, not a generic UTF-8 string prefixed with a 32-bit byte count. The signedness of q matters: values 0..2 are valid indexes into the three-element icon array; -1 is the no-icon sentinel. Values outside 0..2 but still nonnegative would index outside the array and are not shown to be handled safely.
+
+### 11.4 Parser pseudocode
+
+```text
+read inner_subcommand
+if inner_subcommand != 0x7f:
+    follow its separate branch
+    return
+
+server_list_text = readModifiedUTF()
+replaceAndPersistNRlink3(server_list_text)
+
+N = readSignedByte()
+if N > 0:
+    q = byte[N]
+    r = metadata[N]
+    for i in 0 .. N-1:
+        q[i] = readSignedByte()
+        if q[i] > -1:
+            r[i].e2 = readSignedShort()
+            r[i].g2 = readSignedShort()
+            r[i].f2 = readSignedShort()
+            r[i].h2 = readSignedShort()
+            r[i].X  = readModifiedUTF()
+
+persistNRlinkExtra(q, r)  // same conditional layout
+resetServerSelectionFlags()
+reconcileSavedSelectionWithoutLoggingAccountValues()
+```
+
+This is a compatibility description of the observed client parser, not a recommendation to copy its weak input validation. A private implementation should additionally validate N, icon indexes, part-table indexes, UTF lengths, and remaining payload bytes before allocation or indexing.
+
+## 12. Extended-update trigger investigation
+
+- The examined outbound constructors in `a0/b.smali` include the startup `-29/2` request and the separate `0x7e` message. No matching outbound constructor for outer `0x18` was found in the packet-builder call sites inspected for this pass.
+- The `0x18/0x7f` path is therefore currently classified as an **inbound push/update** from the server/control service, rather than a proven direct response to a client request.
+- This is not proof that no request exists elsewhere: the client may use a generic helper, a different channel, or a request sent before the inspected setup path. The trigger remains unresolved.
+- The dynamic `h2` resource request is separately confirmed as outer `-63` with a signed short ID. Its matching inbound response schema has not yet been isolated. Do not conflate this resource request with the server-list update.
