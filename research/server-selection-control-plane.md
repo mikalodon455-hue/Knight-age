@@ -5632,3 +5632,60 @@ Cuando `k >= 100`, `e1()` indexa `b0/l.w1[k-100]`, crea `Z/E` y lo guarda en `b0
 - La estructura wire completa sigue siendo la de la sección 133: byte `a` + doce shorts `b..m`, en dos listas separadas por cada `Z/M`.
 
 Fuentes: `smali/b0/e.smali` (`H0()`, `e1()`, `f0()`, `g0()`, `G0()`); `smali/b0/l.smali` (`z0()`, tablas `y1/v1/w1`); `smali/Z/b.smali`; `smali/Z/E.smali`; `smali/Z/d.smali`; `smali/Z/e.smali`; `smali/h0/h.smali`. Evidencia #38; el código decodificado es idéntico al #37 según sección 101.
+
+
+### 135. Auditoría exhaustiva de emisores outbound de outer -45 y corrección de códigos de habilidad (REA #38/#37)
+
+**Motivo:** la sección 132 describía los códigos emitidos dentro de `G0`, pero la inspección de todos los call sites de `La0/b.C0(B)` reveló emisores adicionales y una asignación incorrecta de dos códigos. Esta sección prevalece sobre la tabla resumida de la sección 132.
+
+#### 135.1. Formato de transporte y cobertura de emisores
+
+- `La0/b.C0(byte)` serializa outer **-45 (0xD3)** y un único signed byte. No añade entity ID, skill ID ni campos adicionales en este método.
+- En `b0/e.smali` se encontraron **19 invocaciones** de `C0(B)`, repartidas entre siete métodos: `G0` (10), `O0` (2), `P0` (1), `Q0` (1), `U0` (1), `V0` (1) y `h1` (3). La auditoría cubre todos los call sites de esta clase; no afirma que no existan otros emisores en otras clases.
+- Los códigos distintos observados son **0, 1, 2, 3, 4, 6, 7, 8, 9 y 10**.
+
+#### 135.2. Códigos emitidos desde G0 según Z/N.a
+
+| Valor de `Z/N.a` | Código outbound | Acción local asociada |
+|---:|---:|---|
+| 6 | 0 | Cambia flags locales y activa la rama de efecto correspondiente. |
+| 8 | 1 o 3 | Alterna el estado `Y0`: inicio (1) con marca temporal y cierre/reset (3). |
+| 10 | 4 | Envío asociado al tipo 10. |
+| 11 | 4 | Envío asociado al tipo 11. |
+| 13 | 6 | Envío asociado al tipo 13. |
+| 14 | 7 | Envío asociado al tipo 14; después llama a `h1(true)`. |
+| 12 | 8 | Envío asociado al tipo 12. |
+| 19 | 9 | Rama que envía y termina el procesamiento de `G0`. |
+| 21 | 10 | Rama que envía y termina el procesamiento de `G0`. |
+
+Los códigos son valores de control cliente-servidor observados; no se les asignan nombres como “usar”, “cancelar”, “impacto” o “cooldown” sin correlacionar el handler remoto.
+
+#### 135.3. Emisores fuera de G0
+
+- **`O0()`:**
+  - envía byte **4** cuando el estado `p0.b` del jugador local está entre 0x4D y 0x53, inclusive;
+  - envía byte **2** en la rama donde el valor local `K` es menor que `N`, después de preparar/renderizar el texto asociado a esos valores.
+  - No se demuestra qué estado del servidor representan K/N ni qué respuesta sigue a esos códigos.
+- **`P0()`, `Q0()`, `U0()` y `V0()`:** cada uno puede enviar byte **3** cuando `Y0` está activo; limpian ese flag y ejecutan el cierre/limpieza visual local de la secuencia. En `V0`, el envío está condicionado además por el rango de posición y la rama de temporización local.
+- **`h1(true)`:** puede enviar byte **4** en las ramas donde la entidad es local y `z==1`, o cuando el modo del mapa coincide con 0xAA y `z!=1`. La función inicia/reinicia contadores y marcas temporales locales. `h1(false)` no emite el byte 4 en la rama inspeccionada.
+- La repetición de byte 3 en varios métodos indica una operación de cierre/fin de estado compartida a nivel cliente; el significado protocolario remoto sigue pendiente.
+
+#### 135.4. Corrección explícita de la tabla anterior
+
+La tabla resumida de la sección 132 tenía dos errores de asignación:
+
+- `Z/N.a == 14` envía **7**, no 8, y llama a `h1(true)`.
+- `Z/N.a == 12` envía **8**, no 4.
+- El conjunto observado incluye el código **7**, que faltaba en la lista anterior.
+- El código **10** corresponde al tipo 21; el código 9 corresponde al tipo 19.
+
+Esta corrección se apoya en el valor real de cada registro `const` y en el registro pasado al call site, no en la numeración de etiquetas del Smali.
+
+#### 135.5. Pendiente para cerrar esta familia
+
+1. Emparejar cada código outbound con su handler inbound, si existe, y registrar si la respuesta llega por outer -45 u otro ID.
+2. Distinguir comandos que el servidor espera del cliente de señales de sincronización/terminación.
+3. Decodificar `Z/N` y las tablas asociadas para traducir los tipos 6, 8, 10, 11, 12, 13, 14, 19 y 21 a comportamientos concretos.
+4. Inspeccionar emisores de `C0(B)` en el resto del proyecto y verificar si el método es utilizado fuera de `b0/e`.
+
+Fuentes: `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0`, `O0`, `P0`, `Q0`, `U0`, `V0`, `h1`). Evidencia #38; proyecto #37/#38 idéntico según sección 101.
