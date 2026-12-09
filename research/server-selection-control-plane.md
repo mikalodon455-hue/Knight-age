@@ -757,3 +757,33 @@ Record this as a separate outbound message family:
 | Client → server | -107 (`0x95`) | empty | alternate UI branch in `b0/y.C()` |
 
 Do not merge it with `-103/0` (list request) or `-103/1` (change-flag request). Its gameplay meaning and any server response remain unknown. Evidence scope: REA #37 decoded Smali only.
+
+
+## 33. REA #37 — gameplay receive families -128 and -127 decoded
+
+The main gameplay/control dispatcher M/a.V(Y/a) maps outer message IDs -128 (0x80) and -127 (0x81) to dedicated handlers M/a.R(Y/a) and M/a.U(Y/a), respectively. These are receive-side handlers; no corresponding outbound request has been established here.
+
+### 33.1 Outer -128 — entity-scoped event/effect records
+
+The handler reads a signed-byte subtype followed by a signed 32-bit entity ID. It resolves that ID to the local player object when it matches the current player's ID, otherwise through b0/l.D(id).
+
+- Subtype 0: reads a signed short, signed byte, signed byte, signed short, and signed byte. If the entity exists, it constructs an m/e record using those values and the entity reference, calls b0/e.p0(0, record.a), then appends the record to the entity's V3 vector.
+- Subtype 1: reads one signed short and calls b0/e.p0(0, short) on the resolved entity.
+- Subtype 2: calls b0/e.p0(-1, 0) on the resolved entity; no further fields are read.
+- Other subtype values have no decoded branch in this method.
+
+The data shape and storage prove this is an entity-scoped event/effect record family. The exact meanings of the five subtype-0 fields and the visual/gameplay meaning of the event are not yet established; preserve them as opaque typed fields.
+
+### 33.2 Outer -127 — short-array data routed to b0/i
+
+The handler begins with a signed-byte subtype:
+
+- Subtype 0: reads a signed-byte count, that many signed shorts, then a signed byte, signed int32, and signed short. It calls b0/i.i(shortArray, byte, int32, short).
+- Subtype 1: reads a signed-byte count and that many signed shorts, then stores the array in b0/i.H and sets b0/i.i = 3.
+- Other subtype values have no decoded branch in this method.
+
+The target b0/i.i(...) initializes internal arrays and screen-relative geometry before processing the supplied short array. This confirms a separate client subsystem/data stream, but its exact user-facing purpose and the semantic meaning of each array value remain unresolved. Do not label it as map/zone bootstrap without tracing its lifecycle and renderer.
+
+### 33.3 Relevance to world entry
+
+These packets demonstrate that the gameplay dispatcher already handles entity-scoped state and a separate short-array subsystem. They are useful candidates for later world-state reconstruction, but neither handler alone proves the login-to-world transition or initial map/player spawn. Evidence scope: REA #37 decoded Smali only.
