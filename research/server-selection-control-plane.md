@@ -3043,3 +3043,50 @@ Outer -5 (0xFB) remains the entity-registration handler documented earlier, and 
 - smali/m/o.smali: factories `c/d/f/g`, avance de frame y dibujo de m/o.
 - smali/b0/l.smali: ciclos de actualización/render y colecciones de efectos.
 - smali/b0/e.smali: usos de `R0` y `f` en el ciclo de entidad.
+
+
+### 81. Outer -65: subtipos, bandera R0 en colisiones/render y formato local NR_effect (REA #37)
+
+#### 81.1. Estructura exacta de outer -65 (0xBF)
+
+- Handler `:pswitch_4a` lee un int32 de ID de entidad y un signed byte de subtipo. Si el subtipo es 0, termina sin ejecutar la rama de estado descrita abajo.
+- Para la entidad singleton local (ID igual a `b0/e.a0().y`): establece `a0/a.d=true`, `b0/l.z1=500`, limpia `b0/l.J().b` y procesa los subtipos 0, 1, 2 y 3 mediante ramas diferenciadas.
+- En la rama local, subtipos 0, 1 y 3 crean un registro `Z/V` con posición actual de la entidad y datos de apariencia/estado. Subtipo 1 toma `entity.z` como parámetro específico; los otros usan el subtipo recibido. Subtipo 2 llama a `entity.I()`.
+- Para entidades no locales, busca por ID en `b0/l.D(id)`. Subtipos 0, 1 y 3 activan `entity.f=true` y crean un `Z/V` ligado al ID; subtipo 1 sustituye el parámetro por `entity.z`. Subtipo 2 llama a `entity.I()`. Otros subtipos no ejecutan esas acciones.
+- `entity.I()` establece `U1=true` y crea un `m/e` visual en la posición de la entidad (x=p, y=q+25), con parámetros constantes 0x6b, 3, 15 y 1. No modifica `f` ni `R0`.
+- Por tanto, -65 no es simplemente un «paquete de retención»: es un evento de entidad con ramas según ID local/remoto y subtipo. La activación de `f` es solo una de sus consecuencias en subtipos concretos para entidades no locales.
+
+#### 81.2. Usos adicionales confirmados de R0
+
+- La rutina estática `b0/e.K(entity)` excluye del test rectangular de proximidad a entidades cuyo estado `w != 15` y `R0=true`. Para `R0=false`, la entidad puede satisfacer la prueba de límites X/Y y devolver true.
+- `b0/e.A()` realiza una búsqueda de entidades en D1 y también excluye registros con `w==15` o `R0=true` antes de comprobar solapamiento de rectángulos. Es evidencia adicional de que R0 modifica la elegibilidad en pruebas de interacción/colisión por proximidad.
+- En `b0/e.c0(renderer)`, R0 selecciona una rama especial de presentación: si además `f0=false`, se usa un ángulo fijo de 360° en el cálculo de orientación; otras condiciones usan la orientación normal o una ruta distinta. No equivale a «no dibujar».
+- En `b0/e.g0(renderer)`, R0 también selecciona una ruta de renderizado separada, con lógica adicional dependiente de `f0` y del contador global de frames. Esto confirma tratamiento visual especial, pero no identifica por sí solo si la entidad es invisible, fantasma, efecto, jugador u otra clase.
+- Otros métodos de `t0()` usan R0 como condición al elegir objetivos/acciones de entidad; en las ramas observadas se excluyen entidades R0 salvo estado w=15. Mantener el significado como «flag de tratamiento especial» hasta encontrar el origen funcional/documentación de la propiedad.
+- Conclusión prudente: R0 influye en elegibilidad de proximidad/interacción, orientación y ruta de dibujo, además de su papel en -6. No asignar una semántica de juego concreta todavía.
+
+#### 81.3. Tabla local NR_effect y composición de frames
+
+- La tabla `b0/l.y1` se carga desde el recurso local persistido `NR_effect` mediante `DataInputStream`. El loader lee un signed short de cantidad de entradas y crea un array de `La0/b` de esa longitud.
+- Por cada entrada: consume un signed short (no se guarda en el objeto en este loader), lee un signed byte de cantidad de frames y crea un array `Z/e[]`.
+- Por cada frame lee: signed short `Z/e.c`, signed byte `Z/e.a`, signed byte `Z/e.b`. El short se usa como recurso/frame key en el renderizador; los bytes se suman a las coordenadas base como offsets X/Y. El nombre semántico exacto del short y offsets no está definido por el código.
+- Las factories de `m/o` reciben un selector basado en uno (restan 1 y acceden a `b0/l.y1[selector-1]`). Así, el selector 7 de outer -6 apunta a la séptima entrada de la tabla local, no al séptimo frame ni a un ID de red.
+- El primer short de cada entrada se consume pero no se conserva en `La0/b` en este loader; no utilizarlo como identificador de entrada sin evidencia adicional.
+- El objeto `m/o` avanza por `Z/e[]`; cada frame suma sus offsets a la posición base, comprueba visibilidad en pantalla y llama al helper de dibujo con la clave de recurso y los parámetros de render. El contador `m` controla repeticiones; al agotarse la secuencia se decrementa y el objeto se elimina de `m/d.b` al llegar a cero, o reinicia el índice de frame si quedan repeticiones.
+- El paquete de recursos se carga desde el flujo de recursos del cliente y se guarda como `NR_effect`; no se ha recuperado una tabla decodificada completa con valores reales para etiquetar visualmente las entradas. El análisis de estructura es estático y no presupone nombres de efectos.
+
+#### 81.4. Límites
+
+- No se ha identificado el significado de juego de cada subtipo -65 ni el motivo servidor de activar cada rama.
+- R0 tiene efectos verificables en colisión/proximidad y render, pero no se conoce su etiqueta funcional.
+- La tabla NR_effect se ha descrito por estructura; los recursos reales y el aspecto de la entrada 7 siguen pendientes.
+- Evidencia REA #37 Smali. No hay cross-check de código fuente REA #38 para estos detalles.
+
+## 81 source files inspected
+
+- smali/a0/a.smali: handler `:pswitch_4a` outer -65 y carga/guardado del recurso NR_effect.
+- smali/b0/e.smali: métodos `K`, `A`, `c0`, `g0`, `I` y usos de R0/U1.
+- smali/b0/l.smali: loader NR_effect y tabla `y1`.
+- smali/m/o.smali: factories, avance y dibujo de animaciones.
+- smali/Z/e.smali: estructura de descriptor de frame.
+- smali/Z/V.smali: ciclo de vida de registros asociados al evento -65.
