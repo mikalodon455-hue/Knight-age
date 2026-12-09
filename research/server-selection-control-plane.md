@@ -7159,7 +7159,7 @@ La llamada no construye ni envía un paquete de red. Es una creación local de o
 - `f = mode`;
 - `g = -1`;
 - `e = 0`;
-- `l/m = currentMapX/currentMapY`;
+- `l/m = f0/a.V / f0/a.W` (inicialmente centro de pantalla X/Y; el primer update de `Z/h.r()` cambia `m` al valor inicial de `x=0`);
 - `r = 0`;
 - `p = -1`;
 - `E = 0`;
@@ -7184,10 +7184,69 @@ El ciclo general de `Z/f` confirma que no es un simple dato descartable:
 
 #### 168.4. Qué podemos y qué no podemos concluir
 
-Confirmado: el subtipo 2 cierra el marker `Z/k` y crea un objeto local `Z/h` asociado a las coordenadas actuales del mapa, que entra en el grupo `Z/f.d` y participa en actualización/renderizado.
+Confirmado: el subtipo 2 cierra el marker `Z/k` y crea un objeto local `Z/h` asociado inicialmente al centro de pantalla, no a coordenadas del mapa, que entra en el grupo `Z/f.d` y participa en actualización/renderizado.
 
 No confirmado: que `Z/h` sea una ruta de navegación, una misión, un portal, una flecha de destino o un indicador de jefe. Los campos `f/g/e/l/m/p/E` y los modos 0/1/2 necesitan trazarse dentro de `Z/h.c()`, `Z/h.a()` y sus consumidores antes de darles esos nombres.
 
-**Implicación para un servidor compatible:** no basta con implementar el cambio de `i4` a null; el paquete puede desencadenar también la construcción local de esta instancia auxiliar. Hay que preservar el orden: leer mode → normalizar → limpiar marker → construir `Z/h` con coordenadas actuales → inicializar → insertar en la colección `r=0`.
+**Implicación para un servidor compatible:** no basta con implementar el cambio de `i4` a null; el paquete puede desencadenar también la construcción local de esta instancia auxiliar. Hay que preservar el orden: leer mode → normalizar → limpiar marker → construir `Z/h` con centro de pantalla → inicializar → insertar en la colección `r=0`.
 
 Fuentes: `smali/a0/a.smali` (`w(LY/a;I)`, subtipo 2); `smali/b0/l.smali` (`l(IIIIIIIS[LZ/F;)V`, `k(LZ/h;)`, ciclo de actualización/render); `smali/Z/h.smali` (`a()`, `c()`); `smali/Z/f.smali` (`d`, `e`, `f`). Evidencia REA #38. No se asigna semántica server-side.
+
+
+### 169. Identificación del objeto Z/h creado por outer 20/subtipo 2: efecto animado de pantalla, no ruta del mapa (REA #38)
+
+Esta sección corrige expresamente la hipótesis provisional de la sección 168: los dos enteros entregados a `b0/l.l` no son coordenadas del mapa. Son `f0/a.V` y `f0/a.W`, inicializados como la mitad de las dimensiones de pantalla `T` y `U`.
+
+#### 169.1. Mapeo exacto de modo a recurso visual
+
+El primer argumento de `b0/l.l` se guarda en `Z/h.f`. Para los tres valores admitidos por outer 20/subtipo 2:
+- modo 0 → `Z/h.k(0)` crea `Lg0/a(4)`;
+- modo 1 → `Z/h.k(1)` crea `Lg0/a(5)`;
+- modo 2 → `Z/h.k(2)` crea `Lg0/a(6)`.
+
+El constructor `Lg0/a(int)` intenta cargar `/e/e_{id}.png`. Si encuentra el bitmap, obtiene su ancho, alto y cantidad de frames a partir de la tabla estática `Z/h.Z`. Por tanto, los tres modos seleccionan tres sprite sheets de efectos `e_4.png`, `e_5.png` y `e_6.png`; no seleccionan una categoría de ruta ni un destino de mapa.
+
+#### 169.2. Inicialización y trayectoria en pantalla
+
+Después de `k(mode)`, `Z/h.a()` configura:
+- duración interna `i=100` ticks;
+- destino vertical `z = f0/a.U / 3 + 10`;
+- velocidad inicial `v=10`;
+- posición vertical acumulada `x=0`;
+- flag `H=false`.
+
+En cada ciclo de actualización, `Z/f.f()` incrementa `s` y, para `f=0/1/2`, llama a `Z/h.r()`. Este método:
+1. fija `l=f0/a.V` (centro horizontal de pantalla);
+2. asigna `m=x` (posición vertical actual);
+3. marca `G=true` cuando `s>i`;
+4. incrementa `v` en 1 por tick, con tope 15;
+5. avanza `x) sumando la velocidad, limitado por `z`;
+6. al alcanzar `z`, activa `H`.
+
+La coordenada vertical inicial es, por tanto, 0 en el primer update; el objeto asciende/avanza desde la parte superior central hacia `U/3+10`, no hacia una posición de mundo. El valor inicial `m=f0/a.W` asignado por el constructor solo es transitorio: `r()` lo reemplaza en el primer tick.
+
+#### 169.3. Renderizado y finalización
+
+La ruta de dibujo de `Z/f.d(La0/b)`, para `f=0/1/2`, usa `Z/h.b`:
+- frame = `(s / 5) % frameCount`;
+- posición = `(l,m)`;
+- pasa el modo de dibujo `0x21` al renderer `Lg0/a.a(...)`.
+
+Así, el frame avanza cada cinco ticks. La colección actualiza y dibuja el objeto mediante el ciclo general de `Z/f`; al quedar `G=true`, la instancia se retira de la colección. El umbral de vida es superior a 100 ticks según la comparación `s>i`, salvo que ocurra una excepción o limpieza externa.
+
+#### 169.4. Conclusión corregida
+
+Outer 20/subtipo 2:
+1. lee un byte de modo y normaliza a 0, 1 o 2;
+2. elimina el marker `Z/k` de `b0/l.i4`;
+3. crea una animación visual transitoria en la colección `Z/f.d`;
+4. la animación usa `/e/e_4.png`, `/e/e_5.png` o `/e/e_6.png`;
+5. se dibuja centrada horizontalmente y progresa verticalmente por la pantalla durante su ciclo.
+
+**No es evidencia de una ruta, portal, misión o waypoint del mapa.** El significado de gameplay del evento que provoca este efecto sigue dependiendo del contexto de servidor que envía el subtipo 2; lo que sí queda identificado es el efecto local del cliente.
+
+#### 169.5. Precaución para implementar el protocolo
+
+No convertir los argumentos `f0/a.V/W` en coordenadas de mundo ni multiplicarlos por 24. Son valores de layout derivados del tamaño de pantalla. Mantener el modo como signed byte de entrada y normalizar exactamente: 1→1, 2→2, cualquier otro→0.
+
+Fuentes: `smali/a0/a.smali` (handler outer 20, subtipo 2); `smali/com/blue/dragonball/MainActivity.smali` (inicialización `V=T/2`, `W=U/2`); `smali/b0/l.smali` (`l(IIIIIIIS[LZ/F;)V)); `smali/Z/h.smali` (`a()`, `k(I)`, `r()`); `smali/Z/f.smali` (`d(La0/b;)`, `f()`); `smali/g0/a.smali` (carga y dibujo de sprite sheet). Evidencia REA #38.
