@@ -6028,3 +6028,60 @@ El selector `x0` elige la rama HP o KI; el valor short es la cantidad de puntos 
 No deben combinarse en un único comando genérico de “subir habilidad”.
 
 Fuentes: `smali/b0/y.smali` (`B()`, textos y callbacks 0x2328/0x232E/0x232F); `smali/a0/b.smali` (`E0(II)`); `smali/a0/a.smali` (`k(LY/a)`, subcmd1); `smali/b0/e.smali` (R, HP/KI). Evidencia #38/#37.
+
+
+### 142. Outer -42 (0xD6): snapshot de estadísticas y parámetros de inversión de potencial (REA #38/#37)
+
+**Enrutamiento:** el packed-switch principal de `a0/a.n(LY/a)` asigna outer **-42** a `:pswitch_12`. El handler actualiza una colección de campos del singleton local `b0/e` y termina llamando a `b0/H.a()` para refrescar la interfaz.
+
+#### 142.1. Orden exacto del payload
+
+El handler lee secuencialmente:
+
+| Orden | Tipo wire | Campo destino |
+|---:|---|---|
+| 1 | signed int32 | `k3` |
+| 2 | signed int32 | `l3` |
+| 3 | signed int32 | `j3` |
+| 4 | signed int64 | `M` |
+| 5 | signed int64 | `N` |
+| 6 | signed int64 | `L` |
+| 7 | signed int64 | `K` |
+| 8 | signed byte | `C` |
+| 9 | signed byte | `o3` |
+| 10 | signed byte | `p3` |
+| 11 | signed byte | `q3` |
+| 12 | signed int64 | `O` |
+| 13 | signed int64 | `P` |
+| 14 | signed byte | `E` |
+| 15 | signed int64 | `R` |
+| 16 | signed short | `u3` |
+| 17 | signed int32 | `m3` |
+| 18 | signed byte | `n3` |
+| 19 | signed byte | `D` |
+| 20 | signed short | `F` |
+
+No hay contador de longitud en este branch: el parser consume el bloque en el orden fijo indicado.
+
+#### 142.2. Campos con significado confirmado
+
+- `L/M`: HP actual/máximo.
+- `K/N`: KI actual/máximo.
+- `R`: saldo de potential points, demostrado por el panel de inversión de HP/KI de la sección 141.
+- `k3`, `l3`, `j3` y `o3` se consumen directamente por el panel `b0/y.B()` para construir las opciones de inversión y sus umbrales/cantidades. Su fórmula completa y la función individual de cada parámetro requieren más trazado.
+- `p3/q3`, `C/E`, `O/P`, `u3/m3/n3/D/F` se almacenan, pero no se les asigna aún una etiqueta funcional.
+
+#### 142.3. Efecto y relación con otros paquetes
+
+- El handler actualiza los valores de estado en bloque y llama a `b0/H.a()`; no envía un paquete de respuesta.
+- La interfaz usa `L/M`, `K/N` en la HUD y `R` junto con `k3/l3/j3/o3` en el menú de gasto de potential points.
+- Este snapshot ofrece una fuente server-side de valores absolutos, distinta de outer -30/subcmd 5/6 (actualizaciones parciales de HP/KI), subcmd 1 (grupo de habilidades + R) y subcmd 16 (solicitud de gasto).
+- No confundir los valores absolutos de este paquete con los deltas incrementales de otros handlers.
+
+#### 142.4. Pendientes
+
+- Rastrear todos los lectores de `O/P`, `C/E`, `p3/q3`, `u3/m3/n3/D/F`.
+- Reconstruir algebraicamente el cálculo de costes y beneficios del menú `B()`, usando los parámetros de este snapshot.
+- Identificar si outer -42 se envía al entrar al mundo, al abrir el panel de estado o tras eventos concretos.
+
+Fuentes: `smali/a0/a.smali` (`n(LY/a)`, `:pswitch_12`); `smali/b0/y.smali` (`B()`); `smali/b0/e.smali` (campos de estado). Evidencia #38/#37.
