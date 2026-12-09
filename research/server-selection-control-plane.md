@@ -3652,3 +3652,36 @@ No etiquetar esta mecánica como construcción, fabricación, cooldown, energía
 - `smali/a0/a.smali`: cargador de `Z/x` y parser de paquetes que actualizan h/i.
 - `smali/b0/u.smali`: `o()`, `B()`, `C()`, `D()`, `E()`.
 - Evidencia REA #37, 580 Smali recuperados. No contrastada a nivel de código con REA #38 ni con tráfico real.
+
+
+### 94. Procedencia de Z/x: la definición del objeto temporizado pertenece al catálogo NRmap, no al catálogo NRskill (REA #37)
+
+**Corrección importante de clasificación:** se siguió el origen de `b0/u.r0` y se confirmó que sus definiciones `Z/x` se parsean desde la rama de datos `NRmap`, no desde `NRskill`.
+
+#### 94.1. Rama de recepción y almacenamiento
+
+- `a0/a.j(Y/a)` lee un byte de subcomando del mensaje exterior -28.
+- El subcomando 6 cae en `:pswitch_6`.
+- Esa rama marca el stream y llama a `a0/a.b(DataInputStream)` para parsear el catálogo que incluye `b0/u.r0:[Z/x]`.
+- Después reinicia el stream, lee el payload completo y lo persiste bajo la clave local `NRmap`.
+- Persiste también el byte de versión `b0/l.a2` bajo `NRmapVersion` y llama a `b0/l.y0()` para actualizar el estado de recursos/UI.
+
+#### 94.2. Diferencia frente a NRskill
+
+- El subcomando 7 utiliza `a0/a.c(DataInputStream)`, que construye un arreglo de `LE/h` en `b0/l.l` y persiste el payload bajo `NRskill`, junto con `NRskillVersion`.
+- Por tanto, el parser `a0/a.c` / catálogo `NRskill` es una ruta distinta de `a0/a.b` / catálogo `NRmap` que define `Z/x`.
+- No atribuir el objeto `b0/u` ni la barra h/i al catálogo NRskill basándose únicamente en el nombre del archivo vecino.
+
+#### 94.3. Consecuencia para el hallazgo temporal
+
+- `b0/u` mantiene un índice `C` que selecciona una definición `Z/x` de `b0/u.r0`.
+- La definición aporta nombre `e` y long `d`; `b0/l.j0` muestra el nombre y el valor h formateado como tiempo.
+- El ciclo de mundo actualiza los objetos de `b0/l.G1` llamando a `b0/u.D()`; el reinicio local puede restaurar h desde `Z/x.d`.
+- Esto vincula el progreso/tiempo con instancias de objetos asociadas al catálogo de mapa (`NRmap`). Es una pista sólida de una mecánica temporizada de objetos/escena del mundo, pero todavía no demuestra si la acción es construcción, fabricación, cosecha, reparación, cooldown u otra.
+
+#### 94.4. Evidencia y límites
+
+- `smali/a0/a.smali`: `j(LY/a;)`, ramas subcmd 6/7 y parsers `b(DataInputStream)` / `c(DataInputStream)`.
+- `smali/b0/u.smali`: arreglo estático `r0`, resolución `o()`, campos h/i y ciclo de vida.
+- `smali/b0/l.smali`: colección `G1`, actualización y presentación del objeto activo.
+- Evidencia REA #37. No contrastada a nivel de código con REA #38 ni con tráfico real.
