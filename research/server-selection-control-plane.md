@@ -679,3 +679,41 @@ The selected-record detail builder `b0/y.m(Z/l)` reads `Z/q.c`, `Z/q.d`, and the
 - **Not proven:** whether state 18 is inventory, a shop, a drop/leave screen, a group/instance roster, or another UI using item/object definitions. The localized action “Tinggalkan” (“Leave”) is a further reason not to assume this is character selection.
 
 Keep the protocol model neutral: `-103/0` returns a list of `Z/l` records referencing `Z/q` definitions; `-103/1` carries the selected list index when the first action is invoked. The exact gameplay operation is still unknown.
+
+
+## 30. REA #37 — stronger classification of the state-18 record details
+
+A deeper trace of the detail builder b0/y.m(Z/l) reveals additional semantics for the records returned by outer -103, subcommand 0.
+
+### 30.1 Race restriction encoded in the referenced definition
+
+- The builder reads Z/l.b -> Z/q.c (signed byte).
+- When that value differs from the player's current race/state field b0/e.z, it emits a restriction line using:
+  - value 0: localized string Z/Y.h2, Indonesian literal **"Hanya untuk Bumi"** (Earth only);
+  - value 1: Z/Y.i2, **"Hanya untuk Namekian"**;
+  - value 2: Z/Y.j2, **"Hanya untuk Xaiyan"** (Saiyan; spelling as shipped).
+- This proves that the definition's c byte participates in a race restriction display. It does not by itself prove the record is a skill; it establishes a race-gated catalogue entry.
+
+### 30.2 Required power versus the player's power
+
+- Z/q.i is displayed after localized label Z/Y.k2, whose shipped Indonesian text is **"Power dibutuhkan"** ("Power required").
+- The same value is compared against b0/e.m (a long field on the player/game state object).
+- If the required value exceeds b0/e.m, the detail text adds Z/Y.l2 (**"Power kamu"**, "Your power") and prints the current b0/e.m value.
+- Therefore Z/q.i is confirmed as a required-power threshold used by this UI, and b0/e.m is the current-power value used for the comparison. Do not relabel either as money/currency.
+
+### 30.3 Additional detail fields and attributes
+
+- Z/q.e is appended to the detail text as a separate description section.
+- Z/q.f is copied into b0/y.t0 when the detail builder finishes; its exact meaning remains unresolved.
+- The builder walks the record's Z/o[] attributes and interprets selected type IDs specially:
+  - type 0x48 can add a visible [+N] suffix;
+  - type 0x29 contributes formatted definition text for attribute values 1–4;
+  - types 0x66 and 0x6b populate two byte fields in the detail model;
+  - other attributes can be formatted from their Z/p metadata.
+- These are UI interpretations only. The full b0/l.k attribute/type table still needs decoding before assigning semantic names to every attribute.
+
+### 30.4 Updated interpretation
+
+The -103/0 records are not arbitrary player profiles. They are definition-backed entries whose details can include a race restriction, a required-power threshold, the player's current power, a description, and typed attributes. This makes a **skill/ability-like catalogue** a plausible interpretation, especially given the app's separate localized "Skill" UI label, but the exact state-18 screen purpose and the operation behind -103/1 are **not yet proven**. Keep the protocol implementation neutral until the caller/navigation path identifies the screen unambiguously.
+
+Evidence scope: REA run #37 decoded Smali only. No claim is made that this particular field interpretation has been independently cross-checked against REA #38 source-level Smali.
