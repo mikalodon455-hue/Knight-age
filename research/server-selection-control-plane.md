@@ -655,3 +655,27 @@ A localization lookup in `Z/Y.smali` refines the interpretation of the state-18 
 - The second callback (`0x272f`) is labeled “Back” in that string set and closes the primary connection singleton.
 
 This changes the business interpretation, not the byte-level evidence. The client definitely sends `-103/1` with the selected list index when the first action is invoked, but the action's exact game meaning (leave a group/instance, remove/exit a selected entity, or another operation) is still unknown. The list records must not be called playable characters or character-selection entries on this evidence alone. Section 27's neutral “record activation/action request” wording should be preferred over “character selection”.
+
+
+## 29. State-18 records resolve through the local `NRitem0` definition table
+
+The `Z/l` records returned by outer `-103/0` are not free-form character objects. Their leading signed short is passed to `Z/r.a(short)`, which resolves the value through `Z/r.a`, a local `Hashtable` keyed by `Short` and populated with `Z/q` definitions.
+
+The definition table is loaded by `a0/a.h(DataInputStream, boolean)`. In its item-definition branch, the loader clears `Z/r.a`, reads a signed-short definition count, creates one `Z/q` per indexed definition, reads its fields, and inserts each definition into the table. The same loader has a persistence path named `NRitem0`. The `Z/q` fields populated by this parser include:
+
+- `a`: definition index/ID (the parser assigns the loop index);
+- `b` and `c`: signed-byte category/type fields;
+- `d` and `e`: modified-UTF strings, passed through the client's string decoder;
+- `i`: signed 32-bit value;
+- `f` and `g`: signed 16-bit values;
+- `h`: boolean.
+
+The selected-record detail builder `b0/y.m(Z/l)` reads `Z/q.c`, `Z/q.d`, and the `Z/o[]` component list to compose localized preview/detail text. The row renderer reads `Z/q.d` as the visible title and uses other definition/component fields for its visual/stat display.
+
+### 29.1 What this changes — and what it does not
+
+- **Confirmed:** the list records reference a local definition catalogue populated/persisted through the `NRitem0` path. Their contents are definition-backed records with typed attributes, not merely a list of player names.
+- **Strongly suggested:** this is an item/object catalogue or item-like entity list, given the resource/cache name `NRitem0` and the way the detail builder renders definition strings and typed attributes.
+- **Not proven:** whether state 18 is inventory, a shop, a drop/leave screen, a group/instance roster, or another UI using item/object definitions. The localized action “Tinggalkan” (“Leave”) is a further reason not to assume this is character selection.
+
+Keep the protocol model neutral: `-103/0` returns a list of `Z/l` records referencing `Z/q` definitions; `-103/1` carries the selected list index when the first action is invoked. The exact gameplay operation is still unknown.
