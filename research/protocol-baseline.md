@@ -209,3 +209,8 @@ The dedicated server-selection report now documents the client-side login submis
 ## Deep-dive update — authentication response branches
 
 The server-selection deep-dive now maps outer response IDs -103 through -100 in the login response dispatcher. In particular, -102 reads a byte and can trigger a retry using locally stored account/password values; -101 reads a modified-UTF string, stores it under the selected server's `userAo<index>` preference, and resubmits using an empty password and a mode byte. The opaque string is deliberately not labeled as a token or credential because its semantic type is not proven. The complete response state machine and successful transition to character selection remain under investigation. See `research/server-selection-control-plane.md`, section 23.
+
+
+## Deep-dive update — outer -103 selectable-list protocol
+
+The detailed report now documents outer message `-103` as a request/response family. Its outbound builder writes a one-byte subcommand and, for nonzero subcommands, one extra byte. Inbound subcommand 0 supplies a count-prefixed list of appearance-bearing records and transitions the client into UI state 18; subcommands 1 and 2 update per-object state using an ID or category. The list strongly resembles character/preview selection, but exact record semantics and the selected-record-to-world transition are not yet proven. See `research/server-selection-control-plane.md`, section 24.
