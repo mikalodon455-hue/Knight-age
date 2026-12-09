@@ -512,3 +512,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Ampliación del índice outbound (sección 100.3):** además de los métodos que instancian `LY/a` directamente, se identificaron siete emisores que usan las fábricas `a0/b.Z()`/`a0/b.a0()`: H0→8 vacío, I0→6 vacío, J0→7 vacío, V→0 con tres UTF + byte, k0→10 con byte, o→13 vacío y y0→2 con configuración/dispositivo. Recuento de esta pasada: 56 métodos emisores en a0/b; no incluye mensajes construidos fuera de esa clase. REA #37 solamente.
+
+
+- **Verificación cruzada completa REA #37/#38 (sección 101):** se recuperó el proyecto decodificado íntegro de #38 y se compararon 3814 archivos extraídos contra #37: 580 Smali y 3814 archivos totales, todos idénticos por contenido/hash y ruta; cero archivos exclusivos o modificados. Los SHA-256 de los APK originales sí difieren, por lo que la equivalencia demostrada aplica a los proyectos decodificados (código, manifiesto, recursos y assets), no a los contenedores APK ni al servidor. Las conclusiones estáticas anteriores basadas en esos archivos pueden considerarse contrastadas con ambas ejecuciones.
