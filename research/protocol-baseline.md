@@ -654,3 +654,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -74 (sección 150):** subcmd0 compara versión de conjunto; subcmd1 lee total de archivos y cliente responde -74/2; subcmd2 recibe UTF path + int32 length + bytes, guarda bajo clave `x{clientType}{basename}` y actualiza progreso; subcmd3 guarda versión final y cliente responde -74/3, recarga recursos. En build optimizado se usa readFully, skip de write idéntico y skip de delay artificial; equivalencia con original pendiente de REA pristine. REA #38/#37.
+
+
+- **Outer -70 / 0xBA (sección 151):** signed short dialogCode + modified UTF messageText + signed byte type. Tipo0 crea un botón localizado callback1001. Tipo1 lee dos UTF y crea botón de acción callback1000 (pasa el String a `LH/g.d`) más botón callback1001 de cierre. Callbacks son UI, no packet IDs. REA #38/#37.
