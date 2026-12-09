@@ -3368,3 +3368,36 @@ No implementar aún nombres como «construcción», «captura», «carga» o «f
 - `smali/b0/l.smali`: rutas de recursos N2/O2/P2/Q2.
 - `smali/a0/b.smali`: serializador C0(byte).
 - `smali/b0/e.smali`: llamadas G0() que generan las acciones -45.
+
+
+### 88. Corrección y mapa preciso de mensajes que alteran el progreso (REA #37)
+
+Esta sección corrige una atribución de la sección 87: **outer -85 (0xAB) no es el handler donde se encontraron las escrituras h descritas allí**. El bloque -85 procesa otros datos/ramas; las escrituras de progreso localizadas pertenecen a los handlers siguientes. La fórmula y los campos h/i de la sección 87 permanecen válidos.
+
+#### 88.1. Mensajes confirmados
+
+| Outer opcode | Subcomando/campos leídos | Efecto confirmado sobre b0/u |
+|---|---|---|
+| -84 (0xAC) | índice unsigned-byte + long | Asigna el long a `i` del objeto en `b0/l.G1[index]`; no llama E() en esa rama. |
+| -95 (0xA1), subcmd 0 | byte subcmd=0; lee int, short y long; resuelve entidad local/remota y objeto asociado | En las ramas de asociación encontradas asigna un long a `h` y llama E(); también modifica relaciones/posiciones y puede generar texto/efectos locales. |
+| -95 (0xA1), subcmd 5 | byte subcmd=5; lee int, byte, int, long, long | Resuelve entidad, aplica definición Z/M y asociación E0; asigna el segundo long leído a `h` del objeto y llama E(). El primer long se usa en condiciones/estado adicional; no etiquetarlo como progreso. |
+| -9 (0xF7) | índice unsigned-byte + long + otro long + boolean + byte, con ramas posteriores | Asigna el primer long a `h` y llama E(); el segundo long y los campos siguientes gobiernan efectos/estados auxiliares. |
+| -13 (0xF3) | índice unsigned-byte + byte + long | Actualiza G/H y posición/estado del objeto, asigna el mismo long a `h` y `i`, llama E() y crea un efecto m/o. |
+
+#### 88.2. Interpretación técnica conservadora
+
+- El valor h no procede de un único mensaje. Al menos -95, -9 y -13 lo actualizan en caminos diferentes; -84 actualiza i de forma independiente.
+- El subcomando 5 de -95 fija h e i al mismo long. Si ese valor es distinto de cero, E() calcula 100%; es una ruta de sincronización/terminación o reinicio a valor completo, pero el nombre funcional sigue sin probarse.
+- -9 modifica h y luego procesa otro long que puede provocar B() si es mayor que 1, además de crear efectos y actualizar posición/estado. No interpretar ese segundo long como el denominador i: el código no lo asigna a i en esta rama.
+- -13 fija h=i al mismo valor y dispara un efecto. Es distinto de la actualización normal de h por -95/-9.
+- El mensaje -85 (0xAB) queda fuera del mapa confirmado de progreso. No usarlo para implementar h/i sin nueva evidencia.
+
+#### 88.3. Requisitos de compatibilidad y pendientes
+
+Un servidor compatible debe distinguir los cuatro caminos de escritura, no sustituirlos por un único «setProgress» genérico:
+1. -84 cambia i por índice.
+2. -95 subcmd 0/5 cambia h dentro de operaciones de asociación/estado.
+3. -9 cambia h junto con un long auxiliar y ramas de efecto/posición.
+4. -13 sincroniza h e i al mismo valor y crea un efecto.
+
+Pendiente: enumerar todos los subcomandos de -95 y -9, identificar las entidades/objetos afectados por cada rama y correlacionar el significado de los longs con eventos observables. Evidencia estática REA #37; no se ha observado tráfico real ni comportamiento de servidor.
