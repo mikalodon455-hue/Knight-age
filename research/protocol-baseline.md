@@ -533,3 +533,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Contenedor Android y arranque (sección 107):** package `com.bluedragonss.boysss`, launcher `MainActivity` en `sensorLandscape), permisos de red/estado telefónico/billing, SurfaceView `f0/a`, UI inmersiva y factor de recursos por resolución. Billing se gestiona por `InapV3` y queda separado de la autenticación del juego. Aplicable a #37/#38.
+
+
+- **Bootstrap res/info resuelto (sección 108):** `a0/b.y0()` solo comprueba `getResourceAsStream("res\\info")`. Ese recurso no existe en los 3814 archivos decodificados; por tanto toma la rama null y envía el request outer -29/subcomando 2 sin añadir bytes extra. `assets/info.txt` existe pero no se referencia. No incluirlo en el protocolo.
