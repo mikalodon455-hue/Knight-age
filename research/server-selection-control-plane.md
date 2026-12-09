@@ -3131,3 +3131,36 @@ Outer -5 (0xFB) remains the entity-registration handler documented earlier, and 
 - smali/b0/l.smali: resolución D(id), tabla `u1` y registro `G1`.
 - smali/b0/J.smali: consulta de flags de celda.
 - smali/b0/u.smali: coordenada `j` de objeto de escena.
+
+
+### 83. Efectos secundarios de f fuera del handler de retirada (REA #37)
+
+#### 83.1. Comprobación Q() de zona/área
+
+- `b0/e.Q()` devuelve booleano y primero evalúa una condición espacial del mapa; luego recorre `b0/J.y` (registros `Z/X`, límites rectangulares) para comprobar si la entidad cae dentro de una de esas regiones.
+- Si `e=true` o `f=true`, la rutina salta la búsqueda de regiones y devuelve false. Por tanto, f excluye a la entidad de esta prueba de pertenencia/activación de región.
+- Cuando f=false, el resultado depende de las coordenadas p/q, de los límites rectangulares de cada Z/X y de algunas condiciones del modo de mapa. No es un test de colisión física genérico; se trata de una consulta de región/área usada por lógica de juego.
+
+#### 83.2. Acciones automáticas del jugador local
+
+- `Z/v.f(renderer)` es una rutina estática llamada desde `g0/e`. Al principio comprueba el estado de la entidad local: si el singleton tiene `f=true` o `e=true`, retorna antes de ejecutar el resto de la lógica.
+- Esto confirma que f también puede bloquear esta rutina de acción/selección automática del jugador local, además de excluir entidades marcadas de la consulta Q(). El propósito exacto de la rutina y la razón funcional del bloqueo siguen pendientes de mapear en sus callers.
+
+#### 83.3. Lectura consolidada de f
+
+- Escritura encontrada: outer -65, para entidad no local y subtipos 0, 1 o 3, establece f=true.
+- Efectos observados: outer -6 conserva esa entidad; `b0/e.Q()` devuelve false sin evaluar regiones; la rutina `Z/v.f` se detiene si la entidad local tiene f=true.
+- No se encontró escritura de vuelta a false en el código Smali completo recuperado. El objeto nuevo creado por outer -5 comienza con el valor por defecto de booleano false, salvo que otro constructor/estado externo lo modifique (no localizado).
+- Estas consecuencias hacen que f sea un flag de exclusión/estado especial de entidad en varias rutas, pero todavía no revelan el nombre semántico correcto. No llamarlo «inmortal», «invulnerable» o «montura».
+
+#### 83.4. Evidencia y límites
+
+- Evidencia REA #37: Smali completo recuperado del artefacto `decoded-project-optimized.zip` (580 archivos), incluyendo `g0/e.smali` que no estaba en la extracción selectiva anterior.
+- La asociación de `Z/v.f` con acción automática es descriptiva por el nombre del método/call site; el objetivo de juego exacto necesita seguirse desde `g0/e` y la lógica que habilita `Z/v.t/q`.
+
+## 83 source files inspected
+
+- smali/b0/e.smali: `Q()` y control de flujo por `e/f`.
+- smali/Z/v.smali: `f(La0/b)` y guardas iniciales.
+- smali/g0/e.smali: caller de `Z/v.f`.
+- smali/b0/J.smali: colección de regiones `y` consultada por Q().
