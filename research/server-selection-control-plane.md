@@ -2305,3 +2305,97 @@ These findings reconstruct client-side resource spending and recovery, not attac
 - `smali/b0/e.smali`: action cooldown/cost path `G0()`, update/recovery paths `O0()`, reset `Y()`.
 - `smali/a0/a.smali`: catalogue field population for `Z/N` and `Z/K`.
 - `smali/Z/Y.smali`: HP and KI display labels.
+
+
+## 71. Skill-option field consumers, combat-stat snapshot, and damage-pipeline boundaries
+
+**Evidence scope:** REA #37 decoded Smali only. Main sources: `Z/K.smali`, `Z/N.smali`, `a0/a.smali`, `b0/e.smali`, `b0/y.smali`, `Z/S.smali`, `Z/Q.smali`, and `Z/Y.smali`. This section follows the four open investigations from section 70; it does not claim server-side formula recovery.
+
+### 71.1. What the nested skill-option fields actually feed
+
+The parser in `a0/a.c()` (section 69) populates the fields in `Z/K`. Cross-referencing their consumers establishes the following:
+
+| Field | Wire type | Confirmed client consumer | Safe interpretation |
+|---|---|---|---|
+| `a` | parent `Z/N` ref | descriptor/category logic | Parent action descriptor; not an option value |
+| `b` | signed short | `Z/O.a` short-key lookup and option selection paths | Stable short lookup key/option identifier; gameplay meaning unknown |
+| `c` | signed byte stored as int | indexed access into parent `Z/N.h[]`; option UI and selection comparisons | Option's index/selector within the parent group; not demonstrated to be damage |
+| `d` | signed int64 | displayed in action/skill detail text with localized “Next level required” / “Require” and “potential” strings | Requirement/progression value, not demonstrated damage |
+| `e` | signed int32 | compared against elapsed milliseconds using `f` | Client cooldown/delay duration in milliseconds (section 70) |
+| `f` | signed int64 | last-use timestamp written by action controller | Client timestamp, not a server timer |
+| `g,h` | signed shorts | consumed by `b0/e.t0()` while computing action-button/selection layout offsets | UI/layout geometry inputs in this consumer; no damage semantics established |
+| `i` | signed int32 | subtracts fixed or percentage KI amount | KI cost parameter (section 70) |
+| `j` | boolean | action availability/selection state | Local UI/controller flag |
+| `k` | signed short | rendered in option/detail UI and used by the percentage-recovery path | Recovery percentage in the traced recovery path (section 70); other uses remain contextual |
+| `l` | modified UTF | rendered as option text/description | Display text; not a numeric combat parameter |
+| `m` | signed short | written by a separate local selection routine; read by option/detail display code | Additional option state/selector; exact semantics unresolved |
+
+The parent `Z/N` fields are also more clearly bounded:
+- `a` is the descriptor byte inspected by `b0/e.G0()` to choose a local action branch and the one-byte outbound outer -45 command. It is not the same value as the command byte sent to the server.
+- `b` is rendered as the descriptor's display/name string.
+- `c` participates in comparing/selecting nested options.
+- `d` selects the KI-cost mode already documented in section 70.
+- `e` is tested by `Z/N.a()`; that method returns true only when `e == 4`, which selects a special local UI branch.
+- `f` is passed to the skill/action UI renderer as a resource/icon selector in the inspected paths.
+- `g` contains locale-resolved display strings; `h` contains nested `Z/K` options; `i` is another display string.
+
+**Result:** the nested record is a mixed UI/progression/action configuration object. Its fields do not form a self-evident damage tuple. In particular, `d` is a progression requirement, `e/f` are cooldown state, `g/h` are used in layout, and `i/k` are cost/recovery inputs. The remaining fields must not be relabelled as attack power without another consumer proving it.
+
+### 71.2. Combat attributes explicitly named by the client
+
+The player-stat screen uses these localization labels and entity fields:
+
+| UI label | Entity field | Evidence |
+|---|---|---|
+| Attack | `b0/e.O:J` | Stat panel reads O beside label `Z/Y.P4` (“Attack”) |
+| Armor | `b0/e.P:J` | Stat panel reads P beside `Z/Y.Q4` (“Armor”) |
+| Crit | `b0/e.E:I` | Stat panel reads E beside `Z/Y.S4` (“Crit”) |
+| Crit Dame (critical damage) | `b0/e.F:I` | Stat panel reads F beside `Z/Y.L4` |
+| Re.Dame (damage reduction) | `b0/e.D:I` | Stat panel reads D beside `Z/Y.M4` |
+| Vitality | `b0/e.t3:S` | Vitality label `Z/Y.R4` is shown conditionally when t3 is positive; exact calculation/units unknown |
+
+The English and Indonesian localization tables independently expose the same labels (Attack, Armor, Vitality, Crit, Crit Dame, Re.Dame). The stat panel proves these are named character attributes in the client. It does **not** prove whether Crit is a percentage, probability basis, or rating; nor whether Crit Dame/Re.Dame are percentages or scalar values. Do not assign units or formulas yet.
+
+### 71.3. Where the combat attributes come from
+
+The central inbound parser `a0/a.n()` contains snapshot/update branches that read these values from the network and store them on the local entity:
+- A player-stat block reads long values into `O` and `P`, and integer values into `D`, `E`, and `F`; the same stat fields are populated in a second entity/player update path.
+- The parser separately reads `t3` as a signed short in entity update paths.
+- These are inbound assignments, not client-side derivations. The inspected client code displays the values but does not calculate Attack, Armor, Crit, Crit Dame, or Re.Dame from base stats in these paths.
+
+The parser also has separate HP/KI synchronization paths. In the entity-specific update branch, it resolves the int32 entity ID to the local player or an entity in the active registry, then assigns current HP from max HP and current KI from max KI and calls the entity reset routine. Other inbound branches read current HP directly and compare it with the previous value to render a signed HP-change popup. This is a client presentation of a server-supplied HP delta, not the damage formula that produced it.
+
+### 71.4. Correlation between skill use, action/effect packets, and HP changes
+
+The client exposes three distinct layers:
+
+1. **Action catalogue and local selection:** outer -28/subcommand 7 populates `Z/N` and `Z/K`; `b0/e.G0()` evaluates the selected descriptor/option, cooldown and KI cost, then emits one-byte outer -45 commands in selected branches.
+2. **Inbound action/effect state:** the inbound outer -45 family (sections 59–64) carries subtype/entity/action/animation data and drives timed action states, frame sequences and effect composition. Those handlers establish action/effect presentation and entity state, but the inspected fields do not expose a numeric damage amount.
+3. **HP synchronization/presentation:** separate inbound entity/player update paths assign HP or set HP to its maximum; one path compares old and new HP and displays the difference with an HP label. This proves the client receives HP state changes independently of the locally reconstructed action animation state.
+
+No direct client-side join was found that maps a specific `Z/K.b` option ID or outer -45 one-byte command to a particular HP delta. The outbound outer -45 serializer still writes exactly one signed byte; it does not carry the nested option's short ID, a target ID, or a damage value. This means the server must have contextual state or another message path to associate an action with its result, but the exact server mechanism cannot be established from the client alone.
+
+### 71.5. Damage, defense, and critical formula status
+
+**Not recovered from the inspected client.** No arithmetic path was found that computes target HP loss from `Attack (O)`, `Armor (P)`, `Crit (E)`, `Crit Dame (F)`, or `Re.Dame (D)`. The client receives these stats and HP values, displays them, and runs local action/cost/animation logic. It does not expose a verified formula such as attack-minus-defense, a critical multiplier, damage randomization, level scaling, or buff stacking in the traced paths.
+
+The stat names are now confirmed, so they are useful inputs for a later protocol/data-model reconstruction. Their units, server-side formula, rounding order, random range, critical roll, defense mitigation, and buff/debuff ordering remain unknown. We must not invent a formula or treat the client UI values as proof of server calculations.
+
+### 71.6. Next evidence needed
+
+To continue without guessing:
+- map the exact outer packet IDs and complete schemas for each HP/stat update branch in `a0/a.n()`;
+- finish tracing all readers/writers of `D/E/F/O/P/t3` and any buff/equipment modifiers applied to them;
+- correlate authorized, sanitized client/server traces of a skill activation with the subsequent action-state and HP-update messages;
+- inspect the server implementation or authoritative test fixtures, if legitimately available, for damage/defense/critical calculations.
+
+**Implementation consequence:** preserve the server-supplied stat fields and HP updates as authoritative inputs. Keep catalogue option IDs, action command bytes, effect animation state, and HP deltas as separate protocol concepts until a real trace or server source connects them. Do not implement speculative combat formulas.
+
+## 71 source files inspected
+
+- `smali/Z/K.smali`: nested option record and formatter.
+- `smali/Z/N.smali`: parent descriptor and special UI predicate.
+- `smali/a0/a.smali`: catalogue parser and inbound player/entity update handlers.
+- `smali/b0/e.smali`: action controller, KI accounting and layout consumer.
+- `smali/b0/y.smali`: skill/option detail and player-stat rendering.
+- `smali/Z/S.smali`, `smali/Z/Q.smali`, `smali/Z/Y.smali`: localized stat labels.
