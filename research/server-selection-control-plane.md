@@ -7139,3 +7139,55 @@ Crea `Z/k` y lo guarda en `b0/l.i4`. Los campos confirmados:
 - No confundir este objeto `Z/k` con `b0/u` scene objects ni con el catálogo P2 de outer 50.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_a`, `o(LY/a;)`, `w(LY/a;I)`); `smali/Z/k.smali`; `smali/b0/l.smali` (`i4`, `l0()`, `l()`). Evidencia #38/#37 y original pristine.
+
+
+### 168. Outer 20/subtipo 2: cierre del marker y creación de una instancia Z/h en las listas de escena (REA #38)
+
+**Objetivo:** seguir el efecto local del subtipo 2 más allá de la limpieza de `b0/l.i4`, sin atribuirle un significado de gameplay que el cliente no demuestra.
+
+#### 168.1. Parámetros entregados al helper
+
+Después de leer el signed byte `mode`, el handler normaliza el valor: 1 y 2 se conservan; cualquier otro valor pasa a 0. Luego limpia `b0/l.i4` y llama:
+
+`b0/l.l(mode, -1, 0, currentMapX, currentMapY, 0, -1, 0, null)`
+
+La llamada no construye ni envía un paquete de red. Es una creación local de objeto.
+
+#### 168.2. Construcción de Z/h
+
+`b0/l.l(IIIIIIIS[LZ/F;)V` crea una instancia `Z/h` y asigna los argumentos a sus campos:
+- `f = mode`;
+- `g = -1`;
+- `e = 0`;
+- `l/m = currentMapX/currentMapY`;
+- `r = 0`;
+- `p = -1`;
+- `E = 0`;
+- `J` queda sin asignar porque el último argumento es null.
+
+Inicializa además sus vectores/arreglos de estado, temporizador `F`, contadores y flags `G/H`. Llama a `Z/h.c()` y `Z/h.a()` antes de registrarlo. Los dos métodos contienen lógica extensa dependiente de `f/g`; no se asigna todavía un nombre funcional al objeto.
+
+#### 168.3. Clasificación y ciclo de vida
+
+`b0/l.k(Z/h)` selecciona una de cuatro colecciones estáticas de `Z/f` según `Z/h.r`:
+- `r == 0` → `Z/f.d`;
+- `r == 1` → `Z/f.b`;
+- `r == 2` → `Z/f.c`;
+- cualquier otro valor → `Z/f.a`.
+
+Como esta llamada concreta fija `r=0`, la instancia creada por outer 20/subtipo 2 se agrega a `Z/f.d`.
+
+El ciclo general de `Z/f` confirma que no es un simple dato descartable:
+- `Z/f.f()` recorre las instancias y actualiza sus contadores/estado; `b0/l` invoca este método para las cuatro colecciones en su ciclo de actualización.
+- `Z/f.d(La0/b)` recorre la colección y dibuja las instancias que no tienen el flag `G` activado; `b0/l` llama a los renderers de estas colecciones desde sus rutas de dibujo.
+- `Z/f.e()` marca las instancias como terminadas (`G=true`) y las elimina de la colección.
+
+#### 168.4. Qué podemos y qué no podemos concluir
+
+Confirmado: el subtipo 2 cierra el marker `Z/k` y crea un objeto local `Z/h` asociado a las coordenadas actuales del mapa, que entra en el grupo `Z/f.d` y participa en actualización/renderizado.
+
+No confirmado: que `Z/h` sea una ruta de navegación, una misión, un portal, una flecha de destino o un indicador de jefe. Los campos `f/g/e/l/m/p/E` y los modos 0/1/2 necesitan trazarse dentro de `Z/h.c()`, `Z/h.a()` y sus consumidores antes de darles esos nombres.
+
+**Implicación para un servidor compatible:** no basta con implementar el cambio de `i4` a null; el paquete puede desencadenar también la construcción local de esta instancia auxiliar. Hay que preservar el orden: leer mode → normalizar → limpiar marker → construir `Z/h` con coordenadas actuales → inicializar → insertar en la colección `r=0`.
+
+Fuentes: `smali/a0/a.smali` (`w(LY/a;I)`, subtipo 2); `smali/b0/l.smali` (`l(IIIIIIIS[LZ/F;)V`, `k(LZ/h;)`, ciclo de actualización/render); `smali/Z/h.smali` (`a()`, `c()`); `smali/Z/f.smali` (`d`, `e`, `f`). Evidencia REA #38. No se asigna semántica server-side.
