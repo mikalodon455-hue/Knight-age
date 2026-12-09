@@ -5235,3 +5235,58 @@ No unificar esos pares como un solo significado. El primer byte de `g()` es el e
 - `smali/a0/b.smali`: serializer outer -127.
 - `smali/Z/Y.smali`: textos `gold`, `gem`, `Uang tidak`.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 125. Inventario completo del dispatcher M/a.V: 40 outer IDs (REA #37/#38)
+
+**Objetivo:** establecer una cobertura verificable del dispatcher gameplay/session `M/a.V(LY/a)`. No confundirlo con el dispatcher general de recursos/escena `a0/a.n(LY/a)`.
+
+#### 125.1. Ramas directas por comparación
+
+| Outer decimal firmado | Hex | Destino de control |
+|---:|---:|---|
+| -113 | 0x8F | `:cond_82` |
+| -89 | 0xA7 | `:cond_80` |
+| 31 | 0x1F | `:cond_76` |
+| 42 | 0x2A | `:cond_74` |
+| 48 | 0x30 | `:cond_73` |
+| 93 | 0x5D | `:cond_72` |
+| 127 | 0x7F | `:cond_71` |
+| -111 | 0x91 | `:cond_6f` |
+| -110 | 0x92 | `:cond_6c` |
+| -106 | 0x96 | `:cond_6a` |
+| -105 | 0x97 | `:cond_69` |
+| 51 | 0x33 | `:cond_66` |
+| 52 | 0x34 | `:cond_60` |
+| 113 | 0x71 | `:cond_5f` |
+| 114 | 0x72 | `:cond_5e` |
+
+#### 125.2. Packed-switch ranges
+
+| Outer range | Hex range | Labels en orden |
+|---|---|---|
+| -128 a -119 | 0x80–0x89 | `:pswitch_18` … `:pswitch_f` |
+| -117 a -115 | 0x8B–0x8D | `:pswitch_e`, `:pswitch_d`, `:pswitch_c` |
+| -103 a -100 | 0x99–0x9C | `:pswitch_b`, `:pswitch_a`, `:pswitch_9`, `:pswitch_8` |
+| 100 a 102 | 0x64–0x66 | `:pswitch_7`, `:pswitch_6`, `:pswitch_5` |
+| 121 a 125 | 0x79–0x7D | `:pswitch_4`, `:pswitch_3`, `:pswitch_2`, `:pswitch_1`, `:pswitch_0` |
+
+Total: **40 outer IDs** tienen una ruta de despacho en este método (15 comparaciones directas + 25 valores en cinco packed-switch).
+
+#### 125.3. Cobertura funcional ya documentada
+
+- -128 (0x80): efectos asociados a entidades; secciones 33–34.
+- -127 (0x81): panel de tiradas/recompensas; sección 124.
+- -103 (0x99): lista/cambio de bandera/mapeo de sprite; secciones 24–31 y 121–123.
+- -102/-101: rutas auxiliares de autenticación/reintento; secciones 23 y 110.
+- -100 (0x9C): actualización de listas `x0[][]) por entidad; sección 23, significado UI pendiente.
+- Otros outer IDs de la tabla tienen rutas concretas en el dispatcher, pero su significado debe enlazarse a la sección correspondiente o investigarse antes de darles nombre.
+
+#### 125.4. Requisitos de cobertura
+
+- No interpretar la ausencia de un outer ID en `M/a.V` como ausencia global del protocolo: otros IDs se manejan en `a0/a.n` y otros dispatchers.
+- Mantener la signedness del byte de outer al mapear decimal ↔ hexadecimal.
+- Cada rama debe documentarse con payload exacto, estado mutado, callsites outbound y cualquier respuesta relacionada.
+- El inventario se calculó directamente desde las comparaciones y las cinco tablas packed-switch del Smali.
+
+Fuente: `smali/M/a.smali`, `V(LY/a)` y `:pswitch_data_0..4`. Proyecto decodificado #37/#38 idéntico.
