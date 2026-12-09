@@ -88,3 +88,34 @@ Still unresolved:
 - These findings describe client code only; they do not reveal remote server source code or database contents.
 - No live connection was intercepted, no server was probed, and no credentials were collected.
 - Static decompilation may misrepresent large switch/exception blocks. Preserve unresolved disagreements and verify them against Smali.
+
+
+## Follow-up REA / Smali trace — server-list cache (2026-12-09)
+
+The expanded REA artifacts from runs #37 and #38 both completed successfully (31/31 selected method bodies available in each; all 68 REA exit records per run were zero). The two analyzed APK hashes differ, so findings are cross-checked across both runs but the binaries must remain separately identified.
+
+### What `NRlink3` actually is
+
+- `LM/a.C("NRlink3")` reads an app-private file named `NRlink3` + `2.5.0` using `Context.openFileInput`. It is a local cache read, not a network request.
+- `b0/G.g()`, after its 30th update/tick and once per instance, attempts to load this cache. If it is absent, it calls `b0/E.m(E.v)` to build the cache from the built-in server-list string.
+- When the cache exists, `b0/G.g()` parses it as: one configuration byte; one server-count byte; then, per server, UTF display name, UTF host, signed 16-bit port, and three config bytes; finally one trailing byte stored in `b0/E.m`.
+- The parser tolerates missing second/third per-server config bytes by defaulting those entries to zero. A truncated/malformed file can still fail earlier reads; the broad IOException catch suppresses the failure.
+- The parser applies the first byte through `Z/Y.a(byte)`, then fills the server arrays used by `b0/E`. It does not itself establish that the data came from a remote server.
+- `b0/E.m(String)` serializes the parsed built-in string into the same cache format and saves it with `LM/a.Y("NRlink3", bytes)`. A separate serializer path saves `NRlink_extra`; this is distinct from the main server-list cache.
+- Therefore, previous wording that could imply `NRlink3` is a remotely supplied dynamic list is too strong. What is proven is a versioned local cache with a built-in-string fallback. Whether a remote update can replace that cache remains unproven and needs a separate call-site/packet trace.
+
+### Configuration byte
+
+- `Z/Y.a(byte)` stores the value in static field `Z/Y.r5`.
+- Value 2 selects the alternate base URL `http://dragonball.indonaga.com` and an alternate set of Indonesian UI strings/assets.
+- Value 1 selects the default language/configuration branch; value 0 follows a separate branch. The full semantics and origin of the byte are not yet established.
+- The cache's first byte is thus a client configuration selector, not evidence of a server port or protocol opcode.
+
+### Runtime connection check in the list screen
+
+- `b0/G.g()` checks the primary singleton `g0/b.t` after its tick counter reaches 150. If connected, it marks a state flag and invokes the server-selection screen's connected path; otherwise it initializes/uses the server-selection screen and invokes its connection path.
+- This is UI/client lifecycle evidence. It does not reveal the remote server's timeout policy or prove a second resource socket is required.
+
+### Corrected confidence statement
+
+The static client evidence currently supports: **built-in server-list string -> serialized app-private cache -> parsed server arrays -> selected host/port -> TCP connection**. It does not yet support the stronger claim that the server list is dynamically pushed by the game server. Keep that as an open hypothesis until a distinct remote packet handler or runtime trace demonstrates it.
