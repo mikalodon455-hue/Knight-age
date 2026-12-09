@@ -624,3 +624,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -30 subcomandos 1–23 y 4–15 (sección 140):** subcmd1 cambia grupo de habilidades y limpia colecciones; 2 restaura HP/KI a máximos y ordena habilidades; 19 compacta inventario; 21 suma delta a `h0`; 23 añade una habilidad `Z/K` por ID corto. Subcmd4 snapshot `h0,i0,L,K,j0`; 5 actualiza HP actual; 6 actualiza KI actual. Subcmd7 refresca cuerpo de entidad existente; 8 actualiza byte C; 9–13 actualizan campos HP/otros shorts; 14 actualiza HP y dispara efectos según byte; 15 actualiza HP/posición/estado y efecto 109. Subcmd35 actualiza marcador de interacción/selección. HP `L/M`, KI `K/N` confirmados por HUD; otros campos siguen sin semántica. REA #38/#37.
+
+
+- **Potential points (sección 141):** `b0/e.R` es el saldo llamado literalmente “potential points” por la UI. Outer -30/subcmd1 recibe grupo byte + int64 R. El menú ofrece invertir 3/10/100 puntos para aumentar HP o KI; outbound outer -30/subcmd16 lleva signed byte selector HP/KI + signed short cantidad. `R` no es `h0`. Respuesta inbound específica aún no emparejada. REA #38/#37.
