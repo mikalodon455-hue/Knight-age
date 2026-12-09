@@ -487,3 +487,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Corrección prioritaria del modelo h/i (sección 92):** la ecuación usa división signed int64 truncada hacia cero, multiplica por 100 antes de dividir y convierte a int32; no es float ni redondeo. E() selecciona N2/O2/Q2 con umbrales 30/60, solo actualiza g0 cuando f0>=100 y no aplica clamp general. Matriz de escritura refinada: -84→i; -95/0 crea con h=i; -95/3 y -95/5 escriben h y llaman E(); -95/1 vincula objetos; -95/2 afecta E/asociación; -9 escribe h (el segundo long es auxiliar, no i); -13 iguala h=i. La sección 92 prevalece sobre resúmenes previos incompletos. REA #37 solamente.
+
+
+- **h se presenta como magnitud temporal (sección 93):** la interfaz `b0/l.j0` muestra `Z/x.e` junto a `LM/a.r(h)`; el formateador divide por 1000 y representa segundos.milisegundos. `Z/x.d` inicializa h en una rama de reinicio de `b0/u.D()`. Esto sugiere un proceso temporizado cuya barra se calcula con h/i, pero no determina si h es restante/transcurrido ni qué representa i. No etiquetar aún como construcción/cooldown/HP. REA #37 solamente.
