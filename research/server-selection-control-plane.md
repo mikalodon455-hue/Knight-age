@@ -2681,3 +2681,81 @@ Because z subtracts both arguments from L and K, these values are HP/KI decremen
 - smali/b0/e.smali: z(JJZZ) resource decrement and effect-state consumers.
 - smali/b0/u.smali: h, z, and F methods; effect linking, target binding, and deferred application.
 - smali/b0/l.smali: active entity lookup and G1 effect-object collection.
+
+
+## 75. Outer -9 effect-progress/state update and feedback branches (REA #37)
+
+### 75.1. Dispatcher identity and wire layout
+
+The central inbound dispatcher `a0/a.n(Y/a)` maps outer ID **-9 (0xF7)** to `:pswitch_57` in the packed-switch range beginning at -13. This is adjacent to the already documented outer -10 and -11 handlers, but it is a separate packet with its own layout.
+
+The handler reads, in order:
+
+1. unsigned byte: index into `b0/l.G1`, resolved as a `b0/u` effect/action object;
+2. signed int64: assigned to that object's `h` field;
+3. immediately calls `b0/u.E()` to recompute its progress/display state;
+4. signed int64: a second control/value field;
+5. boolean;
+6. signed byte, unless the second int64 equals 1, in which case the handler closes/releases the message and returns before reading the boolean and byte.
+
+The object lookup is guarded: an invalid index or lookup exception yields a null object, and the remaining branch is skipped. Preserve the unsigned index, both 64-bit widths, the early-return condition, and the conditional tail.
+
+### 75.2. First int64 drives a normalized progress value
+
+`b0/u.E()` computes:
+
+`f0 = (h * 100) / i`
+
+using integer long arithmetic, stores the result in `f0`, and resets `i0` to zero. If the computed percentage is at least 100, it copies the value to `g0`. It selects one of three cached UI resources based on the percentage:
+
+- below 30: `b0/l.N2`;
+- 30 through 59: `b0/l.O2`;
+- 60 or above: `b0/l.Q2`.
+
+This confirms that the first int64 feeds a percentage/progress display relative to the object's existing `i` value. The exact real-world quantity represented by `h/i` (cast duration, charge, cooldown, transfer, or another progress metric) is not established by this consumer alone. Do not rename it as a particular gameplay timer without more evidence.
+
+### 75.3. Second int64 and conditional feedback
+
+After updating the progress fields, the handler compares the second int64 with 1:
+
+- exactly 1: returns immediately; no boolean or trailing signed byte is read;
+- greater than 1: invokes `b0/u.B()` before reading the remaining fields;
+- otherwise: continues without that call.
+
+Then it reads a boolean and a signed byte. If the boolean is true, the client builds a string from a fixed prefix plus the second int64 and calls `b0/l.J0(...)`, using the object's `j` position and values derived from `g()-f()`; the signed byte is supplied as a display/style argument to a new `m/e` record when it is not -1. If the boolean is false:
+
+- when the second int64 equals the handler's zero sentinel, the object restores `j/k` from its saved `r/s` coordinates and emits localized text `Z/Y.v2` through `J0`;
+- when the second int64 is greater than 1, it builds the prefixed numeric string and emits another `J0` notification using a different style argument;
+- other values do not enter those notification branches.
+
+The signed byte value -1 suppresses creation of the additional `m/e` record. Its positive values are passed through to that record; their exact labels/semantics are not inferred.
+
+### 75.4. What `b0/u.B()` changes
+
+`B()` checks whether the object's `h` field is positive and its `n` state is neither 3 nor 7. If so, it changes `v` to 4 and `n` to 7, then consults the active `Z/x` descriptor. Under an additional descriptor-byte and proximity check, it can adjust the object's `j` coordinate by `l * 10`. This is a state/position transition on the effect/action object; it is not an HP/KI calculation.
+
+### 75.5. Relationship to outer -95, -10 and -11
+
+The four nearby handlers operate on the same `b0/l.G1` collection but perform different jobs:
+
+- **-9 (0xF7):** updates an effect object's progress value and associated state/feedback.
+- **-10 (0xF6):** addresses an effect object plus an entity ID and resource values; has the immediate/deferred discrepancy documented in section 74.
+- **-11 (0xF5):** addresses an effect object and applies/stages two int64 resource decrements.
+- **-95 (0xA1):** creates/links per-entity effect objects and, in subcommand 2, delivers the source/target-linked impact.
+
+Shared use of the effect registry does not make these packets interchangeable. Keep separate parsers and preserve each handler's exact order and conditions.
+
+### 75.6. Limits and implementation notes
+
+- The first int64 is confirmed to feed a percentage calculation `h*100/i`; the semantic unit and denominator source remain unknown.
+- The second int64 is a branch selector/value used for early return, state transition and feedback text; do not call it a damage amount.
+- The trailing boolean and signed byte are conditional on the second int64 not being 1.
+- The packet does not read Attack, Armor, Crit, Crit Dame or Re.Dame and does not calculate damage.
+- Evidence is REA #37 decoded Smali only. REA #38 has not been source-level cross-checked for this handler.
+
+## 75 source files inspected
+
+- `smali/a0/a.smali`: central dispatcher and `:pswitch_57` outer -9 handler.
+- `smali/b0/u.smali`: fields `h/i/f0/g0/i0/n/v/j/k/r/s`, methods `E()` and `B()`.
+- `smali/b0/l.smali`: `G1` effect registry and `J0(...)` feedback helper.
+- `smali/m/e.smali`: auxiliary feedback record created from the trailing signed byte.
