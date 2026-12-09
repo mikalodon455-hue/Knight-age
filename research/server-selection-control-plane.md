@@ -2599,3 +2599,85 @@ Subcommand 20's local KI accounting is an additional client-side observation: th
 - smali/b0/e.smali: G0, v0, h, i, and L0 action/effect consumers.
 - smali/b0/l.smali: action descriptor array u1 and active entity lookup.
 - smali/Z/N.smali, smali/Z/K.smali, smali/Z/M.smali: parent descriptors, nested options and action descriptors.
+
+
+## 74. Combat impact delivery and deferred HP/KI application (REA #37)
+
+### 74.1. A distinct impact packet family: outer -95 (0xA1)
+
+The central inbound dispatcher a0/a.n(Y/a) maps outer -95 (0xA1) to pswitch_2b. This family has a signed-byte subcommand and manages per-entity action/effect objects in b0/e.F0 and b0/l.G1.
+
+Confirmed subcommand 0:
+- reads int32 entity ID, signed short field, and int64 value;
+- creates a b0/u action/effect object;
+- attaches it to the local entity's F0 field or to the matching remote entity;
+- inserts the object into the global G1 collection.
+The signed short and int64 constructor inputs are retained as object data; their exact semantic labels remain unknown.
+
+Confirmed subcommand 1:
+- reads int32 entity ID and signed byte index;
+- resolves an existing b0/u object and links it to the addressed entity's F0 object using b0/u.h(b0/u).
+
+Confirmed subcommand 2 — direct HP-impact path:
+1. reads int32 source entity ID;
+2. reads int32 target entity ID;
+3. reads int64 amount A;
+4. reads a second int64 value B (consumed in this branch but not used by the inspected calculation).
+5. resolves source and target entities and uses the source entity's current F0 action/effect object.
+6. If the F0 object is already in its active/ready state (Y=true), calls target b0/e.z(A, 0, false, true).
+7. Otherwise stores A in the F0 object's E field and binds the target through b0/u.z(target), deferring the resource application until the effect object's animation/update reaches its completion path.
+
+The target method b0/e.z(JJZZ) performs L = L - firstLong and K = K - secondLong, clamps negative values to zero, and updates local status/effect flags. Therefore, for this subcommand's ready path, the first int64 is demonstrably an HP decrement delivered by the server to the client. The second int64 is not used in this subcommand-2 calculation and must remain semantically unknown.
+
+This is the strongest client-side evidence so far of an attack-impact result message. It carries both source and target entity IDs, and uses the source entity's attached F0 effect object, giving a per-entity temporal link between an action/effect and its impact. It does not carry a dedicated unique attack nonce or the nested skill-option key.
+
+### 74.2. Deferred impact is synchronized with effect animation
+
+b0/u.z(entity) marks the effect object active, binds the target entity, and sets its animation state. In b0/u.F(), when the animation reaches its terminal frame/state, the client calls target.z(E,F,false,true) using the stored E/F values. Thus some impact/resource changes are deliberately delayed until the corresponding client effect animation completes.
+
+This is important for server emulation: the server message can arrive before the visual sequence ends. The client may stage the value and apply the resource change later; this is client presentation timing, not evidence that the server waits to calculate damage.
+
+### 74.3. Additional effect-indexed resource messages: outer -10 and -11
+
+The dispatcher maps:
+- outer -10 (0xF6) to pswitch_58;
+- outer -11 (0xF5) to pswitch_59.
+
+Outer -10:
+- reads an unsigned-byte index into b0/l.G1 (an active b0/u effect object);
+- reads an int32 entity ID and resolves the target entity;
+- reads an int64 value, computes target.L minus that value, and stores the result in the effect object's E field;
+- attempts to read another int64 and, when successful, assigns it directly to target.K;
+- if the effect is already active, applies the first value through target.z(value,0,false,true); otherwise binds the target to the effect object for deferred processing.
+The delayed E-field path and immediate path do not use the first value identically; preserve the observed operations and do not assign a definitive field meaning to this packet until its state/timing behavior is fully reconciled.
+
+Outer -11:
+- reads an unsigned-byte index into b0/l.G1;
+- clears local transient flags;
+- reads an int64 first value and attempts a second int64 (the second read is optional under a guarded exception path);
+- if the effect object is already active, applies both values to the local entity through z(first,second,false,true);
+- otherwise stores both values in the effect object's E/F fields and later applies them at animation completion.
+Because z subtracts both arguments from L and K, these values are HP/KI decrements in the immediate path. Their broader event semantics remain unknown.
+
+### 74.4. What this adds to the five investigation questions
+
+1. **Outbound command values:** still client-side command categories. The client serializer sends one byte only; static code cannot reveal authoritative server interpretation or server validation rules.
+2. **Inbound state changes:** outer -45 remains action/animation-state synchronization. Outer -95 subcommand 2 is now confirmed as a source/target-linked impact path; outer -10/-11 are additional effect-indexed resource paths.
+3. **Effects versus resource changes:** b0/u effect objects can stage resource values and apply them after animation completion. This is separate from outer -30 absolute HP/KI updates and outer -42 full stat snapshot.
+4. **Shared identifiers:** outer -95 subcommand 2 links source ID + target ID to the source entity's active F0 object. Outer -10/-11 use an index into active G1 effect objects. These provide entity/effect association, but no unique skill ID or request nonce.
+5. **Damage/defense/critical formula:** the client receives an impact value and subtracts it from HP/KI. The inspected b0/e.z method does not read Attack O, Armor P, Crit E, Crit Dame F, or Re.Dame D to calculate that value. Those attributes are received/displayed elsewhere; the damage formula remains outside the confirmed client calculation path.
+
+### 74.5. Limits and implementation notes
+
+- The outer -95 subcommand-2 first int64 is used as an HP decrement on the ready path. Do not infer the meaning of the second int64 merely because it is present.
+- Deferred effect processing may change when the client applies the decrement; model it as staged client presentation state if reproducing exact timing.
+- Outer -10 has a discrepancy between its immediate and deferred branches (raw first value versus a derived E value). Keep both branches as observed until a runtime trace or a broader caller analysis resolves the intended semantics.
+- Do not infer the server's damage formula, armor mitigation, critical roll, or anti-cheat checks from client code.
+- Evidence is REA #37 only; REA #38 has not been source-level cross-checked for these findings.
+
+## 74 source files inspected
+
+- smali/a0/a.smali: central inbound dispatcher, outer -95 subcommand family, outer -10 and -11 handlers.
+- smali/b0/e.smali: z(JJZZ) resource decrement and effect-state consumers.
+- smali/b0/u.smali: h, z, and F methods; effect linking, target binding, and deferred application.
+- smali/b0/l.smali: active entity lookup and G1 effect-object collection.
