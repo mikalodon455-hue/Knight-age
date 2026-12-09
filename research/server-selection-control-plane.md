@@ -457,3 +457,19 @@ Not established:
 3. Trace the success branch into character selection and world entry.
 4. Trace subsequent character-list/character-create/select messages and their response handlers.
 5. Verify the same behavior against both REA APK artifacts (#37 and #38) before treating it as version-stable.
+
+
+## 23. Authentication response branches — two additional opcodes mapped
+
+The response dispatcher `M/a.V(LY/a)` has a packed-switch table beginning at outer message ID `-0x67` (-103). This maps the following response IDs directly:
+
+| Outer ID | Handler | Observed client behavior |
+|---:|---|---|
+| -103 | `:pswitch_b` | Reads a signed byte; full branch behavior still under analysis. |
+| -102 | `:pswitch_a` | Reads one signed byte. Value 0 exits this branch without retry. Value 1 clears the login-progress flag, loads local `acc` and `pass`, then calls the shared outer -29 login serializer with mode byte 0. Other values follow a separate branch not yet fully characterized. |
+| -101 | `:pswitch_9` | Clears the login-progress flag, reads one modified-UTF string, stores it under `userAo<selectedServerIndex>`, then resubmits login using that string, an empty password, and a mode byte. |
+| -100 | `:pswitch_8` | Branch exists in the same response table; behavior not yet fully traced. |
+
+These are confirmed **outer message IDs** from the packed-switch mapping, not login subcommand values. The client behavior supports the limited interpretation that -102 can trigger a credential retry and -101 can deliver a per-server saved account/session-like string used for a follow-up login. The string's semantic type is **unknown**; do not label it a token, session key, or password substitute without further evidence. Its value is sensitive and is not included in logs or documentation.
+
+This mapping also establishes that the login exchange is multi-step: the first outbound request is not necessarily the final authentication state. The meaning of the final byte in the outbound request and the complete success/failure/character-selection transition remain open.
