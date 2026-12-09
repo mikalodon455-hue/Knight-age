@@ -848,3 +848,19 @@ The -3 branch reads an int32 entity ID, finds it in `b0/l.D1`, then reads two si
 #### 35.4 What this establishes — and what remains open
 
 We now have a concrete active-world object lifecycle: `-5` create/register, `-3` move/update coordinates, and `-4` remove. This is the first strong world-scene entity pipeline found in the inspected code. It still does not, by itself, identify the initial map/zone bootstrap, the exact message that changes the active screen, or which entity ID represents the local player. The evidence is from REA #37 decoded Smali only; REA #38 has not been source-level cross-checked for these branches.
+
+
+### 36. How the active entity registry participates in the world frame (REA #37)
+
+The follow-up into the scene loop confirms that `b0/l.D1` is not a passive lookup table:
+
+- In the main scene update loop (`b0/l.g()`), the client iterates every object in `D1` and calls `b0/e.O0()` on each. This is the per-frame entity update path.
+- In the scene drawing path (`b0/l.d(La0/b)`), the client iterates `D1` and conditionally draws each entity through `b0/e.j0(canvas, entity.p, entity.q, 0)` when the entity's render flag `M2` and the relevant scene/camera mode are active.
+- The same drawing path separately obtains `b0/e.a0()` (static singleton `b0/e.Y4`) and, under the same render-mode condition, calls its `j0` method using its own `p/q` coordinates. The singleton is initialized with `f0=true` and `e0=true` by `a0()`, and is maintained separately from the `D1` vector.
+- `b0/l.A0()` clears `D1` together with several related transient entity/effect collections. This is a scene-state reset operation, not a network message.
+
+This confirms the client has two distinct scene representations: a vector of network-registered entities and a separately held singleton entity object. It is consistent with the singleton representing the locally controlled player, but the inspected code here does not establish how its network ID is assigned or synchronized; keep that identity link open. Also, the -5 packet's entity registration and the local singleton must not be conflated.
+
+#### 36.1 World-entry implications
+
+The active-world scene loop is now established: entities registered through -5 are updated and rendered from `D1`, while the singleton `Y4` is handled separately. The next missing link is the packet or transition routine that populates/initializes `Y4` and loads the scene's map/terrain data. Evidence scope: REA #37 decoded Smali only.
