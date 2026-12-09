@@ -4860,3 +4860,21 @@ No actualizar la capa visual por cada tick salvo que se busque deliberadamente u
 - Barrido de callsites `Lb0/u;->E()V` y escritores `Lb0/u;->h:J`, `i:J`.
 - `smali/b0/u.smali`, `b0/a.smali`, `b0/c.smali`, `b0/d.smali`, `b0/x.smali`, `a0/a.smali`.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 117. Outer -84 (0xAC): actualización aislada del denominador i de una instancia G1 (REA #37/#38)
+
+Se identificó la rama `:pswitch_21` del parser `a0/a.n(LY/a)` en el packed-switch cuyo rango comienza en -0x58. Su posición corresponde a outer **-84 (0xAC)**.
+
+Payload y efecto:
+
+1. unsigned byte `index`.
+2. Busca `b0/l.G1[index]` y lo trata como `b0/u`.
+3. Si la instancia existe, lee un signed long y lo asigna directamente a `b0/u.i`.
+4. Sale de la rama; no llama a `b0/u.E()` y no modifica `h).
+
+Esto confirma que outer -84 actualiza el denominador de la ecuación h/i de una instancia por índice de vector. Debido al comportamiento de caché de sección 116, el valor visual `f0) no se recalcula en esa misma rama y puede quedar temporalmente basado en el `i` anterior.
+
+No se asigna al long el nombre «duración total» sin una definición adicional; solo está confirmado que ocupa el campo `i) utilizado como divisor por `E()`.
+
+Fuente: `smali/a0/a.smali`, `:pswitch_21` y `:pswitch_data_6`; proyecto #37/#38 idéntico.
