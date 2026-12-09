@@ -234,3 +234,8 @@ The server-selection deep-dive now traces the selected-record confirmation callb
 ## Deep-dive correction — state-18 menu label semantics
 
 A localization pass refined section 27: callback `0x272e` is attached to `Z/Y.P3`, which is “Tinggalkan” (“Leave”) in the Indonesian string set; callback `0x272f` is attached to `Z/Y.t1`, “Kembali” (“Back”), and closes the primary connection. Therefore `-103/1 + selectedIndex` is a selected-record action request, but it should not be called a generic confirmation or character-selection packet. The underlying game action and record type remain unknown. See `research/server-selection-control-plane.md`, section 28.
+
+
+## Deep-dive update — state-18 records reference `NRitem0` definitions
+
+A further trace shows that the records returned by `-103/0` reference `Z/q` definitions through `Z/r.a`, a local table populated by `a0/a.h` and persisted through the `NRitem0` path. Each definition contains typed fields (two signed bytes, two modified-UTF strings, an int32, two shorts, and a boolean); the UI uses the definition strings and typed `Z/o` components to render row/detail information. This makes an item/object catalogue interpretation more likely than a player-character list, but does not yet prove whether state 18 is inventory, shop, group, or another screen. Keep the protocol labels neutral. See `research/server-selection-control-plane.md`, section 29.
