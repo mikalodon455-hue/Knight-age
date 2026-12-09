@@ -334,3 +334,10 @@ REA #37 identifies an inbound generic file-transfer message: outer **-74 (0xB6)*
 The earlier outbound background-resource request remains outer **-32 (0xE0)** with one signed short resource ID. The -74 transfer is a plausible delivery path, but the client code does not prove a one-to-one response relationship or prove how the short ID maps to the returned path. A separate gameplay handler also interprets its own -32-related branch as a signed long for player/session state; connection/dispatcher context must be retained.
 
 Also confirmed: `b0/l.A0()` clears `b0/l.G1` along with other scene registries. G1 indices therefore have scene lifetime only and must not be reused across a world reset as persistent object IDs. See sections 47–48 in the detailed report. Evidence REA #37 only.
+
+
+### Deep-dive update — effect and dart resource schemas (sections 49–50)
+
+REA #37's Smali reveals that `NR_effect` is a structured table: signed-short group count; per group, a consumed signed short, signed-byte entry count, and entries of (signed short, signed byte, signed byte), stored as `Z/e` records in `b0/l.y1`. Runtime factories select these groups by effect index and instantiate transient effects/animations. The exact semantic names of the three entry fields remain unknown.
+
+`NR_dart` is a separate count-prefixed projectile/dart definition table. Each definition contains four initial signed shorts (one consumed, three stored; one stored value is multiplied by 256), followed by four flat count-prefixed short arrays and two nested count-prefixed short arrays. Definitions are stored in `b0/l.w1` and consumed by the dart runtime path. Preserve the discarded field, signed-short counts, nested array lengths and ×256 scaling. See sections 49–50 of the detailed report. Evidence REA #37 only.
