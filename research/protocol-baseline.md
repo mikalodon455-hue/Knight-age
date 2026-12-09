@@ -548,3 +548,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **mapTable parseado (sección 112):** formato exacto `short count + count*(short resourceId, short tileX, short tileY)`; tablas 39/40/41 contienen 10/13/8 colocaciones. Los loaders resuelven definiciones h0/a, convierten tile coords a píxeles ×24, guardan en `Z/v.g[mapIndex]` y usan cache/outer -32 si falta el PNG. Separado del grid principal `b0/J.g/h` y de `/mymap/{id}). Aplicable a #37/#38.
+
+
+- **Mapas base locales decodificados (sección 113):** `mymap/39`, `40`, `41` son cada uno 706 bytes: ancho 32, alto 22 y 704 celdas row-major. Se separan de mapTable39–41 (colocaciones de fondos) y del grid vivo recibido por outer -28/15. Aplicable a #37/#38.
