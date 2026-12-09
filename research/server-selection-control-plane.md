@@ -4747,3 +4747,70 @@ Esto confirma que x3 y x4 son variantes de resolución de la misma familia de fo
 El mismo principio debe comprobarse por separado para `mainImage`, `bg`, `img`, `t` y `effectdata`; no se extrapola automáticamente la relación exacta 4/3 a esas otras familias.
 
 Fuente: dimensiones PNG calculadas para los 265 pares de `mapBackGround` en los proyectos decodificados #37/#38.
+
+
+### 115. Semántica aritmética exacta de la ecuación h/i y vectores de prueba (REA #37/#38)
+
+**Esta sección fija el contrato numérico para una futura réplica.** La fórmula no debe convertirse a float ni a porcentaje limitado.
+
+#### 115.1. Instrucciones reales de Dalvik
+
+En `b0/u.E()`:
+
+1. Lee `h` como signed long.
+2. Multiplica `h * 100` mediante `mul-long` (aritmética de 64 bits con overflow de dos complementos).
+3. Divide mediante `div-long` usando `i) como signed long. La división entera trunca hacia cero.
+4. El primer cociente se guarda en un registro temporal y no se utiliza.
+5. Repite `h * 100 / i`, convierte el resultado con `long-to-int` y guarda el signed int en `f0`.
+
+La ecuación efectiva es:
+
+[
+f0 = operatorname{int32}left(operatorname{trunc}_0left(
+rac{operatorname{wrap64}(h 	imes 100)}{i}
+ight)ight)
+]
+
+No hay conversión a float/double, redondeo al entero más cercano ni clamp a 0–100.
+
+#### 115.2. Efectos derivados
+
+- Si `f0 >= 100), copia `f0` a `g0`; si es menor, no limpia ni reinicia `g0`. El valor anterior puede persistir.
+- Pone `i0 = 0` dos veces (asignación redundante).
+- Selecciona `h0` según `f0`:
+  - `f0 < 30`: `b0/l.N2`;
+  - `30 <= f0 < 60`: `b0/l.O2`;
+  - `f0 >= 60`: `b0/l.Q2`.
+- Valores negativos entran en la primera rama. Valores mayores que 100 permanecen mayores que 100 y entran en la tercera.
+- No existe guardia de `i == 0` dentro de `E()`: `div-long` lanza `ArithmeticException`. La excepción puede ser capturada por el caller, pero la función no produce un porcentaje alternativo.
+
+#### 115.3. Vectores de prueba
+
+| h | i | f0 esperado | Observación |
+|---:|---:|---:|---|
+| 0 | 100 | 0 | inicio |
+| 29 | 100 | 29 | rama N2 |
+| 30 | 100 | 30 | frontera N2/O2 |
+| 59 | 100 | 59 | rama O2 |
+| 60 | 100 | 60 | frontera O2/Q2 |
+| 100 | 100 | 100 | actualiza g0 |
+| 125 | 100 | 125 | no limita a 100 |
+| -1 | 100 | -1 | negativo preservado |
+| 1 | 3 | 33 | división truncada |
+| 2 | 3 | 66 | división truncada |
+| 1 | 0 | excepción | división por cero |
+| Long.MAX_VALUE | 1 | -100 | overflow de h×100 antes de dividir |
+| Long.MAX_VALUE | 100 | -1 | overflow de h×100 |
+| Long.MIN_VALUE | 100 | 0 | producto wrap64 a cero |
+
+#### 115.4. Requisitos de compatibilidad
+
+- Implementar multiplicación signed 64-bit con wrap, no aritmética arbitraria de Python/BigInt sin máscara.
+- Dividir signed truncando hacia cero, no floor division.
+- Convertir a signed int32 al final, preservando los 32 bits inferiores.
+- No limitar a [0,100].
+- No reiniciar `g0` cuando `f0 < 100`.
+- Mantener la selección de textura por umbrales exactos 30 y 60.
+- Mantener el comportamiento de error cuando `i == 0`, o documentar explícitamente cualquier decisión de robustez que se aparte del cliente.
+
+Fuente: `smali/b0/u.smali`, método `E()`; validación numérica independiente con emulación de overflow/división Java. Proyecto #37/#38 idéntico.
