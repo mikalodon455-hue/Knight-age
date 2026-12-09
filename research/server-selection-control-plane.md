@@ -2759,3 +2759,64 @@ Shared use of the effect registry does not make these packets interchangeable. K
 - `smali/b0/u.smali`: fields `h/i/f0/g0/i0/n/v/j/k/r/s`, methods `E()` and `B()`.
 - `smali/b0/l.smali`: `G1` effect registry and `J0(...)` feedback helper.
 - `smali/m/e.smali`: auxiliary feedback record created from the trailing signed byte.
+
+
+## 76. Adjacent effect-registry updates: outer -13 initialization and outer -8 entity fields (REA #37)
+
+### 76.1. Outer -13 (0xF3): indexed effect-object reset/progress initialization
+
+The dispatcher maps outer ID **-13 (0xF3)** to `:pswitch_5b`. This branch addresses the active `b0/l.G1` collection and first reads an unsigned-byte index. It validates the index against the vector's current size before accessing the object; invalid indices close/release the message and return.
+
+For a valid `b0/u` object, the handler reads and applies:
+
+1. signed byte -> `G` (stored as an int field);
+2. signed byte -> `H`;
+3. if `H != 0`, obtains a random value through `b0/C.j(0,3)` and stores it in `X`;
+4. restores `j) and `k) from saved `r) and `s) coordinates;
+5. sets `n = 5`;
+6. clears `l0`;
+7. reads one signed int64 and assigns the same value to both `h) and `i);
+8. calls `E()` to recompute the progress percentage and associated display resource;
+9. calls `m/o.c(...)` with the object's current `j/k) coordinates and mode argument 1 to enqueue a separate `m/o` visual/UI record. The first selector argument is passed from the handler's local state and is not assigned a semantic name here.
+
+Because `h) and `i) are set equal before `E()`, a nonzero value produces a 100-percent ratio in that immediate calculation. The exact gameplay meaning of `G), `H), `X), and the reset state `n=5) is not established. This branch is best described as an indexed effect-object reset/reinitialization with a progress/UI refresh, not as a damage or heal packet.
+
+### 76.2. Outer -8 (0xF8): entity-addressed byte and two-short update
+
+The dispatcher maps outer ID **-8 (0xF8)** to `:pswitch_56`. Its payload is:
+
+1. signed int32 entity ID;
+2. signed byte, stored directly in entity field `A0`;
+3. signed short;
+4. signed short.
+
+The handler resolves the entity through `b0/l.D(id)`. If no entity exists, it closes/releases the message and returns without reading the remaining fields. If the entity exists, it stores the byte and passes the two shorts to `b0/e.j1(short,short)`, which only assigns them to fields `h3` and `i3`.
+
+The inspected `j1` method performs no arithmetic, validation, or resource change. Other consumers read `h3/i3` in entity code, but their complete presentation/gameplay meaning has not yet been established. Likewise, `A0` is confirmed as a server-updated byte field, not yet safely named as a direction, status, or action code.
+
+### 76.3. Relationship to the -9/-10/-11/-95 family
+
+These findings extend the effect/entity synchronization picture without collapsing distinct responsibilities:
+
+- outer -13 resets selected fields and progress state on an indexed `b0/u` object;
+- outer -9 updates its progress value and conditional feedback branches (section 75);
+- outer -10/-11 deliver effect-indexed resource changes (section 74);
+- outer -95 links effect objects to entities and carries the source/target impact path (section 74);
+- outer -8 updates a byte and two short fields on an entity selected by int32 ID.
+
+The common use of `b0/u` or entity objects does not establish that these packets belong to one indivisible transaction. Keep them as independent inbound message types.
+
+### 76.4. Limits and implementation notes
+
+- Preserve outer -13's unsigned vector index, signed-byte fields, conditional randomization, coordinate restore, state assignments, int64 duplication into `h/i`, and the subsequent progress/UI call.
+- Preserve outer -8's entity lookup before reading the remaining fields; if the ID is unknown, the client returns early.
+- Do not infer the meanings of `A0), `G), `H), `X), `h3), or `i3` from their field names.
+- Neither branch reads Attack, Armor, Crit, Crit Dame, Re.Dame, HP or KI, nor calculates damage.
+- Evidence is REA #37 decoded Smali only; REA #38 has not been source-level cross-checked for these branches.
+
+## 76 source files inspected
+
+- `smali/a0/a.smali`: dispatcher mappings and `:pswitch_5b` / `:pswitch_56`.
+- `smali/b0/u.smali`: effect-object fields and progress method `E()`.
+- `smali/b0/e.smali`: `j1(short,short)` and entity fields `A0/h3/i3`.
+- `smali/m/o.smali`: visual/UI record factory `c(IIII)`.
