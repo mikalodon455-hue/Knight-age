@@ -383,3 +383,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -86 trade-panel operations (section 66):** after subcommand 1, the client opens screen state 13 and requests peer-specific data through outer -79. The trade panel sends subcommand 2 + slot byte + int32 quantity to add/select an offered item; subcommand 4 + slot byte to remove one; subcommand 3 with no payload to cancel/exit before the final action; and subcommand 7 with no payload for a final/ready UI action. Inbound subcommand 6 rebuilds one or two item panes from count-prefixed definition/quantity/part records; inbound 2 removes a slot record; inbound 7 triggers a UI close/refresh path. Exact server-side lock/confirmation/completion semantics remain open. Evidence REA #37 only.
+
+
+- **Outer -79 peer metadata (section 67):** after trade-panel entry, the client requests outer -79 with an int32 peer entity ID. The inbound handler consumes an int32, then—only if the trade UI's peer reference exists—reads an int64 into peer field `m` and modified UTF into `W0`. The trade UI displays the peer name and the long beside the localization label “Power”. The value's calculation and server-side meaning are unknown; it is not identified as currency, health or damage. Evidence REA #37 only.
