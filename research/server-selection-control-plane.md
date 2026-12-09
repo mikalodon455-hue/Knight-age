@@ -5164,3 +5164,74 @@ No hay contador inicial ni ID de entidad en este payload de respuesta: es una en
 - No confundir este subcomando 2 con -103/0 (lista de opciones) ni -103/1 (cambio de bandera).
 
 Fuentes: `smali/b0/l.smali` (`K(BI)`), `smali/b0/e.smali` (`M(B)`), `smali/M/a.smali` (outer -103/subcmd 2), `smali/Z/B.smali`. Proyecto #37/#38 idéntico.
+
+
+### 124. Identificación del subsistema outer -127: panel de tiradas/recompensas con gold/gem (REA #37/#38)
+
+**Corrección de la sección 33:** el flujo `b0/i` no es un mapa ni un bootstrap de zona. Su renderer, lógica de saldo, slots y respuestas lo identifican como un panel de tiradas/recompensas con coste en monedas del juego.
+
+#### 124.1. Evidencia visual y de saldo
+
+- `b0/i.p()` inicializa el singleton del panel y carga `/e/e_0.png`, `/e/e_1.png`, `/e/e_2.png`, `/e/nut2.png` y `/e/nut3.png`.
+- El renderer dibuja slots/elementos `b0/b), sprites y los iconos de moneda.
+- Si no alcanza el saldo, `b0/i.n(index)` muestra el texto localizado `Uang tidak` seguido de `gold` o `gem`.
+- `j == 0` consulta el saldo `b0/e.h0` (gold); `j != 0` consulta `b0/e.i0 + b0/e.j0` (gem).
+- `b0/i.i(short[],byte,int,short)` guarda:
+  - `short[]`: IDs de objetos/prizes que se muestran en los slots;
+  - byte → `j`: modo de moneda;
+  - int32 → `x`: coste base;
+  - short → `N`: ID del item/ticket requerido para habilitar tiradas.
+- `b0/i.l()` busca `N) en el inventario `b0/e.t0[]` y toma su cantidad `Z/l.g) como límite `s).
+
+#### 124.2. Conteo y coste
+
+- `b0/i.m()` cuenta slots `b0/b.k == true` y limita el resultado a `s).
+- `b0/i.k()` devuelve el exceso de slots seleccionados por encima de ese límite, con mínimo cero.
+- `b0/i.g()` calcula `y = x * k()`, actualiza la lista/cantidades y, al vencer el timer `J) si `M == false), envía outer -127 con dos bytes: `[k(), m()+k()]`; luego marca `M = true`.
+- `b0/i.n(index)` no envía inmediatamente: valida que el slot no esté ya activo, comprueba el límite y el saldo contra `x+y), y mueve el slot para iniciar su animación.
+- El botón de autoacción `o(2)` alterna una bandera global y crea `b0/h`; ese hilo llama a `n(i)` para siete índices con pausas de 300 ms, y después llama a `b0/i.j()`.
+
+#### 124.3. Payloads inbound de outer -127
+
+**Submodo 0: configuración del panel**
+
+1. signed byte count.
+2. count signed shorts → IDs de items/prizes.
+3. signed byte → modo de moneda `j`.
+4. int32 → coste base `x`.
+5. signed short → item/ticket ID `N).
+
+Llama a `b0/i.i(short[],byte,int,short)`, crea un `b0/b) por ID, prepara la geometría/animación del panel, consulta el inventario del ticket y entra al estado de pantalla correspondiente.
+
+**Submodo 1: resultados**
+
+1. signed byte count.
+2. count signed shorts → IDs de items/resultados.
+
+Guarda el arreglo en `b0/i.H` y pone `b0/i.i = 3). El renderer dibuja esos IDs como los resultados/objetos obtenidos y los asigna a slots seleccionados que aún no tienen resultado.
+
+#### 124.4. Payloads outbound de outer -127
+
+El método usa `La0/b.c(byte,byte)` (outer -127) en más de una ruta:
+
+- `g()`: `[k(), m()+k()]` al completar el timer de selección.
+- `j(b0/i)`: `[j,0]` cuando la selección y el estado cumplen sus guardas.
+- `o(index)`: `[j,3]` en la rama de acción del botón correspondiente.
+
+No unificar esos pares como un solo significado. El primer byte de `g()` es el exceso de selección `k()`; en las otras rutas es el modo `j` de moneda. El protocolo reutiliza la misma forma de dos bytes para acciones distintas.
+
+#### 124.5. Interpretación y límites
+
+- Confirmado: panel de selección/compra de tiradas con gold/gem, límite por cantidad de un item/ticket, animación de slots, opción automática de siete intentos y lista de resultados.
+- No confirmado: nombre comercial exacto del evento, probabilidades, algoritmo de sorteo ni cómo el servidor descuenta monedas/tickets.
+- La lista de resultados inbound no demuestra que el cliente calcule premios; el cliente solo los representa y los asigna a slots.
+- Este flujo es distinto de outer -127 como subsystema de datos visuales genéricos: sus submodos están ligados al panel `b0/i`.
+
+#### 124.6. Fuentes y alcance
+
+- `smali/b0/i.smali`: singleton `p()`, renderer `d()`, setup `i()`, input `h()`, `n()`, `o()`, `g()`, `j()`, `m()`, `k()`, `l()`.
+- `smali/b0/h.smali`: hilo de autoacción.
+- `smali/M/a.smali`: parser inbound outer -127.
+- `smali/a0/b.smali`: serializer outer -127.
+- `smali/Z/Y.smali`: textos `gold`, `gem`, `Uang tidak`.
+- Proyecto decodificado #37/#38 idéntico.
