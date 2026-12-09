@@ -557,3 +557,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Contrato aritmético h/i (sección 115):** `f0 = int32(trunc0(wrap64(h*100)/i))), signed longs, overflow de 64 bits, división truncada hacia cero, narrow a signed int32 y sin clamp. `i=0) lanza ArithmeticException; `g0) solo se actualiza si f0≥100 y puede quedar obsoleto; textura por umbrales 30/60. Incluye vectores de prueba y casos overflow. Aplicable a #37/#38.
+
+
+- **Cacheo del progreso (sección 116):** `E()` no corre por frame; se llama en constructores y cinco rutas de `a0/a.n()` tras ciertos cambios de h. Hay ramas que actualizan solo i, y resets `C()`/`D()` que mutan h sin recalcular f0. Por tanto f0/h0 pueden quedar desfasados hasta la siguiente llamada E(); réplica fiel debe separar estado bruto y caché visual. Aplicable a #37/#38.
