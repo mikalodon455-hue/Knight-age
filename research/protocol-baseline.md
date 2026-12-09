@@ -478,3 +478,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Subclases de escena con progreso compartido (sección 89):** los registros de escena con subtipo 0x46/0x47/0x48 crean `b0/d`, `b0/a` y `b0/c`, respectivamente; el parser puede crear además `b0/x` por una bandera adicional. Todas heredan `b0/u.h/i`, asignan los dos longs del constructor a h e i y llaman a `E()`. Tres clases cargan `myTexture2dmobHP.png`, pero eso no demuestra que h/i sea HP; b0/d comparte la fórmula sin cargar ese recurso en su inicializador inspeccionado. Evidencia REA #37 solamente.
+
+
+- **Barra gráfica derivada de h/i (sección 90):** `b0/u.E()` calcula f0 y las subclases `b0/a`, `b0/c`, `b0/d`, `b0/x` convierten f0 en ancho de relleno `anchoTextura*f0/100`. El relleno usa N2/O2/Q2 por umbrales 30/60 y el fondo usa P2. `b0/x` añade una cola visual mediante g0/F0 al disminuir el valor. E() no limita f0 a 0–100 y el renderer puede segmentar anchos mayores que una textura. Esto confirma progreso visual cuantificado, no su etiqueta funcional (HP/XP/construcción/etc.). REA #37 solamente.
