@@ -3685,3 +3685,59 @@ No etiquetar esta mecánica como construcción, fabricación, cooldown, energía
 - `smali/b0/u.smali`: arreglo estático `r0`, resolución `o()`, campos h/i y ciclo de vida.
 - `smali/b0/l.smali`: colección `G1`, actualización y presentación del objeto activo.
 - Evidencia REA #37. No contrastada a nivel de código con REA #38 ni con tráfico real.
+
+
+### 95. Cierre del ciclo de vida: outer -95/6 reinicia h, -95/7 retira la instancia y -9 puede activar transición de estado (REA #37)
+
+Esta sección completa las ramas altas de outer -95 que no estaban detalladas en la matriz 92.4 y conecta el segundo long de outer -9 con una transición local concreta.
+
+#### 95.1. Outer -95 (0xA1), subcomando 6: reset del objeto
+
+- Lee un int32 de ID de entidad.
+- Si coincide con la entidad local, obtiene `b0/e.F0` y llama a `b0/u.C()`.
+- Si corresponde a otra entidad, resuelve mediante `b0/l.D(id)` y llama a `F0.C()` si existe.
+- `b0/u.C()` establece `l0=true`, asigna `h=0`, pone `n=1`, `o=-3`, asigna `p=-l` y `q=0`.
+- No asigna `i` ni llama a `E()` directamente. Por tanto, el porcentaje `f0` puede conservar temporalmente el último valor calculado, aunque h ya sea cero.
+- Descripción segura: reset/terminación del estado del objeto. La semántica de gameplay del evento sigue abierta.
+
+#### 95.2. Outer -95 (0xA1), subcomando 7: retirada de la instancia
+
+- Lee un int32 de ID de entidad.
+- Para la entidad local, limpia `b0/e.F0` y recorre `b0/l.G1`, eliminando las instancias cuyo campo `w` coincide con ese ID.
+- Para una entidad remota, resuelve `b0/l.D(id)`, elimina de `G1` las instancias con ese mismo `w` y limpia su `F0` si la entidad existe.
+- Esta rama retira la instancia/relación del registro activo; no es una actualización numérica de h/i.
+
+#### 95.3. Outer -9 (0xF7): el segundo long puede disparar B()
+
+Después de seleccionar la instancia por índice unsigned-byte de `G1`, el parser:
+
+1. Lee un long y lo asigna a `h`.
+2. Llama a `E()` para recalcular `f0`.
+3. Lee un segundo long auxiliar.
+4. Si el segundo long es exactamente 1, cierra la rama inmediatamente.
+5. Si es mayor que 1, llama a `b0/u.B()`.
+6. Después lee un boolean y un byte; el byte, si no es -1, crea un efecto `m/e` en la posición del objeto. El boolean controla una rama posterior de texto/posición.
+
+La llamada a `B()` no es una operación abstracta: comprueba que h>0 y que el estado n no sea 3 ni 7; si se cumplen las condiciones, cambia `v=4` y `n=7`, y puede ajustar la posición j según el byte `Z/x.c` de la definición cuando el objeto está cerca de su posición de referencia. El segundo long de -9, por tanto, puede activar una transición de estado/movimiento además de acompañar el cambio de h; no es el denominador i.
+
+#### 95.4. Ciclo de vida parcial ya reconstruido
+
+| Evento | Efecto observable en el cliente |
+|---|---|
+| Creación -95/0 | Instancia nueva con h=i=long recibido |
+| Actualización -95/3 o -95/5 | Actualiza h y recalcula f0 |
+| Actualización -9 | Actualiza h y recalcula f0; segundo long puede activar B() |
+| Ajuste -84 | Actualiza i sin recalcular f0 en esa rama |
+| Sincronización -13 | Asigna h=i y recalcula f0 |
+| Reset -95/6 | C() pone h=0 y reinicia estado, sin E() inmediato |
+| Retirada -95/7 | Elimina instancia de G1 y limpia referencia F0 |
+| Reinicialización local D() | Puede restaurar h desde Z/x.d, sin E() inmediato en esa asignación |
+
+Esta secuencia es un modelo de ciclo de vida del cliente, no una afirmación sobre la semántica del servidor. Para una réplica compatible, respetar el orden de cada acción y no convertirlas en un único mensaje genérico de progreso.
+
+#### 95.5. Alcance
+
+- `smali/a0/a.smali`: outer -95 subcmd 6/7 y outer -9.
+- `smali/b0/u.smali`: métodos `B()` y `C()`.
+- `smali/b0/l.smali`: registro activo `G1`.
+- Evidencia REA #37, 580 Smali. Sin tráfico real ni contraste de código REA #38.
