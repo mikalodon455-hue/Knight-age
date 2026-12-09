@@ -4731,3 +4731,19 @@ Los archivos 39/40/41 son grids base locales; los archivos mapTable39/40/41 son 
 - Loaders: `b0/J.j()` y `b0/j.k(byte[])`.
 - Proyecto decodificado #37/#38 idéntico.
 - El inventario confirma la estructura de los mapas base empaquetados; no demuestra que esos mapas sean los grids vivos de una partida, que siguen llegando por outer -28/subcomando 15.
+
+
+### 114. Escala de assets mapBackGround entre x3 y x4 (REA #37/#38)
+
+Se compararon los 265 PNG con el mismo nombre en `assets/x3/mapBackGround/` y `assets/x4/mapBackGround/`.
+
+- Ambas carpetas contienen exactamente 265 nombres correspondientes.
+- En los 258 pares sin redondeo, ancho y alto de x4 son exactamente 4/3 de x3.
+- Los 7 pares restantes difieren solo por redondeo entero de las dimensiones; mantienen la misma proporción aproximada 4/3.
+- Ejemplos: un recurso de 36×18 en x3 corresponde a 48×24 en x4; 48×39 corresponde a 64×52.
+
+Esto confirma que x3 y x4 son variantes de resolución de la misma familia de fondos, no dos catálogos de contenido completamente diferentes. El cliente selecciona la familia `x{clientType}` a través del factor de recursos global; no escalar manualmente una imagen x3 si ya existe su variante x4.
+
+El mismo principio debe comprobarse por separado para `mainImage`, `bg`, `img`, `t` y `effectdata`; no se extrapola automáticamente la relación exacta 4/3 a esas otras familias.
+
+Fuente: dimensiones PNG calculadas para los 265 pares de `mapBackGround` en los proyectos decodificados #37/#38.
