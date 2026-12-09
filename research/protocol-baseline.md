@@ -453,3 +453,9 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Flag f, usos adicionales (sección 83):** además de retener la entidad en outer -6, f=true hace que `b0/e.Q()` devuelva false antes de comprobar regiones rectangulares Z/X del mapa y hace que `Z/v.f(renderer)` retorne inmediatamente cuando el singleton local tiene f=true. Esto apunta a un estado especial/exclusión de ciertas comprobaciones y acciones, pero no identifica su etiqueta funcional. No se encontró reset a false en el Smali recuperado.
+
+
+- **Outer -65, detalle de ramas (sección 84):** para ID local establece estado global/limpia estado visual y procesa subtipos; subtipos 0/1/3 crean Z/V y 2 llama a entity.I(). Para IDs remotos, subtipos 0/1/3 establecen f=true y crean Z/V; subtipo 2 llama a I(). I() establece U1 y crea m/e en (p,q+25), no cambia f/R0.
+- **Q() (sección 84):** consulta primero condición de mapa/posición; si no toma salida temprana, e=true o f=true producen false sin recorrer regiones Z/X. Con ambas banderas false, compara la posición con regiones, sujeto al modo de mapa. Preservar orden y excepción temprana.
+- **Corrección Z/v.f (sección 84):** no se encontró ningún caller de Z/v.f en los 580 Smali recuperados; se retira la afirmación anterior de que g0/e la invoca. Su guarda f/e existe, pero el punto de entrada real no está localizado. No tratarla como comportamiento activo confirmado.
+- **G0(Z/M,mode) (sección 84):** rutina de actualización de definición/relaciones, condicionada por O3, f0, tipo Z/N y estado de E0/I0; puede reajustar relaciones vía L0(). Semántica funcional exacta sigue pendiente.
