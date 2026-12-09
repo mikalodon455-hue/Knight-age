@@ -4448,3 +4448,51 @@ Por lo tanto, para los proyectos decodificados analizados, la rama aplicable es 
 La mención anterior a `res/info` debe entenderse como una comprobación de recurso que no aporta datos al paquete en esta versión. No convertir `assets/info.txt` en parte del protocolo ni añadirlo al request.
 
 Fuente: `smali/a0/b.smali`, método `y0()`; inventario completo de rutas en los proyectos decodificados #37/#38.
+
+
+### 109. Inventario ampliado de outer 0x18 y límite del disparador 0x7F (REA #37/#38)
+
+**Objetivo:** revisar la familia outer 0x18 más allá del subcomando 0x7F, y comprobar si el cliente construye una petición que explique el envío de la extensión de servidores.
+
+#### 109.1. Enrutamiento
+
+El dispatcher principal `a0/a.n(LY/a)` enruta outer **0x18** a `a0/a.y(LY/a)`. El handler lee primero un signed byte de subcomando. El subcomando **0x7F** delega a `a0/a.r(byte,message)`, que parsea y persiste la lista dinámica/extensión ya documentada en las secciones 12–13.
+
+#### 109.2. Otros subcomandos observados en el mismo handler
+
+| Subcomando | Lectura | Efecto cliente confirmado |
+|---:|---|---|
+| 0 | signed short | Asigna el valor a `b0/e.p4` del jugador local y llama a `h0/c.g()`. |
+| 2 | int32, signed byte, signed short | Construye el texto `short + "," + byte`; carga/consulta el recurso `banner_{short}` y guarda el texto asociado al int32 en `f0/a.q0`. |
+| 3 | signed short | Llama a `h0/h.a(short)` y guarda el valor en `m/a.O`. |
+| 4 | modified UTF | Agrega el string a `f0/a.r0`. |
+| 5 | signed byte submodo | Procesa uno de tres submodos detallados debajo. |
+| 1 y otros | — | No se encontró una rama específica en este handler. |
+
+Subcomando 5:
+
+- Submodo 0: consume un modified UTF; luego lee un signed byte y lo asigna a `b0/l.p4` y `q4`; calcula `s4 = byte * 2` y pone `t4 = false`.
+- Submodo 1: lee int32 segundos y signed byte `u4`; calcula `r4 = currentTimeMillis + segundos * 1000` y pone `t4 = true`.
+- Submodo 2: lee dos signed bytes (`q4`, `p4`), un signed-byte count y, por registro, signed byte + modified UTF + signed short + int32. Construye strings compuestos y los agrega a `b0/l.v4`.
+
+Los nombres semánticos de estos estados y colecciones siguen sin confirmarse; se documentan sus efectos y formatos, no una etiqueta de evento.
+
+#### 109.3. Búsqueda de solicitud outbound para 0x7F
+
+Se recorrieron los 580 archivos Smali y los constructores outbound de `LY/a`:
+
+- No se encontró una petición del cliente cuyo outer sea 0x18 y cuyo primer byte interno sea 0x7F.
+- El único constructor outbound outer 0x18 localizado está dentro del propio handler `a0/a.y`, en una rama interna que escribe dos bytes. Esa rama no escribe 0x7F y su condición/semántica no queda suficientemente establecida para etiquetarla como la solicitud de la lista.
+- Por tanto, el parser 0x18/0x7F sigue siendo un **push/update inbound sin trigger outbound identificado** en el código estático recuperado.
+
+Esto no prueba que el servidor lo envíe al azar ni identifica el evento remoto que lo dispara. Puede formar parte de un flujo de login, reconexión, temporizador o actualización de servidor; el cliente decodificado no permite elegir entre esas hipótesis sin tráfico autorizado o más evidencia de lifecycle.
+
+#### 109.4. Conclusión
+
+La familia outer 0x18 es multipropósito: el mismo outer transporta subcomandos de estado local, metadatos/recursos de interfaz y la actualización 0x7F de servidores. No tratar todo outer 0x18 como «lista de servidores». El subcomando 0x7F continúa sin petición correspondiente identificada.
+
+#### 109.5. Fuentes y alcance
+
+- `smali/a0/a.smali`: dispatcher, `y(LY/a)` y `r(byte,LY/a)`.
+- Barrido outbound global de los 580 archivos Smali.
+- Proyecto decodificado #37/#38 idéntico.
