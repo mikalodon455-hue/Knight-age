@@ -5043,3 +5043,35 @@ Se localizaron callsites en `b0/l.j0()` para `b0/u.h) y en múltiples rutas UI d
 #### 120.4. Alcance
 
 Fuente: `smali/M/a.smali`, `r(long)`; callsites en `b0/l.smali` y `b0/y.smali`. Vectores calculados siguiendo el orden exacto de instrucciones. Proyecto #37/#38 idéntico.
+
+
+### 121. Identificación del estado 18: lista de cambio de bandera (Ganti bendera) (REA #37/#38)
+
+**Corrección importante de las secciones 24–31:** el estado `b0/y.D == 18` sí tiene un título localizado identificable. En el renderer `b0/y`, la rama del estado 18 dibuja `Z/Y.I1`, cuyo texto indonesio en esta build es **"Ganti bendera"** (Cambiar bandera).
+
+#### 121.1. Qué pantalla representa
+
+- Outer -103/subcmd 0 llena la colección `b0/y.h0` con registros `Z/l`.
+- El renderer del estado 18 muestra esa lista y dibuja el título `Ganti bendera`.
+- Cada `Z/l` referencia una definición `Z/q` mediante `Z/r.a`; los campos de texto/detalle de la definición se usan en las filas.
+- Por tanto, la lista no debe describirse como selección de personajes ni como inventario general: es la lista de opciones del flujo de cambio de bandera.
+
+#### 121.2. Acción seleccionada y respuesta
+
+- El menú de la fila seleccionada usa el callback `0x272e), cuyo texto también es `Ganti bendera`.
+- Ese callback envía outer -103/subcmd 1 con el índice seleccionado.
+- La respuesta inbound de -103/subcmd 1 contiene int32 entity ID y signed byte.
+- El cliente actualiza `b0/e.y1` para el jugador local o la entidad encontrada por ID y llama a `b0/l.K(value,id)`.
+
+Esto confirma que el subcomando 1 es la acción de cambio de bandera y que el byte de respuesta es el valor aplicado a la entidad. No se ha reconstruido todavía la tabla semántica de valores posibles de ese byte ni el significado de cada definición `Z/q).
+
+#### 121.3. Opciones separadas
+
+Los textos `Tinggalkan` (Abandonar) y `Kembali` (Volver) aparecen en otros menús/callbacks y no son el título del estado 18. No mezclarlos con la selección de bandera.
+
+#### 121.4. Fuentes y alcance
+
+- `smali/b0/y.smali`: renderer del estado 18, callback 0x272e y manejo de `Z/l`.
+- `smali/Z/Y.smali`: localización `I1 = "Ganti bendera"`.
+- `smali/M/a.smali`: respuesta outer -103/subcmd 1.
+- Proyecto decodificado #37/#38 idéntico.
