@@ -1646,3 +1646,99 @@ The parser has guarded exception handling and resets the stream before persistin
 - `smali/Z/q.smali`, `smali/Z/r.smali`, `smali/Z/p.smali`: definition and metadata model classes.
 - `smali/b0/l.smali`, `smali/b0/e.smali`: version fields, `NRitem*` consumers and storage.
 
+
+
+## 59. Outer -45 (0xD3): entity skill/action-state update family
+
+**Evidence scope:** REA #37 decoded Smali only. Main receive parser: `a0/a.n(Y/a)`, packed-switch table `-0x2f..-0x29`; the entry at offset 2 maps to outer ID -45 and handler `:pswitch_15`. Entity-side methods: `b0/e.G0(LZ/M;I)`, `b0/e.v0(LZ/M;I)`, `b0/e.h(...)`, `b0/e.i(...)`, and `b0/e.L0()`.
+
+### Common prefix
+
+Every handled branch begins by reading:
+1. signed byte subtype `s`;
+2. signed int32 entity ID `entityId`;
+3. signed short `value` (used as a skill-definition index or state/animation value depending on subtype).
+
+The handler resolves the target as the local singleton when `entityId == b0/e.a0().y`; otherwise it looks it up in the active world-entity registry using `b0/l.D(entityId)`. Some subtype branches update only the local entity, while others also update remote entities.
+
+### Subtype 20 — extended entity action/animation parameters
+
+After the common prefix, reads:
+- signed byte;
+- signed byte;
+- signed short;
+- signed byte converted to boolean (zero=false, nonzero=true);
+- signed byte;
+- one additional signed byte inside a guarded read (the read is attempted but its value is not passed to the target method).
+
+It then calls the target entity's `h(short, boolean, byte, byte, byte, short)` method with the common short and the decoded fields. This is an entity-level action/state update. The method name and argument types alone do not prove a named combat action or damage event.
+
+### Subtype 21 — structured action/effect descriptor
+
+After the common prefix:
+1. creates a `Z/F` record;
+2. reads two signed shorts into `Z/F.b` and `Z/F.c`;
+3. reads two more signed shorts as additional parameters;
+4. attempts to read one signed byte under a guarded read;
+5. reads signed-byte entry count;
+6. for each entry, reads a signed-byte type into `Z/F.a`; if type is zero, reads a signed byte into `Z/F.l`, otherwise reads a signed int32 into `Z/F.l`;
+7. attempts to read one trailing signed byte (fallback -1 on failure).
+
+Calls entity method `i(1, commonShort, firstZ/F, extraShort1, extraShort2, guardedByte, Z/F[], trailingByte)`. The entry array is optional when count is not positive or parsing fails. This is a structured entity action/effect descriptor; the meaning of the individual numeric fields remains unresolved.
+
+### Subtype 0 — skill-definition activation plus scene-object/entity side updates
+
+The common short indexes `b0/l.u1` (the `NR_skill` runtime table). For a non-local entity, the handler checks map-cell flag mask `0x02` at that entity's position:
+- if the mask is present, calls `G0(skillDefinition, 0)`;
+- otherwise calls `G0(skillDefinition, 1)` and sets entity field `O1=20`.
+
+For the local entity, the code does not invoke that same remote-entity branch at this point.
+
+It then reads a signed-byte count of pairs. Each pair is:
+- signed byte index into `b0/l.G1`;
+- signed byte value.
+
+For skill indices in the inclusive range 0x2A–0x30, each selected G1 object is marked active, its state/value field is updated, and its timestamp is refreshed.
+
+Next it reads another signed-byte count of pairs:
+- signed int32 entity ID;
+- signed byte value.
+
+For skill indices 0x2A–0x30, the local or resolved remote entity may have action flags/timestamps updated, subject to existing state guards (`H2` and `I2`). The local path also updates world-scene/player flags and state fields. Do not assign a semantic name such as “boss link”, “party member”, or “damage target” to these records; they are entity references and state bytes in this handler.
+
+### Subtypes 1–8 — additional state transitions
+
+The common short is used differently by each subtype:
+
+- **1:** for a non-local target, sets entity boolean `Y0=true`.
+- **2:** clears `Y0`; for the local target it also invokes a UI/effect refresh path.
+- **3:** for the local target, reads a signed short, subtracts 1000, stores the result in `Z0`, and refreshes the timestamp. This is a transformed state value; do not call it health, mana, or cooldown without corroboration.
+- **4:** for the local target, applies the state/visibility rules based on entity type, map mode and the common short, then stores that short in `D0`; reads another signed short into `Z0` and refreshes the timestamp. The branch also sets `G2` for common-short values in the inclusive range 0x46–0x4C.
+- **5:** calls `L0()` on the local or resolved remote entity.
+- **6:** resolves the common short through `b0/l.u1` and calls `v0(skillDefinition,0)` on the target entity. For a remote target, it also refreshes a related UI/effect helper.
+- **7:** for the local target, reads a signed short into `Z0` and refreshes the timestamp. For a remote target, enables a state flag, reads a short into `Z0`, refreshes timestamp and invokes the related UI/effect helper.
+- **8:** for a remote target, enables a state flag and reads a signed short into `Z0`; the local-target branch returns without that remote update.
+
+These subtype descriptions are limited to the exact client field mutations and calls. Their user-facing labels and server-side meanings remain open.
+
+### Relationship to NR_skill and combat research
+
+This packet provides direct evidence that the compact `NR_skill` table parsed by `b0/l.z0()` is used during live entity updates: subtype 0 and subtype 6 index `b0/l.u1` and pass the selected `Z/M` definition into entity methods. This strengthens the table's classification as skill/action definitions.
+
+It does **not** yet establish:
+- a complete client-originated attack request schema;
+- damage formula or authoritative damage result;
+- health/stat field mapping;
+- a boss-specific protocol;
+- whether every subtype represents a combat event rather than a broader entity action/state change.
+
+**Implementation consequence:** dispatch on the signed subtype after reading the common entity ID and signed short. Preserve the target-entity resolution, the conditional subtype payloads, signed counts, G1 vector indexes, entity IDs, the 0x2A–0x30 range checks, and state guards. Do not parse the packet as one fixed record.
+
+## 59 source files inspected
+
+- `smali/a0/a.smali`: outer -45 dispatch mapping and full `:pswitch_15` parser.
+- `smali/b0/e.smali`: target methods `G0()`, `v0()`, `h()`, `i()`, `L0()` and entity state fields.
+- `smali/b0/l.smali`: `u1` skill table and `G1` scene-object registry.
+- `smali/b0/J.smali`: map-cell flag lookup used by subtype 0.
+- `smali/Z/F.smali`: structured action/effect entry model.
+
