@@ -701,3 +701,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 20 / 0x14 (sección 167):** primer byte 0, luego subtipo interno: 0 crea Z/k (mapId short, title/description UTF, int32 value, short threshold, byte state); 1 actualiza X/Y int32; 2 limpia y cambia estado de mapa; 4 actualiza flags h/i; 5 actualiza short m/timestamp. Es un marker/evento asociado a mapa, semántica específica pendiente. REA #38/#37.
+
+
+- **Outer 20/subtipo 2, continuación (sección 168):** además de limpiar `b0/l.i4`, normaliza `mode` (1/2 se conservan; resto→0) y llama localmente a `b0/l.l(mode,-1,0,currentMapX,currentMapY,0,-1,0,null)`. Esto crea `Z/h`, inicializa `c()` y `a()`, y lo inserta en `Z/f.d` porque `r=0`. Las cuatro colecciones `Z/f` tienen ciclo de actualización (`f`), dibujo (`d`) y eliminación (`e`). No es un paquete outbound ni prueba que el objeto sea una ruta/portal/misión; semántica de `Z/h` pendiente. REA #38.
