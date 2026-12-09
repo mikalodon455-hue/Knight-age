@@ -135,3 +135,13 @@ A further call-site trace now proves that the client can receive a server list r
 ### Updated confidence
 
 Remote server-list delivery is now **confirmed from client code** (inbound packet payload -> UTF string -> parser -> cache writer). The precise request/response handshake, which server endpoint sends it, and whether both packet types are used in normal startup remain unresolved.
+
+
+### Dispatcher-level precision correction
+
+The two values above are **subcommands inside higher-level messages**, not the outer TCP packet IDs. The Smali call chain establishes the enclosing IDs:
+
+- In central dispatcher `a0/a.n(Y/a)`, outer message ID **-29** (`0xe3`) selects `a0/a.i(Y/a)`. That handler reads an inner byte; when it equals **2**, it reads the UTF server-list string and calls `b0/E.m`. The next byte is read but its meaning is not established.
+- Outer message ID **0x18** selects `a0/a.y(Y/a)`. That handler reads an inner subcommand byte and passes it to `a0/a.r(byte, Y/a)`; when that subcommand is **127** (`0x7f`), the branch reads the UTF server-list string and calls `b0/E.m`. It then reads a further byte and may process per-server metadata.
+- Therefore, the confirmed control-message paths are **outer -29 / inner 2** and **outer 0x18 / inner 0x7f**. Do not model 2 or 127 as top-level TCP packet IDs.
+- The second path continues beyond the list string: it reads a count and then per-entry byte/short data into `b0/E.q` and `b0/E.r`. The purpose and schema of those additional fields are not yet mapped; preserve them as an unresolved extension rather than discarding them in a server emulator.
