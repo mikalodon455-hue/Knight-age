@@ -475,3 +475,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Corrección de progreso (sección 88):** las escrituras h no pertenecen a outer -85. El mapa confirmado es -95 (0xA1), subcmd 0/5 en operaciones de asociación; -9 (0xF7), actualiza h y procesa un long auxiliar; -13 (0xF3), asigna h=i y genera efecto; -84 (0xAC), actualiza i por índice. La sección 88 prevalece sobre la atribución errónea de -85 en §87.4. No interpretar el long auxiliar de -9 como i.
+
+
+- **Subclases de escena con progreso compartido (sección 89):** los registros de escena con subtipo 0x46/0x47/0x48 crean `b0/d`, `b0/a` y `b0/c`, respectivamente; el parser puede crear además `b0/x` por una bandera adicional. Todas heredan `b0/u.h/i`, asignan los dos longs del constructor a h e i y llaman a `E()`. Tres clases cargan `myTexture2dmobHP.png`, pero eso no demuestra que h/i sea HP; b0/d comparte la fórmula sin cargar ese recurso en su inicializador inspeccionado. Evidencia REA #37 solamente.
