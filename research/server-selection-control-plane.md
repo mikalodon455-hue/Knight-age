@@ -1581,11 +1581,68 @@ The parser `a0/a.c()` reads:
 
 This is a nested structured catalogue with localization/text expansion and subordinate action records, not just the compact `Z/M/Z/L` table parsed by `b0/l.z0()`. Both layers are retained in the client and serve different call paths. The complete semantic interpretation of each field and the relationship between the compact and extended skill structures remain open.
 
-**Implementation consequence:** distinguish the wire resource payload from the parsed runtime tables. Preserve the signed-byte counts, modified UTF fields (including consumed-but-not-retained strings), signed numeric widths, nested arrays, parent links, and display-mode-dependent string expansion. Do not equate the two separate skill parsers solely because both operate on a blob named `NRskill` in different code paths; verify their exact call ordering and cache use before implementing a combined model.
+**Implementation consequence:** distinguish the wire resource payload from the parsed runtime tables. Preserve the signed-byte counts, modified UTF fields (including consumed-but-not-retained strings), signed numeric widths, nested arrays, parent links, and display-mode-dependent string expansion. Do not equate the two separate skill-related resources: `NRskill` (no underscore), handled by `a0/a.c()`, and `NR_skill` (with underscore), parsed by `b0/l.z0()`, are distinct local resource keys with different binary layouts. Verify their exact call ordering and cache use before implementing any combined model.
 
 ## 57 source files inspected
 
 - `smali/a0/a.smali`: -28 subcommand 6/7 dispatch, validation, stream rewind, full-payload persistence, and `a0/a.b()` / `a0/a.c()` parsers.
 - `smali/b0/l.smali`: version gate and later runtime table reload.
 - `smali/Z/A.smali`, `smali/Z/x.smali`, `smali/Z/N.smali`, `smali/Z/K.smali`, `smali/LE/h.smali`, `smali/LG/y.smali`: nested model structures.
+
+
+
+## 58. Outer -28 (0xE4), subcommand 8: item/resource-definition modes
+
+**Evidence scope:** REA #37 decoded Smali only. Dispatcher: `a0/a.j(Y/a)`; shared parser: `a0/a.h(DataInputStream, boolean)`. The dispatcher invokes this parser with the persistence flag set to true.
+
+The parser begins with:
+1. signed byte -> current item/resource version `b0/l.c2`;
+2. signed byte -> mode selector.
+
+The mode selects a distinct data layout and local cache key:
+
+### Mode 0 — first item/metadata collection
+
+- signed short count -> allocate `b0/l.k` as `Z/p[]`;
+- each entry reads modified UTF name, then one signed byte consumed without storing it;
+- after that collection, reads another signed short count and then one unsigned byte per entry into each `Z/p.c`;
+- with persistence enabled, rewinds the stream and stores the complete payload as `NRitem0`.
+
+### Mode 1 — indexed item/object definition dictionary
+
+- clears `Z/r.a`;
+- reads signed short definition count;
+- for each definition, assigns its index as a signed short and reads two signed bytes, two modified UTF strings, one discarded signed byte, one signed int32, two signed shorts, and one boolean;
+- strings are passed through `b0/C.c` before being stored in `Z/q.d` and `Z/q.e`;
+- definitions are inserted into `Z/r.a` keyed by their short index;
+- with persistence enabled, stores the complete payload as `NRitem1` and stores the current version byte separately as `NRitemVersion`.
+
+This is the same `Z/q` dictionary previously traced as the definition table referenced by `Z/l` records in the state-18 selectable list. That cross-reference is direct client-side evidence that the mode-1 dictionary is used to resolve those records.
+
+### Mode 2 — no additional parser body in this method
+
+The mode-2 branch jumps to the common exit without reading another structure in this parser. Do not infer that the server sends an empty packet overall; the branch has already consumed the version and mode bytes.
+
+### Mode 100 — integer-array metadata
+
+- reads signed short row count;
+- for each row, reads signed-byte element count followed by that many signed shorts;
+- stores the resulting `int[][]` in `b0/e.f5`;
+- with persistence enabled, saves the complete payload as `NRitem100`.
+
+### Mode 101 — short lookup table
+
+- reads signed short count;
+- reads that many signed shorts into `b0/e.j5`;
+- with persistence enabled, saves the complete payload as `NRitem101`.
+
+The parser has guarded exception handling and resets the stream before persisting each full payload. The current version byte is retained in `b0/l.c2`; the mode-1 path also persists it as `NRitemVersion`.
+
+**Implementation consequence:** preserve the version+mode prefix, mode-specific payload schemas, string decoding for mode 1, the discarded byte in modes 0/1, the unsigned-byte read in mode 0's second collection, and the complete original bytes when caching. These are multiple item/resource tables, not one uniform record array.
+
+## 58 source files inspected
+
+- `smali/a0/a.smali`: outer -28 subcommand 8 dispatch and all mode branches in `h(DataInputStream,boolean)`.
+- `smali/Z/q.smali`, `smali/Z/r.smali`, `smali/Z/p.smali`: definition and metadata model classes.
+- `smali/b0/l.smali`, `smali/b0/e.smali`: version fields, `NRitem*` consumers and storage.
 
