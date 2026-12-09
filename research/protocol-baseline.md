@@ -359,3 +359,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -28/subcommand 8 (section 58):** invokes the item/resource parser with persistence enabled. Payload starts with version byte + mode byte; modes 0, 1, 100 and 101 have separate layouts and cache as NRitem0, NRitem1, NRitem100 and NRitem101 (mode 1 also persists NRitemVersion). Mode 1 rebuilds the Z/q dictionary used by selectable-list records. Evidence REA #37 only.
+
+
+- **Outer -45 / 0xD3 (section 59):** common prefix is signed subtype byte + int32 entity ID + signed short. Subtype 0 and 6 resolve the short through the NR_skill table and invoke entity skill/action methods. Subtypes 20 and 21 carry extended entity action/effect descriptors. Subtypes 1–8 mutate separate entity state fields and timestamps. Subtype 0 also updates indexed G1 scene objects and entity references for skill IDs 0x2A–0x30. This is a client-observed entity skill/action-state family, not yet a proven damage protocol. Evidence REA #37 only.
