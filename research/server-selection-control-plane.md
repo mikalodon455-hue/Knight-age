@@ -4496,3 +4496,51 @@ La familia outer 0x18 es multipropósito: el mismo outer transporta subcomandos 
 - `smali/a0/a.smali`: dispatcher, `y(LY/a)` y `r(byte,LY/a)`.
 - Barrido outbound global de los 580 archivos Smali.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 110. Respuesta principal de login: outer 1 (0x01) y resultado de autenticación (REA #37/#38)
+
+**Hallazgo importante:** el dispatcher principal `a0/a.n(LY/a)` tiene una rama directa para outer **1 (0x01)**. Esta es la respuesta de login que faltaba identificar en las secciones de autenticación anteriores.
+
+#### 110.1. Formato inbound
+
+El payload empieza con un boolean:
+
+- **boolean false:** lee un modified UTF y llama a `f0/a.A(String)`, que presenta ese string como mensaje de error mediante el gestor `b0/w` y la definición de texto localizada correspondiente.
+- **boolean true:** entra en la rama de login aceptado:
+  1. pone `h0/d.y = false` (desactiva el estado de progreso/espera del formulario);
+  2. guarda cadena vacía en la preferencia `userAo{serverIndex}`;
+  3. llama a `f0/a.j()`, que limpia el overlay/transitorio y llama a `b0/H.a()`;
+  4. llama a `h0/d.j()`, que recalcula el estado de los campos/formulario usando las preferencias locales `acc`, `pass` y `userAo{serverIndex}`.
+
+No se leen otros campos del payload en esta rama.
+
+#### 110.2. Relación con los otros mensajes de autenticación
+
+Mantener separados estos mensajes:
+
+| Outer | Dirección | Función confirmada |
+|---:|---|---|
+| -29 (0xE3), subcmd 0 | cliente → servidor | Envío de usuario, contraseña, versión y byte de modo mediante `a0/b.V()`. |
+| 1 (0x01) | servidor → cliente | Resultado principal: boolean éxito; si falla, UTF de error. |
+| -102 (0x9A) | servidor → cliente | Byte de control; valor 1 reintenta con las preferencias locales `acc/pass`, valor 0 termina esa rama sin reintento. |
+| -101 (0x9B) | servidor → cliente | Lee UTF, la guarda en `userAo{serverIndex}`, prepara la ruta de formulario/lista y vuelve a enviar `V(UTF,"",mode)`. |
+| -100 (0x9C) | servidor → cliente | Actualiza listas `x0[][]) asociadas a entidades y refresca `b0/y`; no se etiqueta como resultado de login. |
+| -103 (0x99) | bidireccional | Subcomandos de lista/acción documentados en secciones 24–31; no es el boolean de login. |
+
+#### 110.3. Qué no demuestra outer 1
+
+La rama de éxito no parsea aquí outer -30/0, el mapa -24, el grid -28 ni un ID de jugador. Por ello:
+
+- Outer 1 confirma aceptación del login en la lógica del cliente.
+- No es por sí solo el paquete de inicialización de jugador ni el de entrada al mundo.
+- La transición de escena real sigue dependiendo de los mensajes posteriores de sesión/jugador/mapa ya documentados en las secciones 37–39.
+- No se infiere que el servidor vacíe `userAo` por razones de seguridad; solo se registra que el cliente escribe una cadena vacía en esa preferencia.
+
+#### 110.4. Fuente y alcance
+
+- `smali/a0/a.smali`: comparación directa outer 1 y rama `:cond_17d/:cond_17e` de `n(LY/a)`.
+- `smali/f0/a.smali`: `A(String)` y `j()`.
+- `smali/h0/d.smali`: `j()` y flag `y`.
+- `smali/M/a.smali`: respuestas auxiliares -101/-102.
+- Proyecto decodificado #37/#38 idéntico.
