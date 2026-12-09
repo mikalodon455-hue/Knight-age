@@ -6699,3 +6699,18 @@ No aplica defensa, armadura, crítico, resistencia, multiplicadores ni una fórm
 El cliente ejecuta la resta y los efectos de presentación, pero el valor de daño/curación que entra en `z()` viene de la red o de un controlador de objeto alimentado por la red. No se encontró en este método una fórmula de daño basada en ataque/defensa. La fórmula autoritativa, si existe, debe estar en el servidor o en otro cliente/servidor distinto.
 
 Fuentes: `smali/b0/e.smali` (`z(JJZZ)`); `smali/b0/u.smali` (`D()`); `smali/a0/a.smali` (handlers outer -95/-11); `smali/m/o.smali`. Evidencia #38/#37.
+
+
+### 155. Consumidores UI de w0: lista de habilidades del perfil, separada de skillbars (REA #38/#37)
+
+La sección 144 identifica `w0:[Z/K]` en el snapshot outer -107/subcmd2. El trazado de sus consumidores confirma que no es otra skillbar:
+
+- `b0/y.J0()` configura la pantalla `D=30`, calcula el número de filas como `v0.length + w0.length` y establece el área de scroll.
+- `b0/y.m0(canvas)` recorre primero `v0:[Z/l]` y después `w0:[Z/K]`, dibujando ambas colecciones en una lista común.
+- Para cada `Z/K` con `a!=null`, el renderer muestra `Z/N.b` como nombre, `Z/K.c` como nivel y `Z/N.f` como icono.
+- Para un `Z/K` placeholder con `a==null`, muestra `Z/K.l` y un icono por defecto.
+- Por tanto, `w0` es una lista de entradas de habilidad/acción visibles en la pantalla de perfil/equipo; no equivale a `V2/W2` (skillbars), ni a `m0/n0` (colecciones activas de habilidades).
+
+Esto confirma que el cliente mantiene al menos cuatro estructuras diferentes con objetos relacionados con habilidades: `w0` (lista de perfil), `m0/n0` (colecciones de habilidades cargadas/activas), `V2/W2` (dos barras) y `p0` (selección activa). Sus sincronizaciones deben mantenerse separadas.
+
+Fuentes: `smali/b0/y.smali` (`J0()`, `m0(La0/b)`); `smali/a0/a.smali` (parser outer -107/subcmd2); `smali/Z/K.smali`, `smali/Z/N.smali`. Evidencia #38/#37.
