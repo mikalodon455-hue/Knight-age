@@ -244,3 +244,8 @@ A further trace shows that the records returned by `-103/0` reference `Z/q` defi
 ## Deep-dive update — state-18 entries expose race and power requirements
 
 The detail builder b0/y.m(Z/l) provides stronger semantics for the records returned by -103/0: the referenced Z/q.c byte selects a race restriction line (Earth, Namekian, or Saiyan); Z/q.i is displayed as **Power required** and compared with the player's b0/e.m value, which is displayed as **Your power** when the requirement is unmet; Z/q.e is shown as a description. This supports a skill/ability-like catalogue interpretation, but does not conclusively identify the state-18 screen or the -103/1 action. Do not call it a skill-learning or purchase packet until navigation and action semantics are traced. REA #37 decoded Smali evidence only. See research/server-selection-control-plane.md, section 30.
+
+
+## Correction — outer -103/1 is “Change flag,” not “Leave”
+
+The menu entry that sends -103/1 is localized as Z/Y.I1 = **“Ganti bendera”** (“Change flag”) and uses callback 0x272e. The distinct Z/Y.P3 = **“Tinggalkan”** (“Leave”) entry uses callback 0x7d6, not -103/1. The -103/1 response supplies an entity ID and signed-byte value that updates b0/e.z1; that field is passed to the sprite renderer. Treat the response value as an opaque flag/marker sprite selector. See sections 28 and 31 of research/server-selection-control-plane.md.
