@@ -5362,3 +5362,117 @@ Total: **109 outer IDs** (16 comparaciones directas + 1 sparse-switch + 92 valor
 - Esta tabla es un índice de cobertura; las etiquetas `:cond`, `:pswitch` y `:sswitch` son destinos de código, no semántica del juego.
 
 Fuente: `smali/a0/a.smali`, método `n(LY/a)`, comparaciones directas, sparse-switch y packed-switch `:pswitch_data_0..e`. Proyecto decodificado #37/#38 idéntico.
+
+
+### 127. Familia de ranking: outer -99, -97 y -96 (REA #37/#38)
+
+La inspección de los renderers `b0/y.u0()` y `b0/y.v0()`, junto con las cadenas localizadas, permite identificar este conjunto como pantallas de ranking/listado de jugadores.
+
+#### 127.1. Outer -99 (0x9D): lista de jugadores/entidades
+
+Payload:
+
+1. signed byte `mode`; solo la rama `mode == 0` procesa el listado.
+2. unsigned byte `count`.
+3. Por registro:
+   - int32 entity ID → `b0/e.y`;
+   - cinco signed shorts → `e2,d2,g2,f2,h2`;
+   - modified UTF → `b0/e.X`;
+   - modified UTF → nombre del wrapper `b0/p`;
+   - boolean → `b0/p.e`.
+
+Crea una entidad `b0/e` y un wrapper `b0/p`, agrega el wrapper a `b0/y.g0`, luego llama `b0/y.Y0()` (establece `D=16`) y `n1()`.
+
+El renderer `b0/y.v0()` presenta `Z/Y.D1`, cuyo texto es **"Active point"**, junto al valor `b0/e.S` de cada entidad. Esto enlaza la lista con el ranking de puntos activos.
+
+#### 127.2. Outer -97 (0x9F): valor Active point
+
+Payload: un int32.
+
+El cliente lo convierte a long y lo asigna a `b0/e.S` del jugador local. El renderer del ranking formatea ese valor con `M/a.r(long)` y lo muestra junto al texto "Active point".
+
+#### 127.3. Outer -96 (0xA0): registros de clasificación
+
+Payload:
+
+1. signed byte `mode`.
+2. modified UTF → título `b0/y.A`.
+3. signed byte `count`.
+4. Por registro:
+   - int32 → `Z/W.h`;
+   - int32 → `Z/W.g`;
+   - cuatro signed shorts → `Z/W.a,b,c,d`;
+   - tres modified UTF → `Z/W.e,f,i`.
+
+Agrega cada `Z/W` a `b0/y.f0`, llama `b0/y.m1(mode)` (establece `D=15`) y `n1()`. El renderer `b0/y.u0()` dibuja el título localizado `Z/Y.C1 = "Peringkat"` (Ranking) junto al valor `Z/W.h`.
+
+#### 127.4. Conclusión
+
+- Outer -99 alimenta la lista de jugadores/entidades y sus datos visuales.
+- Outer -97 actualiza el Active point del jugador local.
+- Outer -96 alimenta registros de clasificación/rango y un título dinámico.
+- Son pantallas de ranking relacionadas, pero usan dos colecciones distintas (`g0` de wrappers de jugador y `f0` de `Z/W`).
+- No inferir el algoritmo de puntuación ni cómo el servidor ordena los registros; el cliente solo representa los valores recibidos.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_2c`, `:pswitch_2d`, `:pswitch_2f`), `smali/b0/y.smali` (`Y0()`, `m1()`, `u0()`, `v0()`), `smali/Z/W.smali`, `smali/b0/p.smali`, `smali/Z/Y.smali`. Proyecto #37/#38 idéntico.
+
+### 128. Outer -94 (0xA2): sincronización de temporizadores de estados/efectos Z/K (REA #37/#38)
+
+El handler `:pswitch_2a`:
+
+1. Comprueba que queden bytes disponibles.
+2. Lee signed short `statusId`.
+3. Lee int32 `elapsed`.
+4. Recorre `b0/e.m0` (colección de `Z/K`).
+5. Para cada `Z/K` cuyo `b == statusId`, si `elapsed < e` (duración configurada), asigna:
+   [
+   f = currentTimeMillis - (e - elapsed)
+   ]
+
+En `Z/K`, `e` es la duración configurada y `f` la marca temporal de inicio/referencia usada por el renderer. `b0/l` y `b0/e` dibujan/actualizan los iconos y su temporización; el campo `j` controla una animación visual.
+
+Se clasifica como sincronización de tiempo transcurrido de un estado/efecto identificado por ID, no como una actualización de progreso `b0/u.h/i`.
+
+Payload: signed short statusId + int32 elapsed. Fuente: `a0/a.smali`, `Z/K.smali`, `b0/e.smali`, `b0/l.smali`. Proyecto #37/#38 idéntico.
+
+### 129. Outer -93 (0xA3): tabla de validación de caché para bgItem (REA #37/#38)
+
+El handler `:pswitch_29` lee:
+
+1. signed short `count`;
+2. `count` signed bytes;
+3. guarda el arreglo en `h0/a.r:[B`.
+
+El loader de fondos usa `h0/a.r[resourceId]` para validar los bytes locales `bgItem{resourceId}`: compara `localBytes.length % 0x7F` con el byte de la tabla. El valor se usa como control de versión/integridad de la caché; si no coincide, el loader evita aceptar el recurso local como válido y sigue la ruta de recuperación del asset.
+
+No es el payload de imagen de outer -32: -93 entrega una tabla compacta de bytes de validación; -32 entrega la imagen concreta.
+
+Fuente: `a0/a.smali` (`:pswitch_29` y loader bgItem), `h0/a.smali`. Proyecto #37/#38 idéntico.
+
+### 130. Outer -92 (0xA4): configuración de clientType y persistencia de zoom/resolución (REA #37/#38)
+
+El handler `:pswitch_28`:
+
+1. Lee un signed byte.
+2. Lo asigna a `La0/b.h`, el selector global de familia de recursos.
+3. Persiste el valor bajo la preferencia `lastZoomlevel`.
+4. Comprueba la preferencia `ResVersion`; si no está inicializada, abre el flujo de aviso/actualización localizado del cliente.
+
+Este mensaje puede cambiar qué familia `x{clientType}` se usa para tiles, fondos, efectos y otros assets. No es un paquete de dimensiones de pantalla ni un cambio de orientación.
+
+Fuente: `a0/a.smali` (`:pswitch_28`), `a0/b.smali` y `LM/a.smali`. Proyecto #37/#38 idéntico.
+
+### 131. Outer -98 (0x9E): diálogo de confirmación enviado por servidor (REA #37/#38)
+
+El handler `:pswitch_2e`:
+
+1. Lee un signed byte `mode`.
+2. Pone `b0/t.a = false`.
+3. Si `mode == 0`, lee dos modified UTF:
+   - primer string: mensaje mostrado al usuario;
+   - segundo string: argumento asociado al callback afirmativo.
+4. Crea dos acciones localizadas `Ya` (Sí) y `Tidak` (No), con callbacks `0xD8E4D` y `0xD8E4C`, y presenta el diálogo mediante `f0/a.D(...)`.
+
+Si mode no es cero, no procesa strings en esta rama. El significado de la confirmación depende del texto y del callback enviados; no se asigna un nombre fijo a esta familia.
+
+Fuente: `a0/a.smali` (`:pswitch_2e`), `Z/Y.smali` (`g1/h1)), `f0/a.smali`. Proyecto #37/#38 idéntico.
