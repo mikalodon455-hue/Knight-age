@@ -19,12 +19,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check input APK
+      - name: Download Chú Bé Rồng 2.5.0 APK
         run: |
-          test -f input/game.apk || {
-            echo "Missing input/game.apk. Upload the original APK to this path first."
-            exit 1
-          }
+          mkdir -p input
+          curl --location --fail --retry 3 \
+            'https://d.apkpure.net/b/APK/com.bluedragonss.boysss?versionCode=292' \
+            --output input/game.apk
+          test "$(stat -c%s input/game.apk)" -gt 40000000
+          file input/game.apk
+          sha256sum input/game.apk
 
       - name: Install Apktool
         run: |
@@ -48,6 +51,7 @@ jobs:
         with:
           name: knight-age-apk-inspection
           path: |
+            input/game.apk
             report/
             decoded-project.zip
           retention-days: 7
