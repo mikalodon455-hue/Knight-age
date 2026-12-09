@@ -1,56 +1,90 @@
 # Chú Bé Rồng 2.5.0 — client protocol baseline
 
-Status: preliminary static inspection of the V13 decoded APK project. This is **not yet an REA-generated report**; REA's Android provider must be connected and its findings must be checked against this baseline.
+Status: static client analysis with REA 4.1.0 / JADX headless MCP 0.7.1, cross-checked against the decoded Smali from the same optimized APK build. No live packet capture or server-side source has been obtained.
 
-## Base artifact
+## Artifact identity and REA evidence
 
 - Package: `com.bluedragonss.boysss`
 - Version: 2.5.0 / versionCode 292
-- Analysis base: decoded project bundled with the V13 optimized build.
-- The build workflow currently downloads the original 2.5.0 APK and reapplies the tracked patches, including V13. It does not use a separately stored V13 APK as its build input; this reproduces the optimized client from the original plus patches.
+- minSdk 24; targetSdk 35
+- REA reported 562 classes and 3,015 resources.
+- REA/JADX engine: `jadx-headless-mcp 0.7.1`; pinned JAR SHA-256 verified by the workflow.
+- Initial REA run completed 8/8 operations with exit code 0. It inspected `a0.a`, `g0.b`, `G.i`, `b0.E`, decompiled `a0.a.n`, and traced its references.
+- REA reports mark the method body as complete, but JADX emits warnings about duplicated blocks and incorrect switch reconstruction in the large packet dispatcher. Cross-check important branches against Smali.
+- Evidence is static and tied to the shipped APK; it does not establish runtime/server behavior.
 
-## Confirmed client networking structure
+## TCP transport and channels
 
-### TCP transport
+- `androidx/activity/a.smali`, method `a(int, String)`, creates `new Socket(host, port)`, enables TCP keepalive, and wraps the socket streams in `DataOutputStream` and `DataInputStream`.
+- No explicit `Socket.setSoTimeout` or custom connect timeout was found in the scanned client Smali. The constructor performs the connection synchronously.
+- `g0/b.smali` owns the connection state, streams, key bytes, and counters. It has two static singleton references (`t` and `u`) and code paths selecting between them. Their exact semantic roles are not yet proven.
+- The socket setup stores the socket and streams on the selected `g0.b` instance. The connection is not TLS in this code path.
+- `G.i.run()` is a multi-purpose Runnable with switch-dispatched branches. One branch is the receive loop; a separate cleanup branch sleeps 20,000 ms before closing a connection if it is still marked active. Do not mistake this isolated cleanup delay for a confirmed resource-download timeout.
 
-- `decoded/smali/g0/b.smali` owns the connection state and input/output streams.
-- `decoded/smali/androidx/activity/a.smali` creates a `java.net.Socket(host, port)`, enables TCP keepalive, and wraps the socket streams in `DataOutputStream` and `DataInputStream`.
-- The selected host and port are passed into the connection worker; the server list/configuration is in `decoded/smali/b0/E.smali`.
-- `decoded/smali/g0/b.smali` has two singleton connection objects, suggesting separate logical channels. Their exact roles still need to be traced.
+## Server-list configuration
 
-### Packet framing
+- `b0/E.smali` contains built-in server-list strings. One configuration uses hostnames such as `dragon1.teamobi.com` through `dragon7.teamobi.com`, `dragon10.teamobi.com`, `dragon11.teamobi.com`, and `dragonwar.teamobi.com`; another branch contains literal IP-address entries.
+- Common listed ports include 14445, with additional entries on 14446, 14447 and 20000. The strings also carry numeric flags after host/port; their full meaning is not yet mapped.
+- The code chooses between the hostname and IP-based lists based on an application mode value (`LM/a.m`). This is client configuration evidence, not proof that every listed endpoint is currently online.
+- The actual selected host/port is passed to the socket constructor. Next task: trace the server-list selection UI/parser and the two `g0.b` instances to determine channel purpose.
+
+## Packet framing
 
 - Outgoing packet writer: `g0/b.smali`, static method `a(Lg0/b;LY/a;)V`.
 - Incoming packet parser: `G/i.smali`, method `b()LY/a;`.
-- A normal frame is written as a one-byte message type, a two-byte payload length, then payload bytes.
-- After negotiation, the parser/writer uses a rolling byte-key XOR transform for the message type, length bytes and payload. This is an application-level obfuscation layer, not evidence of TLS or modern authenticated encryption.
-- Several special message types use a three-byte length representation instead of the normal two-byte length. Their complete semantics and boundaries still need to be documented.
+- For ordinary packet types, the frame is: one-byte message type, two-byte unsigned payload length (big-endian), then that many payload bytes.
+- The parser treats these message types specially: `-32`, `-66`, `11`, `-67`, `-74`, `-87`, `66`, and `12`. For these it reads three length bytes, adds 128 to each decoded byte, and combines them into a 24-bit payload length. These are not merely “some packets” with a larger ordinary 16-bit length; they use a distinct three-byte length branch.
+- When key mode is active, the type byte, length bytes, and payload bytes are decoded through the inbound rolling XOR key. Outbound encoding uses a separate rolling index.
+- Payload reads use a loop around `DataInputStream.read(byte[], off, len)`, not `readFully`, and the loop terminates when the stream returns -1. A truncated frame therefore deserves explicit error-path testing; do not assume the parser guarantees a complete payload.
+- The writer flushes after each packet and updates a byte counter by payload length + 5.
 
-### Initial negotiation
+## Key negotiation and rolling transform
 
-- Immediately after the TCP streams are established, the client sends message type `-27` with an empty payload.
-- The receive loop treats incoming message type `-27` as the key-negotiation response.
-- `G/i.smali`, method `a(LY/a;)V`, reads a key length, reads that many key bytes, applies a cumulative XOR transform to the key array, then reads a UTF string and an integer into `LH/g` state. The code then enables the XOR framing mode.
-- Exact meanings of the UTF string and integer, key lifetime/reset rules, and the two channel roles remain unknown.
+- The connection setup sends message type `-27` with an empty payload (verified in `androidx/activity/a.smali`).
+- The receive loop in `G.i.run()` detects incoming type `-27` and routes it to `G.i.a(LY/a;)`; ordinary messages are passed to `La0/a;->n(LY/a;)`.
+- `G.i.a(LY/a;)` reads a one-byte key length, then that many key bytes. It applies the client's cumulative adjacent-byte XOR transform to the key array, stores it on `g0.b`, reads a UTF string and a 32-bit integer into `LH/g.d` and `LH/g.e`, and enables key mode.
+- `g0.b.b(g0.b, byte)` decodes inbound bytes using key index `o`; `g0.b.k(byte)` encodes outbound bytes using key index `p`. Both indices wrap at the key-array length. The independent counters mean inbound and outbound streams advance separately.
+- The UTF string and integer appear to be passed to a connection/server-selection callback in one branch; their semantics are still unknown. Do not label them as session credentials without evidence.
+- The XOR layer is obfuscation, not modern authenticated encryption.
 
-### Resource update protocol
+## Resource update flow
 
-- Resource packet handling is in `a0/a.smali`; the V13 patch set modifies this class only to remove the artificial local delay between completed resource packets.
-- Earlier inspection established packet type 2 carries a resource name and byte length followed by the exact file bytes; packet type 3 carries the resource version/completion signal.
-- The current client does not expose a per-file acknowledgement in the inspected handler. Do not infer server-side timeout policy from the local removed sleep.
+- Resource packet handling is in `a0/a.smali`, method `n(LY/a;)`.
+- REA confirms that this method is called from `G.i.run()` via the ordinary-packet dispatch path.
+- Previously established packet type 2 contains a UTF resource name, a byte length and the resource bytes. The client reads the expected number of bytes, compares against the local resource and saves if different. Packet type 3 carries the resource version/completion signal; the client stores `ResVersion` and finishes the update flow.
+- The inspected handler has no per-file acknowledgement packet sent back to the server.
+- V13 removed an artificial local `Thread.sleep(file_size / 100)` after a resource was received and saved. This does not prove or change any server-side deadline.
+- The client has a separate connection cleanup branch with a 20-second sleep, but its relationship to the resource transfer path is not established.
+
+## Confirmed vs unresolved
+
+Confirmed from static client code:
+1. TCP socket transport with Java data streams and keepalive.
+2. Ordinary 1-byte type + 2-byte length framing; special type set uses a 3-byte length.
+3. Rolling XOR key negotiation and independent inbound/outbound key indices.
+4. Type -27 negotiation dispatch; ordinary packets reach the central packet dispatcher.
+5. Resource packets are handled by `a0.a.n`; no per-resource ACK was identified.
+6. Built-in hostname/IP server lists and several ports are embedded in `b0.E`.
+
+Still unresolved:
+1. The precise role of the two `g0.b` channels and whether both are always required.
+2. Meaning of the UTF string/integer in the key negotiation response.
+3. Complete semantics of all special three-byte-length message types.
+4. Packet IDs and schemas for login, character selection, movement, combat, inventory, chat and world state.
+5. Server-side timeout policy and why the client is prompted to restart during resource updates.
+6. Any server implementation, database schema, account logic or live service behavior.
 
 ## Next analysis tasks
 
-1. Use REA's Android package/class/method/reference tools on the exact V13 APK and retain artifact digests and evidence.
-2. Trace the server-list parser from `b0/E.smali` through the socket constructor to both logical channels.
-3. Map every packet type dispatched by `a0/a.smali` and identify which messages are login, character selection, world state, movement, combat, inventory, chat and resource delivery.
-4. Trace all outgoing packet constructors and their call sites to recover request schemas.
-5. Inspect assets/resource metadata and correlate resource IDs with packet handlers.
-6. If authorized runtime traffic is available, compare a sanitized capture with the static framing/negotiation model. Do not collect or store passwords, session tokens or other account secrets.
+1. Complete expanded REA inspection of `G.i`, `g0.b` and `b0.E` methods; the expanded command set has been added to the workflow, but that second run has not yet been observed.
+2. Trace the server-list parser from `b0.E` through the socket constructor and identify the role of each `g0.b` singleton.
+3. Map every packet type dispatched by `a0.a.n` and identify request/response schemas.
+4. Trace outgoing packet constructors and their call sites to recover client request schemas.
+5. Correlate resource IDs and resource packet metadata with the asset/resource table.
+6. If authorized runtime traffic is supplied, compare a sanitized capture with this static framing/negotiation model. Never collect or store passwords, session tokens or other account secrets.
 
 ## Evidence limitations
 
-- These findings are static observations from the decoded client; they do not reveal server implementation or prove server-side behavior.
-- The rolling XOR transform and packet framing are partially reconstructed, but not yet independently tested against a capture.
-- No live connection was intercepted, no server was contacted for probing, and no private server code or database has been obtained.
-- This note must be updated after REA runs; preserve disagreements as unresolved findings rather than silently replacing evidence.
+- These findings describe client code only; they do not reveal remote server source code or database contents.
+- No live connection was intercepted, no server was probed, and no credentials were collected.
+- Static decompilation may misrepresent large switch/exception blocks. Preserve unresolved disagreements and verify them against Smali.
