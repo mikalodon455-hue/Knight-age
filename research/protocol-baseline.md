@@ -177,3 +177,15 @@ The second inbound path carries more than a replacement list:
 - `a0/b.e()` emits outer message ID **0x7e** with a single UTF string sourced from `LM/a.l`, then sends it through the wrapper's currently selected `g0/b` connection.
 - The string's meaning is not established by this trace; do not call it a credential, token, or account identifier without further evidence. Its contents should be treated as potentially sensitive and excluded from logs/captures.
 - This is a separate startup message adjacent to the `-29 / inner 2` server-list bootstrap. No evidence yet links the inbound `0x18 / inner 0x7f` extended status update directly to this `0x7e` message.
+
+
+## Detailed server-selection control-plane analysis
+
+A dedicated, line-by-line Smali report now exists at `research/server-selection-control-plane.md` (commit `46fcde7`). It expands the `0x18 / inner 0x7f` message schema and corrects the interpretation of its per-server metadata.
+
+Key refinements:
+- The per-server signed byte `q[i]` is used as an index into exactly three local `/iconHead_0.png`...`/iconHead_2.png` resources; `-1` is the no-icon sentinel. It is not proven to mean online/offline.
+- If `q[i] > -1`, the next fields are four signed shorts `e2, g2, f2, h2` and one UTF string `X`; if q is negative, those fields are absent for that record.
+- `e2/f2/g2` are used as indexes into the local `NR_part` appearance-part table. `h2`, under the renderer's conditions, is used as a dynamic part/resource key and can trigger outer packet `-63` with that short ID.
+- The extension block is persisted separately as `NRlink_extra`; it is not part of `NRlink3`.
+- The exact semantics of `X`, icon 0/1/2, and the trigger for inbound outer `0x18` remain unresolved.
