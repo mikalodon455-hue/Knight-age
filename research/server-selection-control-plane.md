@@ -6495,3 +6495,66 @@ Payload: unsigned byte `objectIndex`, signed byte `G`, signed byte `H`, signed i
 - Los objetos se identifican por índice unsigned byte en `G1`, no por ID global de entidad.
 
 Fuentes: `smali/a0/a.smali` (`:pswitch_56..`:pswitch_5b`); `smali/b0/u.smali` (`B()`, `C()`, `D()`, `E()`, `z()`); `smali/b0/e.smali` (`j1(SS)`, `z(JJZZ)`); `smali/Z/m.smali`; `smali/m/e.smali`; `smali/m/c.smali`. Evidencia #38/#37.
+
+
+### 150. Outer -74 (0xB6): protocolo de sincronización por lotes de recursos privados (REA #38/#37, build optimizado)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **-74** a `:sswitch_e`. El paquete tiene cuatro subcomandos y usa el mismo outer ID en ambas direcciones. El emisor cliente `a0/b.O(byte)` escribe outer -74 con un único byte de subcomando.
+
+#### 150.1. Subcmd 0: iniciar/comprobar versión de lote
+
+- Inbound lee signed byte 0 y signed int32 `remoteVersion`.
+- Consulta `LM/a.E(resourceKey)` para obtener la versión guardada localmente.
+- Si la versión local existe y coincide, el cliente evita reinicializar el conjunto de recursos y mantiene el estado/caché.
+- Si no coincide, invalida/reinicia estado de recursos, limpia referencias de caché y prepara la pantalla/progreso de descarga mediante `b0/E` y `h0/h`.
+- La clave de versión es un nombre de recurso/conjunto; no es el nombre de un archivo individual.
+
+#### 150.2. Subcmd 1: declarar cantidad de recursos
+
+- Inbound lee signed short `fileCount`.
+- Lo almacena en `b0/E.E` como total para el progreso.
+- El cliente responde outbound **outer -74/subcmd 2** mediante `a0/b.O(2)`.
+
+#### 150.3. Subcmd 2: recibir un recurso individual
+
+Payload:
+1. modified UTF `remotePath`;
+2. signed int32 `length`;
+3. exactamente `length` bytes de contenido.
+
+Procesamiento:
+- Divide `remotePath` por `/` y conserva el último segmento.
+- Construye la clave privada con el prefijo literal `x`, el `clientType` actual y ese último segmento.
+- Lee el contenido completo del stream.
+- Comprueba si el recurso privado existente es idéntico al payload; si no lo es, lo guarda mediante `LM/a.Y(key,bytes)`.
+- Incrementa el contador de recursos recibidos y calcula porcentaje `received*100/total`.
+- La versión optimizada omite el write cuando los bytes ya coinciden y omite el retardo artificial por archivo en ese caso. Para un archivo distinto/missing mantiene el pacing según modo.
+
+#### 150.4. Subcmd 3: cerrar lote y guardar versión
+
+- Inbound lee signed int32 `completedVersion`.
+- Guarda la versión asociada al conjunto mediante `LM/a.a0(resourceKey, decimalVersion)`.
+- El cliente responde outbound **outer -74/subcmd 3** mediante `a0/b.O(3)`.
+- Desactiva flags de descarga, actualiza pantalla/cachés, llama `b0/l.X()`, limpia estado temporal y ejecuta `La0/b.G0()` para continuar la carga de recursos/escena.
+
+#### 150.5. Máquina request/response
+
+| Dirección | Outer | Subcmd | Función |
+|---|---:|---:|---|
+| Server → client | -74 | 0 | versión del conjunto |
+| Server → client | -74 | 1 | total de archivos |
+| Client → server | -74 | 2 | ACK/continuación después del total |
+| Server → client | -74 | 2 | path + length + bytes de cada recurso |
+| Server → client | -74 | 3 | versión final del lote |
+| Client → server | -74 | 3 | ACK de cierre |
+
+No se observó un ACK cliente por cada archivo individual; el flujo de control visible es por inicio, total y cierre del lote.
+
+#### 150.6. Alcance y cautela sobre la optimización
+
+- La estructura de subcomandos, path, longitud y bytes está confirmada en el build optimizado #37/#38.
+- Esta rama contiene modificaciones introducidas por los parches de optimización: `readFully`, comparación byte-a-byte para evitar escrituras idénticas y omisión del retardo artificial cuando el recurso ya existe igual.
+- Esas optimizaciones cambian el comportamiento local de lectura/escritura/tiempos, no la forma wire observada. La versión original sin parches se está decodificando para comprobar la equivalencia del parser y registrar diferencias antes de cerrar conclusiones sobre el cliente original.
+- No confundir este outer -74 con outer -32 (petición de un fondo faltante), outer -63 (apariencia dinámica) ni outer -112 (modo visual de objeto de escena).
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_e`); `smali/a0/b.smali` (`O(B)`); `smali/LM/a.smali` (`E`, `D`, `Y`, `a0`); `smali/b0/E.smali`; `smali/b0/l.smali`. Evidencia #38/#37, build optimizado.
