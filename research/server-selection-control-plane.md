@@ -2995,3 +2995,51 @@ Outer -5 (0xFB) remains the entity-registration handler documented earlier, and 
 - smali/m/o.smali: c(IIII) visual-record factory and m/d.b insertion.
 - smali/b0/e.smali: entity fields y/p/q/R0/f.
 - smali/b0/l.smali: active entity registry D1 and visual resource table y1.
+
+
+### 80. Entidad: procedencia de R0/f, evento outer -65 y ciclo de vida de m/o (REA #37)
+
+#### 80.1. Procedencia y mutabilidad de los dos booleanos
+
+- En el parser compartido `a0/a.p(Lb0/e;LY/a;)Z`, usado por el registro de entidad outer -5, `R0` se lee directamente del flujo con `DataInputStream.readBoolean()` y se asigna a `b0/e.R0`. En el conjunto Smali REA #37 examinado, esa es la única escritura localizada de `R0`; los demás usos encontrados son lecturas.
+- `f` no forma parte del cuerpo común de registro. La única escritura localizada de `b0/e.f` es una asignación a `true` dentro del handler outer -65 (0xBF), después de buscar una entidad por ID en `b0/l.D1`.
+- En outer -65, el cliente lee un int32 de ID y un byte de subtipo. Si el ID corresponde a la entidad singleton local, sigue una rama de estado/transición propia. Si corresponde a otra entidad de D1, solo los subtipos 0, 1 y 3 entran en la rama que marca `f=true` y crea un objeto `Z/V` con datos de esa entidad. La rama de subtipo 1 toma además un valor de `entity.z`; para los demás usa el subtipo recibido como parámetro.
+- No se encontró una escritura que vuelva a poner `f=false` en la clase/árbol Smali analizado. Por tanto, en esta implementación es un indicador activado en esa ruta y aparentemente persistente durante la vida del objeto; la eliminación/recreación de la entidad puede reinicializarlo al construir un objeto nuevo. No asignar nombres semánticos como «protegido», «invocado» o «permanente» sin evidencia adicional.
+
+#### 80.2. Efecto observable de R0 y f en la eliminación outer -6
+
+- El handler outer -6 (0xFA) ya documentado consulta ambos campos de manera independiente: crea el efecto selector 7 solo si `R0=false && f=false`; elimina el elemento de D1 solo si `f=false`.
+- Consecuencia demostrable: `R0` suprime la creación del efecto de desaparición, pero no impide por sí solo la eliminación; `f` suprime la eliminación y, por la misma condición compuesta, también evita el efecto selector 7.
+- La ruta outer -65 puede, por tanto, cambiar el resultado de una futura eliminación outer -6 al activar `f`. Esto establece una relación funcional entre ambos mensajes, pero no demuestra por qué el servidor activa esa condición ni cuál es el significado de juego de la entidad retenida.
+- `R0` se inicializa desde el registro outer -5; `f` se activa en la ruta outer -65. No son dos nombres para la misma propiedad ni proceden del mismo campo del paquete.
+
+#### 80.3. Relación entre outer -5, -7, -6 y -4
+
+- Outer -5 (0xFB) crea/registra la entidad y parsea su cuerpo compartido, incluido `R0`.
+- Outer -7 (0xF9) busca una entidad por ID y actualiza su movimiento mediante `Z(x,y,0)`; la misma rutina decide entre waypoint interpolado y actualización/salto de coordenadas según los umbrales ya documentados.
+- Outer -6 (0xFA) aplica las condiciones de efecto y eliminación/retención descritas arriba.
+- Outer -4 (0xFC) sigue siendo un handler separado, con su propia búsqueda y reglas de retirada/transición ya documentadas. La evidencia examinada todavía no establece una secuencia obligatoria entre -4 y -6, ni que uno sea sustituto del otro. El parser compatible debe conservar ambos IDs y sus formatos/efectos separados.
+- Secuencia de estado posible, no garantizada: alta por -5 → movimiento por -7 → marca de retención por -65 → intento de retirada por -6. Es un encadenamiento que el cliente permite, no una secuencia de servidor observada en tráfico.
+
+#### 80.4. Ciclo de vida visual de m/o
+
+- `m/o` es una implementación concreta de registro visual que entra en la colección global `Lm/d;.b`. Su factory `c(int selector,int x,int y,int repeat)` resuelve `selector-1` en `b0/l.y1`, guarda coordenadas y convierte `repeat` a short. En la eliminación outer -6 se llama con selector 7, coordenadas actuales de la entidad y repeat 1.
+- El objeto conserva un índice de frame `h`, un contador short `m` y la referencia a la secuencia de sprites `g.a` (array de `Z/e`). En cada avance `b()` incrementa el frame. Al llegar al final de la secuencia decrementa `m`: si queda en cero o menos se elimina de `m/d.b`; si quedan repeticiones, reinicia el índice a cero.
+- El método de dibujo `a(renderer)` selecciona el frame actual, usa offsets y dimensiones del descriptor `Z/e`, comprueba si la posición está dentro del área visible y llama al helper de dibujo `h0/h.b(...)`. No es un sprite fijo: es una secuencia animada con contador de repeticiones.
+- Los registros m/o pueden estar anclados a distintas fuentes: la factory `c` guarda una posición fija; `d(int,entity,int)` guarda una referencia a entidad y actualiza x/y desde `entity.p/q` durante el render; `f(int,b0/u)` hace lo mismo desde las coordenadas del objeto de escena; `g(int,x,y,n)` crea otra variante posicional con parámetro adicional. No mezclar estos constructores ni atribuir a todos la semántica del efecto selector 7.
+- El ciclo de escena de `b0/l` recorre `m/d.b` y llama a `a(renderer)` para dibujar sus miembros; el ciclo de actualización recorre las colecciones de efectos y llama a `b()`. Hay varias colecciones hermanas (`a` a `f`), así que `m/d.b` es solo una de ellas.
+- Los nombres y significado visual de los recursos `b0/l.y1[selector-1]` siguen sin estar identificados. El selector 7 es un índice de tabla local, no un ID de sprite transmitido por la red.
+
+#### 80.5. Límites y pendientes
+
+- No se ha demostrado el significado de R0 ni de f en términos de gameplay; solo su procedencia y efectos en el cliente.
+- No se ha establecido la relación temporal/causal entre outer -4 y outer -6 más allá de que son handlers distintos.
+- No se ha identificado visualmente el recurso selector 7 ni el momento exacto en que el servidor envía outer -65 en una sesión real.
+- Evidencia: Smali decodificado REA #37. REA #38 no se ha contrastado a nivel de código fuente para estos hallazgos.
+
+## 80 source files inspected
+
+- smali/a0/a.smali: parser compartido `p(Lb0/e;LY/a;)`, handler outer -65 y handler outer -6.
+- smali/m/o.smali: factories `c/d/f/g`, avance de frame y dibujo de m/o.
+- smali/b0/l.smali: ciclos de actualización/render y colecciones de efectos.
+- smali/b0/e.smali: usos de `R0` y `f` en el ciclo de entidad.
