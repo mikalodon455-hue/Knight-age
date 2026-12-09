@@ -5700,7 +5700,7 @@ Fuentes: `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0`, `O0`, `P0`, `Q0
 - `a0/a.j(LY/a)` es el handler de outer -28 y lee primero un signed byte de subcomando.
 - El packed-switch comienza en 6: subcomando **7** cae en `:pswitch_5`.
 - Esa rama marca el flujo de entrada, ejecuta `a0/a.c(DataInputStream)` sobre el payload para validar/parsear el catálogo y después hace `reset()` del stream.
-- Copia el payload completo restante con `readFully` y lo guarda sin reserializar como `NR_skill` mediante `LM/a.Y("NRskill", bytes)`.
+- Copia el payload completo restante con `readFully` y lo guarda sin reserializar como `NRskill` mediante `LM/a.Y("NRskill", bytes)`.
 - La versión byte leída por el parser se guarda por separado como archivo `NRskillVersion`, un byte.
 - La rama activa `b0/l.y0()` y luego `La0/b.o()`; por tanto, el contenido descargado se incorpora al sistema de tablas/caché del cliente. El mensaje no es una consulta de una sola habilidad: entrega el bloque de catálogo.
 
@@ -5749,16 +5749,16 @@ No se encontró en este parser un campo wire para `Z/K.m`; ese campo queda con s
 - En inicialización, `b0/l` lee los bytes guardados `NRskillVersion` y carga su único byte en `b0/l.b2`.
 - `b0/l.y0()` compara las versiones actuales de los recursos `NR_part`, `NR_map`, `NR_skill` y `NR_item` con las versiones esperadas/recibidas; cuando coinciden, recarga los recursos locales mediante sus loaders, incluido `z0()` para `NR_skill`.
 - `b0/l.z0()` vuelve a abrir `NR_skill` y reconstruye `b0/l.u1:[Z/M]`, el catálogo de pasos visuales descrito en secciones 133–134.
-- El catálogo `Z/N/Z/K` entregado por `a0/a.c` es una estructura adicional y separada: `Z/O.a` indexa los `Z/K`; no confundirlo con `b0/l.u1` ni con los arrays `Z/L` de `NR_skill`.
+- El catálogo `Z/N/Z/K` almacenado en `NRskill` por `a0/a.c` es una estructura adicional y separada: `Z/O.a` indexa los `Z/K`; no confundirlo con `b0/l.u1` ni con los arrays `Z/L` de `NR_skill`.
 
 #### 136.4. Distinción entre dos capas que comparten el nombre NR_skill
 
 La evidencia permite distinguir:
 
-- **NR_skill (bloque cacheado):** contiene las definiciones `Z/M` con arrays `Z/L` (secciones 133–134), consumidas por el renderer/secuenciador de acciones.
-- **Catálogo Z/N–Z/K:** llega en outer -28/subcommand 7 y forma grupos, definiciones con textos localizados y acciones indexadas por ID; se usa en el panel/estado de habilidades y en `G0`.
+- **NR_skill (con guion bajo):** es el recurso local que contiene las definiciones `Z/M` con arrays `Z/L` (secciones 133–134), consumidas por el renderer/secuenciador de acciones.
+- **NRskill (sin guion bajo):** llega en outer -28/subcommand 7 y forma grupos, definiciones con textos localizados y acciones indexadas por ID; se usa en el panel/estado de habilidades y en `G0`.
 
-Aunque ambos sistemas participan en la interfaz/ejecución de habilidades, el cliente los carga en estructuras distintas. No asumir que son el mismo archivo ni que un ID de `Z/K` es índice directo de `Z/M`.
+Aunque ambos sistemas participan en la interfaz/ejecución de habilidades, el cliente los carga en estructuras distintas. Son dos nombres de archivo distintos (`NRskill` y `NR_skill`); no asumir que son el mismo archivo ni que un ID de `Z/K` es índice directo de `Z/M`.
 
 #### 136.5. Límites y pendientes
 
@@ -5768,3 +5768,54 @@ Aunque ambos sistemas participan en la interfaz/ejecución de habilidades, el cl
 - La existencia de una caché versionada no prueba que cada sesión descargue siempre el catálogo; puede reutilizar la copia local si la validación de versiones lo permite.
 
 Fuentes: `smali/a0/a.smali` (`j(LY/a)`, subcmd 7; `c(DataInputStream)`); `smali/b0/l.smali` (lectura de `NRskillVersion`, `y0()`, `z0()`); `smali/Z/N.smali`; `smali/Z/K.smali`; `smali/Z/O.smali`. Evidencia #38; código decodificado idéntico a #37 según sección 101.
+
+
+### 137. Skillbar: dos arreglos de diez posiciones y sincronización outer -113 (REA #38/#37)
+
+**Hallazgo:** el cliente mantiene dos configuraciones paralelas de diez posiciones para habilidades. Ambas se serializan con el mismo outer ID, y la respuesta del servidor repuebla las dos configuraciones y selecciona la habilidad activa.
+
+#### 137.1. Estado local
+
+- `b0/l.V2:[Z/K]` y `b0/l.W2:[Z/K]` son arreglos independientes de **10 posiciones**.
+- Cada posición contiene una referencia a un objeto `Z/K`, o null.
+- Al serializar, el cliente no envía el ID corto `Z/K.b`: convierte cada posición al byte `Z/K.a.a` (tipo/código de la definición `Z/N`). Las posiciones vacías se codifican como signed byte **-1**.
+- `b0/l.D0()` serializa `V2`; `b0/l.E0()` serializa `W2`. Ambos generan diez bytes y llaman a `a0/b.h([B)`.
+
+#### 137.2. Mensaje outbound
+
+- `a0/b.h([B)` crea outer **-113 (0x8F)**.
+- Escribe exactamente diez signed bytes, uno por posición, en el orden de los arreglos.
+- No incluye subcomando, ID de entidad ni shorts adicionales.
+- El selector UI `0x2b71` modifica `V2` y llama a `D0()`; el selector `0x2b70` modifica `W2` y llama a `E0()`.
+- Antes de insertar una habilidad en una posición, el callback la elimina de cualquier otra posición del mismo arreglo. Por tanto, dentro de cada arreglo el cliente evita duplicar el mismo objeto `Z/K` en dos slots.
+- Estas acciones proceden del selector que abre el callback UI `0x232b`.
+
+#### 137.3. Respuesta inbound y reconciliación
+
+El dispatcher `M/a.V` recibe outer -113 y:
+
+1. lee exactamente diez signed bytes;
+2. llama `b0/l.a0(bytes)` para reconstruir `V2`;
+3. llama `b0/l.b0(bytes)` para reconstruir `W2`;
+4. llama `b0/l.Z(bytes)` para fijar la habilidad activa local.
+
+En `a0()` y `b0()`, cada byte se busca comparando con `Z/K.a.a` en la lista de habilidades del jugador `b0/e.n0`; si hay coincidencia, se asigna la referencia correspondiente a la posición. El cliente vuelve a crear arreglos de diez entradas y deja null las posiciones sin coincidencia.
+
+En `Z(bytes)`, el primer byte se compara contra las habilidades de `n0`; al encontrar coincidencia, esa instancia se asigna a `b0/e.p0`. Si el arreglo es null/vacío o no se encuentra la coincidencia, el método limpia la selección activa.
+
+#### 137.4. Qué significa y qué no significa
+
+- **Confirmado:** outer -113 sincroniza la disposición de habilidades en dos arreglos de diez slots y la selección de habilidad activa.
+- **Confirmado:** el identificador wire por slot es el byte `Z/N.a`, no `Z/K.b`.
+- **Inferido con alta confianza:** los arreglos representan dos páginas/modos/listas de asignación, dado que se mantienen y editan por separado (`V2`/ `W2`) pero se devuelven juntos en una sola respuesta. El nombre exacto de cada página no está demostrado.
+- **No demostrado:** que el servidor guarde permanentemente estos slots, que el byte -113 sea una confirmación específica de cada una de las dos operaciones, o que el orden de los slots tenga idéntica semántica en todos los modos.
+
+#### 137.5. Vínculo con el panel de habilidades
+
+- `b0/e.F(Z/N)` busca en `b0/e.m0` una acción cuyo tipo `Z/N.a` coincide con el tipo de la definición consultada.
+- El panel `b0/y.e(...)` usa `Z/N.b` como nombre, `Z/N.g[]` como descripción localizada y `Z/N.i` como plantilla con sustitución de `Z/K.k`.
+- El nivel actual `Z/K.c` se compara con el máximo `Z/N.c`; si coincide, el cliente muestra el texto localizado equivalente a “nivel máximo alcanzado”. Si no coincide, consulta `Z/N.h[Z/K.c]` para la siguiente etapa.
+- `Z/K.e` se formatea como tiempo en segundos por `Z/K.a()`; `Z/K.d` se presenta en el panel junto al texto localizado relativo a puntos de potencial; `Z/K.i` se presenta como valor de consumo KI, con sufijo porcentual cuando `Z/N.d==1`.
+- El callback `0x232a` muestra detalles de la habilidad/acción; `0x232b` abre el selector de slot; `0x232c` muestra información localizada de aprendizaje/coste. Estos callbacks UI no deben confundirse con outer IDs.
+
+Fuentes: `smali/a0/b.smali` (`h([B)`); `smali/M/a.smali` (`V(LY/a)`, outer -113); `smali/b0/l.smali` (`a0`, `b0`, `Z`, `D0`, `E0`); `smali/Z/c.smali` (callbacks 0x2b70/0x2b71); `smali/b0/y.smali` (panel y callbacks 0x232a/0x232b/0x232c); `smali/b0/e.smali` (`F(Z/N)`). Evidencia #38/#37.
