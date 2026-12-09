@@ -509,3 +509,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Índice de serializers outbound a0/b (sección 100):** inventariados 51 métodos que construyen/devuelven `LY/a`, con outer IDs y tipos de escritura detectados. Es un mapa de navegación, no un catálogo semántico completo; hay ramas condicionales, payloads crudos, IDs reutilizados con formas distintas (notablemente outer -30) y mensajes construidos fuera de `a0/b). Cada serializer requiere rastreo de callsites, guardas y respuesta antes de asignar significado. REA #37 solamente.
+
+
+- **Ampliación del índice outbound (sección 100.3):** además de los métodos que instancian `LY/a` directamente, se identificaron siete emisores que usan las fábricas `a0/b.Z()`/`a0/b.a0()`: H0→8 vacío, I0→6 vacío, J0→7 vacío, V→0 con tres UTF + byte, k0→10 con byte, o→13 vacío y y0→2 con configuración/dispositivo. Recuento de esta pasada: 56 métodos emisores en a0/b; no incluye mensajes construidos fuera de esa clase. REA #37 solamente.
