@@ -618,3 +618,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -30/subcmd 62: actualizaciones de habilidad (sección 138):** payload signed short `Z/K.b` + signed byte subtype. Tipo 0 lee short y actualiza `K.m`, que el panel representa como progreso 0–1000. Tipo 1 lee byte grupo y consulta/prepara 20 entradas de caché local `Skills_{N.a}_{grupo}_{0..19}`. Tipo 2 resuelve `Z/K` desde `Z/O.a` y reemplaza referencias por tipo en `m0`, `n0`, `W2`, `V2` y habilidad activa, mostrando nombre/nivel. No demuestra qué evento de usuario causó la actualización. REA #38/#37.
+
+
+- **Outer -30/subcmd 61/63 (sección 139):** subcmd 61 recibe UTF kind + int32 length + bytes; KSkill→V2, OSkill→W2, CSkill→selección activa. Subcmd 63 recibe count byte y registros UTF label + UTF secondaryText + short actionValue, y crea un menú contextual para la entidad objetivo con callback 0x2B6B (consumidor aún no localizado). Diferente de -113 y -30/62. REA #38/#37.
