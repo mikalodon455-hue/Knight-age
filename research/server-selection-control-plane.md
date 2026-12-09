@@ -969,9 +969,9 @@ The central `a0/a.n(Y/a)` dispatcher maps outer ID -24 (`0xe8`) to the map-setup
 
 The handler clears several prior scene/map collections and resets transient scene state before loading the local base map through `b0/J.j()`. That method opens `/mymap/{mapId}`, reads the first two bytes as grid width `b0/J.a` and height `b0/J.b`, allocates `g` with capacity based on the grid, and reads width × height cell bytes into it. It then allocates the same-sized auxiliary array `h`. The file is a local base-map resource selected by the server-provided map ID; do not assume the file alone is the complete live map.
 
-#### 39.2 Dynamic terrain/tile grid — outer -28 (0xe4), subcommand 15
+#### 39.2 Dynamic terrain/tile grid — outer -28 (0xe4), subcommand 10
 
-The dispatcher maps outer -28 to `a0/a.j(Y/a)`. That handler reads a signed-byte subcommand; subcommand 15 (0x0f) is the map-grid branch:
+The dispatcher maps outer -28 to `a0/a.j(Y/a)`. That handler reads a signed-byte subcommand; subcommand 10 (0x0a) is the map-grid branch:
 
 - reads signed-byte width into `b0/J.a`;
 - reads signed-byte height into `b0/J.b`;
@@ -993,7 +993,7 @@ A separate background-definition path constructs image paths under `/mapBackGrou
 
 #### 39.4 Initial local-player coordinates
 
-The first two signed shorts in `a0/a.g()` are assigned directly to the local singleton's `p/q` position fields and mirrored into `D1/E1` and `W2/X2`. This parser is called immediately after the dynamic map grid is read in outer -28/subcommand 15. Combined with the earlier outer -30/0 assignment of the server entity ID to `Y4.y`, this establishes the local-player identity and initial position as separate pieces of the initialization sequence:
+The first two signed shorts in `a0/a.g()` are assigned directly to the local singleton's `p/q` position fields and mirrored into `D1/E1` and `W2/X2`. This parser is called immediately after the dynamic map grid is read in outer -28/subcommand 10. Combined with the earlier outer -30/0 assignment of the server entity ID to `Y4.y`, this establishes the local-player identity and initial position as separate pieces of the initialization sequence:
 
 - outer -30/0: assigns the server-provided entity ID to local singleton `Y4.y` and initializes player/session state;
 - outer -24: selects map ID and loads local base-map metadata/grid;
@@ -1005,7 +1005,7 @@ Coordinates are signed shorts in the wire format. Their unit is consistent with 
 
 After `a0/a.g()` returns and the trailing map flag is read, the outer -28/subcommand-15 handler closes/releases the message streams and calls `b0/l.J().f()`. `b0/l.f()` performs scene-entry setup and invokes its superclass `h0/k.f()`. That superclass method explicitly executes `sput-object p0, Lf0/a;->a0:Lh0/k;` and enables full-screen mode. This is the concrete active-screen assignment: the current screen reference becomes the `b0/l` world-scene instance.
 
-Therefore, the strongest supported transition point in the inspected client is not the earlier -30/0 player-state packet and not the outer -24 map-ID packet. It is the completion path of outer -28/subcommand 15, after the live grid and associated scene data are parsed, when `b0/l.f()` calls the superclass screen setter.
+Therefore, the strongest supported transition point in the inspected client is not the earlier -30/0 player-state packet and not the outer -24 map-ID packet. It is the completion path of outer -28/subcommand 10, after the live grid and associated scene data are parsed, when `b0/l.f()` calls the superclass screen setter.
 
 #### 39.6 Five-point status
 
@@ -1013,7 +1013,7 @@ Therefore, the strongest supported transition point in the inspected client is n
 2. **Terrain/tiles:** confirmed as width × height row-major byte values in `b0/J.g`, normalized to unsigned 0–255; tile cell size is 24 px.
 3. **Layers/static elements:** confirmed separate tile atlas, per-cell flag bitfield, map-background image definitions, and counted scene-object/metadata collections. Exact semantic labels for every object subtype remain open.
 4. **Initial coordinates:** confirmed as the first two signed shorts parsed by `a0/a.g()`, assigned to local singleton `Y4.p/q`.
-5. **Screen transition:** confirmed when outer -28/subcommand 15 completes and calls `b0/l.f()`; superclass `h0/k.f()` sets `Lf0/a.a0` to the world-scene instance.
+5. **Screen transition:** confirmed when outer -28/subcommand 10 completes and calls `b0/l.f()`; superclass `h0/k.f()` sets `Lf0/a.a0` to the world-scene instance.
 
 Evidence scope: REA #37 decoded Smali only. REA #38 has not been source-level cross-checked for these findings. A compatible server/parser must preserve the separate packet boundaries, signedness, counts, byte normalization, 24-pixel tile geometry, and the ordering above.
 
