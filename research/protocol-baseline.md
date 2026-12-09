@@ -527,3 +527,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Request/response de fondos cerrado (sección 105):** outer -32 (0xE0) outbound lleva signed short resourceId; inbound outer -32 lleva signed short ID, int32 length y bytes de imagen. El cliente decodifica y cachea en `h0/a.m`, persiste opcionalmente `{mode}bgItem{id}` y notifica el sistema de recursos. Es distinto de Mob outer 11 y del transfer genérico outer -74. Aplicable a #37/#38.
+
+
+- **Formato interno Mob (sección 106):** el bloque outer 11 contiene una tabla de recortes `Lm/k` (N; signed byte a; b/c/d/e compactos), grupos `LH/b` (short x/y + byte índice de recorte) y una tabla final de shorts. El primer grupo calcula `Lm/f.h/i) como dimensiones del recurso y outer 11 las copia a `b0/u.t/u`. No confundir esos int32/dimensiones con los longs `b0/u.h/i` del progreso. Aplicable a #37/#38.
