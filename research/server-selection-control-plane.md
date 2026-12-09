@@ -912,3 +912,40 @@ The parser continues beyond the inspected prefix, so this is not yet a complete 
 Outer -30/subcommand 0 is now a confirmed local-player/session-state initialization message: it clears the prior scene registries, binds the server-supplied ID to the separate `Y4` object, and fills its state and associated record arrays. It is a much stronger world-entry candidate than -127/-128 or the remote entity -5/-3/-4 family.
 
 It still does not prove that this is the only scene-entry packet or contain the complete map/terrain data. The water resource loads are only three water textures; do not mistake them for the map loader. Continue tracing the rest of the subcommand-0 payload, the transition to the active scene renderer, and the separate map/zone data handlers. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
+
+
+### 38. Outer -30/subcommand 0 — continuation, collection blocks, and end-of-handler (REA #37)
+
+The full remainder of the subcommand-0 branch was traced. This extends the previously documented prefix; it is not a second packet or a separate message.
+
+#### 38.1 Three item/record arrays after the player fields
+
+After the initial player fields and the first `v0` array described in section 37, the handler reads two further byte-counted arrays: `t0` and `u0`. Each array entry begins with a signed short definition ID. A value of -1 is a null/empty slot and skips the remaining fields for that entry. Otherwise the parser:
+
+1. Resolves the short through `Z/r.a(short)` into a local `Z/q` definition.
+2. Reads an int32 into `Z/l.g`.
+3. Consumes two modified UTF strings (the inspected parser does not retain either string in the `Z/l` object at this point).
+4. Reads a signed byte part count and, when nonzero, parses that many `Z/o` entries using `a0/a.u(Y/a)`.
+
+For entries in `t0`, the parser also records their array index in `Z/l.f`, computes a derived value via `b0/y.F(Z/l)` into `Z/l.r`, and updates aggregate flags/counters based on the definition category byte `Z/q.b` (including category values 6 and 1). The `u0` entries similarly get their derived `r` value and contribute to `b0/y.Q` when a slot is empty.
+
+A separate method `b0/e.p()` later processes `u0`: it selects entries whose definition flag `Z/q.h` is true, merges entries with equal definitions by adding their `g` quantities, removes merged slots, and compacts remaining entries toward the front. This is strong evidence that `u0` is a quantity-bearing collection with stack/merge semantics, but its exact UI label or game category is not established by this method alone. Do not label `v0`, `t0`, or `u0` as a specific inventory/equipment/storage category without tracing all consumers.
+
+#### 38.2 Additional trailing state after the arrays
+
+After the three arrays, the handler:
+
+- sets `Y4.w = 1`;
+- reads a signed short count and allocates two static short arrays `b0/e.H4` and `b0/e.I4` of that length, then reads two signed shorts per index;
+- reads three signed shorts into the current player's per-mode row in `b0/q.a` (indexed by `Y4.z`);
+- reads a signed byte and sets `Y4.j` true only when its value is exactly 1;
+- reads an int32 time offset in seconds, multiplies it by 1000 and subtracts it from the local clock, storing the result in `b0/l.Y2`;
+- reads one signed byte into `b0/l.g4`;
+- calls `La0/b.D().F0((byte)Y4.z)` and then `La0/b.D().e()`;
+- attempts to read a trailing short, byte, short into `Y4.d4`, `Y4.h4`, and `Y4.p4` inside a local exception guard.
+
+Finally it calls `com.blue.dragonball.MainActivity.a()`. Inspection of that method shows it only calls the billing helper `InapV3.handleAllPurchases()` inside a try/catch. It is not the scene transition or world-render activation routine. This distinction matters: the -30/0 handler initializes substantial local-player state, but this final call does not prove that the screen has switched to the world.
+
+#### 38.3 Updated interpretation and remaining gaps
+
+The complete -30/0 handler is a broad local-player/session initialization payload with multiple definition-backed arrays, counters, per-mode values, and timing state. One of its collections has explicit merge/compaction behavior, consistent with quantity-bearing records. Exact labels for the three arrays remain open. The branch does not parse a clear tile grid/map dimensions/terrain payload in the inspected code, and its final helper is billing-related, not scene transition. The map/zone loader and the precise screen-state switch remain separate targets. Evidence scope: REA #37 decoded Smali only.
