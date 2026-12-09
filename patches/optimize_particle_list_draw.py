@@ -45,17 +45,17 @@ replacements = [
 """),
 ("""    invoke-virtual {v3}, Ljava/util/AbstractCollection;->size()I
 
+    .line 86
     .line 87
     .line 88
-    .line 89
     move-result v5
 """, """    move/from16 v5, v19
 """),
 ("""    invoke-virtual {v3}, Ljava/util/AbstractCollection;->size()I
 
+    .line 137
     .line 138
     .line 139
-    .line 140
     move-result v1
 """, """    move/from16 v1, v19
 """),
