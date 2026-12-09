@@ -5527,3 +5527,45 @@ Ramas observadas:
 - Quedan pendientes: esquema completo de `Z/M` y `Z/N`, nombres/efectos de cada habilidad, interpretación de los bytes outbound y el vínculo exacto entre cada solicitud y su respuesta.
 
 Fuentes: `smali/a0/a.smali` (`n(LY/a)`, `:pswitch_15`); `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0(LZ/M;I)`, `h(...)`, `i(...)`); `smali/b0/l.smali` (`z0()`, carga de `NR_skill`). Evidencia #37/#38.
+
+
+### 133. Esquema binario del catálogo NR_skill y registros Z/M–Z/L (REA #38; código idéntico a #37)
+
+**Objetivo:** documentar la estructura local que el handler outer -45 utiliza para resolver `skillIndex`. Esta sección describe el parser de `b0/l.z0()`; los nombres semánticos de cada parámetro aún no están demostrados.
+
+#### 133.1. Contenedor e indexación superior
+
+- El loader abre los bytes de `NR_skill` mediante `LM/a.C("NR_skill")`.
+- Lee un signed short `entryCount`.
+- Dimensiona `b0/l.u1:[Z/M]` con `Z/O.a.size()` (tamaño del diccionario local), no directamente con `entryCount`.
+- Por cada registro lee un signed short `id`. Si `id == 0x0457`, lo sustituye por `entryCount - 1`.
+- Crea `Z/M` en `u1[id]`, asigna `Z/M.a=id` y lee un signed short `Z/M.b`. Si ese valor es <=0, lo reemplaza por 80.
+- Después consume un signed byte adicional cuyo valor no se conserva en el objeto.
+
+#### 133.2. Dos listas de parámetros Z/L
+
+Cada registro contiene dos arrays separados, almacenados en `Z/M.c` y `Z/M.d`:
+
+1. signed byte `countC`; crea `countC` elementos `Z/L` en `c`;
+2. por cada elemento: un signed byte para `Z/L.a`, seguido de doce signed shorts para `Z/L.b` hasta `Z/L.m`;
+3. signed byte `countD`; crea `countD` elementos `Z/L` en `d`;
+4. cada elemento de `d` usa exactamente el mismo formato: signed byte `a` + doce signed shorts `b..m`.
+
+No hay strings ni int32 en estos registros según este parser. Los 13 campos de `Z/L` se almacenan en campos int del objeto, pero sus anchos wire son byte para `a` y short para `b..m`.
+
+#### 133.3. Consumidores y límites semánticos
+
+- Outer -45/subtype 0 indexa `b0/l.u1[skillIndex]` y pasa la definición `Z/M` a `b0/e.G0`.
+- `G0` y otros métodos de `b0/e` consumen los arrays `Z/L` para ramas de estado, efectos y lógica asociada a la habilidad.
+- `Z/M.a` funciona como clave/índice de definición; `Z/M.b` es un parámetro numérico con fallback 80. No se asigna todavía significado como cooldown, daño, nivel o coste.
+- Tampoco se asignan significados individuales a `Z/L.a..m`; para ello hay que completar la matriz de lecturas por método y correlacionarla con la lógica visual/temporal.
+
+#### 133.4. Reglas para replicación
+
+- Respetar signed short para el total e IDs, signed byte para ambos contadores y para `Z/L.a`, y signed short para cada uno de los doce campos restantes.
+- Aplicar el remapeo especial de ID `0x0457` antes de indexar.
+- Aplicar el fallback `b=80` cuando el valor leído sea <=0.
+- Mantener `c` y `d` como arrays distintos y conservar el orden exacto; no aplanarlos ni fusionarlos.
+- No añadir el byte consumido entre `b` y `countC` al modelo de datos: el parser lo descarta.
+
+Fuente: `smali/b0/l.smali` (`z0()`), `smali/Z/L.smali`, `smali/Z/M.smali`, `smali/b0/e.smali` (`G0` y consumidores de Z/L). El artefacto #38 fue inspeccionado directamente; la sección 101 registra identidad archivo por archivo entre los proyectos decodificados #37 y #38.
