@@ -692,3 +692,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 38 / 0x26 (sección 164):** signed short dialogId + UTF text + signed short opcional. Busca Z/z existente en H1 y actualiza con m/b.f; si no existe, crea diálogo con contexto E2 y refresca UI. Diálogo persistente server-driven, separado del chat común. REA #38/#37.
+
+
+- **Outer 27 / 0x1B (sección 165):** inbound UTF descartado + signed-byte count + pares UTF label/signed-short optionValue. Crea botones callback UI 0x15AF3; al elegir, outbound outer27 + signed short optionValue. Menú genérico server-driven; acción final servidor. REA #38/#37.
