@@ -3741,3 +3741,67 @@ Esta secuencia es un modelo de ciclo de vida del cliente, no una afirmación sob
 - `smali/b0/u.smali`: métodos `B()` y `C()`.
 - `smali/b0/l.smali`: registro activo `G1`.
 - Evidencia REA #37, 580 Smali. Sin tráfico real ni contraste de código REA #38.
+
+### 96. Selección contextual de entidades y objetos temporizados dentro de la escena (REA #37)
+
+**Objetivo:** seguir el uso de los objetos b0/u de G1 más allá de su ciclo temporal de las secciones 93–95. Esta sección documenta cómo el cliente arma el conjunto de candidatos seleccionables y qué filtros aplica. No asigna nombres de gameplay a los objetos.
+
+#### 96.1. Rectángulo de candidatos
+
+- b0/e.A() vacía primero la colección temporal K0.
+- Calcula un rectángulo de consulta en coordenadas de mundo a partir de b0/l.h1, b0/l.i1, f0/a.T y b0/l.Y0, agregando un margen de 10 unidades a los bordes.
+- Recorre distintos registros de escena y agrega los candidatos que caen dentro de ese rectángulo.
+- La selección conserva el índice del candidato previamente seleccionado cuando todavía aparece en la lista; si no, usa el primer candidato.
+- Al final llama a b0/e.B(Object) para asignar el objeto seleccionado o limpia las referencias de selección si no encontró candidatos.
+
+#### 96.2. Registros que participan en la búsqueda
+
+En la ruta general de b0/e.A() se examinan por separado:
+
+1. b0/l.D1, entidades b0/e: exige w != 15, R0 == false, coordenadas p/q dentro del rectángulo y y != -0x72. Para el mapa cuyo identificador es 0x81 existe además un filtro ligado a la coordenada vertical del jugador local: si q_local <= 0x108, esa entidad no se añade.
+2. b0/l.E1, registros Z/m: usa a/b como coordenadas y aplica el mismo rectángulo.
+3. b0/l.G1, objetos b0/u: excluye estados n == 0 y n == 1, y exige j/k dentro del rectángulo.
+4. b0/l.H1, registros Z/z: exige w != 15 y coordenadas p/q dentro del rectángulo.
+
+Las colecciones se recorren de forma independiente; no deben fusionarse como si fueran un único tipo de entidad o un único formato de paquete.
+
+#### 96.3. Ruta especial para el jugador local
+
+- Si el jugador local tiene f0 == true y J() devuelve true, A() entra en una ruta especial que examina G1 y consulta b0/l.T(b0/u) para cada objeto.
+- En esa rama no ejecuta la búsqueda general de E1 y H1; el resultado se limita a la lista de objetos G1 que superan el filtro.
+- Si no encuentra objetos seleccionables, limpia la referencia E0, restablece la selección visual y limpia referencias auxiliares.
+- Esto demuestra que los objetos temporizados de G1 participan en una ruta de selección contextual del cliente, pero no demuestra todavía qué acción de juego se ejecuta al seleccionarlos.
+
+#### 96.4. Filtro de elegibilidad b0/l.T(b0/u)
+
+El filtro aplica, en este orden, condiciones observables:
+
+1. Un objeto nulo se rechaza.
+2. Si el estado B0 del jugador local es 5, el objeto se acepta inmediatamente.
+3. Si J() del jugador local es true, se rechaza el objeto cuando su bandera b0/u.J es false.
+4. Si el jugador local ya tiene ese mismo objeto en b0/e.F0, se rechaza para evitar seleccionarlo otra vez.
+5. Se busca la entidad propietaria usando b0/u.w como ID mediante b0/l.D(id).
+6. Si no se encuentra propietario, el objeto se acepta.
+7. Si el propietario tiene B0 == 5, se acepta.
+8. En los demás casos se evalúa b0/e.S(propietario); el resultado de ese método determina la aceptación final.
+
+No se asigna significado textual a B0 == 5, J, F0 ni S() sin seguir sus escritores y consumidores adicionales.
+
+#### 96.5. Efecto de la selección local
+
+- Si b0/e.B(Object) recibe un b0/u, guarda la referencia en b0/e.E0, llama a b0/e.x() y limpia referencias de selección de entidad/menú (I0 y J0).
+- Si recibe un Z/z, limpia el objeto E0, restablece el estado de selección y almacena el registro en H0; también actualiza referencias auxiliares.
+- La selección de un objeto b0/u es, por tanto, un estado local de interfaz/escena. En los métodos examinados (A() y T()) no se construye directamente ningún paquete de red.
+
+#### 96.6. Qué aporta al análisis del progreso h/i
+
+- La colección G1 no es solamente una lista de objetos que el ciclo de mundo actualiza y dibuja: también es consultada por el mecanismo de selección.
+- El campo w enlaza cada b0/u con un ID de entidad propietario; ese enlace se usa para comprobar elegibilidad.
+- Esto proporciona un nuevo camino de análisis: seguir qué hace la interfaz después de que E0 recibe el objeto seleccionado, y localizar los callbacks que puedan emitir solicitudes de interacción o cambios de estado.
+- No se puede concluir todavía que seleccionar el objeto inicie, recoja, acelere o cancele el proceso temporizado.
+
+#### 96.7. Fuentes Smali y alcance
+
+- smali/b0/e.smali: A() (construcción de candidatos), B(Object) (asignación de selección).
+- smali/b0/l.smali: T(b0/u) (filtro de elegibilidad).
+- Evidencia REA #37, árbol Smali decodificado de 580 archivos. Sin contraste de código con REA #38 ni tráfico real.
