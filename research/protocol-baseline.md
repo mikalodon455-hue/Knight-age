@@ -639,3 +639,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -112 (sección 145):** subcmd0 lee signed-byte índice en `G1` y llama `b0/u.j()` (restaura animación normal); subcmd1 lee índice + signed short spriteId y llama `A(spriteId)` (activa sprite estático alternativo). El renderer conmuta entre la animación definida por `Z/x` y el sprite estático. Es estado visual de objetos `b0/u`, no movimiento. REA #38/#37.
+
+
+- **Outer 56 / 0x38 (sección 146):** entityId int32 + newHP int64 + reportedAmount int64 + boolean opcional + effectId byte opcional. Actualiza `L` de jugador local o entidad remota; si amount != -1 llama `y()`, si effectId != -1 crea `m/e`, y puede mostrar texto flotante según `B0`/boolean. El cliente recibe el resultado; no calcula daño ni fórmula. REA #38/#37.
