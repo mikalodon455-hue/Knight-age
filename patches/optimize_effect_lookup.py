@@ -73,3 +73,37 @@ if old2 not in s:
 s = s.replace(old2, new2, 1)
 p.write_text(s, encoding="utf-8")
 print("OK: effect render lookup reduced from 3 list scans to 1.")
+
+
+# Shared-effect draw pass: reuse the effect definition already resolved.
+shared = Path("decoded/smali/m/c.smali")
+t = shared.read_text(encoding="utf-8")
+old_shared = """    move-result-object v3
+
+    .line 38
+    iget-object v3, v3, Lm/f;->a:Ld0/a;
+"""
+new_shared = """    move-result-object v3
+
+    .line 38
+    move-object v4, v3
+
+    iget-object v3, v4, Lm/f;->a:Ld0/a;
+"""
+if old_shared in t:
+    t = t.replace(old_shared, new_shared, 1)
+    old_lookup = """    invoke-static {v2}, Lm/e;->b(I)Lm/f;
+
+    .line 43
+    .line 44
+    .line 45
+    move-result-object v4
+
+"""
+    if old_lookup not in t:
+        raise SystemExit("Expected shared-effect duplicate lookup not found.")
+    t = t.replace(old_lookup, "", 1)
+elif "move-object v4, v3" not in t:
+    raise SystemExit("Expected shared-effect render sequence not found.")
+shared.write_text(t, encoding="utf-8")
+print("OK: shared-effect draw lookup reduced from 2 scans to 1 per matching effect.")
