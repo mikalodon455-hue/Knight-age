@@ -581,3 +581,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Sprite de bandera bajo demanda (sección 123):** -103/subcmd 2 outbound pide signed byte `flagValue`; respuesta devuelve ese byte + signed short `spriteIndex`, guarda `Z/B(flagValue,spriteIndex)` y actualiza `z1) de las entidades cuyo `y1) coincide. -103/1 cambia el valor de bandera; -103/2 resuelve su sprite. Aplicable a #37/#38.
+
+
+- **Outer -127 identificado (sección 124):** alimenta un panel de tiradas/recompensas con slots, coste gold/gem, límite por cantidad de un item/ticket `N), autoacción de siete slots y respuesta con IDs de resultados. Submodo 0 configura prizes/currency/cost/ticket; submodo 1 entrega IDs de resultados. El outbound reutiliza dos bytes con formas distintas: `[k(),total]`, `[j,0]`, `[j,3]`. Probabilidades y algoritmo server-side siguen desconocidos. Aplicable a #37/#38.
