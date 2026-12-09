@@ -5693,7 +5693,7 @@ Fuentes: `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0`, `O0`, `P0`, `Q0
 
 ### 136. Outer -28/subcommand 7: entrega, versionado y caché del catálogo NR_skill (REA #38/#37)
 
-**Hallazgo nuevo:** el archivo `NR_skill` no es únicamente un recurso estático incluido en el cliente. El handler de outer **-28 (0xE4)** también recibe una versión de su contenido desde el servidor, lo parsea, persiste el bloque original y recarga las tablas en memoria.
+**Hallazgo nuevo:** el catálogo `NRskill` (sin guion bajo) no es únicamente un recurso estático incluido en el cliente. El handler de outer **-28 (0xE4)** también recibe una versión de su contenido desde el servidor, lo parsea, persiste el bloque original y recarga las tablas en memoria.
 
 #### 136.1. Ruta de transporte
 
@@ -5747,7 +5747,7 @@ No se encontró en este parser un campo wire para `Z/K.m`; ese campo queda con s
 #### 136.3. Relación con la caché local y carga de NR_skill
 
 - En inicialización, `b0/l` lee los bytes guardados `NRskillVersion` y carga su único byte en `b0/l.b2`.
-- `b0/l.y0()` compara las versiones actuales de los recursos `NR_part`, `NR_map`, `NR_skill` y `NR_item` con las versiones esperadas/recibidas; cuando coinciden, recarga los recursos locales mediante sus loaders, incluido `z0()` para `NR_skill`.
+- `b0/l.y0()` compara cuatro bytes de versión cacheados (`NRdataVersion`, `NRmapVersion`, `NRskillVersion`, `NRitemVersion`) con los cuatro bytes de versión esperados que ya están en memoria. Si todos coinciden, ejecuta la recarga de las tablas locales, incluidos `w0()`, `x0()`, `v0()` y `z0()`; este último abre el recurso distinto `NR_skill` (con guion bajo). La comparación de versiones y la recarga múltiple están confirmadas; no se debe deducir que los dos archivos `NRskill` y `NR_skill` sean idénticos.
 - `b0/l.z0()` vuelve a abrir `NR_skill` y reconstruye `b0/l.u1:[Z/M]`, el catálogo de pasos visuales descrito en secciones 133–134.
 - El catálogo `Z/N/Z/K` almacenado en `NRskill` por `a0/a.c` es una estructura adicional y separada: `Z/O.a` indexa los `Z/K`; no confundirlo con `b0/l.u1` ni con los arrays `Z/L` de `NR_skill`.
 
@@ -5819,3 +5819,62 @@ En `Z(bytes)`, el primer byte se compara contra las habilidades de `n0`; al enco
 - El callback `0x232a` muestra detalles de la habilidad/acción; `0x232b` abre el selector de slot; `0x232c` muestra información localizada de aprendizaje/coste. Estos callbacks UI no deben confundirse con outer IDs.
 
 Fuentes: `smali/a0/b.smali` (`h([B)`); `smali/M/a.smali` (`V(LY/a)`, outer -113); `smali/b0/l.smali` (`a0`, `b0`, `Z`, `D0`, `E0`); `smali/Z/c.smali` (callbacks 0x2b70/0x2b71); `smali/b0/y.smali` (panel y callbacks 0x232a/0x232b/0x232c); `smali/b0/e.smali` (`F(Z/N)`). Evidencia #38/#37.
+
+
+### 138. Outer -30/subcommand 62: actualización de progreso, recursos y estado de habilidades (REA #38/#37)
+
+**Hallazgo:** el paquete genérico outer **-30 (0xE2)** contiene un subcomando **62 (0x3E)** dedicado a actualizar objetos de habilidad `Z/K`. El handler de ese subcomando es `a0/a.x(LY/a)`.
+
+#### 138.1. Enrutamiento y payload común
+
+- El dispatcher principal `a0/a.n(LY/a)` enruta outer -30 a `a0/a.k(LY/a)`.
+- `a0/a.k` lee un signed byte de subcomando. Su segundo packed-switch comienza en 0x3D; el valor 0x3E (=62) selecciona `:pswitch_1`, que llama a `a0/a.x`.
+- `a0/a.x` lee:
+  1. signed short `skillActionId`;
+  2. signed byte `updateType`. Si la lectura del byte falla, el método asigna -1 y no entra en las ramas 0/1/2.
+- La clave signed short se compara con `Z/K.b` dentro de `b0/e.m0`, o se usa para consultar `Z/O.a` según el subtipo.
+
+#### 138.2. Subtipo 0: progreso/valor auxiliar
+
+- Lee un signed short adicional.
+- Busca en `b0/e.m0` el `Z/K` cuyo `b` coincide con `skillActionId`.
+- Escribe el short adicional en `Z/K.m`.
+- El renderer del panel de habilidades muestra `K.m` como una barra de progreso: lo divide por 10 para presentar el porcentaje y limita visualmente a “MAX” cuando el valor dividido por 10 alcanza 100; la anchura de la barra se calcula como `K.m * 50 / 1000`.
+- Por tanto, `K.m` es un valor de progreso en escala 0–1000 según el renderer. No está demostrado si representa experiencia, dominio, carga de entrenamiento u otra magnitud de juego.
+
+#### 138.3. Subtipo 1: preparar recursos gráficos de una habilidad
+
+- Lee un signed byte `resourceGroup`.
+- Busca el objeto `Z/K` por `skillActionId` en `m0`.
+- Si lo encuentra, itera índices 0..19 y construye claves de caché:
+  `Skills_{Z/K.a.a}_{resourceGroup}_{index}`.
+- Para cada clave llama `m/l.b(key, m/l.a)`, que consulta o crea una entrada en el caché local de imágenes. No es un paquete de descarga: es preparación/consulta de recursos locales.
+- La operación es dependiente de la definición `Z/N.a` de la habilidad y del grupo recibido.
+
+#### 138.4. Subtipo 2: reemplazar una definición/estado de habilidad
+
+- Usa `skillActionId` para resolver un objeto `Z/K` desde `Z/O.a`.
+- Si existe, busca y reemplaza la entrada de la misma clase `Z/N.a` en:
+  - `b0/e.m0`;
+  - `b0/e.n0`;
+  - todos los slots coincidentes de `b0/l.W2`;
+  - todos los slots coincidentes de `b0/l.V2`.
+- Si la habilidad activa `b0/e.p0` tiene el mismo tipo `Z/N.a`, también sustituye esa referencia.
+- Después emite una notificación UI con el nombre `Z/N.b` y el nivel `Z/K.c`.
+- Esto es consistente con una actualización del estado/versión de una habilidad (por ejemplo, aprendizaje o mejora), pero el subtipo 2 no permite afirmar por sí solo qué acción de usuario la causó ni si el servidor ya la confirmó de forma persistente.
+
+#### 138.5. Vínculo con las otras estructuras de habilidades
+
+- `Z/K.m` no se inicializa en el parser de `NRskill` de la sección 136; el subcomando 62/subtipo 0 es el escritor de red encontrado para ese campo.
+- `Z/K.b` es la clave de acción usada por `Z/O.a`; `Z/N.a` es el código de tipo que identifica la definición de habilidad y que aparece en las diez posiciones de la skillbar outer -113.
+- `m0` y `n0` son colecciones distintas de `Z/K`; el handler de subtipo 0 solo modifica `m0`, mientras el subtipo 2 reconcilia ambas y también las dos skillbars.
+- Así se separan tres identificadores: short `Z/K.b` para la instancia/acción, byte `Z/N.a` para la clase/tipo, y posición 0..9 para el slot de skillbar.
+
+#### 138.6. Pendientes
+
+- Identificar quién solicita/produce cada subtipo 0/1/2 y si existen respuestas posteriores.
+- Determinar la semántica real del progreso `K.m` a partir de las pantallas de entrenamiento/aprendizaje y de cualquier otro escritor.
+- Rastrear cómo se llena inicialmente `m0` y `n0`, y cuándo el servidor envía la lista completa frente a una actualización incremental.
+- Correlacionar `resourceGroup` y los veinte recursos `Skills_...` con los sprites/animaciones consumidos por `NR_skill`.
+
+Fuentes: `smali/a0/a.smali` (`n(LY/a)`, `k(LY/a)`, `x(LY/a)`); `smali/b0/e.smali` (campos `m0/n0/p0`, `F(Z/N)`); `smali/b0/y.smali` (render de `K.m`); `smali/m/l.smali` (lookup/cache `b(String,H0/f)`); `smali/Z/K.smali`; `smali/Z/O.smali`. Evidencia #38/#37.
