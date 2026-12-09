@@ -536,3 +536,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Bootstrap res/info resuelto (sección 108):** `a0/b.y0()` solo comprueba `getResourceAsStream("res\\info")`. Ese recurso no existe en los 3814 archivos decodificados; por tanto toma la rama null y envía el request outer -29/subcomando 2 sin añadir bytes extra. `assets/info.txt` existe pero no se referencia. No incluirlo en el protocolo.
+
+
+- **Outer 0x18 ampliado (sección 109):** el handler `a0/a.y` procesa subcomandos 0, 2, 3, 4 y 5 además de delegar 0x7F a `a0/a.r`. Se recorrieron 580 Smali: no existe petición outbound outer 0x18/subcmd 0x7F. El único constructor outer 0x18 hallado dentro del handler no escribe 0x7F y no se ha demostrado que sea la solicitud de la lista. El trigger de la actualización dinámica sigue sin identificar; mantenerla como push inbound.
