@@ -6558,3 +6558,43 @@ No se observó un ACK cliente por cada archivo individual; el flujo de control v
 - No confundir este outer -74 con outer -32 (petición de un fondo faltante), outer -63 (apariencia dinámica) ni outer -112 (modo visual de objeto de escena).
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_e`); `smali/a0/b.smali` (`O(B)`); `smali/LM/a.smali` (`E`, `D`, `Y`, `a0`); `smali/b0/E.smali`; `smali/b0/l.smali`. Evidencia #38/#37, build optimizado.
+
+
+### 151. Outer -70 (0xBA): diálogo server-driven con botón de cierre y enlace externo (REA #38/#37)
+
+**Enrutamiento:** packed-switch de `a0/a.n` asigna outer **-70** a `:pswitch_4f`.
+
+#### 151.1. Payload común
+
+1. signed short `dialogCode`, guardado en `b0/e.C0`;
+2. modified UTF `messageText`, pasado a `m/b.c(messageText, Z/z)` para registrar/mostrar el contenido;
+3. signed byte `dialogType`.
+
+#### 151.2. Tipo 0: diálogo con un botón
+
+- Crea un botón `Z/c` con texto localizado `Z/Y.c1`, callback **1001**, asociado al controlador `m/b.I`.
+- Posiciona el botón centrado en la parte inferior del diálogo.
+- No lee campos adicionales en esta rama.
+
+#### 151.3. Tipo 1: diálogo con acción externa y cierre
+
+Después del byte de tipo 1 lee dos modified UTF:
+
+1. `actionValue` (guardado como objeto de callback);
+2. `actionLabel` (texto del botón).
+
+Crea:
+- botón de acción con texto `actionLabel`, callback **1000** y objeto asociado `actionValue`;
+- botón de cierre con texto localizado `Z/Y.c1`, callback **1001**.
+
+#### 151.4. Callbacks
+
+- **1000:** interpreta el objeto como String, llama `LH/g.d(string)` para abrir/gestionar el destino externo, finaliza la actividad principal y ejecuta la limpieza de UI asociada.
+- **1001:** limpia los controladores/diálogos `m/b.L`, `b0/e.G4` y `m/b.I`; actualiza flags de la UI y puede restablecer el estado de navegación del panel. Es cierre/aceptación del diálogo, no un packet ID.
+- Los callbacks 1000/1001 son IDs de UI y no deben confundirse con outer IDs de red.
+
+#### 151.5. Interpretación y límites
+
+Este paquete permite que el servidor muestre texto y, opcionalmente, un botón cuyo valor se entrega a una ruta externa. No demuestra que todos los mensajes sean anuncios ni que el destino sea siempre una URL web; el callback solo confirma que el objeto String se pasa a `LH/g.d`.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_4f`); `smali/m/b.smali` (`c(String,Z/z)`, `e(int,Object)`); `smali/Z/c.smali`; `smali/LH/g.smali`. Evidencia #38/#37.
