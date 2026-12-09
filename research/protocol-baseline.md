@@ -667,3 +667,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **w0 UI (sección 155):** outer -107/subcmd2 `w0:[Z/K]` se dibuja en pantalla D=30 junto con `v0:[Z/l]`. Muestra nombre `Z/N.b`, nivel `Z/K.c`, icono `Z/N.f`; placeholders usan `Z/K.l`. Es lista de habilidades, separada de m0/n0, V2/W2 y p0. REA #38/#37.
+
+
+- **Outer 112 / 0x70 (sección 156):** subcmd0 short + UTF para panel; subcmd1 groupCount byte, por grupo UTF label (posible split en dos) + optionCount byte y pares short optionValue + UTF optionLabel. Crea arrays y muestra menú D=24 con scroll y opciones. La semántica de cada opción y el callback outbound siguen pendientes. REA #38/#37.
