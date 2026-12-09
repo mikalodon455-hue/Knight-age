@@ -1064,3 +1064,73 @@ This proves that at least some flag values are mutable client-side runtime state
 
 - `smali/b0/J.smali`: raw flag accessors, mask tests, map tile rendering and overlay helpers.
 - `smali/b0/e.smali`: movement/position logic that tests `0x400`, sets `0x200` in nearby cells, and clears `0x200`.
+
+
+## 41. Scene metadata records following the local-player coordinates
+
+**Evidence scope:** REA #37, `a0/a.g(Y/a)`, `Z/X.smali`, and `b0/u.smali`. This section documents wire structure and constructor dispatch. It does not assign semantic names such as NPC, door, portal, decoration, or monster to the records.
+
+### 41.1 Position prefix and first counted family: `Z/X`
+
+Immediately after the two signed-short coordinates assigned to the local singleton `Y4.p/q`, `a0/a.g()` reads a signed-byte count and iterates that many records. Each record constructs `Z/X` from the following fields, in order:
+
+| Order | Wire type | Destination |
+|---:|---|---|
+| 1 | signed short | `Z/X.a` |
+| 2 | signed short | `Z/X.b` |
+| 3 | signed short | `Z/X.c` |
+| 4 | signed short | `Z/X.d` |
+| 5 | boolean | `Z/X.e` |
+| 6 | boolean | `Z/X.f` |
+| 7 | modified UTF | decoded through `b0/C.c`, then used to construct the associated `Z/G` value |
+
+The constructor also consults current map/mode state (`b0/J.q`) and local-player state before following its internal registration/rendering branches. Therefore these are not merely opaque strings in a passive list: the client constructs a typed scene-side object for each record. The exact visual/gameplay label of the record remains unknown.
+
+### 41.2 Second counted family: `b0/u`
+
+After the `Z/X` records, `a0/a.g()` reads another signed-byte count and clears `b0/u.t0` before parsing that many `b0/u` records. The observed wire fields for each record are:
+
+| Order | Wire type | Handling |
+|---:|---|---|
+| 1 | boolean | consumed, not retained in the constructor call |
+| 2 | boolean | constructor boolean argument |
+| 3 | boolean | consumed, not retained in the constructor call |
+| 4 | boolean | constructor boolean argument |
+| 5 | boolean | constructor boolean argument |
+| 6 | signed short | constructor integer argument |
+| 7 | signed byte | constructor integer argument |
+| 8 | signed int64 | constructor long argument |
+| 9 | signed byte | consumed, not retained in the constructor call |
+| 10 | signed int64 | constructor long argument |
+| 11 | signed short | constructor short argument |
+| 12 | signed short | constructor short argument |
+| 13 | signed byte | constructor byte argument |
+| 14 | signed byte | constructor byte argument |
+| 15 | boolean | stored after construction in `b0/u.I` |
+
+The constructor also receives the zero-based record index. Its signature is `b0/u.<init>(IZZZIIJJSSBB)`. The client then consults the subtype table `b0/u.r0` using the record's `C` value and may derive additional positioning/state fields.
+
+### 41.3 Subtype-specific helper construction
+
+The parser contains explicit subtype branches:
+- `C == 0x46`: creates a `b0/d` helper using the record index, subtype-related integer, two position-like integers, and the two long values.
+- `C == 0x47`: creates a `b0/a` helper from the record index, two position-like integers, and the two long values.
+- `C == 0x48`: creates a `b0/c` helper with a similar argument set.
+- If the post-construction boolean `I` is true, it also constructs a `b0/x` helper using the record index, subtype, position-like values and long values.
+
+The client uses a local subtype definition array `b0/u.r0`; its `Z/x.c` byte participates in a positioning/layout adjustment. These explicit subtype branches prove that the family is heterogeneous. They do not prove the user-facing identity of any subtype.
+
+### 41.4 Parser requirements and unresolved semantics
+
+- Preserve both signed-byte record counts and the exact per-record field order.
+- Preserve the booleans and bytes that are consumed but not retained; they still occupy wire positions.
+- Preserve the record index passed to the constructor; it affects derived state and subtype helper construction.
+- Preserve subtype dispatch for `0x46`, `0x47`, and `0x48`, plus the conditional `b0/x` helper.
+- Do not collapse the `Z/X` and `b0/u` families into one generic object format.
+- The record names are client class names only. Their exact game-world roles and the meanings of the numeric fields remain open.
+
+### 41.5 Source files inspected
+
+- `smali/a0/a.smali`: scene metadata parser `g(Y/a)`.
+- `smali/Z/X.smali`: four-short/two-boolean/UTF record constructor and map/mode-dependent behavior.
+- `smali/b0/u.smali`: heterogeneous scene record fields and subtype helper dispatch.
