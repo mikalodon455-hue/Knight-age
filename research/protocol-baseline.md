@@ -563,3 +563,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -84 aislado (sección 117):** payload unsigned byte índice en `b0/l.G1) + signed long; asigna ese long a `b0/u.i) sin llamar a `E()). Es una actualización del denominador h/i con caché visual potencialmente obsoleta. No llamarlo duración total sin más evidencia. Aplicable a #37/#38.
+
+
+- **Matriz de updates h/i (sección 118):** outer -84 cambia solo i sin E; outer -95/4 y /5 cambian h y recalculan; -95/6 llama C sin E; outer -9 cambia h/E y el segundo long actúa como sentinel/B trigger; outer -13 copia long a h e i y recalcula; outer -12 puede resetear C y mostrar `-long` sin E. Mantener payloads y side-effects separados. Aplicable a #37/#38.
