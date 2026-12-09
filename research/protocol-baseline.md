@@ -560,3 +560,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Cacheo del progreso (sección 116):** `E()` no corre por frame; se llama en constructores y cinco rutas de `a0/a.n()` tras ciertos cambios de h. Hay ramas que actualizan solo i, y resets `C()`/`D()` que mutan h sin recalcular f0. Por tanto f0/h0 pueden quedar desfasados hasta la siguiente llamada E(); réplica fiel debe separar estado bruto y caché visual. Aplicable a #37/#38.
+
+
+- **Outer -84 aislado (sección 117):** payload unsigned byte índice en `b0/l.G1) + signed long; asigna ese long a `b0/u.i) sin llamar a `E()). Es una actualización del denominador h/i con caché visual potencialmente obsoleta. No llamarlo duración total sin más evidencia. Aplicable a #37/#38.
