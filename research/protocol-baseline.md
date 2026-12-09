@@ -219,3 +219,8 @@ The detailed report now documents outer message `-103` as a request/response fam
 ## Deep-dive update — -103/0 request trigger and nested list records
 
 The detailed report now links a UI action (`b0/y.C`, selected index 3) to the outbound outer `-103` request with subcommand 0; the client then invokes its loading-state helper. The matching response populates the list UI. Each nested record component is a signed short plus signed int resolved through a local type table, with special remapping/scaling for types 22 and 23. The exact menu label and record semantics remain open. See `research/server-selection-control-plane.md`, section 25.
+
+
+## Deep-dive update — UI-mode-dependent list request trigger
+
+Section 26 of `research/server-selection-control-plane.md` refines the `-103/0` request trigger. In the normal UI branch (`b0/e.M1 == false`), selected index 3 sends outer `-103` with a one-byte zero payload. In the alternate branch (`M1 == true`), selected index 4 sends that same request, while index 3 sends a distinct outer `-107` message with an empty payload. The state-18 setup sets the screen state to 18, spacing to 24, and derives its visible record count from the received list. This mode-dependent mapping prevents incorrectly treating the UI index as a protocol subcommand. The selected-record action and world-entry packet remain unresolved. See `research/server-selection-control-plane.md`, section 26.
