@@ -3910,3 +3910,48 @@ Esto debe distinguirse de `b0/u.C()`, que es el reset invocado por outer -95/6: 
 - `smali/b0/e.smali`: `X0()`.
 - Barrido de invocaciones directas en los 580 archivos Smali recuperados de REA #37.
 - Sin contraste de código fuente con REA #38 ni tráfico real. La ausencia de una invocación directa no excluye reflexión, callbacks indirectos o rutas no presentes en el artefacto.
+
+
+### 99. Serialización de selección contextual desde E0/I0: outer 0x36 y outer -60 (REA #37)
+
+**Objetivo:** seguir los consumidores de la selección local `E0` y distinguir los paquetes de selección contextual del paquete de movimiento outer -7. Se documenta el formato observado, no se asigna un nombre funcional a la acción.
+
+#### 99.1. Cadena de ejecución
+
+- `b0/e.e1()` procesa el contexto de selección asociado a `B2/C2), el índice `l2` y las definiciones de opciones `Z/L`.
+- Cuando la selección alcanza la última entrada de la secuencia `H0()`, `e1()` llama a `b0/e.u0()`.
+- `u0()` toma el contexto `Z/M) desde `C2` o desde `z2.l), y prepara el arreglo `D2:[Z/g]` que enlaza cada referencia con el canal de conexión correspondiente.
+- En la rama `f0 == true), construye dos vectores temporales: uno para el objeto seleccionado `E0` y otro para la entidad seleccionada `I0`. La construcción es excluyente: si `I0` existe agrega esa entidad; en caso contrario agrega `E0` si existe. No agrega ambos desde esta rama.
+- Si `f0 == false), reconstruye `D2` a partir de `L0) o `M0) y limpia el arreglo fuente; esa rama no envía los paquetes descritos a continuación.
+
+#### 99.2. Solo objeto E0: outer 0x36
+
+Cuando el vector de objetos tiene entradas y el vector de entidades está vacío, crea outer **0x36** y serializa cada objeto:
+
+- Si `b0/u.J == false`, escribe `w` como signed byte.
+- Si `b0/u.J == true`, escribe primero signed byte `-1` y luego `w` como int32.
+
+No se escribe un contador inicial en esta rama. El método recorre las entradas presentes en el vector. El payload no incluye `h), `i), el porcentaje `f0) del objeto ni sus coordenadas `j/k).
+
+#### 99.3. Solo entidad I0: outer -60 (0xC4)
+
+Cuando el vector de objetos está vacío y el vector de entidades tiene entradas, crea outer **-60** y escribe, por cada entidad, su ID `b0/e.y` como int32.
+
+Tampoco se escribe un contador inicial en esta rama. El payload es una secuencia de IDs de entidad.
+
+#### 99.4. Rama combinada y alcance real
+
+El método contiene una rama combinada para vectores de objetos y entidades simultáneamente no vacíos. Esa rama seleccionaría outer -4 o outer 0x43 según el modo, escribiría el conteo de objetos, sus IDs `w), después los IDs int32 de entidades y un byte final `x` del jugador local. Sin embargo, la construcción previa de los vectores en este mismo método es excluyente (`I0` tiene prioridad; `E0` solo se agrega en el `else`), por lo que no se ha demostrado que esa rama combinada sea alcanzable por el flujo normal de esta invocación. Se conserva como rama codificada, no como paquete de uso confirmado.
+
+#### 99.5. Guardas y distinciones
+
+- La rama de envío requiere `f0 == true), contexto `Z/M) válido y `L2 == false). Tras el intento, el método activa `L2); el envío está protegido por un bloque de excepción.
+- Outer -60 y outer 0x36 son distintos de outer -7 (movimiento incremental).
+- El cliente también recibe outer -4 como eliminación de entidad en otra dirección del protocolo. El uso outbound de outer -4 que aparece en la rama combinada debe mantenerse separado por dirección y contexto; no se debe fusionar con el parser inbound de eliminación.
+- No se ha identificado todavía el significado del comando en el servidor ni la respuesta asociada. No llamarlo «recoger», «interactuar», «seleccionar habilidad» o «atacar» sin otra prueba.
+
+#### 99.6. Fuentes y alcance
+
+- `smali/b0/e.smali`: `e1()` y `u0()`.
+- REA #37, árbol de 580 archivos Smali.
+- Evidencia estática del cliente solamente; sin tráfico real y sin contraste de código con REA #38.
