@@ -2902,3 +2902,44 @@ The table is a client-side classification, not a claim that the server treats th
 - `smali/Z/m.smali`: constructors, animated geometry, renderer `h()`, and update `i()`.
 - `smali/b0/l.smali`: separate `G1` and `E1` registries and world update/draw loops.
 - `smali/b0/e.smali`: local-player `I0` reference and entity coordinates.
+
+
+## 78. Outer -7: entity movement waypoint queue and snap threshold (REA #37)
+
+### 78.1. Packet layout and entity lookup
+
+The dispatcher maps outer ID **-7 (0xF9)** to `:pswitch_55`. The handler first reads a signed int32 entity ID, then scans the active entity registry `b0/l.D1` for a matching `b0/e.y`. Only after a matching entity is found does it read two signed shorts and call:
+
+`entity.Z(x, y, 0)`
+
+If the entity is not found, the loop finishes without reading those two shorts. This conditional consumption is part of the observed handler and must not be silently rewritten as an unconditional fixed-size parser without accounting for message framing.
+
+### 78.2. Z(x,y,0) is not a simple coordinate assignment
+
+The shared `b0/e.Z(int,int,int)` method uses its third argument to select behavior. With the packet's value 0, it compares the requested position with the entity's current `p/q`:
+
+- if absolute horizontal difference is at most 100 and absolute vertical difference is at most 300, it creates a `Z/y` waypoint containing the target x/y and a movement-direction/state code, appends it to the entity's `F1` waypoint queue, preserves the previous movement state in `d3` when needed, sets `w=6`, and resets `v=0`;
+- if either difference exceeds its threshold, it snaps the entity to the new position: saves old `p/q` into `g/h`, sets `i=10`, assigns new `p/q`, clears the `F1` queue and `N1` waypoint reference, sets `w=6`, resets `v=0`, and sets `g0=25`.
+
+For the queued path, the direction/state code is selected from the sign/zero status of the vertical delta and whether both deltas are zero. The exact animation meaning of each numeric code is not assigned here.
+
+### 78.3. Relation to outer -3 movement
+
+Section 35 already identified outer -3 as an entity-ID + two-short movement message that also calls `Z(x,y,0)`. Outer -7 reaches the same movement method through a scan of `D1`, while the earlier outer -3 path uses the entity lookup helper. Both therefore feed the same client-side waypoint-or-snap logic, but their wire IDs and lookup paths remain distinct.
+
+This establishes that ordinary movement updates are not necessarily immediate coordinate overwrites: within the thresholds, the client queues a waypoint and lets the entity movement/update loop interpolate toward it. Large displacements take the snap/reset branch.
+
+### 78.4. Implementation notes and limits
+
+- Preserve outer -7's signed int32 ID and signed-short coordinate fields.
+- Preserve the lookup-before-coordinate-read behavior observed in this handler.
+- Reuse the same movement semantics as `Z(x,y,0)` when emulating the client-facing state update, but keep outer -7 and outer -3 as distinct packet IDs.
+- The thresholds 100 and 300 are client movement-path thresholds, not proven server anti-cheat limits or world bounds.
+- Evidence is REA #37 decoded Smali only; REA #38 has not been source-level cross-checked for this branch.
+
+## 78 source files inspected
+
+- `smali/a0/a.smali`: dispatcher and `:pswitch_55` outer -7 handler.
+- `smali/b0/e.smali`: `Z(int,int,int)` waypoint/snap logic and entity movement fields.
+- `smali/b0/l.smali`: active entity registry `D1`.
+- `smali/Z/y.smali`: waypoint record structure.
