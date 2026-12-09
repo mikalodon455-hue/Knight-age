@@ -4209,3 +4209,61 @@ Este camino es una petición de recurso Mob por índice de definición. No es el
 - `smali/b0/x.smali`: consumidor adicional de `b) y `f).
 - `smali/b0/l.smali`: presentación del texto `e).
 - Proyecto decodificado #37 y #38, idénticos en los 3814 archivos.
+
+
+### 104. Respuesta inbound outer 11: cierre de la petición de recursos Mob Z/x (REA #37/#38)
+
+**Hallazgo:** el parser central `a0/a.n(LY/a)` contiene una rama directa para outer **11 (0x0B)**. Esta rama coincide con la petición `La0/b.l0(C)` de la sección 103 y permite emparejar solicitud y respuesta en el cliente.
+
+#### 104.1. Payload inbound y orden exacto
+
+La rama consume:
+
+1. signed short `id`: índice de definición `Z/x).
+2. signed byte `mode`.
+3. Bloque de datos Mob:
+   - si `mode != 0), lee un bloque de bytes con `M/a.O(LY/a)` y llama a `Lm/f.e(mode, bytes)`;
+   - si `mode == 0), llama a `Lm/f.b(DataInputStream)` sobre el stream del mensaje.
+4. Bloque de imagen mediante `M/a.O(LY/a)`: lee un int32 de longitud; si longitud > 1, reserva ese número de bytes y llama a `DataInputStream.read(byte[])`; si no, devuelve null. Si hay bytes, los decodifica con `Ld0/a.a(bytes)` y los asigna a `Z/x.f.a`.
+5. signed byte `frameMode`, guardado en `Lm/f.g`.
+6. Si `frameMode == 1) o `frameMode == 2), llama a `a0/a.s(message,id)`:
+   - signed-byte cantidad de grupos;
+   - por grupo, signed-byte cantidad de valores;
+   - por valor, un signed byte;
+   - almacena el arreglo `int[][]` en `La0/a.f` usando `String.valueOf(id)` como clave.
+
+El modo de bloque `mode == 1) dentro de `Lm/f.e` hace que cada registro `Lm/k` lea además un unsigned byte para su campo `b`; otros valores no ejecutan esa lectura adicional en esa posición. No colapsar las dos rutas de parseo en un único formato sin conservar esta condición.
+
+#### 104.2. Propagación a instancias activas
+
+Después de cargar los recursos, el handler recorre:
+
+- `b0/l.G1`: para cada `b0/u) con `C == id), copia `Lm/f.h` a `t) y `Lm/f.i` a `u`.
+- `b0/l.D1`: si una entidad tiene `F0) y ese objeto tiene `C == id), actualiza sus dimensiones `t/u) del mismo modo.
+- El `F0) del jugador local: si su `C == id), actualiza también `t/u).
+
+Por tanto, el recurso recibido no solo llena la caché global de definición: actualiza parámetros de tamaño de instancias ya activas que referencian ese índice.
+
+#### 104.3. Contrato request/response ahora confirmado
+
+| Dirección | Outer | Payload |
+|---|---:|---|
+| Cliente → servidor | 11 (0x0B) | signed short `C` de la definición Mob |
+| Servidor → cliente | 11 (0x0B) | signed short ID, byte mode, datos Mob (ruta condicional), imagen length-prefixed, byte frameMode y, opcionalmente, tabla de grupos/bytes |
+
+El mismo outer ID se usa en ambas direcciones con formas de payload distintas. La petición no contiene imagen ni datos de definición; el servidor entrega ambos en la respuesta.
+
+#### 104.4. Límites
+
+- El cliente demuestra el formato esperado y cómo consume los recursos; no demuestra cómo el servidor genera/almacena los datos.
+- La lectura de imagen usa un único `read(byte[])` después del length, no un bucle explícito de lectura completa. Al implementar un parser compatible, separar la fidelidad del formato wire del comportamiento accidental de lectura parcial del cliente.
+- No se asignan significados funcionales a `mode), `frameMode) ni a los campos internos `Lm/k) más allá de los efectos concretos descritos.
+
+#### 104.5. Fuentes y alcance
+
+- `smali/a0/a.smali`: handler outer 11 y `s(LY/a,int)`.
+- `smali/M/a.smali`: `O(LY/a)`, bloque de bytes length-prefixed.
+- `smali/m/f.smali`: `b(DataInputStream)` y `e(byte,byte[])`.
+- `smali/b0/u.smali`: solicitud lazy `n()`.
+- `smali/a0/b.smali`: serializer `l0(int)`.
+- Proyecto decodificado #37/#38, idéntico archivo por archivo.
