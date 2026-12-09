@@ -368,3 +368,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -45 consumer trace (section 61):** subtype 20 creates a timed entity-action state (10-second expiry) and updates internal resource/action counters; subtype 21 dispatches effect composition for common short values 24, 25 and 26 using the received descriptor/array. Neither consumer establishes an authoritative damage field or damage formula. Evidence REA #37 only.
+
+
+- **Outer -45 subtype-20 lifecycle (section 62):** subtype 20 initializes an entity-local timed action with a game-clock deadline (+10,000 ms), three separate byte-array frame sequences, and counters. The entity update loop checks expiry and invokes a three-mode frame/update routine: one sequence clamps at its end, one loops and may dispatch subtype 21, and one clamps then clears the active state. Some modes also adjust entity position/state and consult map-cell flags. This is client-side action/animation behavior; it does not prove a damage value or formula. Evidence REA #37 only.
