@@ -7022,3 +7022,32 @@ Es un mensaje server-driven de diálogo con identidad persistente: el short perm
 El significado de `dialogId`, `dialogCode` y de los tipos internos de `Z/z` sigue pendiente de asociar con NPC/actividad específica.
 
 Fuentes: `smali/a0/a.smali` (`:pswitch_43`); `smali/Z/z.smali`; `smali/m/b.smali` (`f(String,Z/z)`); `smali/b0/l.smali` (`H1/E2`); `smali/b0/y.smali` (`N()`). Evidencia #38/#37 y original pristine.
+
+
+### 165. Outer 27 (0x1B): menú server-driven de acciones con respuesta short (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **27** a `:sswitch_8`.
+
+#### 165.1. Payload inbound
+
+1. modified UTF consumido por el handler, sin almacenarse en este camino;
+2. signed byte `optionCount`;
+3. por opción:
+   - modified UTF `optionLabel`;
+   - signed short `optionValue`.
+
+El handler crea un `Z/c` por opción, con texto `optionLabel`, owner `f0/a.x`, callback UI **0x15AF3** y objeto asociado `Short(optionValue)`. El vector se pasa a `b0/t.e(options)` para mostrar el menú.
+
+#### 165.2. Respuesta outbound
+
+- Al elegir una opción, `f0/a.e(0x15AF3,Short)` construye outer **27** y escribe un único signed short con el `optionValue` seleccionado.
+- El valor es el código de acción que suministró el servidor; no es el índice visual del botón ni un ID de entidad.
+- El callback UI 0x15AF3 no es un packet ID.
+
+#### 165.3. Interpretación y límites
+
+Es un menú genérico server-driven: el servidor decide etiquetas y códigos, el cliente los presenta y devuelve el short elegido. El UTF inicial no se usa por este handler; no asignar significado (título, descripción o token) sin hallar otro consumidor.
+
+La acción concreta asociada a cada `optionValue` se resuelve en servidor y no se puede inferir solo del cliente.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_8`); `smali/b0/t.smali` (`e(Lh0/g;)`); `smali/Z/c.smali`; `smali/f0/a.smali` (`e(ILjava/lang/Object;)`, callback 0x15AF3); `smali/a0/b.smali` (outer 27 serializer). Evidencia #38/#37 y original pristine.
