@@ -4368,3 +4368,58 @@ Al recibir outer 11, el handler copia `Lm/f.h/i` a `b0/u.t/u` para cada instanci
 - `smali/m/k.smali`: cinco campos enteros del recorte.
 - `smali/a0/a.smali`: outer 11 y copia de dimensiones.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 107. Manifiesto Android y arranque real de MainActivity (REA #37/#38)
+
+**Objetivo:** documentar el contenedor Android que ejecuta el cliente, separado del protocolo de juego.
+
+#### 107.1. Identidad y componentes declarados
+
+- Package: `com.bluedragonss.boysss`.
+- Manifest compileSdk/platformBuildVersion: 36; `installLocation="preferExternal"`.
+- Actividad launcher: `com.blue.dragonball.MainActivity`, exportada y declarada `screenOrientation="sensorLandscape"`.
+- Actividades auxiliares no exportadas: `ProxyBillingActivity`, `ProxyBillingActivityV2`, `GoogleApiActivity`.
+- Servicios/receptor no exportados de Google DataTransport: `TransportBackendDiscovery`, `JobInfoSchedulerService`, `AlarmManagerSchedulerBroadcastReceiver`.
+- Billing Client declarado como versión 7.0.0.
+- `allowBackup=true).
+
+Permisos declarados: INTERNET, DISABLE_KEYGUARD, READ_PHONE_STATE, ACCESS_NETWORK_STATE, BILLING y permiso propio de dynamic receiver con protección signature. No aparecen permisos de ubicación ni almacenamiento general en este manifiesto.
+
+#### 107.2. Inicio de la actividad y renderizado
+
+`MainActivity.onCreate()` realiza, en orden general:
+
+1. Llama a `Activity.onCreate()` dos veces en el Smali recuperado.
+2. Solicita ventana sin título y activa la bandera de pantalla completa.
+3. En Android 11/API 30 o superior aplica flags de UI inmersiva mediante `setSystemUiVisibility(0x1706)`.
+4. Guarda el `AssetManager` y la instancia estática de actividad.
+5. Crea la vista principal `f0/a`, que hereda de `SurfaceView`, prepara su `SurfaceHolder`, y registra un `SurfaceHolder.Callback`.
+6. Captura ancho y alto del display y calcula el factor global de recursos `La0/b.h` según umbrales de resolución.
+7. Construye un `RelativeLayout` raíz, agrega la SurfaceView y un `ScrollView` con otro `RelativeLayout` para overlays/UI, y establece el contenedor como content view.
+8. Inicializa objetos globales de escena/UI, incluido el gestor `b0/G`.
+
+La orientación declarada es sensorLandscape, no una orientación fija absoluta: permite que Android seleccione una orientación landscape según el sensor, respetando la restricción horizontal.
+
+#### 107.3. Hilos auxiliares y eventos de entrada
+
+- `MainActivity.c(int,Lg0/g)` crea un hilo `p/a` con modo 0 y lo inicia.
+- `p/a.run()` prepara un Looper y envía un mensaje vacío 0 al Handler `p/b). La otra rama hace lo mismo con el modo 1.
+- `dispatchTouchEvent()` enruta ciertos eventos de overlays y puede iniciar el mismo hilo en modo 1, además de enviar el estado al gestor correspondiente.
+- `MainActivity.run()` está vacío; no es el bucle principal de juego.
+- El SurfaceView y su callback son la ruta de renderizado; no confundir el Handler de UI con el loop de escena `f0/a`.
+
+#### 107.4. Billing separado del protocolo de juego
+
+- `MainActivity.a()` llama a `InapV3.handleAllPurchases()`.
+- `MainActivity.b(LY/a)` lee un modified UTF y dos bytes de un mensaje, y llama a `InapV3.consumePurchase(UTF)`.
+- `onDestroy()` vacía la colección de overlays, termina el proceso con `killProcess(myPid())`, llama al cierre de Activity y cancela el componente Billing.
+
+Esto confirma integración de compras in-app, pero no convierte esos mensajes de billing en paquetes de autenticación del servidor de juego.
+
+#### 107.5. Alcance y fuente
+
+- `AndroidManifest.xml`.
+- `smali/com/blue/dragonball/MainActivity.smali`.
+- `smali/p/a.smali`, `smali/p/b.smali`.
+- Proyecto decodificado #37/#38 idéntico. La sección describe el cliente Android, no el protocolo remoto.
