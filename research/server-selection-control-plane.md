@@ -3805,3 +3805,37 @@ No se asigna significado textual a B0 == 5, J, F0 ni S() sin seguir sus escritor
 - smali/b0/e.smali: A() (construcción de candidatos), B(Object) (asignación de selección).
 - smali/b0/l.smali: T(b0/u) (filtro de elegibilidad).
 - Evidencia REA #37, árbol Smali decodificado de 580 archivos. Sin contraste de código con REA #38 ni tráfico real.
+
+### 97. La selección de un objeto G1 puede alimentar el destino de movimiento y el paquete outer -7 (REA #37)
+
+Esta sección enlaza el objeto seleccionado E0 con el movimiento local. No identifica una acción de interacción sobre el objeto ni atribuye semántica de gameplay al paquete más allá de lo que demuestra el serializador.
+
+#### 97.1. El objeto seleccionado modifica el destino local
+
+- En el ciclo de actualización de escena b0/l.g(), el cliente consulta b0/e.E0.
+- Si E0 existe y no se cumple la condición de bloqueo por J, examina h del objeto y su estado n. Si h > 0 y n no es 14 ni 0, mantiene la selección; en caso contrario puede limpiar E0.
+- En la rama que busca automáticamente un objeto candidato, examina G1 y requiere n distinto de 0 y 14, h > 0 y J == false.
+- Cuando encuentra uno, copia las coordenadas j/k del objeto a las coordenadas objetivo p/q del jugador local, guarda E0 y llama a La0/b.i().
+- Por tanto, las coordenadas del objeto pueden convertirse en destino de movimiento; no es una prueba de que el cliente esté solicitando completar, recoger o acelerar el proceso temporizado.
+
+#### 97.2. Serializador de movimiento outer -7 (0xF9)
+
+- La0/b.i() construye un mensaje outer -7.
+- Solo entra en la ruta de envío si la posición p/q difiere de la última posición transmitida D1/E1, no está activa la bandera global a5, la bandera La0/a.d es false, el estado local e es false y q > 0; además evita enviar mientras M3 sea true.
+- Antes de serializar, copia p/q a D1/E1.
+- El payload confirmado es incremental: escribe primero un byte que vale 1 si b0/J.o(tileX,tileY) devuelve 0 para la celda del destino (tileX=p/24, tileY=q/24), y 0 en caso contrario; después escribe p como signed short; escribe q como signed short solamente si q difiere de E1 anterior.
+- La comparación de q se realiza contra el valor E1 anterior antes de que el nuevo q se guarde; conservar este orden al implementar.
+- El paquete se envía por la conexión g0/b asociada al wrapper La0/b.
+
+#### 97.3. Relación y límites
+
+- La ruta de selección automática de b0/l.g() puede invocar directamente La0/b.i() después de asignar p/q desde j/k del objeto seleccionado.
+- La ruta de movimiento también puede ejecutarse por otras causas; outer -7 no debe clasificarse exclusivamente como interacción con objetos G1.
+- No se ha identificado aquí un paquete que transporte el ID de la instancia G1, su índice, h/i o una orden explícita de iniciar/recoger/cancelar.
+- La conclusión segura es: selección/candidato de objeto -> destino local p/q -> posible envío incremental de movimiento outer -7. La acción específica sobre el objeto sigue abierta.
+
+#### 97.4. Fuentes Smali y alcance
+
+- smali/b0/l.smali: g(), rama que consulta E0/G1 y puede asignar p/q desde b0/u.j/k.
+- smali/a0/b.smali: i(), serializador outer -7 y condiciones de envío.
+- Evidencia REA #37, 580 Smali recuperados. No contrastada a nivel de código con REA #38 ni con tráfico real.
