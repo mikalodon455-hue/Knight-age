@@ -433,3 +433,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -7 (0xF9) movement update (section 78):** reads signed int32 entity ID, scans active registry `D1`, then reads two signed shorts and calls `b0/e.Z(x,y,0)` for a match. The shared method queues a `Z/y` waypoint when absolute deltas are within 100 horizontal / 300 vertical; otherwise it snaps coordinates, clears the waypoint queue, and resets movement state. Outer -3 also calls the same method but remains a separate wire ID/lookup path. Evidence REA #37 only.
+
+
+- **Outer -6 (0xFA) entity removal (section 79):** reads one signed int32 entity ID and scans active registry D1. For the match, if R0 is false and f is false, it creates an m/o visual record using selector 7 at the entity's current coordinates. Independently, it removes the entity from D1 whenever f is false; f=true retains it. R0 gates only the visual record, while f gates removal. Exact flag meanings remain unknown. Evidence REA #37 only.
+- **Distinct removal paths (section 79):** outer -6 is separate from previously documented outer -4; preserve both packet IDs and their individual conditions until their connection/context relationship is established.
