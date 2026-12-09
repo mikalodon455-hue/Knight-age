@@ -651,3 +651,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -8..-13 (sección 149):** -8 entityId + byte A0 + shorts h3/i3; -9 actualiza progreso de G1 y puede finalizar/mostrar feedback; -10 asocia objeto con entidad, calcula delta HP desde newHP y actualiza KI; -11 aplica deltas HP/KI y crea partículas Z/m; -12 cierra objeto y muestra amount + partículas; -13 actualiza flags y progreso h/i del objeto. Los índices son unsigned byte en G1. REA #38/#37.
+
+
+- **Outer -74 (sección 150):** subcmd0 compara versión de conjunto; subcmd1 lee total de archivos y cliente responde -74/2; subcmd2 recibe UTF path + int32 length + bytes, guarda bajo clave `x{clientType}{basename}` y actualiza progreso; subcmd3 guarda versión final y cliente responde -74/3, recarga recursos. En build optimizado se usa readFully, skip de write idéntico y skip de delay artificial; equivalencia con original pendiente de REA pristine. REA #38/#37.
