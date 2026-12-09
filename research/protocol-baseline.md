@@ -325,3 +325,12 @@ The active `b0/l.G1` registry is updated through indexed records: the update hel
 The missing-background path is now bounded: the client sends outer -32 (`0xe0`) with one signed short resource ID through `La0/b.F`. The client also has separate length-prefixed resource-bundle ingestion/persistence paths for `NR_dart`, `NR_arrow`, `NR_effect`, `NR_image`, `NR_part`, and `NR_skill`, but no matching inbound response to the -32 request has yet been proven.
 
 G1 objects have independent per-frame update and render passes and remain separate from world entities (`D1`) and background instances (`h0/a`). Exact subtype semantics, resource-response pairing, and all insertion/removal opcodes remain open. Evidence is REA #37 only; see sections 43–46 in the detailed report.
+
+
+### Deep-dive update — resource-file transfer and G1 reset boundary (sections 47–48)
+
+REA #37 identifies an inbound generic file-transfer message: outer **-74 (0xB6)**, subtype byte **2**, modified-UTF path, int32 byte length, then exactly that many bytes. The client stores the file under a private name formed as `x{clientType}{basename}`, compares existing content to avoid redundant writes, and updates transfer progress counters. This is a concrete resource-ingestion schema.
+
+The earlier outbound background-resource request remains outer **-32 (0xE0)** with one signed short resource ID. The -74 transfer is a plausible delivery path, but the client code does not prove a one-to-one response relationship or prove how the short ID maps to the returned path. A separate gameplay handler also interprets its own -32-related branch as a signed long for player/session state; connection/dispatcher context must be retained.
+
+Also confirmed: `b0/l.A0()` clears `b0/l.G1` along with other scene registries. G1 indices therefore have scene lifetime only and must not be reused across a world reset as persistent object IDs. See sections 47–48 in the detailed report. Evidence REA #37 only.
