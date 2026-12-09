@@ -633,3 +633,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Corrección ciclo de entidades (sección 143):** IDs verificados por packed-switch: -5 crear, -6 retirar, -7 mover. Outer -3 en el dispatcher secundario lee signed byte kind + int32 delta; kind 0 suma a `m`, kind 1 suma a `R` (potential points), kind 2 suma a ambos. No es movimiento. REA #38/#37.
+
+
+- **Outer -107/subcmd 2 (sección 144):** sparse-switch secundario de `a0/a.n`. Subcmd0/1 alternan `M1`; subcmd2 actualiza short e2, refresca partes, lee una lista de `Z/l` con definición `Z/q`, cantidad int32 y partes `Z/o`; luego L/M HP, K/N KI, O, X, W0, m, R potential, o, U0, t3, P; y un array `w0` de `Z/K` por short ID o placeholder UTF. Es snapshot de perfil/equipo/acciones y UI, distinto de outer -107 vacío outbound. REA #38/#37.
