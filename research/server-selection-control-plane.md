@@ -6792,3 +6792,32 @@ Fuentes: `smali/a0/a.smali` (`:sswitch_1`); `smali/b0/q.smali` (`a(ILjava/lang/S
 El paquete es un mensaje de chat con datos opcionales de avatar. La entidad creada es de presentación para el canal de chat; este handler no la registra en `D1` como entidad activa del mundo ni le asigna HP/KI/posición.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_2`); `smali/b0/q.smali` (`a`, `b`); `smali/b0/e.smali`; `smali/Z/j.smali`. Evidencia #38/#37.
+
+
+### 159. Outer 90 (0x5A): actualización de atributos/subpartes de un objeto del jugador (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **90** a `:sswitch_3`, que delega en `a0/a.A(LY/a)`.
+
+#### 159.1. Payload
+
+1. unsigned byte `itemIndex`;
+2. signed int32 consumido pero no conservado;
+3. signed byte consumido pero no conservado;
+4. secuencia sentinel-terminated de registros `Z/o`, leídos con `a0/a.u(LY/a)`.
+
+No hay contador de registros en esta rama. La secuencia termina cuando `a0/a.u` lee el tipo sentinel -1 y devuelve null, o cuando ocurre una excepción de lectura.
+
+#### 159.2. Destino y mutación
+
+- Resuelve `b0/l.O1.v0[itemIndex]` (entrada `Z/l` del perfil del jugador).
+- Reemplaza `Z/l.c` por un vector nuevo.
+- Añade cada `Z/o` devuelto por `a0/a.u` hasta el sentinel.
+- El parser `a0/a.u` lee signed short `type` + signed int32 `value`; los tipos 22/23 convierten el valor a escala /1000 y se remapean a tipos 6/7; tipo -1 termina la lista.
+
+#### 159.3. Interpretación
+
+Es una actualización incremental de la lista de atributos/subpartes asociada a un objeto concreto del jugador, no un reemplazo de todo el inventario ni una creación de entidad. Los campos `Z/o.a` y `Z/o.b` se usan después por el renderer y por las descripciones del objeto.
+
+No se asignan nombres como ataque, defensa, crítico o bonificación a cada tipo numérico hasta terminar de mapear la tabla `b0/l.k` y sus consumidores.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_3`, `A(LY/a)`, `u(LY/a)`); `smali/Z/l.smali`; `smali/Z/o.smali`; `smali/b0/l.smali` (`O1`). Evidencia #38/#37.
