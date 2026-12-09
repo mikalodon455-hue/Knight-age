@@ -4150,3 +4150,62 @@ La comparación fue realizada sobre archivos extraídos, no solo sobre tamaños 
 - Barrido de los 580 archivos Smali del proyecto decodificado.
 - El proyecto #37 y #38 es idéntico archivo por archivo (sección 101), por lo que este inventario aplica a ambas decodificaciones.
 - La tabla es un índice global inicial; aún falta convertir cada fila en una especificación completa de payload y correlacionarla con sus respuestas inbound.
+
+
+### 103. Esquema completo de Z/x: parámetros de movimiento, etiqueta, valor inicial y recursos Mob (REA #37/#38)
+
+**Objetivo:** seguir todos los campos de la definición `Z/x` que alimenta las instancias `b0/u`. El parser y los consumidores permiten clasificar varios usos técnicos, aunque no autorizan nombres de gameplay para cada byte.
+
+#### 103.1. Registro NRmap y orden exacto
+
+El parser `a0/a.b(DataInputStream)` llena `b0/u.r0:[Z/x]`. Por cada definición, el orden leído es:
+
+1. signed byte `c`.
+2. modified UTF `e`.
+3. signed int64 `d`.
+4. signed byte `a`.
+5. signed byte `b`.
+6. signed byte `g`.
+
+El campo `f:Lm/f` no llega en ese registro: se inicializa de forma diferida al necesitar los recursos de la definición.
+
+#### 103.2. Usos confirmados de los campos
+
+| Campo | Tipo | Uso observado en el cliente |
+|---|---|---|
+| `a` | signed byte | Se usa como tolerancia/radio alrededor de la coordenada de referencia `r) en varias ramas de movimiento de `b0/u.D/F/G`. Las comparaciones usan `r ± a`; también participa en decisiones de dirección/retorno. No es el ID de la definición. |
+| `b` | signed byte | Parámetro numérico en las fórmulas de desplazamiento/animación de `b0/u.G) y `b0/x.G); en ciertas ramas se combina con el ID `w) módulo 2 o con el contador global de frames. |
+| `c` | signed byte | Selector de ramas de comportamiento en `b0/u.B/D/F/G). Valores específicos cambian las reglas de movimiento/estado; por ejemplo, `B()` solo aplica el ajuste de posición cuando `c != 0). No se le asigna etiqueta funcional sin tabla completa de estados. |
+| `d` | signed int64 | Valor que `b0/u.D()` restaura en `h) durante el reinicio autónomo. Es la fuente local de reinicialización del valor que alimenta la ecuación h/i. |
+| `e` | modified UTF | Texto visible asociado a la definición. El renderer de `b0/l.j0()` lo presenta junto al valor temporal formateado de `h). |
+| `f` | `Lm/f` | Caché/objeto de recursos cargados para la definición: archivo `data` y textura `img.png) de la familia Mob. |
+| `g` | signed byte | Parámetro adicional leído del registro y consumido por ramas de `b0/u.F()` que gobiernan movimiento/animación. Su semántica nominal exacta sigue abierta. |
+
+#### 103.3. Carga diferida de recursos y petición outbound
+
+`b0/u.n()` resuelve la definición por el índice `C) de la instancia:
+
+- Construye la ruta raíz `/Mob/{C}`.
+- Si existe el recurso raíz, carga `/Mob/{C}/data` en `Z/x.f) mediante `Lm/f.c(path)`.
+- Resuelve `/Mob/{C}/img.png` y lo guarda en `Z/x.f.a`.
+- Si no existe el recurso raíz local, llama a `La0/b.l0(C)`: outer **11 (0x0B)** con un signed short que contiene el índice de definición.
+- Mantiene una lista de índices ya cargados en `b0/u.s0`. Cuando la lista supera 15 entradas, invalida el objeto `f) del índice más antiguo y lo elimina de la lista; luego añade el índice actual.
+
+Este camino es una petición de recurso Mob por índice de definición. No es el outer -32 de imágenes de fondo ni el sistema genérico outer -74. El código inspeccionado identifica la petición y la caché local, pero no se ha emparejado todavía la respuesta inbound específica de outer 11.
+
+#### 103.4. Relación con la ecuación de progreso
+
+- `d) alimenta `h) cuando `D()) reinicia localmente una instancia.
+- `e) es el texto que acompaña visualmente al tiempo `h).
+- `h/i) sigue calculándose por `E()) como porcentaje entero; la definición `Z/x) aporta el valor de reinicio y metadatos de movimiento/visualización, no cambia la aritmética.
+- Los bytes `a/b/c/g) afectan comportamiento y movimiento, no el cálculo directo h/i según los consumidores localizados.
+- No se ha demostrado que `d) sea siempre la duración total ni que `h) represente tiempo restante en todos los subtipos; el renderer confirma formato temporal y barra, pero no la etiqueta funcional del proceso.
+
+#### 103.5. Fuentes y alcance
+
+- `smali/a0/a.smali`: parser `b(DataInputStream)` de definiciones NRmap.
+- `smali/Z/x.smali`: esquema de campos.
+- `smali/b0/u.smali`: `n()`, `B()`, `D()`, `F()`, `G()`.
+- `smali/b0/x.smali`: consumidor adicional de `b) y `f).
+- `smali/b0/l.smali`: presentación del texto `e).
+- Proyecto decodificado #37 y #38, idénticos en los 3814 archivos.
