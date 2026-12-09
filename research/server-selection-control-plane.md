@@ -643,3 +643,15 @@ Although the outer ID and inner subcommand match the outbound selection request,
 3. Map `LZ/Y.P3` and `LZ/Y.t1` to their localized labels.
 4. Determine whether the selected index is stable across list refreshes and whether the server returns a player/entity ID separately.
 5. Cross-check these paths against a decoded REA #38 Smali artifact if that artifact can be recovered; do not imply this specific new trace has already been cross-checked.
+
+
+## 28. Localization correction — callback 0x272e is labeled “Tinggalkan” in the Indonesian string set
+
+A localization lookup in `Z/Y.smali` refines the interpretation of the state-18 action menu:
+
+- The first menu label passed by `b0/y.o1()` is `Z/Y.P3`. In the Indonesian localization initialization, `P3` is assigned the literal string `Tinggalkan` (“Leave”).
+- The second menu label is `Z/Y.t1`, assigned `Kembali` (“Back”) in the same Indonesian string set.
+- The first callback (`0x272e`) is therefore **not safely describable as a generic “Confirm” button**. Its localized text is “Leave” in that language branch, and it sends outer `-103` subcommand 1 with the selected row index.
+- The second callback (`0x272f`) is labeled “Back” in that string set and closes the primary connection singleton.
+
+This changes the business interpretation, not the byte-level evidence. The client definitely sends `-103/1` with the selected list index when the first action is invoked, but the action's exact game meaning (leave a group/instance, remove/exit a selected entity, or another operation) is still unknown. The list records must not be called playable characters or character-selection entries on this evidence alone. Section 27's neutral “record activation/action request” wording should be preferred over “character selection”.
