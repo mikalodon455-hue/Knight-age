@@ -1483,3 +1483,68 @@ This is a control/reset path, not a byte-array file payload. The exact interpret
 - `smali/b0/l.smali`: resource-table reload path `X()` and resource parsing methods.
 - `smali/La0/b.smali`: resource-channel mode calls `O()` and `G0()`.
 
+
+
+## 55. Outer -28 (0xE4), subcommand 4: resource-version negotiation and cache reload gates
+
+**Evidence scope:** REA #37 decoded Smali only. Handler: `a0/a.j(Y/a)`, branch selected when the first signed byte equals `4`; reload gate: `b0/l.y0()`.
+
+This packet branch reads four consecutive signed bytes into the current remote-version fields:
+
+1. byte -> `b0/l.d2`
+2. byte -> `b0/l.e2`
+3. byte -> `b0/l.f2`
+4. byte -> `b0/l.g2)
+
+A further signed byte is consumed immediately afterward but is not assigned to one of these four fields in the inspected code. Do not silently drop it from the packet schema.
+
+The four remote values are compared independently against four local expected/version fields:
+- `d2` against `Z1`
+- `e2` against `a2`
+- `f2` against `b2`
+- `g2` against `c2`
+
+For each mismatch, the handler sets the global resource-reload flag `b0/l.V0` and calls a distinct resource-channel operation on `La0/b.D()`:
+- first mismatch -> `G0()`
+- second mismatch -> `I0()`
+- third mismatch -> `J0()`
+- fourth mismatch -> `H0()`
+
+If the corresponding versions match, the handler attempts to load the relevant local resource data instead of requesting a refresh. The inspected branch explicitly loads and parses local `NRmap`, `NRskill`, and the `NRitem0`, `NRitem1`, `NRitem100`, and `NRitem101` files along its cache-valid paths. Failures invalidate the corresponding local expected/version byte (set to -1) and invoke the relevant resource-channel operation again.
+
+After the per-family checks, `b0/l.y0()` provides a second gate: it compares all four current remote bytes with the local expected bytes, and only if all four match does it parse the cached tables in order:
+1. `NR_dart` -> `w0()`
+2. `NR_effect` -> `x0()`
+3. `NR_arrow` -> `v0()`
+4. `NR_skill` -> `z0()`
+5. then calls `La0/b.D().o()`.
+
+**Important distinction:** the four version bytes are not the resource blobs themselves. They control whether local files are considered current and whether the client should invoke resource-channel operations. The later table parsers consume the cached blobs. The exact mapping of each version byte to every individual `NR_*` file is not fully proven by this branch, so do not invent a one-to-one mapping for all six resource bundles.
+
+**Implementation consequence:** preserve subcommand 4, the four-byte order, the extra consumed byte, independent mismatch handling, local-cache fallback, invalidation-on-parse-failure behavior, and the final all-four-equal reload gate. This is a staged resource synchronization process, not a single “download all resources” boolean.
+
+## 56. NR_arrow: compact arrow/projectile visual-definition table
+
+**Evidence scope:** REA #37 decoded Smali only. Parser: `b0/l.v0()`; runtime consumer: `b0/e.e1()`; helper: `Z/b`.
+
+The `NR_arrow` blob is a count-prefixed table:
+1. signed short record count;
+2. for each record:
+   - one signed short consumed but not retained;
+   - three signed shorts stored in an integer array of length 3.
+
+Each record is wrapped in `La0/b` and stored in `b0/l.v1`. The three retained values are read as signed shorts and assigned to array indexes 0, 1 and 2. There are no strings or nested arrays in this table.
+
+The runtime path in `b0/e.e1()` indexes `v1` using a one-based value adjusted by subtracting one, then creates a `Z/b` helper associated with the entity and selected arrow-definition wrapper. The helper is initialized with entity position plus offsets from the selected skill/action entry (`Z/L.l` and `Z/L.m`). This confirms that the arrow table participates in an entity-associated projectile/arrow visual path; it is not merely an unused catalogue.
+
+The meanings/units of the three retained shorts remain unresolved. Do not label them as image ID, speed, damage, or frame count without tracing the helper's complete draw/update implementation and the matching resource assets.
+
+**Implementation consequence:** preserve the discarded short, three retained signed shorts, wrapper array, and one-based-to-zero-based index adjustment at the consumer.
+
+## 55–56 source files inspected
+
+- `smali/a0/a.smali`: outer -28/subcommand 4 version-byte handler and local cache gates.
+- `smali/b0/l.smali`: `y0()` all-four-version reload gate; `v0()` NR_arrow parser; `w0()`, `x0()`, `z0()` adjacent table parsers.
+- `smali/b0/e.smali`: `e1()` arrow/projectile visual-helper construction.
+- `smali/Z/b.smali`: entity-associated arrow helper state and animation data.
+
