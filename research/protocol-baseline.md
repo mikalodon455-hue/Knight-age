@@ -578,3 +578,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Catálogo visual de banderas (sección 122):** estado 18 resuelve cada `Z/l) contra `Z/r.a` (`Z/q)); usa `q.d` como texto y `q.f` como sprite ID, con `q.e) y otros campos en detalles/condiciones. Outer -103/0 transmite claves/records, no el catálogo completo; -103/1 envía índice de fila, no directamente `q.a) ni `q.f). Aplicable a #37/#38.
+
+
+- **Sprite de bandera bajo demanda (sección 123):** -103/subcmd 2 outbound pide signed byte `flagValue`; respuesta devuelve ese byte + signed short `spriteIndex`, guarda `Z/B(flagValue,spriteIndex)` y actualiza `z1) de las entidades cuyo `y1) coincide. -103/1 cambia el valor de bandera; -103/2 resuelve su sprite. Aplicable a #37/#38.
