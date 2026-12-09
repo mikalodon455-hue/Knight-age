@@ -5689,3 +5689,82 @@ Esta corrección se apoya en el valor real de cada registro `const` y en el regi
 4. Inspeccionar emisores de `C0(B)` en el resto del proyecto y verificar si el método es utilizado fuera de `b0/e`.
 
 Fuentes: `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0`, `O0`, `P0`, `Q0`, `U0`, `V0`, `h1`). Evidencia #38; proyecto #37/#38 idéntico según sección 101.
+
+
+### 136. Outer -28/subcommand 7: entrega, versionado y caché del catálogo NR_skill (REA #38/#37)
+
+**Hallazgo nuevo:** el archivo `NR_skill` no es únicamente un recurso estático incluido en el cliente. El handler de outer **-28 (0xE4)** también recibe una versión de su contenido desde el servidor, lo parsea, persiste el bloque original y recarga las tablas en memoria.
+
+#### 136.1. Ruta de transporte
+
+- `a0/a.j(LY/a)` es el handler de outer -28 y lee primero un signed byte de subcomando.
+- El packed-switch comienza en 6: subcomando **7** cae en `:pswitch_5`.
+- Esa rama marca el flujo de entrada, ejecuta `a0/a.c(DataInputStream)` sobre el payload para validar/parsear el catálogo y después hace `reset()` del stream.
+- Copia el payload completo restante con `readFully` y lo guarda sin reserializar como `NR_skill` mediante `LM/a.Y("NRskill", bytes)`.
+- La versión byte leída por el parser se guarda por separado como archivo `NRskillVersion`, un byte.
+- La rama activa `b0/l.y0()` y luego `La0/b.o()`; por tanto, el contenido descargado se incorpora al sistema de tablas/caché del cliente. El mensaje no es una consulta de una sola habilidad: entrega el bloque de catálogo.
+
+#### 136.2. Estructura exacta del parser a0/a.c
+
+Todo lo siguiente viene después del byte de subcomando 7:
+
+1. signed byte `skillVersion` → `b0/l.b2`.
+2. signed byte `auxCount`; por cada entrada crea un `E/h` y consume un modified UTF. El texto se descarta en este método; no asignar significado.
+3. signed byte `groupCount`; reemplaza `b0/l.J1` por un array de `LG/y`.
+4. Por cada grupo:
+   - crea `LG/y` con índice de bucle;
+   - consume un modified UTF sin guardarlo;
+   - signed byte `definitionCount`;
+   - crea `Z/N[]` en `LG/y.c`.
+5. Por cada `Z/N`:
+   - signed byte `a`;
+   - modified UTF `b`;
+   - signed byte `c`;
+   - signed byte `d`;
+   - signed byte `e`;
+   - signed short `f`;
+   - modified UTF `i`;
+   - modified UTF de localización, convertido por `h0/j.f(resolution, text)` en `g:[String]`;
+   - signed byte `actionCount`;
+   - crea `h:[Z/K]`.
+6. Por cada `Z/K`:
+   - signed short `b` (ID/clave);
+   - referencia `a` al `Z/N` padre;
+   - signed byte `c`;
+   - signed int64 `d`;
+   - signed short `i`;
+   - signed int32 `e`;
+   - signed short `g`;
+   - signed short `h`;
+   - signed byte consumido pero no conservado;
+   - signed short `k`;
+   - signed short consumido pero no conservado;
+   - modified UTF `l`.
+   - Inserta cada `Z/K` en `Z/O.a` (Hashtable) bajo su clave Short `b`.
+
+No se encontró en este parser un campo wire para `Z/K.m`; ese campo queda con su valor inicial hasta que otro camino lo modifique.
+
+#### 136.3. Relación con la caché local y carga de NR_skill
+
+- En inicialización, `b0/l` lee los bytes guardados `NRskillVersion` y carga su único byte en `b0/l.b2`.
+- `b0/l.y0()` compara las versiones actuales de los recursos `NR_part`, `NR_map`, `NR_skill` y `NR_item` con las versiones esperadas/recibidas; cuando coinciden, recarga los recursos locales mediante sus loaders, incluido `z0()` para `NR_skill`.
+- `b0/l.z0()` vuelve a abrir `NR_skill` y reconstruye `b0/l.u1:[Z/M]`, el catálogo de pasos visuales descrito en secciones 133–134.
+- El catálogo `Z/N/Z/K` entregado por `a0/a.c` es una estructura adicional y separada: `Z/O.a` indexa los `Z/K`; no confundirlo con `b0/l.u1` ni con los arrays `Z/L` de `NR_skill`.
+
+#### 136.4. Distinción entre dos capas que comparten el nombre NR_skill
+
+La evidencia permite distinguir:
+
+- **NR_skill (bloque cacheado):** contiene las definiciones `Z/M` con arrays `Z/L` (secciones 133–134), consumidas por el renderer/secuenciador de acciones.
+- **Catálogo Z/N–Z/K:** llega en outer -28/subcommand 7 y forma grupos, definiciones con textos localizados y acciones indexadas por ID; se usa en el panel/estado de habilidades y en `G0`.
+
+Aunque ambos sistemas participan en la interfaz/ejecución de habilidades, el cliente los carga en estructuras distintas. No asumir que son el mismo archivo ni que un ID de `Z/K` es índice directo de `Z/M`.
+
+#### 136.5. Límites y pendientes
+
+- El subcomando 7 y el almacenamiento de los bytes son confirmados; no se ha localizado aún el request outbound que provoca la entrega inicial ni la regla servidor que decide cuándo actualizarla.
+- Los textos descartados en los dos niveles del parser se mantienen como bytes/UTF consumidos, no como campos semánticos inventados.
+- Falta asociar los campos `Z/N` y `Z/K` con cada widget/callback de interfaz y correlacionar el ID `Z/K.b` con las entradas del mapa global `Z/O.a`.
+- La existencia de una caché versionada no prueba que cada sesión descargue siempre el catálogo; puede reutilizar la copia local si la validación de versiones lo permite.
+
+Fuentes: `smali/a0/a.smali` (`j(LY/a)`, subcmd 7; `c(DataInputStream)`); `smali/b0/l.smali` (lectura de `NRskillVersion`, `y0()`, `z0()`); `smali/Z/N.smali`; `smali/Z/K.smali`; `smali/Z/O.smali`. Evidencia #38; código decodificado idéntico a #37 según sección 101.
