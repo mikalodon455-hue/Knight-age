@@ -2500,3 +2500,102 @@ Not established:
 - `smali/b0/e.smali`: local/entity HP/KI fields and update consumers.
 - `smali/b0/l.smali`: cached local HP/KI values and active entity lookup.
 - `smali/Z/Y.smali`: localized HP/KI display labels.
+
+
+## 73. Combat action request, server action synchronization, visual effects, and resource boundaries (REA #37)
+
+### 73.1. Client-to-server action command: outer -45 (0xD3)
+
+a0/b.C0(byte) constructs outer message ID -45 (0xD3) and writes exactly one signed byte: the command value. No entity ID, selected Z/K option key, catalogue index, target ID, or timestamp is serialized by this method. It sends through the selected g0/b transport wrapper.
+
+The principal action path b0/e.G0(Z/M,int) applies local gates before sending:
+- rejects while the entity's O3 state is true;
+- may reject descriptor category 9 when current HP is at or below 10% of max HP;
+- applies cooldown from the selected nested Z/K record;
+- applies local KI-cost mode and clamps KI at zero;
+- for particular parent descriptor categories it sends a one-byte outer -45 command, and then configures local action-selection state through v0(Z/M,int).
+
+Confirmed command-to-parent-descriptor call-site mapping (descriptor Z/N.a -> transmitted byte):
+- 6 -> 0
+- 8 -> 1 or 3, depending on local toggle state
+- 10 or 11 -> 4
+- 12 -> 4
+- 13 -> 6
+- 14 -> 7
+- 19 -> 9
+- 21 -> 10
+
+This is a client-side call-site mapping only. The descriptor byte is not the transmitted command byte, and the server meaning of each command is not established. The v0 method is local UI/action-state setup and does not itself send a packet. Some other G0 branches do not send outer -45 at all.
+
+### 73.2. Server-to-client outer -45 is a larger action-state family
+
+The inbound dispatcher a0/a.n(Y/a) maps outer -45 to its pswitch_15 handler. The first payload byte is a subcommand; this is not the same wire schema as the outbound one-byte command serializer.
+
+For the inbound branch:
+- Common prefix for subcommands 0–8: signed byte subcommand, signed int32 entity ID, signed short action/catalogue index.
+- Entity resolution compares the ID with the local singleton's ID, otherwise looks up the active entity registry b0/l.D(id).
+- Subcommand 0 performs action synchronization. For a non-local entity it can look up b0/l.u1[index] (a Z/M action descriptor) and call G0 with local mode 0 or 1 depending on map-cell flags and entity state. It then reads two byte-counted auxiliary collections: one contains pairs of signed bytes used to update selected b0/u scene-object flags/timestamps for index range 42–48; the other contains int32 entity IDs plus signed-byte state values and updates action-state flags/timestamps on matching entities.
+- Subcommand 1 toggles an entity action-state boolean (Y0).
+- Subcommand 2 calls L0(), clearing transient action flags/state.
+- Subcommand 3 invokes v0 on the selected Z/M entry for the addressed entity.
+- Subcommand 4 updates an entity timer/state field from a signed short and records current time.
+- Subcommand 5 invokes L0().
+- Subcommand 6 invokes v0 for the selected descriptor.
+- Subcommand 7 updates a signed-short timer/state value and timestamp.
+- Subcommand 8 invokes v0 for a selected descriptor on a non-local entity.
+- Subcommand 20 has an extended action payload and calls b0/e.h(...) on the addressed entity. That method sets timed action/animation fields and, when its local action-state gate is active, applies the selected option's KI-cost mode locally. This is an action-state path, not an HP-damage formula.
+- Subcommand 21 has an extended payload containing a Z/F effect descriptor, signed-short timing/parameter values, an optional counted array of Z/F entries (each starts with a signed byte and then either a byte or int32 value depending on that byte), and a trailing optional byte. It calls b0/e.i(...), which stores timed effect state and dispatches visual helpers for effect keys 0x18, 0x19, and 0x1A.
+
+The parser contains further guarded/conditional reads in the extended branches. The above is the confirmed structural distinction; a server implementation must preserve the branch conditions and read widths rather than flattening every subcommand into one record.
+
+### 73.3. What actually links an action to an entity or skill
+
+There is a useful server-to-client linkage, but not a complete request/response correlation:
+- Inbound outer -45 subcommands 0–8 carry an int32 entity ID and signed-short index into the already loaded b0/l.u1 action descriptor array.
+- Subcommand 0 can resolve that index to a Z/M descriptor and execute the corresponding local action path on the addressed entity.
+- Inbound subcommand 20/21 also address the entity by int32 ID and include an action index plus additional action/effect parameters.
+- The outbound a0/b.C0(byte) request, however, carries only one byte. It does not echo the entity ID or Z/K.b option key. Thus the client code does not establish a one-to-one correlation ID between a specific outbound skill tap and a specific inbound action event.
+- The shared index is a catalogue-array index (u1[index]), not proven to be a globally stable skill ID. It depends on the catalogue loaded by outer -28/subcommand 7.
+
+### 73.4. Separate action/effect messages from HP/KI synchronization
+
+The inspected paths divide into distinct responsibilities:
+
+| Message/path | Client-side responsibility | What it does not prove |
+|---|---|---|
+| Outbound outer -45, one byte | Requests/commands an action category | No target, skill-option key, or damage amount in this payload |
+| Inbound outer -45, subcommands 0–8 | Synchronizes entity action selection/state, flags and timers | Not a direct HP delta |
+| Inbound outer -45, subcommand 20 | Timed action/animation state; may apply local KI cost | Not an HP damage formula |
+| Inbound outer -45, subcommand 21 | Timed visual/effect descriptor state | Not proof of HP loss |
+| Inbound outer -128, subtype 0/1/2 | Entity-scoped effect-record create/update/clear path | Effect fields' exact gameplay meaning remains unknown |
+| Inbound outer -30, subcommand 5/6 | Absolute local current HP/KI updates | Not an attack/damage amount |
+| Inbound outer -30, subcommands 9–15 | Entity-addressed HP/max-HP and related state updates | Extra short/byte fields are not all damage values |
+| Inbound outer -42 | Local-player snapshot including HP/KI and named stats | No client-side damage formula is supplied |
+
+Subcommand 20's local KI accounting is an additional client-side observation: the handler reaches b0/e.h(...), which uses the active nested Z/K option's cost mode and cost field when the addressed entity is in the relevant action state. This does not make the server's cost-validation policy known, and it does not establish how much HP an attack removes.
+
+### 73.5. Four-point investigation result
+
+1. **Outbound requests around an action:** confirmed outer -45 with one signed-byte command; local gates and descriptor-to-command mapping documented above. No target/skill-option ID in that serializer.
+2. **Responses modifying entity state:** confirmed inbound outer -45 action-state family, plus existing outer -128 entity effect family and outer -30/-42 resource/stat synchronization. Entity ID and catalogue index are present in inbound outer -45.
+3. **Effects versus resources:** action/effect messages update animation, timers, effect descriptors and entity flags; HP/KI changes arrive through distinct absolute-value update/snapshot paths. Client popups are differences calculated from those absolute values.
+4. **Shared identifiers:** entity ID plus catalogue-array index link inbound action events to an entity and local action descriptor. No proven request nonce or direct outbound-to-inbound skill-option correlation exists.
+
+### 73.6. Open questions
+
+- Exact server semantics of the one-byte outbound command values 0, 1, 3, 4, 6, 7, 9 and 10.
+- Whether the server validates target, cooldown, KI cost and action eligibility independently of client gates.
+- Exact meanings of the fields in inbound subcommands 20 and 21 and all conditional tails.
+- Whether the catalogue index remains stable across catalogue versions or server sessions.
+- Which inbound HP update follows a given action event, and whether it represents damage, healing, scripted drain, or another cause.
+- Server-side damage, armor mitigation, critical chance/multiplier, buffs/debuffs, rounding and randomization remain unknown.
+
+**Implementation consequence:** parse outbound outer -45 as a one-byte command; parse inbound outer -45 as a separate subcommand family with entity ID/index and conditional payloads. Keep action-state/effect processing independent from HP/KI synchronization. Do not invent a damage formula or treat the local catalogue index as a permanent skill ID. Evidence REA #37 only.
+
+## 73 source files inspected
+
+- smali/a0/b.smali: outbound C0(byte) serializer.
+- smali/a0/a.smali: inbound outer -45 dispatch and subcommands 0–8, 20 and 21.
+- smali/b0/e.smali: G0, v0, h, i, and L0 action/effect consumers.
+- smali/b0/l.smali: action descriptor array u1 and active entity lookup.
+- smali/Z/N.smali, smali/Z/K.smali, smali/Z/M.smali: parent descriptors, nested options and action descriptors.
