@@ -731,3 +731,29 @@ The menu construction and response handler together narrow the semantics of oute
 **Conclusion:** -103/1 is a client request to change the selected record's flag/marker; the server's subcommand-1 response supplies an entity ID and a new signed-byte sprite/marker value. This does not yet identify what the records represent or whether the flag is a country flag, team marker, status icon, or another visual flag. Preserve the byte as an opaque flag/sprite selector in a private-server implementation until the resource mapping is decoded.
 
 Evidence scope: REA #37 decoded Smali only.
+
+
+## 32. REA #37 — alternate state-18 branch emits an empty outer -107 message
+
+The alternate UI branch already identified in section 26 has been traced down to the actual packet constructor:
+
+- In `b0/y.C()`, the alternate-mode branch for the relevant UI index enters `:pswitch_11`.
+- It obtains the active `La0/b` connection wrapper and constructs `LY/a` with outer message ID **-107** (`0x95`).
+- It writes no payload fields before passing the message to `Lg0/b.j(LY/a)`. The outbound message is therefore outer `-107` with an empty body.
+- The branch also calls `b0/H.c()` to update the UI/loading state.
+
+### 32.1 Receive-side check
+
+The central gameplay/control receive dispatcher `M/a.V(Y/a)` was checked against its packed-switch ranges and explicit comparisons. Its listed negative-ID ranges include `-128..-119`, `-117..-115`, and `-103..-100`, among other handlers; **-107 is not mapped to a case in this dispatcher**.
+
+This is a bounded negative finding: it establishes that `M/a.V()` has no dedicated receive branch for outer `-107`. It does **not** prove that the remote server ignores the message, that no other client dispatcher can receive a related response, or what server-side operation the message requests.
+
+### 32.2 Protocol handling rule
+
+Record this as a separate outbound message family:
+
+| Direction | Outer ID | Payload | Trigger |
+|---|---:|---|---|
+| Client → server | -107 (`0x95`) | empty | alternate UI branch in `b0/y.C()` |
+
+Do not merge it with `-103/0` (list request) or `-103/1` (change-flag request). Its gameplay meaning and any server response remain unknown. Evidence scope: REA #37 decoded Smali only.
