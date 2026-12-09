@@ -657,3 +657,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -70 / 0xBA (sección 151):** signed short dialogCode + modified UTF messageText + signed byte type. Tipo0 crea un botón localizado callback1001. Tipo1 lee dos UTF y crea botón de acción callback1000 (pasa el String a `LH/g.d`) más botón callback1001 de cierre. Callbacks son UI, no packet IDs. REA #38/#37.
+
+
+- **Outer -57 (sección 152):** outbound subcmd0 + entityId solicita confirmación para objetivo; inbound UTF mensaje + dos int crea diálogo “Ya/Tidak”; callback Sí envía subcmd1 + ambos ints, No envía subcmd2 + ambos ints. 
+- **Outer -14 (sección 153):** entityId int32 + tres signed shorts; crea una instancia Z/m en E1 en la posición de la entidad con offsets/parámetro. No altera HP/KI ni entidades. REA #38/#37.
