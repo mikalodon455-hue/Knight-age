@@ -254,3 +254,8 @@ The menu entry that sends -103/1 is localized as Z/Y.I1 = **“Ganti bendera”*
 ### Outer -107: alternate UI branch, empty outbound body
 
 REA #37 shows the alternate branch in `b0/y.C()` constructing outer message -107 (`0x95`) with no payload bytes, then updating UI/loading state. The central receive dispatcher `M/a.V()` has no mapped case for -107 in its inspected switch ranges. This does not establish server-side behavior or prove no other receive path exists. Keep -107 separate from the -103 list and change-flag subcommands. See section 32 of `research/server-selection-control-plane.md`.
+
+
+### Gameplay receive families -128 and -127
+
+REA #37's M/a.V() dispatcher maps outer -128 to an entity-scoped event/effect handler: subtype + entity int32, with subtype 0 adding a structured m/e record, subtype 1 updating by short, subtype 2 clearing/resetting via b0/e.p0(-1,0). Outer -127 routes subtype 0 short-array + byte + int32 + short to b0/i.i(...); subtype 1 stores a short array in b0/i.H and sets its state byte to 3. Exact field meanings and relation to initial world entry remain unknown. See section 33 in research/server-selection-control-plane.md.
