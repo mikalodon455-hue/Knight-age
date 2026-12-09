@@ -670,3 +670,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 112 / 0x70 (sección 156):** subcmd0 short + UTF para panel; subcmd1 groupCount byte, por grupo UTF label (posible split en dos) + optionCount byte y pares short optionValue + UTF optionLabel. Crea arrays y muestra menú D=24 con scroll y opciones. La semántica de cada opción y el callback outbound siguen pendientes. REA #38/#37.
+
+
+- **Outer 94 / 0x5E (sección 157):** un UTF; se añade al canal de sistema de chat (tipo 0), con deduplicación del último mensaje y límite de historial.
+- **Outer 92 / 0x5C (sección 158):** UTF senderName + UTF message; si senderName no vacío, añade int32 entityId + cinco shorts e2/d2/g2/h2/f2 + byte descartado y crea avatar de chat. Si senderName vacío, se trata como mensaje de sistema. REA #38/#37.
