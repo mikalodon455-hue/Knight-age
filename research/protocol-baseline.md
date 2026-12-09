@@ -450,3 +450,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **CORRECCIÓN outer -4 (sección 82):** se corrige la clasificación anterior: outer -4 (0xFC) NO retira entidades. Lee entity ID; si existe, selecciona una definición Z/M según el bit 0x02 de la celda, lee una lista de referencias a objetos b0/u y hasta diez IDs de entidades relacionadas; actualiza campos L0/E0/I0/M0/x y llama G0(definition,mode). Es una actualización relacional/visual de una entidad existente, significado final aún no identificado. Outer -6 (0xFA) sigue siendo la retirada condicional. No fusionar ambos mensajes.
+
+
+- **Flag f, usos adicionales (sección 83):** además de retener la entidad en outer -6, f=true hace que `b0/e.Q()` devuelva false antes de comprobar regiones rectangulares Z/X del mapa y hace que `Z/v.f(renderer)` retorne inmediatamente cuando el singleton local tiene f=true. Esto apunta a un estado especial/exclusión de ciertas comprobaciones y acciones, pero no identifica su etiqueta funcional. No se encontró reset a false en el Smali recuperado.
