@@ -590,3 +590,10 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Cobertura a0/a.n (sección 126):** dispatcher inbound principal contiene 109 outer IDs: 16 comparaciones directas, un sparse-switch y 92 valores en 15 packed-switch. Se registra la cobertura completa por rangos y se enlazan login, Mob, fondos, apariencia, progreso, sesión, mapa y ciclo de entidades. No confundir con el dispatcher M/a.V. Aplicable a #37/#38.
+
+
+- **Ranking y puntos activos (sección 127):** outer -99 entrega wrappers de jugadores/entidades y abre estado 16; -97 actualiza int32 Active point del jugador local; -96 entrega registros `Z/W) y abre estado 15 con título `Peringkat` (Ranking). Algoritmo de puntuación/orden server-side desconocido.
+- **Temporizadores de estado (sección 128):** outer -94 lleva short statusId + int32 elapsed; ajusta `Z/K.f = now-(duration-elapsed)` para el estado coincidente.
+- **Validación de assets (sección 129):** outer -93 entrega short count + bytes y llena `h0/a.r), usado para validar `bgItem{id}` mediante `length % 127`.
+- **ClientType (sección 130):** outer -92 entrega signed byte, actualiza `La0/b.h` y preferencia `lastZoomlevel`, con chequeo de `ResVersion`.
+- **Diálogo server (sección 131):** outer -98 entrega mode byte y, si cero, dos UTF; presenta confirmación Sí/No con callbacks concretos.
