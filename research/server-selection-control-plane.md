@@ -5931,14 +5931,14 @@ Esta sección amplía el mapa de `a0/a.k(LY/a)`. Outer -30 es una familia multip
 | 1 | byte índice de grupo + int64 | Selecciona `b0/l.J1[index]` como `b0/e.k0`, guarda el long en `R`, vacía `m0` y `n0`, y limpia `p0`. Es un cambio/reset de grupo de habilidades. |
 | 2 | sin campos adicionales | Si el estado local `w` no es 14 ni 9, copia HP máximo `M` a HP actual `L` y KI máximo `N` a KI actual `K`; después ordena `n0` por `Z/N.a` mediante `b0/l.I0()`. |
 | 19 | sin campos adicionales | Llama a `b0/e.p()`, que procesa/compacta registros de inventario `Z/l` y fusiona entradas repetidas según su definición/cantidad (sección 38). |
-| 21 | signed int32 delta | Suma el delta a `b0/e.h0` (long), actualiza su representación formateada `a`. La magnitud se usa en comprobaciones de coste/recursos; etiqueta semántica exacta no demostrada. |
+| 21 | signed int32 delta | Suma el delta a `b0/e.h0` (long), actualiza su representación formateada `a`. La tienda usa ese saldo para pagar precios etiquetados literalmente como **gold**, así que `h0` es el saldo de oro. |
 | 23 | signed short `Z/K.b` | Resuelve `Z/K` en `Z/O.a`, llama `a0/a.B(K)` para añadir la habilidad a `m0` y, según `Z/N.e`, también a `n0`; si no había habilidad activa puede fijarla en `p0`. Emite una notificación con el nombre de la habilidad. Es la ruta de alta/aprendizaje de una habilidad observada en el cliente. |
 
 En subcomando 2, `L/M` son HP actual/máximo y `K/N` son KI actual/máximo: la pantalla los etiqueta explícitamente como HP y KI. La operación es una restauración local a máximos condicionada por el estado.
 
 #### 140.2. Subcomandos 4, 5 y 6: snapshot y cambios de recursos
 
-- **Subcmd 4:** lee en orden signed int64 `h0`, signed int32 `i0`, signed int64 `L`, signed int64 `K`, signed int32 `j0`; actualiza además strings formateados `a`, `b`, `c` desde esos valores.
+- **Subcmd 4:** lee en orden signed int64 `h0`, signed int32 `i0`, signed int64 `L`, signed int64 `K`, signed int32 `j0`; actualiza además strings formateados `a`, `b`, `c` desde esos valores. `h0` corresponde a gold; `i0+j0` es el saldo de gem que utiliza la tienda.
 - **Subcmd 5:** lee signed int64 y lo asigna a `L` (HP actual). Compara con el valor anterior y puede dibujar un delta flotante con la etiqueta HP.
 - **Subcmd 6:** lee signed int64 y lo asigna a `K` (KI actual). Compara con el valor anterior y puede dibujar un delta flotante con la etiqueta KI; hay además efectos UI condicionados por el aumento.
 - `M` y `N` son los máximos mostrados junto a `L` y `K`; estos subcomandos 5/6 no los reemplazan.
@@ -5973,7 +5973,7 @@ Los shorts `I/J/i2/f2/g2` se registran como campos distintos. Aunque algunos mé
 #### 140.5. Identificadores y límites
 
 - HP actual/máximo: `L/M`; KI actual/máximo: `K/N`, confirmados por la HUD.
-- `h0`, `i0`, `j0` se reciben en snapshot y se formatean, pero sus etiquetas funcionales no están demostradas en este handler.
+- `h0` es saldo de gold; la tienda usa `i0+j0` como saldo combinado de gem. No se asigna significado separado a `i0` y `j0` sin rastrear si representan gemas de distintas fuentes.
 - `I/J/i2/f2/g2` son campos de entidad distintos; los cambios se documentan sin atribuirles semántica no probada.
 - Los efectos IDs 11, 104 y 109 son instancias/efectos locales disparados por el cliente al procesar el paquete; no prueban cálculo de daño ni resultado servidor.
 - La rama de subcmd 7 reutiliza el parser de cuerpo compartido `a0/a.p`, pero opera sobre una entidad ya encontrada; no confundirla con la creación inicial outer -5 de la sección 35.
