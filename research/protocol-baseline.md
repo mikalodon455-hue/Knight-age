@@ -632,7 +632,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -42 (sección 142):** snapshot de estado local con int32 k3/l3/j3; int64 M/N/L/K; bytes C/o3/p3/q3; int64 O/P; byte E; int64 R; short u3; int32 m3; bytes n3/D; short F. HP L/M, KI K/N y potential R confirmados; k3/l3/j3/o3 alimentan el menú de inversión. Llama a b0/H.a() para refrescar UI. REA #38/#37.
 
 
-- **Corrección ciclo de entidades (sección 143):** IDs verificados por packed-switch: -5 crear, -6 retirar, -7 mover. Outer -3 en el dispatcher secundario lee signed byte kind + int32 delta; kind 0 suma a `m`, kind 1 suma a `R` (potential points), kind 2 suma a ambos. No es movimiento. REA #38/#37.
+- **Corrección ciclo de entidades (sección 143):** IDs verificados por packed-switch: -5 crear, -6 retirar, -7 mover. Outer -3 en el dispatcher secundario lee signed byte kind + int32 delta; kind 0 suma a `m` (Power), kind 1 suma a `R` (potential points), kind 2 suma a ambos. No es movimiento. REA #38/#37.
 
 
 - **Outer -107/subcmd 2 (sección 144):** sparse-switch secundario de `a0/a.n`. Subcmd0/1 alternan `M1`; subcmd2 actualiza short e2, refresca partes, lee una lista de `Z/l` con definición `Z/q`, cantidad int32 y partes `Z/o`; luego L/M HP, K/N KI, O, X, W0, m, R potential, o, U0, t3, P; y un array `w0` de `Z/K` por short ID o placeholder UTF. Es snapshot de perfil/equipo/acciones y UI, distinto de outer -107 vacío outbound. REA #38/#37.
