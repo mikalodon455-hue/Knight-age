@@ -5918,3 +5918,64 @@ Fuentes: `smali/a0/a.smali` (`n(LY/a)`, `k(LY/a)`, `x(LY/a)`); `smali/b0/e.smali
 Estas rutas no deben colapsarse en un único parser: sus cabeceras, límites y efectos son diferentes.
 
 Fuentes: `smali/a0/a.smali` (`k(LY/a)`, ramas 0x3D y 0x3F); `smali/b0/l.smali` (`a0`, `b0`, `Z`); `smali/b0/y.smali` (`L0()`); `smali/Z/c.smali`. Evidencia #38/#37.
+
+
+### 140. Outer -30: subcomandos de recursos, HP/KI, estado de entidades y selección contextual (REA #38/#37)
+
+Esta sección amplía el mapa de `a0/a.k(LY/a)`. Outer -30 es una familia multiplexada: después del ID exterior el cliente lee un signed byte de subcomando. No debe interpretarse como un único paquete de inicialización.
+
+#### 140.1. Subcomandos 1, 2, 19, 21 y 23
+
+| Subcomando | Payload/operación observada | Efecto confirmado |
+|---:|---|---|
+| 1 | byte índice de grupo + int64 | Selecciona `b0/l.J1[index]` como `b0/e.k0`, guarda el long en `R`, vacía `m0` y `n0`, y limpia `p0`. Es un cambio/reset de grupo de habilidades. |
+| 2 | sin campos adicionales | Si el estado local `w` no es 14 ni 9, copia HP máximo `M` a HP actual `L` y KI máximo `N` a KI actual `K`; después ordena `n0` por `Z/N.a` mediante `b0/l.I0()`. |
+| 19 | sin campos adicionales | Llama a `b0/e.p()`, que procesa/compacta registros de inventario `Z/l` y fusiona entradas repetidas según su definición/cantidad (sección 38). |
+| 21 | signed int32 delta | Suma el delta a `b0/e.h0` (long), actualiza su representación formateada `a`. La magnitud se usa en comprobaciones de coste/recursos; etiqueta semántica exacta no demostrada. |
+| 23 | signed short `Z/K.b` | Resuelve `Z/K` en `Z/O.a`, llama `a0/a.B(K)` para añadir la habilidad a `m0` y, según `Z/N.e`, también a `n0`; si no había habilidad activa puede fijarla en `p0`. Emite una notificación con el nombre de la habilidad. Es la ruta de alta/aprendizaje de una habilidad observada en el cliente. |
+
+En subcomando 2, `L/M` son HP actual/máximo y `K/N` son KI actual/máximo: la pantalla los etiqueta explícitamente como HP y KI. La operación es una restauración local a máximos condicionada por el estado.
+
+#### 140.2. Subcomandos 4, 5 y 6: snapshot y cambios de recursos
+
+- **Subcmd 4:** lee en orden signed int64 `h0`, signed int32 `i0`, signed int64 `L`, signed int64 `K`, signed int32 `j0`; actualiza además strings formateados `a`, `b`, `c` desde esos valores.
+- **Subcmd 5:** lee signed int64 y lo asigna a `L` (HP actual). Compara con el valor anterior y puede dibujar un delta flotante con la etiqueta HP.
+- **Subcmd 6:** lee signed int64 y lo asigna a `K` (KI actual). Compara con el valor anterior y puede dibujar un delta flotante con la etiqueta KI; hay además efectos UI condicionados por el aumento.
+- `M` y `N` son los máximos mostrados junto a `L` y `K`; estos subcomandos 5/6 no los reemplazan.
+
+#### 140.3. Subcomandos 7–15: actualización de entidades existentes
+
+Todos los subcomandos 7–15 trabajan con un signed int32 de entity ID y resuelven la instancia mediante `b0/l.D(id)`, salvo la rama de subcmd 13 que comprueba primero si el ID es el jugador local. Si la entidad requerida no existe, el handler abandona esa rama.
+
+| Subcmd | Campos posteriores al entity ID | Mutación / efecto |
+|---:|---|---|
+| 7 | int32 clase/tipo; cuerpo compartido `a0/a.p`; short `d4`; byte `h4`; short `p4` | Actualiza clase y cuerpo completo de una entidad existente, aplica metadatos de evento y llama `m/e.a(entity)`. |
+| 8 | signed byte | Asigna el byte a `entity.C`. |
+| 9 | int64, int64 | Asigna `entity.L` y `entity.M` (HP actual/máximo). |
+| 10 | int64, int64, short, short, short | Asigna `L,M,I,J,i2`; si `i2==-1` y `z==0`, normaliza `i2=0`. |
+| 11 | int64, int64, short, short, short | Asigna `L,M,I,J,g2`; si `g2==-1`, llama `entity.x0()`. |
+| 12 | int64, int64, short, short, short | Asigna `L,M,I,J,f2`; si `f2==-1`, llama `entity.y0()`. |
+| 13 | int64, int64, short, short | Asigna `L,M,I,J`; resuelve primero el singleton local si el ID coincide. |
+| 14 | int64, signed byte, int64 opcional | Asigna `L`; byte 3 activa efectos locales 11 y 104; byte 2 llama `entity.y()`; el long final actualiza `M` si está presente. |
+| 15 | int64, int64, short, short | Asigna `L,M,p,q`, fija `w=1`, `v=3` y dispara efecto local ID 109. |
+
+Los shorts `I/J/i2/f2/g2` se registran como campos distintos. Aunque algunos métodos auxiliares `x0/y0` reaccionan a sentinelas -1, no se asigna a esos campos un nombre de estadística o pieza visual hasta completar sus consumidores.
+
+#### 140.4. Subcomando 35 (0x23): cambio de marcador de interacción/selección
+
+- Lee int32 entity ID y resuelve si corresponde al singleton local o a otra entidad de `D1`.
+- Lee un signed byte y lo asigna a `B0` de la entidad.
+- Para la entidad local limpia referencias de interacción `H0` y `J0`, y puede descartar `E0` según el estado de la entidad.
+- Para entidad remota, actualiza el byte y puede asignarla como objetivo local `I0` si `entity.J()` devuelve true.
+- Después recorre entidades y limpia referencias de interacción cuando sus marcadores coinciden con el marcador local.
+- Si el mapa tiene ID 0x82, actualiza además una marca temporal local y el contador `A0=180`. No se infiere que 0x82 sea un modo PvP/arena sin más evidencia.
+
+#### 140.5. Identificadores y límites
+
+- HP actual/máximo: `L/M`; KI actual/máximo: `K/N`, confirmados por la HUD.
+- `h0`, `i0`, `j0` se reciben en snapshot y se formatean, pero sus etiquetas funcionales no están demostradas en este handler.
+- `I/J/i2/f2/g2` son campos de entidad distintos; los cambios se documentan sin atribuirles semántica no probada.
+- Los efectos IDs 11, 104 y 109 son instancias/efectos locales disparados por el cliente al procesar el paquete; no prueban cálculo de daño ni resultado servidor.
+- La rama de subcmd 7 reutiliza el parser de cuerpo compartido `a0/a.p`, pero opera sobre una entidad ya encontrada; no confundirla con la creación inicial outer -5 de la sección 35.
+
+Fuentes: `smali/a0/a.smali` (`k(LY/a)`); `smali/b0/e.smali` (campos HP/KI, `p()`, `x0()`, `y0()`, `J()`); `smali/b0/l.smali` (`I0()`, `D(id)`); `smali/b0/y.smali` (HUD HP/KI); `smali/m/o.smali`; `smali/m/e.smali`. Evidencia #38/#37.
