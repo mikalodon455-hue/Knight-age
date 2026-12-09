@@ -603,3 +603,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Catálogo NR_skill (sección 133):** signed short entryCount; cada registro usa signed short ID (0x0457 se remapea a entryCount-1), signed short parámetro b (fallback 80 si <=0), un byte descartado y dos arrays independientes c/d. Cada array tiene signed-byte count y registros Z/L formados por signed byte a + doce signed shorts b..m. Outer -45/subtype0 resuelve este catálogo por skillIndex y lo pasa a G0. Semántica individual de los campos pendiente. REA #38, con código idéntico a #37 según comparación integral.
+
+
+- **NR_skill: consumidores de Z/L (sección 134):** Z/L.a es ID de sprite; b/e/h son referencias a tres secuencias locales de sprites; c/d, f/g e i/j son offsets X/Y de esas tres capas; k selecciona helper adicional en tabla v1 (1–99) o w1 (>=100); l/m son offsets del helper. `f0()` dibuja el sprite base y hasta tres capas; `e1()` avanza las etapas y crea `Z/b` (helper ligado a entidad) o `Z/E` (efecto móvil dirigido, con ajuste angular y velocidad de punto fijo). Es comportamiento de presentación/movimiento cliente-side; no demuestra cálculo de daño ni efecto servidor. REA #38/#37.
