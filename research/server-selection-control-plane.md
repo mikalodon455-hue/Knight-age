@@ -264,3 +264,77 @@ This is a compatibility description of the observed client parser, not a recomme
 - The `0x18/0x7f` path is therefore currently classified as an **inbound push/update** from the server/control service, rather than a proven direct response to a client request.
 - This is not proof that no request exists elsewhere: the client may use a generic helper, a different channel, or a request sent before the inspected setup path. The trigger remains unresolved.
 - The dynamic `h2` resource request is separately confirmed as outer `-63` with a signed short ID. Its matching inbound response schema has not yet been isolated. Do not conflate this resource request with the server-list update.
+
+
+## 13. Follow-up trace — selecting a server and preparing the account screen
+
+### 13.1 Selected-server transition (`b0/E.q()`)
+
+The selection transition is now mapped more precisely:
+
+1. Closes the current primary connection via `g0/b.t.c()`.
+2. Copies the selected row's host from `E.l[B]` into `H.g.b`.
+3. Copies its port from `E.n[B]` into `H.g.c`.
+4. Persists the selected index under local key `svselect`.
+5. Reads the selected row's configuration byte `E.p[B]`; if it differs from global `Y.r5`, applies it via `Y.a(byte)`.
+6. Copies the selected display name from `E.k[B]` into `h0/d.I`.
+7. Calls `E.n()` to rebuild the account/login UI state.
+8. Sets the selection/login transition flags `E.J=true`, `E.I=-1`, `E.K=true`.
+
+This is a client-side selection transition. It sets the destination host and port; it does not, by itself, prove that the TCP socket is already connected.
+
+### 13.2 Account form construction (`b0/E.n()`)
+
+The login form is constructed from local preferences and the selected server index:
+
+- Reads local preference `acc`.
+- Looks for a saved per-server account entry named `userAo<selectedIndex>`.
+- Uses these values only to decide which fields/controls are built and which default text is prefilled. The values themselves are sensitive and are not reproduced here.
+- Builds a variable number of UI controls, including server/account-related fields and action buttons. The exact visual labels are language/config dependent and should be mapped from string resources rather than inferred from obfuscated callback numbers.
+- The method resets its local account-form state before creating controls; it is not itself a network packet sender.
+
+### 13.3 UI callback lifecycle
+
+The server-selection screen implements `LZ/i` callback `b0/E.e(int,Object)`. Callback ID `1000` invokes the general game UI refresh path `f0/a.f()`. Callback IDs 1 and 4 close the primary connection, reset server-selection flags/counters, clear transient UI state, and rebuild the screen. Callback ID 2 rebuilds a text/input UI control. The rest of the callback switch is still being mapped; do not treat callback IDs as protocol message IDs.
+
+### 13.4 Important separation
+
+The client has three distinct state transitions which must not be collapsed in a server emulator:
+- **Server row selection:** chooses host, port, language/config byte, and display name.
+- **Account form preparation:** reads local account preferences and builds UI controls.
+- **Network connection/login:** is a separate path and must be traced from the actual submit callback and socket lifecycle.
+
+No claim is made here that reading `acc` or `userAo<index>` authenticates the user. These are local preferences; the exact outbound login payload remains to be mapped.
+
+## 14. Dynamic appearance resource request — outer -63
+
+The renderer method `b0/e.e0(La0/b;IIIIZ)` confirms the dynamic appearance-resource fetch:
+
+1. It first resolves three local part definitions from `b0/l.x1` using indices `e2`, `f2`, and `g2`, assigning them to the selected character-part slots.
+2. It considers `h2` only when `h2 >= 0` and the entity's `w` state is not 14.
+3. It uses a global cache `La/b.g` keyed by the decimal string form of `h2`.
+4. On a cache miss, it inserts a pending `La/b` cache object and sends an outbound message of type **-63** (`0xc1`) containing exactly one signed 16-bit short: `h2`.
+5. The message is sent through `La0/b.D()`'s selected `g0/b` connection.
+6. Repeated renders with the same `h2` do not issue duplicate requests while the cache key exists.
+
+The client-side purpose is therefore confirmed: request/cache a dynamic appearance-part asset by numeric ID. The exact server response packet and byte payload have **not** yet been identified. Do not invent a response opcode or assume the response is raw PNG bytes.
+
+### 14.1 Response search status
+
+The central inbound dispatcher `a0/a.n(Y/a)` has been examined, including its sparse and packed switch tables. The direct outbound request type -63 is not currently matched to an obvious same-ID response handler in the inspected dispatch table. This could mean the response uses a different message ID, is routed through a separate resource channel, or is handled by a generic asset/resource path. All remain hypotheses until the cache object's write/fill methods and all assignments to `La/b.c` are traced.
+
+## 15. Icon and label asset availability
+
+- The server-list UI constructs icon resource names `/iconHead_0.png`, `/iconHead_1.png`, and `/iconHead_2.png` and chooses among them using q[i].
+- Those three named assets were not found as ordinary decoded files in the extracted APK's visible assets/res tree. This is consistent with them being supplied through a resource-loading mechanism, but does not prove that they are downloaded dynamically; alternate packed-resource lookup remains possible.
+- `X` is copied into the selected metadata object and rendered as text in the server-selection/preview UI path. Its role as a display string is confirmed; its semantic label is not.
+- No safe mapping of icon 0/1/2 to online, busy, recommended, or other status labels is available yet.
+
+## 16. Current unresolved work
+
+1. Trace the pending `La/b` cache object's fields and all writes to its `c:[S` data field; identify the inbound message that completes a -63 request.
+2. Trace the account-form submit callback and the first outbound login packet, preserving exact field order/types but redacting local account values.
+3. Trace the connection startup after server selection and distinguish primary gameplay connection from resource connection.
+4. Find how `iconHead_*.png` paths are resolved (local packed archive, resource version package, or remote resource path).
+5. Map all uses of `X` and determine whether it is a server description, character display name, or another UI caption.
+6. Continue searching for the trigger/request path for outer `0x18`; no matching outbound constructor has been proven.
