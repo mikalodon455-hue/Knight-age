@@ -156,3 +156,16 @@ The outbound half of the `-29 / inner 2` exchange is now identified:
 - `a0/a.l(true)` invokes `a0/b.y0()` and then `a0/b.e()`, placing this request in the connection-start/login setup path.
 - The matching inbound path is central dispatcher outer ID **-29** -> `a0/a.i()` -> inner subcommand **2** -> UTF server-list string -> `b0/E.m()` -> update the local `NRlink3` cache. The response handler consumes one additional byte, whose semantics remain unknown.
 - This is now a confirmed request/response pair for server-list/config bootstrap on the main client channel. It gives a concrete message schema for implementing the control-plane response, while the exact extra byte and resource-info field remain unresolved.
+
+
+## Follow-up — extended server-list/status response (outer 0x18)
+
+The second inbound path carries more than a replacement list:
+
+- Central dispatcher maps outer message ID **0x18** to `a0/a.y(Y/a)`. The first payload byte is a subcommand; subcommand **127** enters the server-list update branch.
+- The branch first reads the UTF server-list string and feeds it to `b0/E.m`, replacing the parsed server arrays and writing the `NRlink3` cache.
+- It then reads a count byte (N). For each entry it reads one signed status byte into `b0/E.q[i]`.
+- If that status byte is greater than -1, it reads four signed 16-bit values into a per-server `b0/e` object (`e2`, `g2`, `f2`, `h2`) and one UTF string into `X`. If status is -1 or less, those extra fields are not read for that entry.
+- After parsing, the handler calls `b0/E.p()`, clears several selection/UI flags, and then checks saved account/server preferences. It may proceed to the selected server's detail path or return to the server-selection screen.
+- The field meanings (status, four shorts, trailing UTF text) are not yet established. Keep their order and conditional presence exactly as above in any protocol implementation; do not guess labels or omit the conditional record.
+- Unlike the `-29 / inner 2` bootstrap response, this path is an extended server-list/status update that includes per-server metadata. The server-side trigger and normal timing remain unknown.
