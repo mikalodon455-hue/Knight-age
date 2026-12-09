@@ -3,7 +3,7 @@ from pathlib import Path
 target = Path("decoded/smali/a0/a.smali")
 text = target.read_text(encoding="utf-8")
 
-old = "invoke-virtual {v8, v9, v6}, Ljava/io/DataInputStream;->read([BII)I"
+old = "invoke-virtual {v8, v7, v9, v6}, Ljava/io/DataInputStream;->read([BII)I"
 new = "invoke-virtual {v8, v7, v9, v6}, Ljava/io/DataInputStream;->readFully([BII)V"
 
 count = text.count(old)
