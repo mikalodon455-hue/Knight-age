@@ -2820,3 +2820,85 @@ The common use of `b0/u` or entity objects does not establish that these packets
 - `smali/b0/u.smali`: effect-object fields and progress method `E()`.
 - `smali/b0/e.smali`: `j1(short,short)` and entity fields `A0/h3/i3`.
 - `smali/m/o.smali`: visual/UI record factory `c(IIII)`.
+
+
+## 77. Outer -12: effect termination, numeric feedback, and transient Z/m scene records (REA #37)
+
+### 77.1. Packet identity and initial guard
+
+The central dispatcher maps outer ID **-12 (0xF4)** to `:pswitch_5a`. The handler:
+
+1. reads an unsigned byte and uses it as an index into `b0/l.G1`;
+2. catches lookup/index exceptions and treats the result as null;
+3. proceeds only if an object was found and its `n` field is nonzero;
+4. calls `b0/u.C()` before parsing the remaining payload.
+
+`C()` changes the selected effect object as follows: sets `l0=true`, clears `h) to zero, sets `n=1`, sets `o=-3`, sets `p=-l`, and sets `q=0`. It does not modify HP or KI.
+
+### 77.2. Numeric feedback and counted visual records
+
+After the effect-object state change, the handler reads:
+
+- one signed int64 value;
+- one boolean;
+- one signed byte count N;
+- for each loop iteration while index < N:
+  - four signed shorts;
+  - one signed int32.
+
+For the int64 value, the client constructs a prefixed numeric string and calls `b0/l.J0(...)` at coordinates derived from the selected effect object's `j/k/u) fields. The boolean selects one of two display-style arguments. This is presentation feedback; the int64 is not passed to the HP/KI decrement method.
+
+For each counted record, it creates a `Z/m` object using the four shorts together with the selected effect object's current coordinates, then assigns the trailing int32 to `Z/m.g`. Each object is appended to the separate global `b0/l.E1` collection.
+
+The count is read with `readByte()`, so it is signed. A negative count results in zero loop iterations in the inspected Java-style comparison. Preserve that signedness rather than silently treating it as unsigned.
+
+### 77.3. Z/m is a separate transient world-object type
+
+The `Z/m` class is not the same registry as the `b0/u` effect/action objects in `G1`:
+
+- new `Z/m` records are stored in `b0/l.E1`;
+- the world update loop iterates E1 and calls `Z/m.i()`;
+- the world draw loop iterates E1 and calls `Z/m.h(renderer)`;
+- the renderer uses the `Z/q` definition resolved by the constructor and draws at the object's current `a/b) coordinates;
+- one constructor initializes a 120-step angular/sample structure when the relevant rendering mode is enabled, using sine/cosine-derived arrays around a stored center. This confirms animated geometric rendering behavior, but not a specific gameplay label such as projectile, hitbox, explosion, or area-of-effect.
+
+The packet therefore creates transient rendered world records associated with the selected effect object, but the exact game meaning of each record remains unknown.
+
+### 77.4. Local proximity side effect
+
+For each newly created `Z/m`, the handler compares two of its stored coordinate fields against the local player's current `p/q) coordinates using absolute-difference checks. When both checks pass the inspected threshold, it clears the local player's `I0` entity reference.
+
+This is a client-side proximity-triggered state change associated with the new `Z/m` record. The exact threshold constant and semantic role of `I0` are not yet established; do not describe it as a confirmed collision, hit, stun, or damage event.
+
+### 77.5. Relationship to the effect-object family
+
+The nearby effect handlers now have distinct observed roles:
+
+| Outer ID | Confirmed client-side role |
+|---|---|
+| -13 (0xF3) | Reinitialize selected `b0/u` fields and progress state |
+| -12 (0xF4) | Change selected `b0/u` state, show numeric feedback, create counted `Z/m` world records |
+| -11 (0xF5) | Apply or stage two int64 resource decrements through an indexed effect object |
+| -10 (0xF6) | Apply/stage entity-addressed resource values through an indexed effect object |
+| -9 (0xF7) | Update progress percentage and conditional state/feedback |
+| -8 (0xF8) | Update an entity byte and two short fields |
+| -95 (0xA1) | Create/link effect objects and deliver source/target-linked impact |
+
+The table is a client-side classification, not a claim that the server treats these as one transaction or that every visual record corresponds to damage.
+
+### 77.6. Limits and implementation notes
+
+- Preserve the initial unsigned effect index and the `n != 0` guard before consuming the rest of the payload.
+- Preserve the signed-byte record count and the exact per-record sequence of four signed shorts followed by int32.
+- Keep `G1` and `E1` as separate registries with separate update/draw lifecycles.
+- The proximity side effect clears `I0`; its gameplay meaning remains unknown.
+- The int64 used for feedback is not shown to be a damage amount.
+- Evidence is REA #37 decoded Smali only; REA #38 has not been source-level cross-checked for this branch.
+
+## 77 source files inspected
+
+- `smali/a0/a.smali`: dispatcher and `:pswitch_5a` outer -12 handler.
+- `smali/b0/u.smali`: `C()` state reset and effect object fields.
+- `smali/Z/m.smali`: constructors, animated geometry, renderer `h()`, and update `i()`.
+- `smali/b0/l.smali`: separate `G1` and `E1` registries and world update/draw loops.
+- `smali/b0/e.smali`: local-player `I0` reference and entity coordinates.
