@@ -4423,3 +4423,28 @@ Esto confirma integración de compras in-app, pero no convierte esos mensajes de
 - `smali/com/blue/dragonball/MainActivity.smali`.
 - `smali/p/a.smali`, `smali/p/b.smali`.
 - Proyecto decodificado #37/#38 idéntico. La sección describe el cliente Android, no el protocolo remoto.
+
+
+### 108. Cierre del bloque res/info en el bootstrap de servidores (REA #37/#38)
+
+La pasada completa de `a0/b.y0()` permite resolver la duda de la sección 11 sobre el posible aporte de `res/info`.
+
+#### 108.1. Orden y rama real
+
+Después de escribir el payload de dispositivo/configuración de outer -29, subcomando 2, el método hace:
+
+1. Busca un recurso de classpath con `La0/b.class.getResourceAsStream("res\\info")`.
+2. Si el stream es null, envía inmediatamente el paquete que ya está construido y lo libera.
+3. Si el stream no es null, ejecuta `InputStream.read([B)` con el registro puesto a null y luego ejecuta `throw null`. No hay una escritura de bytes de `res/info` al `DataOutputStream` en esa rama.
+
+#### 108.2. Verificación del recurso en el proyecto decodificado
+
+Se buscó el recurso en todo el proyecto #37 y #38 (3814 archivos por proyecto). No existe una entrada `res/info` ni un recurso de classpath con ese nombre. Sí existe `assets/info.txt`, pero el código no referencia ese nombre ni lo abre desde assets.
+
+Por lo tanto, para los proyectos decodificados analizados, la rama aplicable es la de stream null: el cliente envía outer -29/subcomando 2 con los campos ya enumerados en sección 11 y **no añade bytes de res/info**.
+
+#### 108.3. Corrección del alcance
+
+La mención anterior a `res/info` debe entenderse como una comprobación de recurso que no aporta datos al paquete en esta versión. No convertir `assets/info.txt` en parte del protocolo ni añadirlo al request.
+
+Fuente: `smali/a0/b.smali`, método `y0()`; inventario completo de rutas en los proyectos decodificados #37/#38.
