@@ -554,3 +554,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Escala de fondos x3/x4 (sección 114):** los 265 mapBackGround PNG comparten nombres; x4 es la variante x3 a aproximadamente 4/3 de resolución (258 pares exactos y 7 con redondeo entero). Son variantes de escala de la misma familia. No extrapolar sin comprobar a otras carpetas. Aplicable a #37/#38.
+
+
+- **Contrato aritmético h/i (sección 115):** `f0 = int32(trunc0(wrap64(h*100)/i))), signed longs, overflow de 64 bits, división truncada hacia cero, narrow a signed int32 y sin clamp. `i=0) lanza ArithmeticException; `g0) solo se actualiza si f0≥100 y puede quedar obsoleto; textura por umbrales 30/60. Incluye vectores de prueba y casos overflow. Aplicable a #37/#38.
