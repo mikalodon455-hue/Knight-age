@@ -346,3 +346,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **NR_skill (section 51):** signed-short definition count; dictionary-sized `u1` lookup; each definition has a key (0x0457 remapped to count-1), a short with default 80 when nonpositive, one discarded byte, then two separately count-prefixed arrays of entries. Each entry is one signed byte plus 12 signed shorts. Client action/entity code resolves these definitions; exact field semantics remain open.
 - **NR_part (section 52):** signed-short group count; each group has signed-byte count and an array of records, each signed short + two signed bytes. Stored in `b0/l.x1` and used by appearance/rendering lookups.
 - **NR_image (section 53):** signed-short record count; fixed `[count][5]` table, first column unsigned byte and remaining four signed shorts. Consumed by image/rendering code; column semantics remain open. Evidence REA #37 only.
+
+
+- **Outer -74 resource control (section 54):** resource dispatcher has four distinct subtypes: 0 reads an int32 and compares it with locally saved resource state; 1 reads a signed short and changes resource-channel mode; 2 transfers a named file (UTF path, int32 length, raw bytes); 3 persists an int32 and performs a resource/cache reset/reload sequence. Keep these schemas and side effects separate. Evidence REA #37 only.
