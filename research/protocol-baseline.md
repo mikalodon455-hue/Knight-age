@@ -674,3 +674,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - **Outer 94 / 0x5E (sección 157):** un UTF; se añade al canal de sistema de chat (tipo 0), con deduplicación del último mensaje y límite de historial.
 - **Outer 92 / 0x5C (sección 158):** UTF senderName + UTF message; si senderName no vacío, añade int32 entityId + cinco shorts e2/d2/g2/h2/f2 + byte descartado y crea avatar de chat. Si senderName vacío, se trata como mensaje de sistema. REA #38/#37.
+
+
+- **Outer 90 / 0x5A (sección 159):** unsigned byte itemIndex + int32/byte descartados + secuencia sentinel-terminated de Z/o. Reemplaza `Z/l.c` del item `O1.v0[itemIndex]`; cada Z/o usa short type + int32 value, con remapeo de tipos 22/23. Es una actualización incremental de atributos del objeto. REA #38/#37.
