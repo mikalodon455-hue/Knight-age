@@ -4998,3 +4998,48 @@ El HUD `b0/l.j0()` también puede presentar `Z/x.e) y formatear `b0/u.h) mediant
 - `smali/b0/l.smali`: `j0(La0/b)`, textura `P2), label `Z/x.e).
 - `smali/M/a.smali`: `r(long)`.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 120. Formateador M/a.r(long): milisegundos, relleno y comportamiento límite (REA #37/#38)
+
+**Corrección de precisión de sección 119:** el helper usado para representar `b0/u.h` y otros longs es `M/a.r(long)`. Su algoritmo no es un formateador convencional de reloj y debe conservarse literalmente si se replica.
+
+#### 120.1. Algoritmo
+
+1. Calcula `iterations = trunc0(value / 1000) + 1`.
+2. Inicializa string acumulado vacío y contador 0.
+3. Mientras contador < iterations:
+   - si el valor actual es >=1000, calcula `remainder = value % 1000` y antepone un fragmento decimal:
+     - remainder 0 → `.000`;
+     - 1–9 → `.00{remainder}`;
+     - 10–99 → `.0{remainder}`;
+     - 100–999 → `.{remainder}`;
+   - si el valor actual es <1000, antepone su representación decimal sin padding;
+   - divide el valor actual por 1000 usando división entera signed y aumenta el contador.
+4. Devuelve el acumulado.
+
+La cantidad de iteraciones se calcula una sola vez a partir del valor original, no se recalcula después de cada división.
+
+#### 120.2. Vectores observados
+
+| Entrada | Salida |
+|---:|---|
+| 0 | `0` |
+| 999 | `999` |
+| 1000 | `1.000` |
+| 1500 | `1.500` |
+| 2000 | `02.000` |
+| 3000 | `003.000` |
+| 5000 | `00005.000` |
+| 12345 | `0000000000012.345` |
+| 60000 | `0000000000000000000000000000000000000000000000000000000000060.000` |
+
+Los ceros a la izquierda crecen con el número de miles. No normalizar el resultado a `12.345` ni sustituirlo por `MM:SS` si se busca fidelidad byte/visual.
+
+#### 120.3. Usos
+
+Se localizaron callsites en `b0/l.j0()` para `b0/u.h) y en múltiples rutas UI de `b0/y` para longs de entidades/temporizadores. El helper no participa en el cálculo `f0 = h*100/i`; es una ruta de texto independiente.
+
+#### 120.4. Alcance
+
+Fuente: `smali/M/a.smali`, `r(long)`; callsites en `b0/l.smali` y `b0/y.smali`. Vectores calculados siguiendo el orden exacto de instrucciones. Proyecto #37/#38 idéntico.
