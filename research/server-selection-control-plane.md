@@ -6851,3 +6851,36 @@ Es una orden server→cliente que combina una definición de habilidad con una s
 El máximo de diez índices y el fin por excepción son parte del parser observado; no reemplazar por un contador inventado. El significado de cada índice depende del orden de `G1` ya construido para el mapa.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_4`); `smali/b0/e.smali` (`G0()`, `L0/E0/I0/x`); `smali/b0/l.smali` (`u1`, `G1`, `D(id)`); `smali/b0/u.smali`. Evidencia #38/#37.
+
+
+### 161. Outer 50 (0x32): catálogo de entradas descargables con título, descripción e indicador local (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **50** a `:sswitch_5`.
+
+#### 161.1. Payload
+
+- signed byte `entryCount`;
+- por cada entrada:
+  1. signed short `entryId`;
+  2. modified UTF `title`;
+  3. modified UTF `description`.
+
+El handler limpia `b0/y.P2` y crea un `b0/k` por registro con:
+- `c=entryId`;
+- `a=title`;
+- `b=description`;
+- `d=(LM/a.D(decimal(entryId)+".") != -1)`, indicador de que existe localmente el recurso/archivo asociado.
+
+#### 161.2. UI y selección
+
+- El renderer de `b0/y.T(canvas)` dibuja el título `a`; si `d=false`, muestra una animación/icono de descarga.
+- Al seleccionar una entrada, `b0/y.o1()` marca `d=true`, persiste un marcador local con `LM/a.Z(1,decimal(entryId)+".")`, divide `description` en líneas y las guarda en `b0/y.Q2` para la vista de detalle.
+- La vista de detalle calcula filas y scroll a partir del texto dividido; el ID y la descripción siguen asociados a la entrada seleccionada.
+
+#### 161.3. Interpretación y límites
+
+Es un catálogo server-driven de entradas asociadas a recursos locales descargables, con título y texto de detalle. El renderer y la comprobación de archivo son compatibles con un catálogo de mapas/misiones/episodios, pero el código analizado no proporciona una etiqueta inequívoca; no fijar cuál de esas categorías es sin rastrear el origen del catálogo y la acción posterior de descarga.
+
+El booleano `d` refleja la comprobación local de un marcador/recurso, no un estado online/offline del servidor.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_5`); `smali/b0/y.smali` (`T(La0/b)`, `o1()`, `P2/Q2`); `smali/b0/k.smali`; `smali/LM/a.smali` (`D`, `Z`). Evidencia #38/#37.
