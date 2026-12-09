@@ -1134,3 +1134,59 @@ The client uses a local subtype definition array `b0/u.r0`; its `Z/x.c` byte par
 - `smali/a0/a.smali`: scene metadata parser `g(Y/a)`.
 - `smali/Z/X.smali`: four-short/two-boolean/UTF record constructor and map/mode-dependent behavior.
 - `smali/b0/u.smali`: heterogeneous scene record fields and subtype helper dispatch.
+
+
+## 42. Background instances, asset lookup, and independent scene-object lifecycle
+
+**Evidence scope:** REA #37 decoded Smali: `a0/a.g(Y/a)`, `h0/a.smali`, `a0/b.F(short)`, `b0/l` scene loops, and `b0/u`. This section distinguishes background instances from the heterogeneous `b0/u` scene records.
+
+### 42.1 Background-instance wire record
+
+The scene parser reads a signed-byte count for background instances. For each instance it reads three signed shorts:
+
+1. Definition/index key.
+2. Horizontal tile coordinate.
+3. Vertical tile coordinate.
+
+It resolves the first short through `b0/J.a(short)`. If a matching local definition exists, it creates a fresh `h0/a` instance and copies definition properties including its resource ID (`c`), dimensions/other integer metadata (`f/g`), and type byte (`h`). The two position shorts are multiplied by 24 and stored as pixel coordinates `d/e`.
+
+Therefore these records are placed instances referencing local definitions; they are not raw image bytes or arbitrary world coordinates. Preserve signed shorts and the ×24 conversion.
+
+### 42.2 Background image/resource resolution
+
+The `h0/a` renderer uses the definition's resource ID as the key for a shared image cache.
+
+- In texture mode 1, it looks up the image path `/mapBackGround/{resourceId}.png`.
+- In the alternate resource mode, it looks for a local byte asset named `{mode}bgItem{resourceId}`, then decodes/caches the image.
+- Cache keys include the resource ID and, for blend variants, a blend suffix/type.
+- The renderer has special handling for type values 2 and 4 and may skip the ordinary blend/image path for those types. Their semantic names remain unknown.
+
+If a required local background image is unavailable in the applicable path, the client can construct an outbound outer message **-32** (`0xe0`) with one signed short containing the resource ID through `La0/b.F(short)`. That helper chooses a connection wrapper based on the resource-channel state and sends the message. The matching resource response/data path has not yet been positively paired to this request; do not infer its response opcode or payload.
+
+### 42.3 Separate update and draw passes for `b0/u`
+
+The world scene manager owns `b0/l.G1`, a vector of `b0/u`-family objects.
+
+- The scene update loop iterates G1 and invokes `b0/u.D()` on every entry.
+- The scene draw loop iterates G1 and invokes `b0/u.v(La0/b)` on every entry.
+- `b0/u.v` has visibility/state gates before dispatching to subtype-specific draw logic. The subtype table `b0/u.r0` supplies rendering/layout configuration, and the helper classes created for subtypes 0x46/0x47/0x48 are part of the rendering path.
+- Separate loops update/draw other collections, including active entities and background instances. Thus the scene manager does not treat all world elements as one homogeneous list.
+
+This establishes that `b0/u` records have a per-frame update pass and a distinct rendering pass. It does not by itself identify their real-world game labels.
+
+### 42.4 Implementation requirements and open points
+
+- Keep background definitions separate from placed background instances.
+- Keep resource ID separate from tile coordinates; convert only the two coordinates by 24.
+- Keep the `h0/a` cache and blend/type cache keys distinct from the `b0/u` object registry.
+- Preserve outer -32 request as a one-short request only. Its response channel/schema is unresolved.
+- Do not label `h0/a` records as parallax layers or `b0/u` records as NPCs/doors without more evidence.
+- Continue tracing the -32 resource path and the subtype helper classes before implementing dynamic background/object behavior.
+
+### 42.5 Source files inspected
+
+- `smali/a0/a.smali`: scene background-instance parser and image resolution.
+- `smali/h0/a.smali`: background instance state, image cache, and draw path.
+- `smali/a0/b.smali`: outer -32 resource-ID request constructor.
+- `smali/b0/l.smali`: independent scene update/draw loops.
+- `smali/b0/u.smali`: per-frame update and subtype draw dispatch.
