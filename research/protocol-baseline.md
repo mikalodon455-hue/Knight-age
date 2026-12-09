@@ -575,3 +575,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Estado 18 identificado (sección 121):** la pantalla `b0/y.D==18` dibuja el título localizado `Ganti bendera` (Cambiar bandera). Outer -103/0 llena la lista de opciones `Z/l); callback 0x272e envía -103/1 con índice; respuesta trae entity ID + signed byte y actualiza la bandera de la entidad. No es selección de personajes ni inventario general. La tabla semántica de valores de bandera sigue pendiente.
+
+
+- **Catálogo visual de banderas (sección 122):** estado 18 resuelve cada `Z/l) contra `Z/r.a` (`Z/q)); usa `q.d` como texto y `q.f` como sprite ID, con `q.e) y otros campos en detalles/condiciones. Outer -103/0 transmite claves/records, no el catálogo completo; -103/1 envía índice de fila, no directamente `q.a) ni `q.f). Aplicable a #37/#38.
