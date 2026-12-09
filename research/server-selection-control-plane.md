@@ -4103,3 +4103,50 @@ Los ZIP de los proyectos decodificados también tienen SHA-256 distintos porque 
 - Artefacto #38 recuperado en esta sesión: `/mnt/data/rea-run-38.zip`.
 
 La comparación fue realizada sobre archivos extraídos, no solo sobre tamaños o listas de nombres.
+
+
+### 102. Índice global de constructores de mensajes fuera de a0/b (REA #37/#38)
+
+**Objetivo:** ampliar el índice 100 al resto del proyecto decodificado. Se buscaron instancias de `LY/a` y llamadas al canal `Lg0/b.j(LY/a)` en los 580 archivos Smali. La tabla identifica constructores/emisores encontrados fuera de `a0/b`; las secuencias de escritura son un resumen de operaciones observadas en cada método, no una especificación completa de las ramas.
+
+| Clase / método | Outer observado | Escrituras detectadas |
+|---|---:|---|
+| `Z/c.d()` | -16 (0xF0), -15 (0xF1), -30 (0xE2), 32 (0x20) | byte, int32, short, short, byte; cuatro ramas distintas |
+| `Z/u.O0()` | -34 (0xDE) | byte |
+| `a/b.a(...)` | -62 (0xC2) | byte |
+| `b0/B.e(callback)` | 42 (0x2A) | nueve modified UTF en secuencia |
+| `b0/K.g()` | -105 (0x97) | sin escritura explícita en el método |
+| `b0/j.e(callback)` | -28 (0xE4) | byte, modified UTF, byte, byte |
+| `b0/l.Q0()` | -85 (0xAB) | sin escritura explícita |
+| `b0/l.b(String,String)` | 44 (0x2C) | modified UTF |
+| `b0/l.f()` | -39 (0xD9) | sin escritura explícita |
+| `b0/l.g()` | -114 (0x8E), -78 (0xB2) | int32 en cada rama |
+| `b0/l.y(Z/K)` | -45 (0xD3) | byte, byte, short, short, byte, short, short |
+| `b0/e.e0(...)` | -63 (0xC1) | short |
+| `b0/e.u0()` | -4 (0xFC), 67 (0x43), 54 (0x36), -60 (0xC4) | ramas de byte/int32; detallado en sección 99 |
+| `b0/e.z0(byte)` | 125 (0x7D) | byte |
+| `b0/y.B()` | 112 (0x70) | byte |
+| `b0/y.C()` | 69 (0x45), -107 (0x95) | sin escritura explícita |
+| `b0/y.b(String,String)` | -104 (0x98), -71 (0xB9) | int32, modified UTF |
+| `b0/y.e(callback)` | 18 (0x12), -50 (0xCE) | dos int32 |
+| `b0/y.o1()` | -91 (0xA5), -96 (0xA0) | byte, modified UTF, byte |
+| `b0/y.v()` | -55 (0xC9) | sin escritura explícita |
+| `b0/y.w()` | -81 (0xAF) | tres bytes |
+| `a0/a.l(boolean)` | 126 (0x7E) | byte, byte, boolean, int32, int32, boolean, boolean, dos modified UTF |
+| `f0/a.e(callback)` | 27 (0x1B), 13 (0x0D), 50 (0x32), 37 (0x25), rama dinámica, 77 (0x4D), 76 (0x4C), 53 (0x35) | int32, short, byte, int32, modified UTF, int32, int32, modified UTF |
+| `m/l.b(String,...)` | 66 (0x42) | modified UTF |
+
+#### 102.1. Interpretación y límites
+
+- Los valores de outer son los bytes usados al construir cada `LY/a`; se muestran en decimal firmado y hexadecimal.
+- Algunos métodos construyen varios outer IDs mediante ramas internas; no son necesariamente una única forma de payload.
+- Los métodos sin escrituras explícitas pueden enviar un paquete vacío, delegar la escritura a un helper o utilizar un flujo ya preparado. No se debe concluir que su payload sea vacío sin seguir el método completo.
+- En `b0/y`, `f0/a`, `Z/c) y `b0/l), las ramas de callback pueden compartir método contenedor; cada outer debe rastrearse con su condición y argumento concreto.
+- Los paquetes de este índice no deben etiquetarse por nombre de clase ni por nombre de método. Sus significados siguen dependiendo de callsites, parser inbound, actualizaciones de estado y texto de interfaz.
+- Se excluyeron constructores de `LY/a` que solo devuelven un objeto sin enviarlo, y coincidencias de bibliotecas que no llaman al canal de juego.
+
+#### 102.2. Evidencia y alcance
+
+- Barrido de los 580 archivos Smali del proyecto decodificado.
+- El proyecto #37 y #38 es idéntico archivo por archivo (sección 101), por lo que este inventario aplica a ambas decodificaciones.
+- La tabla es un índice global inicial; aún falta convertir cada fila en una especificación completa de payload y correlacionarla con sus respuestas inbound.
