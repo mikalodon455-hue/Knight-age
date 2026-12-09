@@ -1742,3 +1742,45 @@ It does **not** yet establish:
 - `smali/b0/J.smali`: map-cell flag lookup used by subtype 0.
 - `smali/Z/F.smali`: structured action/effect entry model.
 
+
+
+## 60. Outbound outer -45: client sends a one-byte action selector
+
+**Evidence scope:** REA #37 decoded Smali only. Serializer: `a0/b.C0(byte)`; call sites include `b0/e.G0(LZ/M;I)` and other entity-state methods.
+
+The outbound constructor for outer **-45 (0xD3)** is unusually small and differs from the inbound parser schema documented in section 59:
+
+1. constructs `LY/a` with outer ID -45;
+2. writes exactly one signed byte supplied by the caller;
+3. sends it through the active `g0/b` connection;
+4. closes the message wrapper.
+
+This serializer does **not** write an entity ID, skill index, coordinates, or any other payload field. Do not reuse the inbound server-to-client schema as the client-to-server schema.
+
+### Confirmed caller context
+
+The entity method `b0/e.G0(skillDefinition, mode)` examines the selected skill/action definition's `Z/K -> Z/N.a` type byte and emits one-byte selectors in several branches. Confirmed examples include:
+- definition type 10 or 11 -> selector 4;
+- type 6 -> selector 0;
+- type 8 -> selector 0 or 3 depending on the entity's current `Y0` state;
+- type 13 -> selector 6;
+- type 14 -> selector 8;
+- type 15 -> selector 1;
+- type 12 -> selector 5;
+- type 19 -> selector 9.
+
+The same method also changes local entity/UI/effect state around these sends. Therefore the one-byte outbound message is part of an entity skill/action interaction flow, but the client code does not establish that the selector alone identifies the skill or target. That context may be implicit in current server/client state or in other messages; do not invent missing fields.
+
+### Directionality and server-emulator consequence
+
+- Client -> server outer -45: one signed byte only (`a0/b.C0`).
+- Server -> client outer -45: common signed subtype + int32 entity ID + signed short, followed by subtype-specific data (`a0/a.n`, section 59).
+
+The same outer ID is therefore directionally asymmetric. An emulator must maintain separate serializers/parsers for the two directions and must not require the client to send the three-field inbound prefix. The exact server interpretation of each outbound selector and its correlation with a later inbound subtype remain open pending further call-flow or authorized traffic evidence.
+
+## 60 source files inspected
+
+- `smali/a0/b.smali`: outbound outer -45 serializer `C0(byte)`.
+- `smali/b0/e.smali`: skill/action caller `G0(LZ/M;I)` and its type-dependent selector sends.
+- `smali/Z/K.smali`, `smali/Z/N.smali`: skill/action definition structure and type byte.
+
