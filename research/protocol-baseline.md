@@ -259,3 +259,8 @@ REA #37 shows the alternate branch in `b0/y.C()` constructing outer message -107
 ### Gameplay receive families -128 and -127
 
 REA #37's M/a.V() dispatcher maps outer -128 to an entity-scoped event/effect handler: subtype + entity int32, with subtype 0 adding a structured m/e record, subtype 1 updating by short, subtype 2 clearing/resetting via b0/e.p0(-1,0). Outer -127 routes subtype 0 short-array + byte + int32 + short to b0/i.i(...); subtype 1 stores a short array in b0/i.H and sets its state byte to 3. Exact field meanings and relation to initial world entry remain unknown. See section 33 in research/server-selection-control-plane.md.
+
+
+### Outer -128/-127 deeper trace
+
+The -128 subtype-0 path creates entity-owned `m/e` animated-effect instances: they are advanced by the entity update loop, drawn by the entity/world render path, and removed individually by effect ID or cleared as a collection. Effect definitions are resolved through the client resource path `/x{clientType}/effectdata/{effectId}/data`. The -127 path feeds the separate `b0/i` singleton visual/UI subsystem; its short-array handler initializes screen-relative geometry and work arrays, while subtype 1 stores a short array and sets an internal state byte. Its exact user-facing purpose remains unresolved, so it is not identified as map/zone/spawn data. Neither packet proves world entry. See section 34 of `research/server-selection-control-plane.md`.
