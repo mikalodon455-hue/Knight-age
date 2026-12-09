@@ -6598,3 +6598,66 @@ Crea:
 Este paquete permite que el servidor muestre texto y, opcionalmente, un botón cuyo valor se entrega a una ruta externa. No demuestra que todos los mensajes sean anuncios ni que el destino sea siempre una URL web; el callback solo confirma que el objeto String se pasa a `LH/g.d`.
 
 Fuentes: `smali/a0/a.smali` (`:pswitch_4f`); `smali/m/b.smali` (`c(String,Z/z)`, `e(int,Object)`); `smali/Z/c.smali`; `smali/LH/g.smali`. Evidencia #38/#37.
+
+
+### 152. Outer -57 (0xC7): confirmación Sí/No solicitada por entidad (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **-57** a `:sswitch_d`. El cliente tiene un serializador dedicado `a0/b.l(byte,int,int,int)` que usa el mismo outer ID.
+
+#### 152.1. Solicitud outbound
+
+- `a0/b.l(0, entityId, _, _)` envía outer -57, signed byte subcmd **0**, signed int32 `entityId`.
+- El serializador escribe solamente ese int32 cuando subcmd==0.
+- Una llamada observada obtiene el ID desde `b0/e.a0().I0.y`, es decir, la entidad actualmente seleccionada como objetivo/interacción.
+
+#### 152.2. Respuesta inbound
+
+Outer -57 inbound lee:
+1. modified UTF `messageText`;
+2. signed int32 `argA`;
+3. signed int32 `argB`.
+
+Llama a `b0/l.u(argA,argB,messageText)`, que crea un popup de confirmación con dos botones localizados:
+- **“Ya”** (sí), callback UI **0x2EE2**;
+- **“Tidak”** (no), callback UI **0x2EE3**.
+
+El objeto asociado conserva `argA/argB` para enviarlos en la respuesta.
+
+#### 152.3. Decisión outbound
+
+- Callback 0x2EE2 (Sí) envía outer -57/subcmd **1** + dos signed int32 (`argA,argB`).
+- Callback 0x2EE3 (No) envía outer -57/subcmd **2** + los mismos dos signed int32.
+- El serializer `a0/b.l` escribe ambos ints para subcmd 1 y 2.
+- Los callbacks son IDs UI; los subcomandos 1/2 son valores wire.
+
+#### 152.4. Interpretación y límites
+
+Es un diálogo de confirmación server-driven asociado a una entidad objetivo. El texto y los dos parámetros los decide el servidor; el cliente solo presenta Sí/No y devuelve la elección junto con los parámetros. No se asigna significado funcional a `argA/argB` sin rastrear el origen servidor o los consumidores de cada respuesta.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_d`); `smali/a0/b.smali` (`l(BIII)`); `smali/b0/l.smali` (`u(IILjava/lang/String;)`); `smali/Z/c.smali` (callbacks 0x2EE2/0x2EE3). Evidencia #38/#37.
+
+
+### 153. Outer -14 (0xF2): partícula única asociada a entidad (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **-14** a `:sswitch_c`.
+
+#### 153.1. Payload y destino
+
+1. signed int32 `entityId`;
+2. signed short `offsetX`;
+3. signed short `offsetY`;
+4. signed short `effectParameter`.
+
+El handler resuelve la entidad con `b0/l.D(entityId)`. Si no existe, cierra el mensaje y abandona la rama.
+
+#### 153.2. Construcción
+
+- Crea una instancia `Z/m` usando `offsetX`, `offsetY`, la posición actual `entity.p/q` y el último short como parámetro adicional.
+- Añade la instancia a `b0/l.E1`, colección que procesa efectos/partículas temporales del mundo.
+- No modifica HP/KI, coordenadas ni el registro de entidades.
+
+#### 153.3. Límites
+
+El paquete crea un único efecto asociado a la posición actual de una entidad. El significado exacto de `effectParameter` y el mapping de offsets a píxeles/frames dependen del renderer `Z/m`; no se etiqueta como daño ni como skill.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_c`); `smali/Z/m.smali`; `smali/b0/l.smali` (`D(id)`, `E1`). Evidencia #38/#37.
