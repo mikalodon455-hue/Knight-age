@@ -7085,3 +7085,57 @@ El renderer `b0/l.d(canvas)` consume los arrays para dibujar los elementos y sus
 El formato de registros y la transición a D=3 están confirmados. Los cuatro bytes y los pares UTF/int se conservan como campos paralelos, pero no se asignan significados como coordenada, portal, misión o precio hasta rastrear la selección y la tabla de definiciones. No es el mismo catálogo outer 50 (P2) ni el menú de acciones outer 27.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_7`); `smali/b0/l.smali` (`c0(LY/a;)`, `d(La0/b;)`); `smali/b0/y.smali` (estado D=3). Evidencia #38/#37 y original pristine.
+
+
+### 167. Outer 20 (0x14): objeto de evento/marker ligado a mapa (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **20** a `:sswitch_a`. El handler acepta un primer signed byte 0 y delega en `a0/a.w(message,0)`, que lee un segundo byte como subtipo interno.
+
+#### 167.1. Subtipo interno 0: crear evento
+
+Payload después de los dos bytes de control:
+1. signed short `mapId`;
+2. modified UTF `title`;
+3. modified UTF `description`;
+4. signed int32 `value`;
+5. signed short `threshold`;
+6. signed byte `extraState`.
+
+Crea `Z/k` y lo guarda en `b0/l.i4`. Los campos confirmados:
+- `l=mapId`;
+- `j=title`, `k=description`;
+- `b=value` (si <=0, constructor aplica fallback 1);
+- `m=threshold`;
+- `g=extraState`;
+- `a=0`, `h=i=0`;
+- `n` se inicializa con el reloj local.
+
+#### 167.2. Subtipo interno 1: posición
+
+- Lee dos signed int32 `x/y`.
+- Si `i4` existe, actualiza `a=0`, `c=x`, `d=y`.
+
+#### 167.3. Subtipo interno 2: cerrar/activar ruta
+
+- Lee signed byte `mode`; solo 1 y 2 se conservan como modos especiales, cualquier otro valor se normaliza a 0.
+- Limpia `b0/l.i4`.
+- Llama `b0/l.l(mode,-1,0,currentMapX,currentMapY,0,-1,0,null)` para cambiar el estado/panel de mapa asociado.
+
+#### 167.4. Subtipo interno 4: flags de estado
+
+- Lee dos signed bytes.
+- Si `i4` existe, los asigna a `h` e `i`.
+
+#### 167.5. Subtipo interno 5: valor/tiempo
+
+- Lee signed short `value`.
+- Si `i4` existe, asigna `m=value` y actualiza `n` con el reloj local.
+
+#### 167.6. Renderer y límites
+
+- El renderer de `b0/l` usa `i4` para mostrar el evento solo cuando el `mapId` coincide con el mapa actual y se cumplen los flags de estado.
+- Los textos `title/description`, posición `c/d`, parámetro `value`, umbral `threshold`, flags `g/h/i` y timestamp `n` se mantienen en el objeto.
+- El sistema es un evento/marker asociado a un mapa con estados y temporización. Puede representar una actividad o punto especial, pero no se etiqueta como jefe, portal, misión o evento temporal concreto sin el origen del contenido.
+- No confundir este objeto `Z/k` con `b0/u` scene objects ni con el catálogo P2 de outer 50.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_a`, `o(LY/a;)`, `w(LY/a;I)`); `smali/Z/k.smali`; `smali/b0/l.smali` (`i4`, `l0()`, `l()`). Evidencia #38/#37 y original pristine.
