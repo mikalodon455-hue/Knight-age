@@ -2943,3 +2943,55 @@ This establishes that ordinary movement updates are not necessarily immediate co
 - `smali/b0/e.smali`: `Z(int,int,int)` waypoint/snap logic and entity movement fields.
 - `smali/b0/l.smali`: active entity registry `D1`.
 - `smali/Z/y.smali`: waypoint record structure.
+
+
+## 79. Outer -6: entity removal with conditional visual effect and retention flag (REA #37)
+
+### 79.1. Packet layout and lookup
+
+The inbound dispatcher a0/a.n(Y/a) maps outer ID **-6 (0xFA)** to :pswitch_54. The branch reads exactly one signed int32: the entity ID. It then scans the active entity registry b0/l.D1 for an entry whose b0/e.y matches that ID.
+
+No additional payload fields are read in this branch. If the ID is not found, the scan completes and the handler exits without changing the registry.
+
+### 79.2. Conditional visual/removal behavior
+
+For the matching entity, the handler evaluates two independent boolean fields:
+
+- If R0 == false and f == false, it creates an m/o visual record at the entity's current p/q coordinates using m/o.c(7, p, q, 1).
+- Independently, if f == false, it removes the entity from D1.
+- If f == true, the entity is retained in D1; no removal occurs in this branch.
+- If R0 == true while f == false, the entity is removed but the visual record is not created.
+
+Thus R0 gates the visual effect, while f gates registry removal/retention. The code does not establish the semantic names of either flag.
+
+### 79.3. What the visual record contains
+
+m/o.c(7,p,q,1) creates an m/o object, resolves its visual resource from b0/l.y1[7-1], stores the supplied coordinates in its position fields, stores the final argument as a short mode value, and appends the object to m/d.b.
+
+This is a different collection from both active entities D1 and the transient Z/m scene records in E1. The visual record is queued independently; do not model it as an entity or as the Z/m packet family.
+
+### 79.4. Relation to other entity lifecycle messages
+
+The inspected client now has at least two inbound entity-removal-shaped messages in different dispatcher paths:
+
+- outer -6 (0xFA) in a0/a.n: reads entity ID, conditionally creates an m/o visual record, then removes from D1 unless f is true;
+- outer -4 (0xFC) in the previously documented entity lifecycle path: performs its own ID lookup/removal and may apply a transition/removal effect under different flag conditions.
+
+These are distinct packet IDs and handler implementations. Their coexistence must be preserved in a compatible parser; do not collapse them into one removal schema without tracing the caller/connection context and all flag states.
+
+Outer -5 (0xFB) remains the entity-registration handler documented earlier, and outer -7 (0xF9) is the movement waypoint/snap handler in section 78.
+
+### 79.5. Limits and implementation notes
+
+- Preserve the one-int32 payload and the lookup by entity ID in D1.
+- Preserve the order and independence of the R0 visual gate and f removal/retention gate.
+- Do not infer that R0 means invisible, dead, local, or protected; do not infer that f means persistent or summoned from this branch alone.
+- The visual selector 7 is an index into b0/l.y1, not a network sprite ID.
+- Evidence is REA #37 decoded Smali only; REA #38 has not been source-level cross-checked for this branch.
+
+## 79 source files inspected
+
+- smali/a0/a.smali: dispatcher and :pswitch_54 outer -6 handler.
+- smali/m/o.smali: c(IIII) visual-record factory and m/d.b insertion.
+- smali/b0/e.smali: entity fields y/p/q/R0/f.
+- smali/b0/l.smali: active entity registry D1 and visual resource table y1.
