@@ -677,3 +677,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 90 / 0x5A (sección 159):** unsigned byte itemIndex + int32/byte descartados + secuencia sentinel-terminated de Z/o. Reemplaza `Z/l.c` del item `O1.v0[itemIndex]`; cada Z/o usa short type + int32 value, con remapeo de tipos 22/23. Es una actualización incremental de atributos del objeto. REA #38/#37.
+
+
+- **Outer 54 / 0x36 (sección 160):** entityId int32 + unsigned byte skillIndex + hasta 10 signed-byte índices G1. Resuelve Z/M de NR_skill, llama G0 con modo por bit 0x02 de mapa y asigna objetos a L0/E0, limpia I0 y fija dirección. Secuencia de acción/animación, sin daño explícito. REA #38/#37.
