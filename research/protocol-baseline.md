@@ -269,3 +269,8 @@ The -128 subtype-0 path creates entity-owned `m/e` animated-effect instances: th
 ### Active world-entity lifecycle: outer -5, -4 and -3
 
 REA #37's central inbound parser confirms an active entity registry at `b0/l.D1`. Outer -5 (0xfb) reads entity ID + entity type, parses the entity body (including appearance keys, two coordinate shorts `p/q`, and additional metadata), then registers the entity in D1 if its ID is not already present. The entity body parser's positive optional-tail marker reaches an exception/failure path after consuming its extra fields; preserve this behavior until clarified. Outer -4 reads an entity ID and removes the matching D1 entity (with conditional transition effect). Outer -3 reads entity ID + two signed shorts and calls `b0/e.Z(x,y,0)` to update position. `b0/l.D(id)` searches the same registry and the world renderer iterates it. This establishes entity create/move/remove, but not map bootstrap, local-player identity, or the screen transition into the world. Full wire-order notes are in section 35 of `research/server-selection-control-plane.md`.
+
+
+### World scene frame and separate singleton entity
+
+REA #37's scene loop confirms `b0/l.D1` is actively updated and rendered: `b0/l.g()` iterates the vector and calls `b0/e.O0()` per entity; `b0/l.d(La0/b)` conditionally draws each entity through `b0/e.j0(...,p,q,0)`. The draw path separately renders static singleton `b0/e.Y4` (returned by `b0/e.a0()`) using its own coordinates, outside the D1 loop. `b0/l.A0()` clears D1 and related transient collections. This suggests, but does not yet prove, Y4 is the locally controlled player; its network-ID assignment and scene/map initialization remain unresolved. See section 36 of `research/server-selection-control-plane.md`.
