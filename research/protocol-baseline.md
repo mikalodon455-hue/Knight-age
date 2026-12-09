@@ -493,3 +493,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Procedencia del objeto temporizado (sección 94):** el arreglo `b0/u.r0:[Z/x]` se parsea desde outer -28/subcmd 6 por `a0/a.b` y se almacena como `NRmap`/`NRmapVersion`. Outer -28/subcmd 7 y `a0/a.c` son la ruta distinta `NRskill` (arreglo `LE/h`). Por tanto, h/i pertenece a instancias basadas en definiciones del catálogo NRmap, no se debe atribuir a NRskill. La mecánica exacta sigue abierta.
+
+
+- **Ciclo de vida del objeto temporizado (sección 95):** outer -95/6 llama `b0/u.C()` (h=0 y reset de estado, sin recalcular E()); -95/7 elimina la instancia de `G1` y limpia `F0`. En outer -9, el primer long actualiza h y recalcula; el segundo long, si >1, puede invocar `B()`, que con h>0 y estados permitidos cambia n/v y puede ajustar posición. El segundo long no es i. REA #37 solamente.
