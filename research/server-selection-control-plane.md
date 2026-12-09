@@ -4267,3 +4267,51 @@ El mismo outer ID se usa en ambas direcciones con formas de payload distintas. L
 - `smali/b0/u.smali`: solicitud lazy `n()`.
 - `smali/a0/b.smali`: serializer `l0(int)`.
 - Proyecto decodificado #37/#38, idéntico archivo por archivo.
+
+
+### 105. Respuesta inbound outer -32: cierre de la descarga de imágenes mapBackGround (REA #37/#38)
+
+**Hallazgo:** el parser central `a0/a.n(LY/a)` asigna outer **-32 (0xE0)** a `:pswitch_c`. Esta rama empareja con la solicitud ya documentada en sección 42 y separa este recurso del sistema Mob outer 11.
+
+#### 105.1. Payload inbound
+
+Orden exacto de lectura:
+
+1. signed short `resourceId`.
+2. int32 `length`.
+3. `length` bytes de imagen, leídos en una única llamada `DataInputStream.read(bytes,0,length)`.
+4. Decodifica los bytes con `Ld0/a.a(bytes)`.
+
+La imagen decodificada se almacena en la caché estática `h0/a.m`, con clave decimal `resourceId`.
+
+Si la lectura/decodificación falla, la rama guarda una imagen placeholder de error en esa misma caché. El código continúa con el flujo de handler y no trata el fallo como si el recurso válido hubiera sido recibido.
+
+#### 105.2. Persistencia y notificación a consumidores
+
+Cuando la imagen se obtiene correctamente:
+
+- Si `La0/b.h > 1), persiste los bytes bajo el nombre `{La0/b.h}bgItem{resourceId}` mediante `LM/a.Y(name,bytes)`.
+- Llama a `LM/a.d(resourceId,image)`, que registra/distribuye el recurso en el sistema local.
+- El renderer `h0/a` usa esa caché y el nombre de asset para las instancias de fondo de la sección 42.
+
+#### 105.3. Contrato request/response
+
+| Dirección | Outer | Payload |
+|---|---:|---|
+| Cliente → servidor | -32 (0xE0) | signed short resourceId |
+| Servidor → cliente | -32 (0xE0) | signed short resourceId, int32 length, bytes de imagen |
+
+El mismo outer ID se usa en ambas direcciones con payload distinto. Esta pareja queda confirmada en el cliente.
+
+#### 105.4. Distinción respecto a otros recursos
+
+- Outer -32 entrega una imagen de fondo por ID.
+- Outer 11 entrega definición Mob, imagen Mob y opcionalmente tablas de frames.
+- Outer -74 gestiona el sistema genérico de transferencias/recursos ya descrito en secciones 47 y 54.
+- No fusionar estos tres canales en una única respuesta genérica de archivo.
+
+#### 105.5. Límites y fuente
+
+El cliente demuestra el formato que solicita y el que espera recibir, pero no demuestra la implementación de almacenamiento del servidor. La lectura de imagen usa un único `read(byte[],0,length)`, sin bucle explícito para completar lecturas parciales.
+
+Fuente: `smali/a0/a.smali` (`:pswitch_c` dentro de `n(LY/a)`), `smali/a0/b.smali` (`F(short)`), `smali/h0/a.smali` (caché/render). Proyecto #37/#38 idéntico.
