@@ -484,3 +484,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Procedencia completa de h/i (sección 91):** el barrido de escrituras en 580 Smali confirma constructores, -84→i, -95/0→crea con h=i, -95/5→h, -9→h, -13→h=i, y resets locales C()→h=0 y b0/u.D()→h=Z/x.d. Algunas escrituras no llaman E() inmediatamente; no asumir refresco instantáneo ni que i sea inmutable. REA #37 solamente.
+
+
+- **Corrección prioritaria del modelo h/i (sección 92):** la ecuación usa división signed int64 truncada hacia cero, multiplica por 100 antes de dividir y convierte a int32; no es float ni redondeo. E() selecciona N2/O2/Q2 con umbrales 30/60, solo actualiza g0 cuando f0>=100 y no aplica clamp general. Matriz de escritura refinada: -84→i; -95/0 crea con h=i; -95/3 y -95/5 escriben h y llaman E(); -95/1 vincula objetos; -95/2 afecta E/asociación; -9 escribe h (el segundo long es auxiliar, no i); -13 iguala h=i. La sección 92 prevalece sobre resúmenes previos incompletos. REA #37 solamente.
