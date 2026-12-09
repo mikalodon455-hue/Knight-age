@@ -7051,3 +7051,37 @@ Es un menú genérico server-driven: el servidor decide etiquetas y códigos, el
 La acción concreta asociada a cada `optionValue` se resuelve en servidor y no se puede inferir solo del cliente.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_8`); `smali/b0/t.smali` (`e(Lh0/g;)`); `smali/Z/c.smali`; `smali/f0/a.smali` (`e(ILjava/lang/Object;)`, callback 0x15AF3); `smali/a0/b.smali` (outer 27 serializer). Evidencia #38/#37 y original pristine.
+
+
+### 166. Outer 29 (0x1D): lista server-driven de puntos/entradas y pantalla D=3 (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **29** a `:sswitch_7`, que delega en `b0/l.c0(message)`.
+
+#### 166.1. Payload
+
+- signed byte `entryCount`;
+- por cada entrada:
+  1. signed byte `n[i]`;
+  2. signed byte `o[i]`;
+  3. signed byte `p[i]`;
+  4. signed byte `q[i]`;
+  5. signed byte `hasDetails`;
+  6. si `hasDetails==1`: modified UTF `t[i]`, signed int32 `r[i]`, modified UTF `u[i]`, signed int32 `s[i]`.
+
+El parser dimensiona ocho arrays paralelos en `b0/l`: cuatro arrays byte `n/o/p/q`, dos arrays int `r/s` y dos arrays String `t/u`.
+
+#### 166.2. Efecto UI
+
+Después de leer la lista:
+- asigna `b0/y.D=3`;
+- llama `S0(0)`, `Q0()`;
+- reinicia `m/n`;
+- llama `n1()` para reconstruir el panel.
+
+El renderer `b0/l.d(canvas)` consume los arrays para dibujar los elementos y sus metadatos opcionales. Es una pantalla de lista/entradas asociadas al sistema de mapa/escena.
+
+#### 166.3. Límites
+
+El formato de registros y la transición a D=3 están confirmados. Los cuatro bytes y los pares UTF/int se conservan como campos paralelos, pero no se asignan significados como coordenada, portal, misión o precio hasta rastrear la selección y la tabla de definiciones. No es el mismo catálogo outer 50 (P2) ni el menú de acciones outer 27.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_7`); `smali/b0/l.smali` (`c0(LY/a;)`, `d(La0/b;)`); `smali/b0/y.smali` (estado D=3). Evidencia #38/#37 y original pristine.
