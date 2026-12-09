@@ -5878,3 +5878,43 @@ Fuentes: `smali/a0/b.smali` (`h([B)`); `smali/M/a.smali` (`V(LY/a)`, outer -113)
 - Correlacionar `resourceGroup` y los veinte recursos `Skills_...` con los sprites/animaciones consumidos por `NR_skill`.
 
 Fuentes: `smali/a0/a.smali` (`n(LY/a)`, `k(LY/a)`, `x(LY/a)`); `smali/b0/e.smali` (campos `m0/n0/p0`, `F(Z/N)`); `smali/b0/y.smali` (render de `K.m`); `smali/m/l.smali` (lookup/cache `b(String,H0/f)`); `smali/Z/K.smali`; `smali/Z/O.smali`. Evidencia #38/#37.
+
+
+### 139. Outer -30/subcomandos 61 y 63: sincronización nombrada de skillbars y menú contextual de entidad (REA #38/#37)
+
+#### 139.1. Subcomando 61 (0x3D): actualizaciones por nombre de configuración
+
+- En `a0/a.k`, subcomando 61 selecciona `:pswitch_2`.
+- Payload:
+  1. modified UTF `kind`;
+  2. signed int32 `length`;
+  3. exactamente `length` bytes leídos a un array.
+- Si `kind == "KSkill"`, llama `b0/l.a0(bytes)` y reconstruye `V2`.
+- Si `kind == "OSkill"`, llama `b0/l.b0(bytes)` y reconstruye `W2`.
+- Si `kind == "CSkill"`, llama `b0/l.Z(bytes)` y fija la habilidad activa a partir del primer byte.
+- Los nombres son cadenas literales del protocolo. El handler no añade otro identificador ni longitud por slot: el contenido del array se interpreta por los mismos métodos de la sección 137.
+- Esto es una segunda ruta inbound para actualizar las dos listas y la selección activa, distinta de outer -113, que entrega diez bytes sin nombre en un único mensaje.
+
+#### 139.2. Subcomando 63 (0x3F): lista de opciones contextual para una entidad
+
+- En `a0/a.k`, subcomando 63 selecciona `:pswitch_0`.
+- Lee signed byte `count`; si es <=0, no reconstruye la lista.
+- Si es positivo, limpia `b0/y.i0`, prepara el menú contextual y, por cada registro, lee:
+  1. modified UTF `label`;
+  2. modified UTF `secondaryText`;
+  3. signed short `actionValue`.
+- Añade `actionValue` como texto numérico a `b0/y.i0`, asigna el valor al campo `B` de la entidad objetivo `b0/e.I0`, y crea un elemento de menú `Z/c` con `label`, callback ID **0x2B6B** y la entidad objetivo como objeto asociado; `secondaryText` se guarda en el campo `Z/c.o`.
+- Al terminar llama a `b0/H.a()` y `b0/y.L0()` para actualizar/presentar el menú.
+- El callback 0x2B6B no tiene un consumidor explícito identificado en el barrido estático actual. Por tanto, está confirmado que el servidor proporciona opciones contextuales, pero el efecto de elegir cada opción sigue pendiente.
+
+#### 139.3. Relación entre las tres rutas de sincronización de skillbar
+
+| Ruta inbound | Contenido | Efecto local |
+|---|---|---|
+| Outer -113 | 10 signed bytes | Reconstruye V2, W2 y habilidad activa |
+| Outer -30/subcmd 61 | UTF kind + int32 length + bytes | Actualiza V2, W2 o habilidad activa según KSkill/OSkill/CSkill |
+| Outer -30/subcmd 62 | short ID + byte subtipo + payload opcional | Actualiza progreso, caché gráfica o definición Z/K |
+
+Estas rutas no deben colapsarse en un único parser: sus cabeceras, límites y efectos son diferentes.
+
+Fuentes: `smali/a0/a.smali` (`k(LY/a)`, ramas 0x3D y 0x3F); `smali/b0/l.smali` (`a0`, `b0`, `Z`); `smali/b0/y.smali` (`L0()`); `smali/Z/c.smali`. Evidencia #38/#37.
