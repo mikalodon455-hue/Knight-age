@@ -556,3 +556,45 @@ Thus the nested wire element is a short-plus-int pair resolved against a local t
 - Full meaning of `Z/l.b`, `Z/l.a[]`, and the other fields of each list record.
 - Whether every list record is a player character or whether the list can contain other selectable preview entities.
 - Which action on a populated state-18 record selects it and what packet begins world entry.
+
+
+## 26. Refinement — UI-mode-dependent trigger for the -103/0 list request
+
+A closer read of the complete `b0/y.C()` method shows that the same request is exposed through two different UI index mappings, depending on `b0/e.M1`.
+
+### 26.1 Normal UI branch (`M1 == false`)
+
+The first packed switch maps selected index `x0 == 3` to `:pswitch_6`. That branch calls:
+
+1. `La0/b.D()` to obtain the active connection wrapper.
+2. `I((byte)0, (byte)-1)` to construct outer message `-103` with subcommand zero.
+3. `b0/H.c()` to update the associated UI/loading state.
+
+The serializer only writes the second byte when the subcommand is nonzero. Therefore the actual payload is exactly one byte: `00`. The argument `-1` is not serialized.
+
+### 26.2 Alternate UI branch (`M1 == true`)
+
+The method uses a second packed switch with a different index-to-handler mapping. In this branch, selected index `x0 == 4` maps to `:pswitch_10`, which performs the same `I((byte)0, (byte)-1)` call followed by `b0/H.c()`.
+
+Selected index `x0 == 3` maps instead to `:pswitch_11`, which sends a separate outer message `-107` with an empty payload and sets `v0 = 20`. It must not be conflated with the `-103/0` list request.
+
+### 26.3 State 18 initialization
+
+The response-side `b0/y.Z0()` setup confirms these UI details:
+
+- Sets screen/state field `D = 18`.
+- Resets the selection/scroll index through `S0(0)`.
+- Sets row/cell spacing field `e = 24`.
+- Initializes `x0` to `-1` when `f0/a.u` is true, otherwise to `0`.
+- Sets `R` to the number of records in vector `h0`.
+- Computes content extent from `24 * recordCount - r0`, clamping the resulting content value to zero if negative.
+
+This confirms the state-18 list layout and the two UI-mode-specific request entry points. It does **not** identify the action that chooses an individual record or the packet that enters the world.
+
+### 26.4 Correction to section 25 wording
+
+Section 25's statement that index 3 triggers `-103/0` is correct only for the `M1 == false` branch. In the alternate branch, index 4 triggers `-103/0`, while index 3 sends `-107`. Any protocol/UI reconstruction must preserve this mode-dependent mapping.
+
+### 26.5 Next trace target
+
+Continue from the state-18 input/render methods, especially hit-testing and record activation paths that access `b0/y.h0`. The next proof required is a specific selected-record callback and its outbound packet, followed by the inbound transition into world state. Do not infer this from the list request itself.
