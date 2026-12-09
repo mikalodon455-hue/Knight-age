@@ -53,6 +53,9 @@ jobs:
       - name: Apply direct sprite lookup optimization
         run: python3 patches/optimize_sprite_lookup.py
 
+      - name: Invalidate sprite lookup cache on resource reload
+        run: python3 patches/invalidate_sprite_cache.py
+
       - name: Apply UI list allocation optimization
         run: python3 patches/optimize_ui_list.py
 
