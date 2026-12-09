@@ -5569,3 +5569,66 @@ No hay strings ni int32 en estos registros según este parser. Los 13 campos de 
 - No añadir el byte consumido entre `b` y `countC` al modelo de datos: el parser lo descarta.
 
 Fuente: `smali/b0/l.smali` (`z0()`), `smali/Z/L.smali`, `smali/Z/M.smali`, `smali/b0/e.smali` (`G0` y consumidores de Z/L). El artefacto #38 fue inspeccionado directamente; la sección 101 registra identidad archivo por archivo entre los proyectos decodificados #37 y #38.
+
+
+### 134. Consumidores reales de NR_skill: pasos de animación, capas de sprites y efectos de desplazamiento (REA #38; código idéntico a #37)
+
+**Alcance:** se siguieron los 13 campos de `Z/L` desde el parser de `NR_skill` hasta `b0/e.e1()`, `f0(La0/b)`, `g0(La0/b)` y los helpers `Z/b` y `Z/E`. Esto reduce la ambigüedad de la sección 133: los registros `Z/L` no son una lista plana de estadísticas de combate; describen pasos de una secuencia de presentación/acción asociada a una definición `Z/M`.
+
+#### 134.1. Campos con consumidor directo demostrado
+
+| Campo Z/L | Uso observado | Grado |
+|---|---|---|
+| `a` | Se copia a `b0/e.g0` y se usa como ID de sprite en el renderer `e0(...)`/camino `g0()`. | Confirmado |
+| `b`, `e`, `h` | Si no son cero, se convierten en índices `valor-1` de `b0/l.y1`; activan tres handles independientes de secuencia/animación (`v2,w2,x2`). | Confirmado |
+| `c,d` | Se copian a los offsets X/Y de la primera capa (`p2,s2`). | Confirmado |
+| `f,g` | Se copian a los offsets X/Y de la segunda capa (`q2,t2`). | Confirmado |
+| `i,j` | Se copian a los offsets X/Y de la tercera capa (`r2,u2`). | Confirmado |
+| `k` | Selecciona un helper adicional: valores 1–99 consultan `b0/l.v1[k-1]`; valores >=100 consultan `b0/l.w1[k-100]`. Cero omite esta rama. | Confirmado |
+| `l,m` | Offset X/Y aplicado al helper adicional respecto a la posición de la entidad. | Confirmado |
+
+Los valores b/e/h/k son referencias a tablas locales, no IDs de paquete por sí mismos. No se asignan todavía nombres de habilidades ni efectos a cada índice.
+
+#### 134.2. Renderizado por capas
+
+- `b0/e.f0(La0/b)` obtiene el registro `Z/L` de la etapa actual `l2`.
+- Copia `Z/L.a` a `g0` y llama a `g0(La0/b)`, que finalmente usa ese valor en la ruta de sprite `e0(...)`.
+- Después puede dibujar hasta tres secuencias de sprites distintas, obtenidas de los handles `v2,w2,x2`. Cada frame de esas secuencias es un `Z/e`; su ID de sprite y sus offsets propios se pasan al helper de dibujo `h0/h.b(...)`.
+- La primera, segunda y tercera capa usan los pares de offsets `c/d`, `f/g` e `i/j`, respectivamente. En la rama de dirección opuesta, el renderer invierte el signo X; los offsets Y se mantienen.
+- Cada handle mantiene su propio índice de frame (`m2,n2,o2`) y se libera cuando alcanza el final de su array.
+- Al final del paso, `l2` aumenta en uno. `e1()` es el avance de etapa y gestiona las condiciones de terminación/reset.
+
+#### 134.3. Helper k=1..99: objeto de efecto asociado a entidad
+
+Cuando `k` está entre 1 y 99, `e1()` obtiene `b0/l.v1[k-1]` y crea `Z/b`, guardándolo en `b0/e.y2`. El helper conserva la entidad propietaria y la referencia de recurso, inicializa su modo y parte de la posición con `p + l` y `q + m`.
+
+- `Z/b.b()` actualiza el helper usando la entidad asociada `E0` o `I0`; si no queda entidad de referencia, ejecuta limpieza.
+- `Z/b.a()` lo desconecta de `b0/e.y2`, limpia sus contadores/estado y pide actualizar el estado de la entidad.
+- Se clasifica como helper/efecto de escena ligado a la secuencia de acción. El nombre funcional concreto (golpe, aura, impacto, etc.) depende de la definición local y no se generaliza.
+
+#### 134.4. Helper k>=100: movimiento dirigido y cierre
+
+Cuando `k >= 100`, `e1()` indexa `b0/l.w1[k-100]`, crea `Z/E` y lo guarda en `b0/e.z2`. La instancia conserva la entidad propietaria, una definición `Z/d`, la definición `Z/M`, y coordenadas iniciales/objetivo.
+
+- `Z/E.b()` actualiza el ángulo hacia la entidad de referencia, compara la diferencia angular para elegir el sentido de giro, incrementa gradualmente la magnitud de velocidad hasta un límite y usa las tablas trigonométricas `b0/C.d()` y `b0/C.m()` para avanzar X/Y con precisión fija (escala 1024).
+- El destino se recalcula a partir de la posición de la entidad `E0` o `I0`; si la distancia restante en ambos ejes es inferior a 20 unidades, finaliza.
+- Durante la actualización puede generar instancias `m/p` en la posición del helper, de acuerdo con la secuencia de la definición `Z/d`.
+- `Z/E.a()` limpia `z2`, los flags asociados y las definiciones activas; si procede, ejecuta el cierre de estado/acción de la entidad.
+- Por el seguimiento de posición, ajuste angular y velocidad, esta ruta es un **efecto móvil dirigido hacia una entidad**, compatible con un proyectil/ataque dirigido. La clasificación visual exacta depende de `Z/d`; no se afirma que todas las habilidades con k>=100 sean proyectiles dañinos.
+
+#### 134.5. Progresión y terminación de la secuencia
+
+- `e1()` no avanza si la entidad está en estados `w==14` o `w==5`.
+- Puede reiniciar/limpiar la secuencia si el helper asociado termina, si se agotan los registros o si se invalida la referencia a la entidad objetivo.
+- En la limpieza se vacían `B2/C2`, `v2/w2/x2`, los índices de frame y los helpers `y2/z2`; puede restaurar el estado `w` según el bit `0x02` de la celda de mapa.
+- Esto demuestra que `NR_skill` participa en una máquina de secuencia visual y de movimiento local, pero no demuestra por sí solo el cálculo de daño ni la aceptación de la habilidad por el servidor.
+
+#### 134.6. Límites
+
+- El valor `Z/L.a` se confirma como ID de sprite del renderer, no como daño o código de habilidad.
+- `b/e/h` son referencias a secuencias locales; la semántica individual de cada frame sigue dependiendo de los recursos `y1`.
+- `k` separa dos familias de helpers locales (tabla `v1` frente a `w1`), pero el significado visual de cada definición aún requiere rastrear sus datos.
+- La física/animación de `Z/E` es cliente-side; no prueba que el servidor simule trayectoria ni que el efecto cause daño.
+- La estructura wire completa sigue siendo la de la sección 133: byte `a` + doce shorts `b..m`, en dos listas separadas por cada `Z/M`.
+
+Fuentes: `smali/b0/e.smali` (`H0()`, `e1()`, `f0()`, `g0()`, `G0()`); `smali/b0/l.smali` (`z0()`, tablas `y1/v1/w1`); `smali/Z/b.smali`; `smali/Z/E.smali`; `smali/Z/d.smali`; `smali/Z/e.smali`; `smali/h0/h.smali`. Evidencia #38; el código decodificado es idéntico al #37 según sección 101.
