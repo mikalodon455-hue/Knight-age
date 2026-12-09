@@ -199,3 +199,8 @@ The deep-dive was extended with byte-by-byte payload tables, parser pseudocode, 
 The dedicated report `research/server-selection-control-plane.md` now documents the complete client-side outer `-63` exchange. The client requests an appearance resource with a 16-bit ID; the server response carries the same 16-bit ID, a signed-byte count, and that many 16-bit sprite IDs. The client caches the returned list and the character renderer consumes each sprite ID through the normal sprite drawing path. This is a confirmed protocol exchange; the sprite pixel data itself is resolved separately by the client's resource system.
 
 The same report now clarifies that metadata string `X` is rendered as presentation text beside the character/server preview, while its semantic label remains unknown. The exact trigger for inbound outer `0x18` and the mapping of `iconHead_0..2` remain open questions.
+
+
+## Deep-dive update — login request layout
+
+The dedicated server-selection report now documents the client-side login submission serializer and its call sites. The manual form path uses outer message ID `-29` with a caller-supplied inner subcommand byte, then modified-UTF account and password strings, fixed version string `2.5.0`, and a final caller-supplied signed byte. Saved-account and response-driven retry paths use the same serializer with different argument combinations. This is a client wire-layout finding only: the meanings of the subcommand/mode bytes, the full authentication response table, and the server-side verification behavior remain unresolved. Account/password values are excluded from the report. See `research/server-selection-control-plane.md`, section 22.
