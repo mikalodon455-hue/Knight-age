@@ -6821,3 +6821,33 @@ Es una actualización incremental de la lista de atributos/subpartes asociada a 
 No se asignan nombres como ataque, defensa, crítico o bonificación a cada tipo numérico hasta terminar de mapear la tabla `b0/l.k` y sus consumidores.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_3`, `A(LY/a)`, `u(LY/a)`); `smali/Z/l.smali`; `smali/Z/o.smali`; `smali/b0/l.smali` (`O1`). Evidencia #38/#37.
+
+
+### 160. Outer 54 (0x36): ejecutar acción NR_skill y vincular secuencia de objetos G1 a entidad (REA #38/#37)
+
+**Enrutamiento:** sparse-switch secundario de `a0/a.n` asigna outer **54** a `:sswitch_4`.
+
+#### 160.1. Payload
+
+1. signed int32 `entityId`;
+2. unsigned byte `skillIndex`;
+3. hasta diez signed bytes `objectIndex`, cada uno índice en `b0/l.G1`.
+
+No hay contador de objetos explícito: el handler intenta leer hasta diez índices y termina el bucle cuando la lectura lanza excepción. Cada índice se resuelve con `G1.elementAt(index)`.
+
+#### 160.2. Efecto
+
+- Resuelve la entidad con `b0/l.D(entityId)`; si no existe, cierra el mensaje.
+- Resuelve `b0/l.u1[skillIndex]` (definición `Z/M` de `NR_skill`).
+- Llama `entity.G0(definition,mode)`; el modo es 0 si el bit 0x02 de la celda de mapa bajo la entidad está presente, 1 si no.
+- Reúne los objetos `b0/u` recibidos en un array temporal.
+- Si hay al menos uno, asigna el array a `entity.L0`, limpia `entity.I0` y asigna el primer objeto a `entity.E0`.
+- Ajusta la dirección `entity.x` a 1 o -1 comparando la posición horizontal de la entidad con `firstObject.j`.
+
+#### 160.3. Interpretación
+
+Es una orden server→cliente que combina una definición de habilidad con una secuencia de objetos visuales/temporizados del escenario. Vincula la habilidad de la entidad con instancias `b0/u`; no contiene un valor de daño explícito ni calcula HP/KI.
+
+El máximo de diez índices y el fin por excepción son parte del parser observado; no reemplazar por un contador inventado. El significado de cada índice depende del orden de `G1` ya construido para el mapa.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_4`); `smali/b0/e.smali` (`G0()`, `L0/E0/I0/x`); `smali/b0/l.smali` (`u1`, `G1`, `D(id)`); `smali/b0/u.smali`. Evidencia #38/#37.
