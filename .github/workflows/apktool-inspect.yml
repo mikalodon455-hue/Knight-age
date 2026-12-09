@@ -44,8 +44,11 @@ jobs:
           curl -L --fail -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
           java -jar apktool.jar --version
 
-      - name: Decode original APK
+      - name: Decode original APK for optimization build
         run: java -jar apktool.jar d input/game-original.apk -o decoded --force
+
+      - name: Decode pristine original APK for behavioral cross-check
+        run: java -jar apktool.jar d input/game-original.apk -o decoded-original --force
 
       - name: Apply conservative effect-render optimization
         run: python3 patches/optimize_effect_lookup.py
@@ -115,6 +118,20 @@ jobs:
           echo "REA_JADX_MCP_JAR=$HOME/.local/share/rea/android/jadx-headless-mcp-0.7.1-all.jar" >> "$GITHUB_ENV"
           echo "REA_JADX_OPERATION_TIMEOUT_MS=600000" >> "$GITHUB_ENV"
 
+      - name: Analyze the unmodified original APK with REA
+        shell: bash
+        run: |
+          mkdir -p report/rea-original
+          APK="$PWD/input/game-original.apk"
+          set +e
+          rea inspect-android-package "$APK" --json > report/rea-original/package.json 2> report/rea-original/package.stderr
+          echo "$?" > report/rea-original/package.exit
+          for class_name in 'a0.a' 'a0.b' 'b0.e' 'b0.l' 'b0.y' 'b0.u' 'M.a' 'm.e' 'm.f'; do
+            safe_name="$(echo "$class_name" | tr '.' '-')"
+            rea inspect-android-class "$APK" "$class_name" --json > "report/rea-original/class-${safe_name}.json" 2> "report/rea-original/class-${safe_name}.stderr"
+            echo "$?" > "report/rea-original/class-${safe_name}.exit"
+          done
+
       - name: Analyze the optimized APK with REA
         shell: bash
         run: |
@@ -164,6 +181,7 @@ jobs:
         run: |
           cp decoded/smali/m/e.smali report/m-e-optimized.smali
           zip -qr decoded-project-optimized.zip decoded
+          zip -qr decoded-project-original.zip decoded-original
 
       - name: Upload optimized APK and source
         uses: actions/upload-artifact@v4
@@ -171,6 +189,8 @@ jobs:
           name: chube-rong-2.5.0-optimized-test
           path: |
             Chú-Be-Rong-2.5.0-optimized.apk
+            input/game-original.apk
             report/
             decoded-project-optimized.zip
+            decoded-project-original.zip
           retention-days: 7
