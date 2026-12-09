@@ -338,3 +338,55 @@ The central inbound dispatcher `a0/a.n(Y/a)` has been examined, including its sp
 4. Find how `iconHead_*.png` paths are resolved (local packed archive, resource version package, or remote resource path).
 5. Map all uses of `X` and determine whether it is a server description, character display name, or another UI caption.
 6. Continue searching for the trigger/request path for outer `0x18`; no matching outbound constructor has been proven.
+
+
+## 17. Confirmed response for dynamic appearance request -63
+
+The response is now identified in the central incoming dispatcher `a0/a.n(Y/a)`.
+
+### 17.1 Matching inbound handler
+
+The dispatcher sparse/packed-switch mapping resolves outer message ID **-63** to handler label `:pswitch_48` (packed-switch range beginning at `-0x46`). That handler reads:
+
+1. signed 16-bit resource ID;
+2. signed byte element count (count);
+3. if count > 0, exactly count signed 16-bit values.
+
+It creates a `La/b` object, stores the resource ID in `a`, fills `c:[S` with the short values, then inserts the completed object into `La/b.g` keyed by the decimal resource ID string.
+
+### 17.2 Request/response contract
+
+The outbound request from `b0/e.e0(...)` is outer **-63**, payload = one signed short `h2`.
+
+The inbound response is outer **-63**, payload = signed short `resourceId`, signed byte `count`, then `count` signed shorts.
+
+The client uses the same ID as the cache key. The server response is not a PNG or arbitrary byte blob: the observed payload is an indexed list of 16-bit sprite identifiers.
+
+### 17.3 How the returned short list is used
+
+In `b0/I` rendering code, the client retrieves `La/b.c` and passes individual entries to `h0/h.b(...)`, the sprite drawing path. This confirms that the returned short values are sprite/image indices used to draw the appearance component. The number of entries controls the number of indexed sprites available to that renderer path.
+
+The exact visual semantic of each sprite index depends on the local sprite/resource tables and is not inferred here. The server is supplying a compact mapping/list of sprite IDs, while actual sprite pixel data is resolved through the client's image/resource system.
+
+### 17.4 Cache lifecycle
+
+- `La/b.g`: completed resources keyed by resource ID string.
+- `La/b.f`: pending/requested resource objects.
+- `La/b.a(La/b)`: sends a separate outer **-62** message containing the resource ID narrowed to a byte, then appends the object to the pending list. This is a distinct request path; do not merge it with the outer -63 request.
+- `La/b.b(short)`: searches pending objects by ID.
+- The -63 response handler fills a pending object in one branch when found; another branch constructs a completed cache object and inserts it directly into `La/b.g`.
+
+### 17.5 Parser requirements and limits
+
+A compatible parser must preserve signed Java byte/short reads. If count <= 0, the handler does not allocate/fill a sprite list in the observed branch. For count > 0, consume exactly count big-endian signed shorts. Validate count and payload length before allocation in a private implementation; the original client path should not be treated as robust against malformed data.
+
+## 18. Updated status
+
+The dynamic appearance resource exchange is now **confirmed end-to-end at the client protocol level**:
+- server metadata supplies `h2`;
+- renderer requests `h2` with outer -63;
+- server returns resource ID + count + short sprite IDs under outer -63;
+- client caches the ID-to-sprite-list mapping;
+- renderer consumes the returned sprite IDs.
+
+Still unknown: how the server decides which IDs to return, whether the same response is shared across client versions, and the pixel-data transport/cache path for the sprite IDs themselves.
