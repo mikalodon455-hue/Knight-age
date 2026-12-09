@@ -1270,3 +1270,40 @@ This distinction is important for a server emulator: a background placement, a r
 - `smali/a0/b.smali`: outbound outer -32 resource request.
 - `smali/b0/l.smali`: G1 registry update/render loops.
 - `smali/h0/a.smali`: background resource lookup and draw path.
+
+
+## 47. Generic resource-file transfer: inbound outer -74 (0xB6), subtype 2
+
+**Evidence scope:** REA #37 decoded Smali only. Main receive dispatcher: `a0/a.n(LY/a)`, sparse-switch entry `-0x4a -> :sswitch_e`.
+
+A separate inbound resource-transfer path is now identified. Outer message **-74** (`0xB6`) reaches `:sswitch_e`. Its payload begins with a signed-byte subtype.
+
+For subtype **2**, the client reads:
+1. modified UTF resource path/name;
+2. signed int32 byte length;
+3. exactly that many bytes via `readFully`.
+
+It splits the supplied path on `/`, takes the final path component, and constructs the local private filename as `x{clientType}{basename}` (the prefix is literal `x` followed by `La0/b.h`, the current client-type value). It compares the complete incoming byte array against the existing private file; if identical, it skips rewriting. If missing/different, it writes the full byte array through `LM/a.Y(name,bytes)`.
+
+After processing, it increments `b0/E.F` and computes percentage `b0/E.D = F*100/E`. The branch also applies a pacing delay for selected transfer modes; identical cached resources bypass that delay. Thus this is a file-oriented transfer with explicit path, length and raw content, not a short-ID-only payload.
+
+**Relationship to outer -32 request:** the previously identified outbound `La0/b.F(short)` sends outer -32 (`0xE0`) with one signed short resource ID. The generic inbound -74/subtype-2 transfer is a plausible resource-delivery mechanism, but static client code alone does not prove that every -32 request is answered by -74/subtype-2, nor that the resource path basename is derived directly from that short. Keep the two message definitions separate until call-flow or authorized traffic confirms pairing.
+
+**Important opcode collision/context:** outer IDs are interpreted by the receiving connection's dispatcher and context. The main gameplay handler also has its own -32-related branch that reads a signed long for player/session state. Do not treat that gameplay payload as the response schema for the background request. The client maintains multiple `g0/b` connection instances and resource-channel state; the same numeric opcode in distinct logical paths must not be conflated.
+
+## 48. G1 registry reset boundary
+
+**Evidence scope:** REA #37 decoded Smali only. Method: `b0/l.A0()`.
+
+The scene/world reset method `b0/l.A0()` explicitly calls `removeAllElements()` on `b0/l.G1`. It also clears several separate scene collections, including `D1`, `E1`, `F1`, `H1`, and transient collections under `m/d` and `Z/V`.
+
+This confirms that G1 indices are **scene-lifetime indices**, not durable object IDs. After a reset, the vector is emptied and subsequently repopulated by scene parsing/creation. Any update that carries a G1 index is meaningful only against the current scene's insertion order/state. A server emulator must not persist G1 indices across map/world resets or assume that a previous index continues to identify the same object.
+
+The reset method clears G1 as a whole; this is stronger evidence than merely observing that update handlers index the vector. It does not establish a universal individual-removal opcode for each subtype.
+
+## 47–48 source files inspected
+
+- `smali/a0/a.smali`: outer -74 resource transfer branch and filename construction.
+- `smali/b0/l.smali`: `A0()` scene reset and collection clearing.
+- `smali/a0/b.smali`: outbound outer -32 one-short resource request.
+- `smali/g0/b.smali`, `smali/G/i.smali`, `smali/G/m.smali`: connection framing, encrypted/encoded channel mode, inbound queue/dispatch.
