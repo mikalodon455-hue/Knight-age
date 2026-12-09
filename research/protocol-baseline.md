@@ -224,3 +224,8 @@ The detailed report now links a UI action (`b0/y.C`, selected index 3) to the ou
 ## Deep-dive update — UI-mode-dependent list request trigger
 
 Section 26 of `research/server-selection-control-plane.md` refines the `-103/0` request trigger. In the normal UI branch (`b0/e.M1 == false`), selected index 3 sends outer `-103` with a one-byte zero payload. In the alternate branch (`M1 == true`), selected index 4 sends that same request, while index 3 sends a distinct outer `-107` message with an empty payload. The state-18 setup sets the screen state to 18, spacing to 24, and derives its visible record count from the received list. This mode-dependent mapping prevents incorrectly treating the UI index as a protocol subcommand. The selected-record action and world-entry packet remain unresolved. See `research/server-selection-control-plane.md`, section 26.
+
+
+## Deep-dive update — state-18 record selection request
+
+The server-selection deep-dive now traces the selected-record confirmation callback. The client stores the chosen `Z/l` record, opens a contextual menu, and callback `0x272e` sends outer `-103` with payload `[signed byte 1, signed byte selectedIndex]`; it then clears the transient UI overlay. Callback `0x272f` closes the primary connection instead. The inbound `-103/1` handler reads an int32 object ID plus a signed byte and updates an object's state; despite the matching subcommand number, it is not yet proven to be the selection acknowledgement. The transition into the world and its bootstrap packets remain open. See `research/server-selection-control-plane.md`, section 27.
