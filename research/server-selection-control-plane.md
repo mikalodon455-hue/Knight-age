@@ -1,0 +1,183 @@
+# Server-selection control plane — REA/Smali deep dive
+
+Date: 2026-12-09  
+Client: Chú Bé Rồng 2.5.0, package `com.bluedragonss.boysss`, versionCode 292  
+Evidence: decoded Smali from optimized APK artifacts in REA runs #37 and #38. The two APK hashes differ; the relevant paths were cross-checked, but keep the two artifacts distinct.
+
+## 1. Scope and confidence
+
+This note documents only client-side behavior around server-list bootstrap, extended server metadata, server-selection UI, and associated appearance/resource identifiers. It does not claim to reconstruct the remote server implementation.
+
+Confidence labels:
+- **Confirmed:** direct read/write, branch, or call sequence visible in Smali.
+- **Strongly supported:** multiple independent call sites agree on the same role.
+- **Unknown:** field is transported/stored/used, but its business meaning is not proven.
+
+## 2. Outer message dispatch
+
+The central incoming dispatcher is `a0/a.n(Y/a)`.
+
+| Outer message ID | Handler | Confirmed role |
+|---|---|---|
+| `-29` / `0xe3` | `a0/a.i(Y/a)` | startup/control bootstrap; inner subcommand 2 returns server-list text |
+| `0x18` / decimal 24 | `a0/a.y(Y/a)` | extended control update; reads an inner subcommand |
+| `-27` | `G.i.a(Y/a)` special-cased in receive loop | key negotiation; not dispatched through the ordinary handler |
+
+Important: values **2** and **127** are inner subcommands, not top-level TCP packet IDs.
+
+## 3. Bootstrap request/response: outer -29, inner 2
+
+### 3.1 Client request
+
+`a0/b.y0()` constructs outer message `-29` with inner subcommand byte `2`. The setup path `a0/a.l(true)` calls `y0()`, then `a0/b.e()`.
+
+The payload fields written by `y0()`, in order, are:
+1. Inner subcommand byte: 2.
+2. Client-type/config preference sourced from `LM/a.m`.
+3. Additional client configuration integer/field sourced from `a0/b.h`.
+4. Boolean false.
+5. Screen width (32-bit integer).
+6. Screen height (32-bit integer).
+7. Boolean false.
+8. Boolean sourced from `f0/a.u`.
+9. UTF platform/version string assembled as `getPlatformName() + "|2.5.0"`.
+10. The code also references bundled `res/info` in this setup path; exact wire placement/serialization of this resource remains unresolved and should not be guessed.
+
+The following `a0/b.e()` is a distinct outer message `0x7e` with one UTF string from `LM/a.l`. Its semantics are unknown and its value must not be logged or treated as a credential without proof.
+
+### 3.2 Matching response
+
+Outer `-29` dispatches to `a0/a.i()`. Inner subcommand 2:
+1. Reads a UTF string.
+2. Stores it in static `b0/E.v`.
+3. Calls `LM/a.b()`.
+4. Passes the string to `b0/E.m(String)`.
+5. Attempts to read one additional byte; meaning unknown.
+
+`b0/E.m` parses the comma-separated server-list string and serializes the parsed configuration to local cache `NRlink3` + version `2.5.0`.
+
+This establishes a server-list bootstrap response path. It does not establish the precise server-side trigger or prove the response always arrives on every startup.
+
+## 4. Extended update: outer 0x18, inner 0x7f
+
+Central dispatcher `a0/a.n` routes outer message `0x18` to `a0/a.y(Y/a)`. That method reads the first payload byte and passes it to `a0/a.r(byte, Y/a)`.
+
+When the inner byte equals `0x7f`, the handler performs the following sequence.
+
+### 4.1 Server-list replacement
+
+1. Calls `f0/a.j()`.
+2. Reads a UTF string.
+3. Stores it in `b0/E.v`.
+4. Calls `LM/a.b()`.
+5. Calls `b0/E.m(E.v)`, replacing the server arrays and writing the main `NRlink3` cache.
+
+The UTF list is parsed into entries containing display name, host, port and three per-server configuration bytes, followed by trailing configuration byte(s). Their full semantics are documented in the protocol baseline; do not infer meanings from the names.
+
+### 4.2 Per-server extension block
+
+After the UTF list, the handler reads:
+- One signed byte (N), the number of extension records.
+- For each index (i) from 0 to (N-1), one signed byte (q[i]).
+- If (q[i] > -1), it then reads, in this exact order:
+  1. signed 16-bit value -> `r[i].e2`
+  2. signed 16-bit value -> `r[i].g2`
+  3. signed 16-bit value -> `r[i].f2`
+  4. signed 16-bit value -> `r[i].h2`
+  5. UTF string -> `r[i].X`
+
+If (q[i] <= -1), those five following values are not consumed for that record. This conditional structure is protocol-critical. A parser that always consumes the four shorts and UTF string will desynchronize on a negative marker.
+
+The handler creates `q` and `r` arrays of length (N) only when (N>0). It sets `r[i].z = q[i]` for records with nonnegative q values and creates a `b0/e` metadata object only for those records.
+
+### 4.3 Post-parse state transition
+
+After parsing, the handler:
+1. Calls `b0/E.p()` to serialize the extension block to local cache `NRlink_extra`.
+2. Resets UI/selection flags `b0/e.c5`, `h0/d.C`, and `b0/E.y`.
+3. Reads saved account key `acc` and saved per-server key `userAo<serverIndex>` (values are not exposed here).
+4. Uses saved selection state and the `b0/E.s` flag to choose between:
+   - the default server-selection screen,
+   - a fallback server screen, or
+   - the detail/confirmation screen for the saved selected server if the corresponding metadata object exists.
+
+Do not collect, print, or store the account values. This note records only the existence and control-flow use of the keys.
+
+## 5. What q[i] actually does
+
+The use sites in `b0/F.i(byte, byte)` and the server-list construction path provide a concrete interpretation:
+
+- `b0/F` creates three image resources named `/iconHead_0.png`, `/iconHead_1.png`, and `/iconHead_2.png`.
+- For a server row, it reads `b0/E.q[i]`. If the value is greater than -1, it uses that value as an index into the three-element `iconHead` resource array and attaches that image to the row UI item.
+- The value -1 is used as a sentinel for no per-server icon metadata.
+- Thus `q[i]` is **confirmed to act as a per-server icon selector** in the client UI. It is not safe to call it an online/offline status code. The semantic labels of icon 0, 1, and 2 are not established.
+
+The row builder also uses the existing per-server arrays `E.p`, `E.t`, `E.u` to decide which rows appear in different list/filter modes. Those are distinct from the q icon selector.
+
+## 6. Four shorts and UTF extension: proven uses, not guessed labels
+
+The four shorts are copied by `b0/D.i(b0/e)` into a selected-server metadata object. They are also consumed by the generic character-part/rendering path in `b0/e.e0(...)`:
+
+- `e2` indexes `b0/l.x1`.
+- `f2` indexes `b0/l.x1`.
+- `g2` indexes `b0/l.x1`.
+- `h2`, when nonnegative and when the character-part condition allows it, is used as a key in a cache and triggers a request on the current client connection if not already cached. That request is outer packet type `-63` / `0xc1` with a 16-bit short payload containing `h2`.
+- The `b0/l.x1` table is loaded from the local `NR_part` data file. It is an indexed part/appearance resource table, not a server host/port table.
+- `X` is copied into the selected metadata object and rendered as text in the UI/preview path. Its exact meaning (character name, label, status text, or other caption) is not yet proven.
+
+Therefore the extension block is not merely four arbitrary server statistics. At least three shorts are appearance-part indices; the fourth is a dynamic part/resource key under the conditions above. Keep the wire names neutral until the full server-screen flow is understood.
+
+## 7. Persistence formats
+
+### 7.1 Main list cache: `NRlink3` + `2.5.0`
+
+- Stores the config byte, server count, each server's UTF name/host, short port, three config bytes, and trailing config byte.
+- Loaded via `LM/a.C("NRlink3")`.
+- If missing, built-in server list is parsed and written as fallback.
+- A server-supplied list from the `-29/2` or `0x18/0x7f` handlers can replace it.
+
+### 7.2 Extension cache: `NRlink_extra`
+
+`b0/E.p()` writes:
+1. one byte count = `q.length`;
+2. for each row, one signed byte q;
+3. only when q > -1 and a matching `r[i]` exists: four signed shorts `e2, g2, f2, h2`, then one UTF string `X`.
+
+This cache exactly mirrors the conditional record layout from the extended update handler. It is a separate file from the main server-list cache.
+
+### 7.3 Appearance parts: `NR_part`
+
+`b0/l.R()` reads a short count, then parses a variable-length indexed appearance-part table into `b0/l.x1`. The table entries are used as part definitions by the generic character renderer. This is a separate resource dataset from `NRlink_extra`.
+
+## 8. Outstanding questions and next REA targets
+
+1. **Trigger for outer 0x18:** no outbound client request for this push has yet been proven. Continue tracing server-selection screen entry, periodic refreshes, and any request/response correlation. Until then, classify it as an inbound server/control update with unknown trigger.
+2. **q icon mapping:** inspect the actual `iconHead_0..2.png` assets and any localization strings; do not assign meanings such as online, busy, recommended without evidence.
+3. **X string semantics:** trace every UI rendering/copy use of `b0/e.X` in the server-selection/preview path.
+4. **h2 request/response:** identify the inbound handler for outer `-63` and the data structure it fills in the custom part cache. This is likely important for appearance loading but must be verified.
+5. **e2/f2/g2 part definitions:** map the indices to `NR_part` records and determine which visual components they select.
+6. **Connection/channel:** establish whether these messages are always received on `g0/b.t` or may also use `g0/b.u`. Do not assume the same channel without call-site proof.
+7. **Malformed packet behavior:** test parsing logic offline with synthetic buffers, especially q<0 branches and truncated UTF/short fields. Do not send malformed packets to live services.
+
+## 9. Safe implementation guidance
+
+For a compatible private test server, preserve the observed wire contract:
+- Keep outer packet IDs distinct from inner subcommands.
+- Preserve signed-byte interpretation for q and conditional extension records.
+- Preserve big-endian signed 16-bit reads/writes as Java `readShort/writeShort`.
+- Preserve Java modified UTF framing for `readUTF/writeUTF`, not plain UTF-8 with a 32-bit length.
+- Keep `NRlink3`, `NRlink_extra`, and `NR_part` conceptually separate.
+- Treat q as icon index only; leave labels unknown.
+- Treat the four shorts and X as metadata/appearance fields until the remaining call sites are mapped.
+- Never log account values, credentials, or opaque strings from local account storage.
+
+## 10. Source files inspected
+
+- `smali/a0/a.smali`: central dispatcher, outer -29 and 0x18 handlers, inner 0x7f parser.
+- `smali/a0/b.smali`: outbound bootstrap message constructors.
+- `smali/b0/E.smali`: server-list parser, main cache writer, extension cache writer.
+- `smali/b0/F.smali`: server list row construction and iconHead resource selection.
+- `smali/b0/D.smali`: selected server metadata copy and transition.
+- `smali/b0/e.smali`: appearance-part renderer and dynamic part request path.
+- `smali/b0/l.smali`: `NR_part` indexed appearance-part table.
+- `smali/Z/j.smali`: UI rendering of the metadata object's `X` string and use of `e2`.
