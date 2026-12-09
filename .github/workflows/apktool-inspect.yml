@@ -98,6 +98,58 @@ jobs:
           "$BT/apksigner" verify --verbose Chú-Be-Rong-2.5.0-optimized.apk
           sha256sum Chú-Be-Rong-2.5.0-optimized.apk | tee report/optimized-sha256.txt
 
+      - name: Set up REA runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.11.0'
+
+      - name: Install REA and verify Android analysis engine
+        run: |
+          npm install --global rea-agents@4.1.0
+          rea --help >/dev/null
+          mkdir -p "$HOME/.local/share/rea/android"
+          curl -fL --retry 3 \
+            -o "$HOME/.local/share/rea/android/jadx-headless-mcp-0.7.1-all.jar" \
+            https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.7.1/jadx-headless-mcp-0.7.1-all.jar
+          echo '6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75  '"$HOME/.local/share/rea/android/jadx-headless-mcp-0.7.1-all.jar" | sha256sum -c -
+          echo "REA_JADX_MCP_JAR=$HOME/.local/share/rea/android/jadx-headless-mcp-0.7.1-all.jar" >> "$GITHUB_ENV"
+          echo "REA_JADX_OPERATION_TIMEOUT_MS=600000" >> "$GITHUB_ENV"
+
+      - name: Analyze the optimized APK with REA
+        shell: bash
+        run: |
+          mkdir -p report/rea
+          APK="$PWD/Chú-Be-Rong-2.5.0-optimized.apk"
+          set +e
+          rea inspect-android-package "$APK" --json > report/rea/package.json 2> report/rea/package.stderr
+          echo "$?" > report/rea/package.exit
+          rea search-android-classes "$APK" 'a0.a' --json > report/rea/search-a0-a.json 2> report/rea/search-a0-a.stderr
+          echo "$?" > report/rea/search-a0-a.exit
+          rea inspect-android-class "$APK" 'a0.a' --json > report/rea/class-a0-a.json 2> report/rea/class-a0-a.stderr
+          echo "$?" > report/rea/class-a0-a.exit
+          rea inspect-android-method "$APK" 'a0.a' n --json > report/rea/method-a0-a-n.json 2> report/rea/method-a0-a-n.stderr
+          echo "$?" > report/rea/method-a0-a-n.exit
+          rea trace-android-references "$APK" 'a0.a' --method-name n --json > report/rea/refs-a0-a-n.json 2> report/rea/refs-a0-a-n.stderr
+          echo "$?" > report/rea/refs-a0-a-n.exit
+          rea inspect-android-class "$APK" 'g0.b' --json > report/rea/class-g0-b.json 2> report/rea/class-g0-b.stderr
+          echo "$?" > report/rea/class-g0-b.exit
+          rea inspect-android-class "$APK" 'G.i' --json > report/rea/class-G-i.json 2> report/rea/class-G-i.stderr
+          echo "$?" > report/rea/class-G-i.exit
+          rea inspect-android-class "$APK" 'b0.E' --json > report/rea/class-b0-E.json 2> report/rea/class-b0-E.stderr
+          echo "$?" > report/rea/class-b0-E.exit
+          {
+            echo "## REA Android analysis"
+            echo
+            echo "REA CLI: $(rea --version 2>/dev/null || echo version-not-reported)"
+            echo "APK SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
+            echo
+            for f in report/rea/*.exit; do
+              [ -f "$f" ] || continue
+              printf -- '- %s: exit %s\n' "$(basename "$f" .exit)" "$(cat "$f")"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "REA analysis commands completed; inspect report/rea/*.exit and stderr files for any failed operation."
+
       - name: Package source and reports
         run: |
           cp decoded/smali/m/e.smali report/m-e-optimized.smali
