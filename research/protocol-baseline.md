@@ -539,3 +539,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 0x18 ampliado (sección 109):** el handler `a0/a.y` procesa subcomandos 0, 2, 3, 4 y 5 además de delegar 0x7F a `a0/a.r`. Se recorrieron 580 Smali: no existe petición outbound outer 0x18/subcmd 0x7F. El único constructor outer 0x18 hallado dentro del handler no escribe 0x7F y no se ha demostrado que sea la solicitud de la lista. El trigger de la actualización dinámica sigue sin identificar; mantenerla como push inbound.
+
+
+- **Resultado principal de login identificado (sección 110):** outer 1 (0x01) inbound comienza con boolean. False → modified UTF de error y `f0/a.A()`; true → limpia `h0/d.y), vacía preferencia `userAo{serverIndex}), limpia overlays y recalcula formulario. No contiene ID de jugador/mapa ni ejecuta por sí solo -30/-24/-28: es aceptación de autenticación, no entrada al mundo. Aplicable a #37/#38.
