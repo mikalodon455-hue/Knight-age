@@ -467,3 +467,8 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - **Ciclo b0/u (sección 86):** D() actualiza el objeto, llama e() y puede crear efectos m/o o m/e en intervalos de frame según flags. E() calcula porcentaje h*100/i y selecciona recurso UI por umbrales 30/60/100; no es HP/energía. v(renderer) dibuja variantes y overlays condicionados por estado/mapa. z(entity) guarda referencia a b0/e, reinicia estados y calcula dirección/relación espacial. Confirma objetos de escena activos vinculables a entidades, sin etiquetarlos como NPC/puerta/montura.
 - **Relación -4/G0/G1 (sección 86):** -4 carga referencias a b0/u en L0 y puede seleccionar E0; G0 consulta E0/I0; b0/l.G1 actualiza con D() y dibuja con v(). Son objetos activos del ciclo de escena, no solo metadatos UI. Subtipos exactos y semántica de campos siguen pendientes.
+
+
+- **Progreso b0/u profundizado (sección 87):** E() calcula `(h*100L)/i` con división entera truncada, sin clamp 0–100 ni guarda interna para i=0; conserva g0 al llegar a >=100 y selecciona N2/O2/Q2 en los umbrales 30/60. Los recursos son `tm-do.png`, `tm-vang.png`, `tm-xanh.png`; P2=`tm-xam.png` existe pero E() no lo usa.
+- **Origen y sincronización h/i (sección 87):** el constructor recibe h e i como dos longs del registro inicial. Outer -84 (0xAC) actualiza i usando índice unsigned-byte + long, sin llamar E() inmediatamente. Outer -85 (0xAB) tiene subcomandos que actualizan h y llaman E(), y otras ramas ponen h=i al mismo valor. Faltan mapear todos los subcomandos/semánticas.
+- **C0(byte) resuelto (sección 87):** emite outer -45 (0xD3) + un byte. Los valores 0,1,2,3,4,6,7,10 usados por G0() son subcódigos de acción, no packet IDs separados; su significado servidor sigue desconocido.
