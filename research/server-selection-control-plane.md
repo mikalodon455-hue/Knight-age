@@ -2020,3 +2020,60 @@ The same subcommand number is directionally asymmetric. The server response to a
 - `smali/Z/c.smali`: menu callback routing.
 - `smali/b0/l.smali`: incoming trade prompt and nearby-player trade option construction.
 - `smali/Z/Y.smali`: Indonesian localization strings used by these prompts/options.
+
+
+## 66. Outer -86 trade panel: item offers, removal, cancel, and final action
+
+**Evidence scope:** REA #37 decoded Smali only. Main methods: `b0/y.c1(Lb0/e;)` (trade-panel setup), `b0/y.e(ILjava/lang/Object;)` (panel callbacks), `b0/y.M()` (panel close), and the outer -86 handler in `a0/a.n()`.
+
+### Trade-panel entry and two-pane state
+
+After inbound outer -86 subcommand 1 resolves the peer and processes its optional appearance/state tail, it calls `b0/y.c1(peer)`, rebuilds the UI, and sends outer -79 with the peer's int32 entity ID via `a0/b.N(id)`.
+
+`b0/y.c1()` explicitly sets screen state `D=13`, clears the local trade-list vectors `d0/e0`, resets trade flags `z/x/y`, and initializes the trade screen's layout/string tables. When the display-size condition is met, it also creates a second `b0/y` instance in `Lf0/a.d0`, sets that instance to state 13, and associates the peer entity with its `l0` field. The UI can therefore maintain two related trade panes; keep the two screen instances and their item vectors distinct.
+
+### Client-to-server offer operations
+
+The trade-panel callback method exposes these packet paths:
+
+- **Callback 0x1B58 — add/select an item offer:** marks the source record as selected, creates a copy carrying its definition and slot index, and appends it to the local offer vector. If the stack quantity is greater than one, the client first asks for a quantity and validates it against the available quantity. It then sends outer -86 subcommand **2**, followed by a signed byte slot index and an int32 quantity.
+- **Callback 0x1B59 — remove an offered item:** clears the record's selected flag, removes it from the offer vector, updates the list layout, and sends outer -86 subcommand **4** followed by the signed byte slot index.
+- **Callback 0x1B5A — final/ready action:** sets local flag `z=true`, sends outer -86 subcommand **7** with no extra payload, then invokes the panel close path. The exact server-side meaning (ready, lock, or final confirmation) is not established by this client alone.
+
+### Cancel/close behavior
+
+`b0/y.M()` checks whether the current screen state is 13. If so, and local flag `z` is false, it sends outer -86 subcommand **3** with no extra payload. When callback 0x1B5A has already set `z=true`, this close path does not send subcommand 3. This establishes subcommand 3 as the client's explicit unconfirmed trade-panel exit/cancel path.
+
+### Inbound item-list updates and close signal
+
+The inbound outer -86 handler has these additional branches:
+
+- **Subcommand 2:** reads one signed byte and removes the matching `Z/l` record from the current pane's `d0` vector by its `f` slot/index field.
+- **Subcommand 6:** marks the trade UI active, clears the relevant `e0` vectors, reads an int32 panel/status value and a signed-byte record count. Each record contains a signed-short definition key resolved through `Z/r.a`, an int32 quantity, and an unsigned-byte part count followed by that many `Z/o` records when nonzero. The records are inserted into the current or secondary pane, and the int32 is stored in the pane's `w` field. The UI then recalculates its list layout.
+- **Subcommand 7:** invokes `b0/H.a()`; if the main trade pane's active flag is set, it calls `b0/y.M()` to close it. The exact server-side reason for this close signal is not named.
+
+The inbound parser does not expose a subcommand-3 or subcommand-4 branch in this inspected handler. Do not invent server acknowledgements for those outbound operations.
+
+### Trade-flow packet matrix (current evidence)
+
+| Direction | Subcommand | Payload | Client-observed role |
+|---|---:|---|---|
+| Client -> server | 0 | int32 peer ID | Initiate trade request (section 65) |
+| Client -> server | 1 | int32 peer ID | Accept incoming request (section 65) |
+| Client -> server | 2 | byte slot + int32 quantity | Add/select item and quantity |
+| Client -> server | 3 | none | Exit/cancel trade panel before final/ready action |
+| Client -> server | 4 | byte slot | Remove offered item |
+| Client -> server | 7 | none | Final/ready UI action; server meaning open |
+| Server -> client | 0 | int32 peer ID | Incoming trade prompt (section 65) |
+| Server -> client | 1 | int32 ID + optional 3 shorts + byte | Enter/update trade peer state (section 65) |
+| Server -> client | 2 | byte slot | Remove matching local offer-list record |
+| Server -> client | 6 | int32 + count + item records | Rebuild/update trade item pane(s) |
+| Server -> client | 7 | no additional fields read | Trigger trade UI close/refresh path |
+
+**Implementation consequence:** maintain the trade panel as a separate state machine layered on top of outer -86. Preserve the direction-specific schemas, pane identity, slot indexes, quantities, optional item-part records, and the distinction between subcommand 3 cancel and subcommand 7 final/ready action. A completed exchange, currency transfer, server validation, and exact lock/confirmation semantics are still not proven.
+
+## 66 source files inspected
+
+- `smali/a0/a.smali`: inbound outer -86 subcommands 0, 1, 2, 6 and 7.
+- `smali/a0/b.smali`: outer -86 serializer `R()`.
+- `smali/b0/y.smali`: trade-panel setup `c1()`, callback `e()`, layout `G0()`, and close `M()`.
