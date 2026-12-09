@@ -518,3 +518,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Índice global de emisores fuera de a0/b (sección 102):** se identificaron constructores outbound adicionales en Z/c, Z/u, a/b, b0/B, b0/K, b0/j, b0/l, b0/e, b0/y, a0/a, f0/a y m/l, con sus outer IDs y escrituras observadas. Es inventario de navegación, no semántica cerrada; los métodos con múltiples ramas o escrituras delegadas requieren análisis individual. Aplicable a #37/#38 por equivalencia decodificada verificada.
+
+
+- **Esquema Z/x refinado (sección 103):** NRmap define cada Z/x en orden `c(byte), e(UTF), d(long), a(byte), b(byte), g(byte)`; `f) se carga de forma diferida. `d) restaura `h) en el reset local; `e) se muestra junto al tiempo; `a/b/c/g) alimentan tolerancias y ramas de movimiento/animación; `f) carga `/Mob/{id}/data` e `img.png`. Si falta el recurso raíz, `b0/u.n()` solicita outer 11 (0x0B) + short de índice. No confundir con -32 ni -74. Aplicable a #37/#38.
