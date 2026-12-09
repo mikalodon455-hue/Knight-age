@@ -642,3 +642,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 56 / 0x38 (sección 146):** entityId int32 + newHP int64 + reportedAmount int64 + boolean opcional + effectId byte opcional. Actualiza `L` de jugador local o entidad remota; si amount != -1 llama `y()`, si effectId != -1 crea `m/e`, y puede mostrar texto flotante según `B0`/boolean. El cliente recibe el resultado; no calcula daño ni fórmula. REA #38/#37.
+
+
+- **Outer 84 / 0x54 (sección 147):** entityId int32 + X/Y signed shorts; resuelve jugador local o entidad remota, copia HP/KI máximos a actuales, actualiza coordenadas y llama `Y()`, que reinicia estado/flags y dispara efecto local 109. Recuperación completa y reposicionamiento; etiqueta respawn aún no demostrada. REA #38/#37.
