@@ -353,3 +353,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - **Outer -28/subcommand 4 (section 55):** reads four signed version bytes plus one extra consumed byte. Each version is compared with a local expected byte; mismatches invoke distinct resource-channel operations, while matches permit cached resource parsing. A later gate loads NR_dart, NR_effect, NR_arrow and NR_skill only when all four versions match. Evidence REA #37 only.
 - **NR_arrow (section 56):** signed-short count; each record consumes one short and stores three signed shorts in a wrapper table. Entity runtime code indexes the table and constructs a projectile/arrow visual helper using the selected definition and offsets from a skill/action entry. Exact field meanings remain unknown.
+
+
+- **Outer -28/subcommands 6 and 7 (section 57):** subcommand 6 validates and stores the complete NRmap payload, with version byte and nested string/record tables; subcommand 7 validates and stores NRskill, with version byte, group placeholders, nested Z/N records and subordinate Z/K entries. Both persist the full payload after parser validation and call the resource reload gate. Evidence REA #37 only.
