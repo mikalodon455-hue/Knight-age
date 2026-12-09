@@ -7149,7 +7149,7 @@ Fuentes: `smali/a0/a.smali` (`:sswitch_a`, `o(LY/a;)`, `w(LY/a;I)`); `smali/Z/k.
 
 Después de leer el signed byte `mode`, el handler normaliza el valor: 1 y 2 se conservan; cualquier otro valor pasa a 0. Luego limpia `b0/l.i4` y llama:
 
-`b0/l.l(mode, -1, 0, currentMapX, currentMapY, 0, -1, 0, null)`
+`b0/l.l(mode, -1, 0, f0/a.V, f0/a.W, 0, -1, 0, null)`
 
 La llamada no construye ni envía un paquete de red. Es una creación local de objeto.
 
@@ -7165,7 +7165,7 @@ La llamada no construye ni envía un paquete de red. Es una creación local de o
 - `E = 0`;
 - `J` queda sin asignar porque el último argumento es null.
 
-Inicializa además sus vectores/arreglos de estado, temporizador `F`, contadores y flags `G/H`. Llama a `Z/h.c()` y `Z/h.a()` antes de registrarlo. Los dos métodos contienen lógica extensa dependiente de `f/g`; no se asigna todavía un nombre funcional al objeto.
+Inicializa además sus vectores/arreglos de estado, temporizador `F`, contadores y flags `G/H`. Llama a `Z/h.c()` y `Z/h.a()` antes de registrarlo. La función exacta de este modo se detalla en la sección 169: es una animación visual transitoria.
 
 #### 168.3. Clasificación y ciclo de vida
 
