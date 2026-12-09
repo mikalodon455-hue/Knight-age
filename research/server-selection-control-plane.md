@@ -1826,3 +1826,50 @@ The downstream routines construct/update transient scene/effect objects. This ti
 - `smali/b0/l.smali`: downstream transient effect composition methods `m()` and `l()`.
 - `smali/Z/F.smali`: descriptor record consumed by the subtype-21 path.
 
+
+
+## 62. Outer -45 subtype 20: timed-action update loop, frame selection, and termination
+
+**Evidence scope:** REA #37 decoded Smali only. Main methods: `b0/e.h(S,Z,B,B,B,S)` (inbound subtype-20 consumer), `b0/e.O0()` (entity update), and `b0/e.j()` (timed-action frame/update routine).
+
+### State initialization
+
+The subtype-20 consumer initializes an entity-local timed-action state:
+- `q4=true` marks the timed action active;
+- `s4` is set to the current game-time clock plus 10,000 ms;
+- the common signed short is stored in `u4`;
+- the inbound boolean is stored in `r4`;
+- the inbound byte is stored in `t4`;
+- the final signed short is copied into integer field `x`;
+- action counters `y4` and `z4` are reset to zero.
+
+The consumer also prepares byte arrays `v4`, `w4`, and `x4` from its branch-specific state/definition data. They are later used as animation-frame sequences. Their individual byte values are not given semantic names here; the client uses them as values assigned to entity field `g0`.
+
+### Per-entity update and expiry
+
+The entity update method `O0()` checks `q4`. While active, it compares global game time `Lf0/a.s` with `s4`. When the deadline is exceeded, or when the entity is in either of two guarded states (numeric `w` values 40 or 13), it resets `s4` to -1 and clears `q4`. It then invokes `j()` and, when the separate `S0` flag is set, invokes `d1()`; this branch returns from the normal entity-update path for that tick.
+
+This confirms the 10-second value is a client-side action-state deadline, not proof of a server-enforced duration. The two `w` exceptions are numeric state guards only; their labels remain unknown.
+
+### Frame/update modes in `j()`
+
+The signed/int mode field `z4` selects three distinct update paths:
+
+- **Mode 0:** reads the current element of `v4` into `g0`; if the frame counter `y4` has passed the array end, it clamps to the last element. When `r4` is true and `y4 < 20`, it also applies a -3 vertical-position step to `q` and stores -3 in `s`.
+- **Mode 1:** reads `w4[y4 % length]` into `g0`, so this sequence loops. When the current time passes `B4`, it invokes the subtype-21 consumer `i(...)` with common short value 2 and zeroed remaining arguments. Every fifth frame it sets scene-level `b0/l.m3=5`. If `t4==1` and `y4 < 10`, it checks a map-cell flag at a position derived from entity `p/x/q`; on a failed check it adjusts `p` by `-x`.
+- **Mode 2:** reads from `x4`, clamping to its final element after the sequence ends. If `r4` is true, it resets movement deltas `s` and `r`, sets entity state `w=4`, then clears `q4`.
+
+Each invocation increments `y4`. The update logic therefore advances a local frame/state machine and can also alter entity position/state; it is not merely a passive visual descriptor.
+
+### What this does and does not establish
+
+- Subtype 20 feeds a timed, entity-local action animation/update state with three frame-sequence modes.
+- The 10-second deadline is checked by the client update loop; it is not evidence that the server uses the same timeout.
+- Mode 1 can dispatch a separate subtype-21 effect composition call after the `B4` time threshold.
+- The code does not identify a named skill, attack, damage amount, health change, or authoritative combat formula.
+
+**Implementation consequence:** retain subtype-20 state per entity; preserve the signed field types, the three separate frame arrays, mode-specific indexing/clamping, game-clock deadline, frame counter, conditional map-flag check, and state reset behavior. Do not collapse this into one generic animation record.
+
+## 62 source files inspected
+
+- `smali/b0/e.smali`: subtype-20 consumer `h()`, entity update loop `O0()`, and frame/update routine `j()`.
