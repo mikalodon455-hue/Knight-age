@@ -365,3 +365,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outbound outer -45 (section 60):** client serializer `a0/b.C0(byte)` writes only one signed-byte selector after outer ID -45. The skill/action method `b0/e.G0()` emits selectors according to the selected definition type (observed selectors 0, 1, 3, 4, 5, 6, 8 and 9). This is directionally different from the richer inbound -45 schema in section 59; keep separate parsers. Evidence REA #37 only.
+
+
+- **Outer -45 consumer trace (section 61):** subtype 20 creates a timed entity-action state (10-second expiry) and updates internal resource/action counters; subtype 21 dispatches effect composition for common short values 24, 25 and 26 using the received descriptor/array. Neither consumer establishes an authoritative damage field or damage formula. Evidence REA #37 only.
