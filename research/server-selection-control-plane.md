@@ -2077,3 +2077,44 @@ The inbound parser does not expose a subcommand-3 or subcommand-4 branch in this
 - `smali/a0/a.smali`: inbound outer -86 subcommands 0, 1, 2, 6 and 7.
 - `smali/a0/b.smali`: outer -86 serializer `R()`.
 - `smali/b0/y.smali`: trade-panel setup `c1()`, callback `e()`, layout `G0()`, and close `M()`.
+
+
+## 67. Outer -79: peer metadata request used when entering the trade panel
+
+**Evidence scope:** REA #37 decoded Smali only. Outbound serializer: `a0/b.N(I)`; inbound handler: `a0/a.n()` case for outer -79; call site: outer -86/subcommand-1 handling; UI consumer: `b0/y.W(La0/b;Lb0/e;)`.
+
+### Outbound request
+
+After inbound outer -86 subcommand 1 resolves the peer, calls `b0/y.c1(peer)` to enter trade screen state 13, and rebuilds the UI, the client sends outer **-79 (0xB1)** with one int32: the peer entity ID.
+
+### Inbound response
+
+The outer -79 handler:
+1. calls the client loading/progress helper `b0/H.a()`;
+2. reads one int32 and consumes it without storing or comparing it in this branch;
+3. resolves the peer from the trade UI's `b0/y.l0` field;
+4. if that peer exists, reads an int64 into entity field `m` and a modified UTF string into entity field `W0`.
+
+If the peer reference is absent, the handler returns after the first int32; it does not read the long/string tail in that branch.
+
+### UI meaning established by the consumer
+
+The trade-panel renderer `b0/y.W(La0/b;Lb0/e;)` checks whether the peer's `m` value is positive. When it is, it displays the peer name (local entity name via `H()`, otherwise `W0`) and formats `m` beside localization string `Z/Y.Q2`. The Indonesian string table assigns `Q2` the literal **“Power”**.
+
+Therefore this message supplies a peer display-name field and a numeric value presented by the client as **Power**. The formula/source of that Power value is not established here. Do not relabel it as currency, level, HP, or damage.
+
+### Relationship and boundaries
+
+- The request is issued as part of the trade-panel entry path after the trade request has been accepted/processed.
+- The first int32 in the response is consumed but not used to resolve the peer in this handler; the peer association comes from the already-populated `l0` UI field.
+- The int64 and UTF tail are conditional on that peer reference being non-null.
+- The code shows the UI meaning of the numeric value, but not how the server calculates it or whether it is authoritative.
+
+**Implementation consequence:** model outer -79 separately from outer -86. Preserve the request's int32 peer ID and the inbound conditional layout (discarded int32, then int64 + modified UTF only when the trade peer reference exists). Store the long/string on the peer entity and keep the displayed label “Power” without inventing a formula.
+
+## 67 source files inspected
+
+- `smali/a0/b.smali`: outbound outer -79 serializer `N(I)`.
+- `smali/a0/a.smali`: inbound outer -79 handler.
+- `smali/b0/y.smali`: trade entry and peer metadata renderer.
+- `smali/Z/Y.smali`: localization string `Q2` (“Power”).
