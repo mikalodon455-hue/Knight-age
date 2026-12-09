@@ -698,3 +698,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 29 / 0x1D (sección 166):** signed-byte count; por entrada cuatro signed bytes n/o/p/q + byte hasDetails; si 1, UTF + int32 + UTF + int32. Llena arrays paralelos en b0/l y cambia UI a D=3. Lista de entradas de mapa/escena, semántica individual pendiente. REA #38/#37.
+
+
+- **Outer 20 / 0x14 (sección 167):** primer byte 0, luego subtipo interno: 0 crea Z/k (mapId short, title/description UTF, int32 value, short threshold, byte state); 1 actualiza X/Y int32; 2 limpia y cambia estado de mapa; 4 actualiza flags h/i; 5 actualiza short m/timestamp. Es un marker/evento asociado a mapa, semántica específica pendiente. REA #38/#37.
