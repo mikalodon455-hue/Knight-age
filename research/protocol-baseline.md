@@ -542,3 +542,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Resultado principal de login identificado (sección 110):** outer 1 (0x01) inbound comienza con boolean. False → modified UTF de error y `f0/a.A()`; true → limpia `h0/d.y), vacía preferencia `userAo{serverIndex}), limpia overlays y recalcula formulario. No contiene ID de jugador/mapa ni ejecuta por sí solo -30/-24/-28: es aceptación de autenticación, no entrada al mundo. Aplicable a #37/#38.
+
+
+- **Inventario de assets (sección 111):** 2842 archivos en assets, 2718 PNG, 26 WAV, 7 MP3 y 3 TTF; familias x1–x4, música, sonidos, fuentes y mapas base. Se relacionan las rutas effectdata, mapBackGround, t, tWater y mymap con loaders ya confirmados. `assets/info.txt` es un RAR v4 distinto de `res\\info`; no se halló referencia literal en Smali. Aplicable a #37/#38.
