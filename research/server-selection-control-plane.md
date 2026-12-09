@@ -1949,3 +1949,74 @@ These IDs are the first numeric argument passed to `b0/l.m()`; they are client e
 
 - `smali/b0/e.smali`: subtype-20 consumer `h()`, frame updater `j()`, and render method `e0()`.
 - `smali/b0/l.smali`: effect helper method `m()`.
+
+
+## 65. Outer -86 (0xAA): player trade request and acceptance flow
+
+**Evidence scope:** REA #37 decoded Smali only. Outbound serializer: `a0/b.R(BIBI)`; menu callbacks: `Z/c.d()`; menu builders: `b0/l.O(I)` and `b0/l.O0()`; inbound dispatcher: `a0/a.n(LY/a;)`, handler for outer -86.
+
+### Outbound wire schema
+
+The client serializer constructs outer **-86 (0xAA)** and writes a signed subcommand byte. Conditional payload:
+- subcommand **0** or **1**: one int32 entity/player ID;
+- subcommand **2**: one signed byte followed by one int32;
+- subcommand **4**: one signed byte;
+- other subcommands: only the subcommand byte is written by this serializer.
+
+Do not infer that every subcommand has a meaningful server-side operation just because the generic serializer permits it.
+
+### Subcommand 0 — initiate a trade request
+
+The nearby-player context menu builder `b0/l.O0()` creates an option with localization field `Z/Y.B3`, whose Indonesian string is **“Bertukar”** (trade). Its callback ID is `0x2B69`.
+
+In `Z/c.d()`, callback `0x2B69` calls `a0/b.R(0, targetEntityId, 0, 0)`. Therefore the client sends outer -86 with payload:
+
+1. signed byte subcommand 0;
+2. int32 target entity ID.
+
+The same context menu separately exposes `Z/Y.F2` (“Berteman”, be friends) with callback `0x2B68`; that callback follows a different outer-packet path and is not part of this trade request.
+
+### Inbound subcommand 0 — show an incoming trade prompt
+
+The inbound outer -86 handler reads subcommand 0, then an int32 player/entity ID, and calls `b0/l.O(id)`.
+
+That method resolves the entity and constructs a confirmation dialog using the entity's displayed name plus localization string `Z/Y.s4`. In the Indonesian string table, `s4` is **“ingin bertukar dengan kamu, terima?”** (“wants to trade with you, accept?”). The dialog buttons are `Z/Y.g1` (“Ya”, yes) and `Z/Y.h1` (“Tidak”, no), with callbacks `0x2B6A` and `0x7D9` respectively.
+
+This confirms the server-to-client subcommand-0 use is an incoming trade request notification, not an inventory record.
+
+### Outbound subcommand 1 — accept the incoming trade prompt
+
+Callback `0x2B6A` resolves the target entity and calls `a0/b.R(1, targetEntityId, 0, 0)`. The wire payload is therefore signed byte 1 followed by the target int32 entity ID.
+
+The “Tidak” callback `0x7D9` only clears the active menu/dialog reference in `b0/l.C0`; it does not call the outer -86 serializer in this callback. Thus this inspected decline path sends no explicit outer -86 rejection packet.
+
+### Inbound subcommand 1 — server-side follow-up state update
+
+The inbound handler reads an int32 entity ID. If the following signed byte is not -1, it additionally reads three signed shorts and one signed byte. It resolves the entity (including the local singleton), then updates entity state including:
+- boolean `d=true`;
+- byte `v3` from the final byte;
+- clears `x3` and `G1` when that byte is nonzero on the local-entity branch;
+- applies the three optional shorts to `e2`, `g2`, and `f2` when each short is not -1.
+
+It then calls `m/e.a(entity)` to refresh/process the entity. For the local entity, it also resets trade-related scene flags and scans the local `t0` item records for definition IDs 15 and 193, setting separate booleans according to whether their quantities are positive. The precise semantics of those two item definitions and all trade-stage transitions remain unresolved.
+
+### Directionality summary and limits
+
+| Direction | Subcommand | Confirmed client-side role |
+|---|---:|---|
+| Client -> server | 0 + int32 player ID | Request trade with that player |
+| Server -> client | 0 + int32 player ID | Display incoming trade confirmation |
+| Client -> server | 1 + int32 player ID | Accept incoming trade prompt |
+| Server -> client | 1 + int32 ID + optional 3 shorts + byte | Update entity/trade-related state |
+
+The same subcommand number is directionally asymmetric. The server response to a decline is not observed in this client callback, and the complete item-offer/lock/confirm transaction sequence is not yet reconstructed. Do not equate this initial acceptance with a completed trade.
+
+**Implementation consequence:** keep separate inbound/outbound outer -86 parsers. For subcommands 0 and 1, preserve the int32 entity ID and the inbound subcommand-1 optional-tail condition exactly. Model the dialog callbacks separately; the decline callback shown here is local-only.
+
+## 65 source files inspected
+
+- `smali/a0/b.smali`: outbound outer -86 serializer `R()`.
+- `smali/a0/a.smali`: inbound outer -86 handler.
+- `smali/Z/c.smali`: menu callback routing.
+- `smali/b0/l.smali`: incoming trade prompt and nearby-player trade option construction.
+- `smali/Z/Y.smali`: Indonesian localization strings used by these prompts/options.
