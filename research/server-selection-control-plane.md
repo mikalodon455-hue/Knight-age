@@ -3164,3 +3164,47 @@ Outer -5 (0xFB) remains the entity-registration handler documented earlier, and 
 - smali/Z/v.smali: `f(La0/b)` y guardas iniciales.
 - smali/g0/e.smali: caller de `Z/v.f`.
 - smali/b0/J.smali: colección de regiones `y` consultada por Q().
+
+
+### 84. Profundización de outer -65, consulta Q() y corrección de caller Z/v.f (REA #37)
+
+#### 84.1. Outer -65: ramas local y remota verificadas en Smali
+
+- El parser lee ID int32 y subtipo signed byte. Para ID igual al singleton local, la ruta establece estado global `a0/a.d=true`, asigna `b0/l.z1=500` y limpia `b0/l.J().b` antes de procesar la rama de subtipo.
+- Para la entidad local, subtipos 0, 1 y 3 crean `Z/V` con coordenadas p/q, e2 y x del singleton. Para subtipo 1, el último valor procede de `entity.z`; para los demás, del subtipo. Subtipo 2 llama a `entity.I()` y fija `b0/l.z1=50` antes de llamar a I según la rama observada.
+- Para ID remoto, busca en D1. Subtipos 0, 1 y 3, si la entidad existe, fijan `f=true` y crean Z/V; subtipo 1 usa entity.z como parámetro final. Subtipo 2 llama a `entity.I()`. Los subtipos no incluidos no ejecutan esas acciones.
+- Z/V se agrega a `Z/V.u`; para la rama remota, el parser también escribe el ID en `Z/V.g`. Por ello Z/V es un registro de evento/efecto asociado a una entidad, pero su etiqueta visible y propósito todavía no se conocen.
+- `entity.I()` establece `U1=true` y agrega un `m/e` en la posición (p, q+25) con parámetros fijos (0x6b, 3, 15, 1). No escribe f ni R0.
+
+#### 84.2. Consulta de región Q() y significado operacional de f
+
+- `b0/e.Q()` primero consulta `b0/J.c()`. Si esa condición es verdadera y q está por debajo de `b0/J.d - 0x30`, retorna true inmediatamente.
+- Si no toma esa salida temprana, Q() retorna false inmediatamente cuando `e=true` o `f=true`; si ambos son false, recorre la colección `b0/J.y` de `Z/X` y compara la posición de la entidad con los límites de cada región, con una rama especial según el modo/ID de mapa.
+- Así, f no es una propiedad universal de «no interactuable»: bloquea esta consulta de pertenencia a región en la ruta normal, pero existe una salida temprana basada en el estado del mapa antes de evaluar e/f. Preservar el orden del parser/condiciones en cualquier implementación.
+
+#### 84.3. Corrección sobre Z/v.f
+
+- La inspección global de referencias en los 580 Smali recuperados no encontró ningún invoke a `LZ/v;->f(La0/b;)V`; el único resultado textual es su propia definición. Por tanto, la afirmación previa de que `g0/e` llama a esta rutina no está sustentada y se retira.
+- La rutina Z/v.f sí contiene una guarda que consulta f/e del singleton local y varias condiciones de pantalla/temporización/estado, pero sin un caller confirmado no debe describirse como una acción automática activa del juego. Se mantiene como método definido cuyo punto de entrada no está localizado.
+- El resultado verificable de f queda limitado a: escritura true en outer -65 para ciertas entidades remotas; retención en outer -6; exclusión de la ruta normal de Q(). No atribuir otras consecuencias hasta localizar un caller real.
+
+#### 84.4. G0(Z/M,mode): alcance confirmado y límites
+
+- `b0/e.G0(Z/M,mode)` inicia limpiando `L2`; retorna si `O3=true`. Para ciertas condiciones de estado local `f0` y tipo de definición `Z/N.a==9`, compara los contadores temporales L/M y puede retornar antes de alterar relaciones.
+- Después evalúa relaciones existentes `E0` (objeto b0/u) e `I0` (otra entidad), invocando `L0()` para reajustarlas cuando faltan o cuando los estados de los objetos/entidades relacionados entran en valores concretos. Hay rutas de salida adicionales según tipo `Z/N.a`, estados de entidad y parámetros.
+- Esto confirma que G0 es una rutina de aplicación/actualización de definición que depende de estado y relaciones existentes; no es una operación simple de asignación de sprite. No se asigna todavía semántica de montura, transformación, compañero o equipo.
+- El mapeo completo de sus ramas y escrituras de E0/I0/M0/L0 queda como subinvestigación pendiente; esta sección registra solo lo que se puede afirmar sin interpretar los códigos numéricos.
+
+#### 84.5. Evidencia y límites
+
+- Evidencia REA #37: Smali decodificado completo bajo `/mnt/data/rea37/full/decoded/smali`.
+- Se contrastaron el parser de outer -65, los métodos Q()/G0()/I() de b0/e, Z/v.f y las referencias estáticas al descriptor Z/v.f.
+- No se ha contrastado esta rama a nivel de código con REA #38 ni con tráfico real.
+
+## 84 source files inspected
+
+- smali/a0/a.smali: parser outer -65 y asignación única localizada de f.
+- smali/b0/e.smali: Q(), G0(), I() y campos relacionales.
+- smali/Z/v.smali: cuerpo de f(La0/b) y búsqueda de callers.
+- smali/b0/J.smali: regiones Z/X y condición de mapa.
+- smali/Z/V.smali: registros creados por outer -65.
