@@ -107,3 +107,49 @@ elif "move-object v4, v3" not in t:
     raise SystemExit("Expected shared-effect render sequence not found.")
 shared.write_text(t, encoding="utf-8")
 print("OK: shared-effect draw lookup reduced from 2 scans to 1 per matching effect.")
+
+
+# Shared-effect collection: retain the already fetched object rather than
+# calling Vector.elementAt(index) a second time for matching entries.
+old_item = """    move-result-object v2
+
+    .line 14
+    check-cast v2, Lm/e;
+
+    .line 15
+    .line 16
+    iget v2, v2, Lm/e;->o:I
+"""
+new_item = """    move-result-object v2
+
+    .line 14
+    check-cast v2, Lm/e;
+
+    move-object v4, v2
+
+    .line 15
+    .line 16
+    iget v2, v2, Lm/e;->o:I
+"""
+old_second = """    invoke-virtual {v1, v0}, Ljava/util/Vector;->elementAt(I)Ljava/lang/Object;
+
+    .line 22
+    .line 23
+    .line 24
+    move-result-object v1
+
+    .line 25
+    check-cast v1, Lm/e;
+"""
+new_second = """    move-object v1, v4
+
+    .line 25
+    check-cast v1, Lm/e;
+"""
+if old_item in t and old_second in t:
+    t = t.replace(old_item, new_item, 1)
+    t = t.replace(old_second, new_second, 1)
+elif "move-object v4, v2" not in t:
+    raise SystemExit("Expected shared-effect list iteration not found.")
+shared.write_text(t, encoding="utf-8")
+print("OK: shared-effect iteration reuses its fetched list item.")
