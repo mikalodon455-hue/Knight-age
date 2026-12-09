@@ -1548,3 +1548,44 @@ The meanings/units of the three retained shorts remain unresolved. Do not label 
 - `smali/b0/e.smali`: `e1()` arrow/projectile visual-helper construction.
 - `smali/Z/b.smali`: entity-associated arrow helper state and animation data.
 
+
+
+## 57. Outer -28 (0xE4), subcommands 6 and 7: NRmap and NRskill resource payloads
+
+**Evidence scope:** REA #37 decoded Smali only. Dispatcher: `a0/a.j(Y/a)`; parsers: `a0/a.b(DataInputStream)` and `a0/a.c(DataInputStream)`.
+
+The -28 handler reads a signed-byte subcommand. Its packed-switch mapping confirms:
+- subcommand **6** invokes `a0/a.b()`, validates/parses an `NRmap` payload, rewinds the stream, saves the complete payload bytes as `NRmap`, stores the leading version byte as `NRmapVersion`, marks the map-resource load flag, and calls `b0/l.y0()`;
+- subcommand **7** invokes `a0/a.c()`, validates/parses an `NRskill` payload, rewinds the stream, saves the complete payload bytes as `NRskill`, stores the leading version byte as `NRskillVersion`, marks the skill-resource load flag, and calls `b0/l.y0()`.
+
+Thus these are not generic gameplay updates. They are resource-table delivery branches inside the -28 dispatcher. Each parser is first run against the stream, then the stream is reset and the complete subcommand payload is persisted for later cache reload.
+
+### Subcommand 6 / NRmap parser structure
+
+The parser `a0/a.b()` reads:
+1. signed byte version -> `b0/l.a2`;
+2. signed short count, then that many modified UTF strings -> `b0/J.B`;
+3. signed byte count of `Z/A` records -> `Z/z.s5`. Each record stores its ordinal index, a modified UTF string, three signed shorts, then a signed-byte count of nested string arrays; each nested array has a signed-byte count and that many modified UTF strings;
+4. signed short count of `Z/x` records -> `b0/u.r0`. Each record reads a signed byte, modified UTF string, signed int64, and three signed bytes.
+
+The first structure is a string table; the second is a set of named/parameterized records with nested string lists; the third is a separate long-valued record table. The code does not establish user-facing labels for all these structures, so retain the model names and field order rather than inventing semantic names.
+
+### Subcommand 7 / NRskill parser structure (confirmed prefix and nested records)
+
+The parser `a0/a.c()` reads:
+1. signed byte version -> `b0/l.b2`;
+2. signed-byte count of `LE/h` placeholders; each placeholder consumes one modified UTF string, but the inspected parser does not retain that string in the object;
+3. signed-byte count of `LG/y` groups -> `b0/l.J1`. Each group stores its ordinal index, consumes one group UTF string, then reads a signed-byte count of nested `Z/N` records;
+4. each `Z/N` record reads: signed byte `a`, modified UTF `b`, signed bytes `c,d,e`, signed short `f`, modified UTF `i`; then a modified UTF string is expanded by `h0/j.f(mode,string)` into `g:[String]` (mode is selected as 0x64 or 0x82 from client display configuration); finally a signed-byte count allocates nested `Z/K[]`;
+5. each `Z/K` entry contains a signed short, signed byte, signed int64, signed short, signed int32, two signed shorts, one consumed signed byte, two further signed shorts, and a final modified UTF string. The parser links each `Z/K` back to its parent `Z/N`.
+
+This is a nested structured catalogue with localization/text expansion and subordinate action records, not just the compact `Z/M/Z/L` table parsed by `b0/l.z0()`. Both layers are retained in the client and serve different call paths. The complete semantic interpretation of each field and the relationship between the compact and extended skill structures remain open.
+
+**Implementation consequence:** distinguish the wire resource payload from the parsed runtime tables. Preserve the signed-byte counts, modified UTF fields (including consumed-but-not-retained strings), signed numeric widths, nested arrays, parent links, and display-mode-dependent string expansion. Do not equate the two separate skill parsers solely because both operate on a blob named `NRskill` in different code paths; verify their exact call ordering and cache use before implementing a combined model.
+
+## 57 source files inspected
+
+- `smali/a0/a.smali`: -28 subcommand 6/7 dispatch, validation, stream rewind, full-payload persistence, and `a0/a.b()` / `a0/a.c()` parsers.
+- `smali/b0/l.smali`: version gate and later runtime table reload.
+- `smali/Z/A.smali`, `smali/Z/x.smali`, `smali/Z/N.smali`, `smali/Z/K.smali`, `smali/LE/h.smali`, `smali/LG/y.smali`: nested model structures.
+
