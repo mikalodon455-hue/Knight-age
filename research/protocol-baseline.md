@@ -307,3 +307,10 @@ The client also mutates this array locally: movement/position logic tests `0x400
 REA #37's `a0/a.g()` parser now has a more precise scene-metadata layout. Following the local-player's two signed-short coordinates, it reads a signed-byte count of `Z/X` records (four signed shorts, two booleans, modified UTF), then a second signed-byte count of heterogeneous `b0/u` records. The latter records contain a fixed sequence of booleans, short/byte values, two int64 values and a final boolean; some fields are consumed without being retained, so their wire positions must still be preserved.
 
 The `b0/u` parser dispatches subtype codes `0x46`, `0x47`, and `0x48` to different helper classes and conditionally creates another helper when a boolean is true. This proves the scene metadata contains multiple record families/subtypes, but does not identify them as NPCs, doors, portals, monsters, or decorations. See section 41 of `research/server-selection-control-plane.md`.
+
+
+### Deep-dive update — background instances and independent scene-object passes (section 42)
+
+REA #37 confirms that map scene metadata includes a separate count-prefixed background-instance family. Each instance reads three signed shorts: a local definition key and two tile coordinates. The key resolves through `b0/J.a`; the coordinates are multiplied by 24 and stored as pixel positions in a fresh `h0/a` instance. Its image resource is resolved through `/mapBackGround/{id}.png` in one mode or a local `{mode}bgItem{id}` byte asset in another, with shared caching and blend/type variants.
+
+When a required local background asset is unavailable, the client can send outer -32 (`0xe0`) with one signed short resource ID via `La0/b.F`. The matching response schema is not yet established. Separately, the scene manager iterates `b0/l.G1` once per update calling `b0/u.D()`, and in the draw pass calling `b0/u.v(...)`. This confirms distinct background-instance and active scene-object systems. Exact semantic labels remain open. See section 42 of `research/server-selection-control-plane.md`.
