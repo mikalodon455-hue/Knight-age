@@ -377,3 +377,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -45 subtype-20 frame lookup (section 64):** the client constructs its three frame arrays locally from byte `t4` and boolean `r4`; they are not transmitted as arrays. Four `t4` values (1, 2, 4, 3) have explicit branches, each with distinct initial/loop/exit sequences. The updater writes the selected byte to `g0`, which is passed into the entity render path. Common-short values 24, 25 and 26 also dispatch paired effect-helper IDs (18/21, 19/22, 20/23). Unknown `t4` values have no explicit fallback in this consumer. Evidence REA #37 only.
+
+
+- **Outer -86 / 0xAA trade-request flow (section 65):** outbound subcommand 0 + int32 player ID is invoked by the nearby-player “Bertukar” (trade) option. Inbound subcommand 0 + int32 ID opens a prompt whose text asks whether to accept a trade; “Ya” sends subcommand 1 + int32 ID. The inspected “Tidak” callback only closes the prompt and sends no explicit outer -86 rejection. Inbound subcommand 1 reads an entity ID and an optional tail of three signed shorts plus one signed byte, then updates entity/trade-related state. The full offer/lock/confirmation transaction is still open; do not treat acceptance as completed trade. Evidence REA #37 only.
