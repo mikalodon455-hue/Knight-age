@@ -864,3 +864,51 @@ This confirms the client has two distinct scene representations: a vector of net
 #### 36.1 World-entry implications
 
 The active-world scene loop is now established: entities registered through -5 are updated and rendered from `D1`, while the singleton `Y4` is handled separately. The next missing link is the packet or transition routine that populates/initializes `Y4` and loads the scene's map/terrain data. Evidence scope: REA #37 decoded Smali only.
+
+
+### 37. Outer -30 (0xe2), subcommand 0 — local-player/session-state initialization (REA #37)
+
+A stronger world-entry lead was found by tracing the separate dispatcher `a0/a.n(Y/a)`. Its packed-switch table maps outer message ID `-30` (`0xe2`) to `a0/a.k(Y/a)`. That handler begins by reading a signed-byte subcommand. Subcommand 0 is a substantial initialization branch, distinct from the -5 remote-entity registration packet.
+
+#### 37.1 Reset and local-player object binding
+
+Subcommand 0 performs these operations before parsing the local state:
+
+- replaces `b0/A.c0` with a new vector;
+- clears `Z/V.u`, `b0/l.D1`, `b0/l.E1`, and `b0/e.L4`;
+- calls `b0/l.Y()`, which lazily loads the three water-related resources `/tWater/wtf.png`, `/tWater/twtf.png`, and `/tWater/wts.png`;
+- obtains `b0/e.a0()` (the `Y4` singleton) and stores that exact object reference in `b0/l.O1`.
+
+It then reads an int32 and assigns it to `Y4.y`. This is the first direct network assignment of an entity/player ID to the singleton previously seen rendered separately from `D1`. The singleton is therefore not merely an unassigned local visual placeholder: this packet binds a server-supplied ID to it. The code's separate storage in `O1` and the later use of `O1` as a reference to the same object further support its role as the local controlled entity. This is now strong evidence of local-player identity, although the exact user-facing label is not present in the obfuscated field names.
+
+#### 37.2 Confirmed payload prefix for subcommand 0
+
+After the int32 ID, the handler reads and stores the following sequence on `Y4`:
+
+1. signed byte -> `A` (int field)
+2. signed byte -> `z` (int field)
+3. signed short -> `e2` (int field)
+4. modified UTF -> `X`
+5. signed byte -> `A0`
+6. signed byte -> `B0`
+7. signed int64 -> `m`, then calls `Y4.n()`
+8. signed short -> `I`
+9. signed short -> `J`
+10. signed byte index into `b0/l.J1` -> `k0`
+11. signed-byte count followed by that many signed shorts; each short is resolved through `Z/O.a(short)` and passed to `La0/a.B(...)`.
+
+The handler then copies two scene timing/clock values from `Y4.L` and `Y4.K` into `b0/l.w0` and `b0/l.t0`, and continues with more player state:
+
+12. signed int64 -> `h0`
+13. signed int32 -> `j0`
+14. signed int32 -> `i0`
+
+It derives display strings from `h0`, `i0`, and `j0`, and reads a signed-byte count to allocate `Y4.v0` (an array of `Z/l` records). Each non-sentinel entry resolves a `Z/q` definition, reads an int32 and two modified UTF strings, then a part count and associated `Z/o` data. This array is distinct from the `D1` world-entity registry; do not assume these records are remote entities.
+
+The parser continues beyond the inspected prefix, so this is not yet a complete packet schema. The signedness, modified-UTF encoding, count widths, sentinel handling, and order above must be preserved exactly.
+
+#### 37.3 Significance and limits
+
+Outer -30/subcommand 0 is now a confirmed local-player/session-state initialization message: it clears the prior scene registries, binds the server-supplied ID to the separate `Y4` object, and fills its state and associated record arrays. It is a much stronger world-entry candidate than -127/-128 or the remote entity -5/-3/-4 family.
+
+It still does not prove that this is the only scene-entry packet or contain the complete map/terrain data. The water resource loads are only three water textures; do not mistake them for the map loader. Continue tracing the rest of the subcommand-0 payload, the transition to the active scene renderer, and the separate map/zone data handlers. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
