@@ -3,9 +3,6 @@ name: Build optimized Chú Bé Rồng APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/apktool-inspect.yml'
-      - 'patches/optimize_effect_lookup.py'
 
 permissions:
   contents: read
