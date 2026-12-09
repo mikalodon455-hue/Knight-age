@@ -4544,3 +4544,90 @@ La rama de éxito no parsea aquí outer -30/0, el mapa -24, el grid -28 ni un ID
 - `smali/h0/d.smali`: `j()` y flag `y`.
 - `smali/M/a.smali`: respuestas auxiliares -101/-102.
 - Proyecto decodificado #37/#38 idéntico.
+
+
+### 111. Inventario de assets empaquetados y familias de recursos visuales (REA #37/#38)
+
+**Objetivo:** registrar el inventario físico de recursos del proyecto decodificado y relacionarlo con los loaders ya identificados. No se asignan significados de gameplay a archivos solo por su nombre.
+
+#### 111.1. Conteo global
+
+| Área | Archivos |
+|---|---:|
+| `assets/` | 2842 |
+| `res/` | 218 |
+| `unknown/` | 43 |
+| Total en esas tres áreas | 3103 |
+
+Dentro de `assets/`:
+
+- 2718 PNG.
+- 26 WAV.
+- 7 MP3.
+- 3 TTF.
+- 87 archivos sin extensión.
+- 1 `info.txt` de 130 bytes.
+
+El `info.txt` empaquetado es un archivo RAR v4 (no texto plano). No se encontró una referencia literal a `info.txt` en el Smali recuperado; no debe confundirse con el classpath `res\\info` de la sección 108.
+
+#### 111.2. Directorios principales de assets
+
+| Directorio | Archivos | Subfamilias visibles |
+|---|---:|---|
+| `x1/` | 407 | SmallImage, bg, e, effectdata, img, mainImage, myfont, radar, t |
+| `x2/` | 313 | SmallImage, bg, e, effectdata, mainImage, myfont, radar, t |
+| `x3/` | 1467 | SmallImage, bg, e, effectdata, img, mainImage, mapBackGround, myfont, pc, radar, t, tWater |
+| `x4/` | 608 | SmallImage, bg, e, effectdata, img, mainImage, mapBackGround, myfont, pc, radar, t, tWater |
+| `music/` | 3 | música empaquetada |
+| `myfont/` | 7 | fuentes |
+| `mymap/` | 6 | mapas base y tablas |
+| `sound/` | 30 | efectos de sonido |
+
+#### 111.3. Conteos por subfamilia x1–x4
+
+| Familia | x1 | x2 | x3 | x4 |
+|---|---:|---:|---:|---:|
+| SmallImage | 2 | 2 | 2 | 3 |
+| bg | 93 | 4 | 28 | 29 |
+| e | 45 | 46 | 46 | 45 |
+| effectdata | 52 | 52 | 53 | 52 |
+| img | 8 | — | 9 | 9 |
+| mainImage | 138 | 139 | 145 | 142 |
+| mapBackGround | — | — | 265 | 265 |
+| myfont | 26 | 27 | 27 | 27 |
+| pc | — | — | 2 | 2 |
+| radar | 24 | 24 | 24 | 24 |
+| t | 17 | 17 | 856 | — |
+| tWater | — | — | 8 | 8 |
+
+Estos conteos describen rutas y archivos presentes, no la selección activa en una sesión. Los loaders ya inspeccionados usan el índice de cliente para rutas `/x{clientType}/...`; no asumir que todas las carpetas se cargan simultáneamente.
+
+#### 111.4. Mapas base empaquetados
+
+`assets/mymap/` contiene:
+
+| Archivo | Tamaño |
+|---|---:|
+| `39` | 706 bytes |
+| `40` | 706 bytes |
+| `41` | 706 bytes |
+| `mapTable39` | 62 bytes |
+| `mapTable40` | 80 bytes |
+| `mapTable41` | 50 bytes |
+
+Los tres archivos numéricos corresponden al loader local `/mymap/{mapId}` documentado en sección 39; las tablas mapTable son recursos separados y todavía requieren un parser/consumidor completo antes de asignarles semántica.
+
+#### 111.5. Relación con los loaders
+
+- `effectdata/{id}`: utilizado por `m/e` para recursos de efectos, con rutas bajo `/x{clientType}/effectdata/{id}/data`.
+- `mapBackGround/{id}.png`: utilizado por `h0/a` y la respuesta outer -32.
+- `t/{tileSetId}...`: utilizado por el renderer de tiles `b0/J`.
+- `tWater`: cargado por la inicialización de mapa `b0/l.Y()`.
+- `mymap/{id}`: base local del grid, separada del grid vivo recibido por outer -28/15.
+- `SmallImage`, `mainImage`, `radar`, `pc`, `img`, `bg`, `e`: familias presentes; sus consumidores se deben rastrear por ruta antes de darles nombres funcionales más específicos.
+
+#### 111.6. Fuente y alcance
+
+- Inventario físico del árbol `decoded/assets` y `decoded/res`.
+- Proyecto decodificado #37/#38, idéntico archivo por archivo.
+- Los nombres de carpetas no sustituyen el análisis de loaders ni demuestran qué recursos se solicitan en una sesión concreta.
