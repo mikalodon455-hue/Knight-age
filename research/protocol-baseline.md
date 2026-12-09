@@ -314,3 +314,14 @@ The `b0/u` parser dispatches subtype codes `0x46`, `0x47`, and `0x48` to differe
 REA #37 confirms that map scene metadata includes a separate count-prefixed background-instance family. Each instance reads three signed shorts: a local definition key and two tile coordinates. The key resolves through `b0/J.a`; the coordinates are multiplied by 24 and stored as pixel positions in a fresh `h0/a` instance. Its image resource is resolved through `/mapBackGround/{id}.png` in one mode or a local `{mode}bgItem{id}` byte asset in another, with shared caching and blend/type variants.
 
 When a required local background asset is unavailable, the client can send outer -32 (`0xe0`) with one signed short resource ID via `La0/b.F`. The matching response schema is not yet established. Separately, the scene manager iterates `b0/l.G1` once per update calling `b0/u.D()`, and in the draw pass calling `b0/u.v(...)`. This confirms distinct background-instance and active scene-object systems. Exact semantic labels remain open. See section 42 of `research/server-selection-control-plane.md`.
+
+
+### Deep-dive update — scene-object subtype families, updates and resource requests (sections 43–46)
+
+REA #37's decoded Smali confirms that scene-record subtypes `0x46`, `0x47`, and `0x48` instantiate distinct helper classes `b0/d`, `b0/a`, and `b0/c`. Their resource paths include effect-data/image pairs 101, 108 and 109 respectively (the 0x46 helper also contains a second pair for effect 100). These are separate client implementations, but their in-game labels are still unknown.
+
+The active `b0/l.G1` registry is updated through indexed records: the update helper reads a signed-byte index into G1. Selector 10 carries two signed-short positions and updates movement/target state; selectors 11–20 carry a count of int32 entity IDs plus int64 values and route them to the specialized `b0/x` helper; selector 21 supplies a target point; selector 23 clears its state. Keep this index distinct from entity IDs.
+
+The missing-background path is now bounded: the client sends outer -32 (`0xe0`) with one signed short resource ID through `La0/b.F`. The client also has separate length-prefixed resource-bundle ingestion/persistence paths for `NR_dart`, `NR_arrow`, `NR_effect`, `NR_image`, `NR_part`, and `NR_skill`, but no matching inbound response to the -32 request has yet been proven.
+
+G1 objects have independent per-frame update and render passes and remain separate from world entities (`D1`) and background instances (`h0/a`). Exact subtype semantics, resource-response pairing, and all insertion/removal opcodes remain open. Evidence is REA #37 only; see sections 43–46 in the detailed report.
