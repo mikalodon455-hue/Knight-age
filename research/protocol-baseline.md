@@ -664,3 +664,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Aplicación de daño común (sección 154):** `b0/e.z(hpDelta,kiDelta,bool,bool)` resta HP/KI actuales, clampa a cero, reinicia timers de feedback, muestra `-hpDelta`/texto especial y dispara efecto 80. No calcula daño ni aplica defensa/crítico; consume deltas recibidos por red/controlador de objeto. REA #38/#37.
+
+
+- **w0 UI (sección 155):** outer -107/subcmd2 `w0:[Z/K]` se dibuja en pantalla D=30 junto con `v0:[Z/l]`. Muestra nombre `Z/N.b`, nivel `Z/K.c`, icono `Z/N.f`; placeholders usan `Z/K.l`. Es lista de habilidades, separada de m0/n0, V2/W2 y p0. REA #38/#37.
