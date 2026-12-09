@@ -4631,3 +4631,62 @@ Los tres archivos numéricos corresponden al loader local `/mymap/{mapId}` docum
 - Inventario físico del árbol `decoded/assets` y `decoded/res`.
 - Proyecto decodificado #37/#38, idéntico archivo por archivo.
 - Los nombres de carpetas no sustituyen el análisis de loaders ni demuestran qué recursos se solicitan en una sesión concreta.
+
+
+### 112. Parser exacto de mapTable39/40/41 y colocación estática de fondos (REA #37/#38)
+
+**Corrección/ampliación de sección 111:** los archivos `mapTable39`, `mapTable40` y `mapTable41` ya tienen parser y consumidores identificados.
+
+#### 112.1. Formato binario
+
+Ambos consumidores `b0/D.k(byte[])` y `b0/j.l(byte[])` recorren una lista de IDs de mapa y abren `/mymap/mapTable{mapId}`.
+
+Cada archivo contiene:
+
+1. signed short `count`.
+2. `count` registros de tres signed shorts, en orden:
+   - `backgroundResourceId`;
+   - `tileX`;
+   - `tileY`.
+
+No hay cabecera adicional en los archivos presentes. Cada registro ocupa 6 bytes; el archivo total mide `2 + 6*count`.
+
+#### 112.2. Registros decodificados del APK
+
+| Tabla | Count | Registros (resourceId, tileX, tileY) |
+|---|---:|---|
+| mapTable39 | 10 | (0,2,11), (0,16,11), (2,9,13), (2,11,12), (3,14,14), (4,8,14), (4,15,14), (4,11,14), (1,16,17), (1,10,16) |
+| mapTable40 | 13 | (41,3,13), (41,16,14), (42,7,13), (31,14,16), (31,11,10), (32,15,19), (32,12,13), (32,12,16), (32,12,19), (26,7,9), (27,8,10), (27,8,12), (27,7,15) |
+| mapTable41 | 8 | (74,9,13), (74,11,14), (74,19,13), (74,3,14), (75,7,14), (75,15,14), (73,13,13), (73,1,13) |
+
+Los tamaños confirman la estructura:
+- mapTable39: 62 bytes = 2 + 6×10.
+- mapTable40: 80 bytes = 2 + 6×13.
+- mapTable41: 50 bytes = 2 + 6×8.
+
+#### 112.3. Resolución y transformación de cada registro
+
+Para cada registro, el loader:
+
+1. Resuelve `backgroundResourceId` mediante `b0/J.a(short)` a una definición `h0/a`.
+2. Si la definición existe, crea una nueva instancia `h0/a` y copia sus campos de recurso/metadata (`a/c/f/g/h)).
+3. Convierte coordenadas de tile a píxeles: `pixelX = tileX * 24`, `pixelY = tileY * 24`, almacenadas en `d/e`.
+4. Agrega la instancia a `Z/v.g[mapIndex]`.
+5. Consulta la caché `h0/a.m` por resource ID. Si falta, intenta abrir `/mapBackGround/{resourceId}.png`; si no existe, registra placeholder y llama a `La0/b.F(short)`, outer -32 + ID.
+
+Así, mapTable es una tabla local de colocación de fondos/recursos, no el grid de terreno principal `b0/J.g` ni el array de flags `b0/J.h`.
+
+#### 112.4. Dos rutas de carga y contexto
+
+- `b0/D.k(byte[])` se llama desde `MainActivity.onCreate()` con la lista fija [39,40,41], después de la inicialización de `b0/D`.
+- `b0/j.l(byte[])` también carga las tablas y crea listas `Z/v.g`; forma parte de la inicialización singleton `b0/j.j()`.
+- `b0/j.k(byte[])` es una rutina separada que carga `/mymap/{id}` y llena los arreglos locales de mapa `Z/v.a/b/e`. No es el parser de mapTable.
+- En la instancia de APK analizada, las tablas 39–41 son recursos estáticos empaquetados y se cargan localmente; no requieren una respuesta de red para decodificar sus triples.
+
+#### 112.5. Fuentes y alcance
+
+- `smali/b0/D.smali`: `k([B)`.
+- `smali/b0/j.smali`: `j()`, `k([B)`, `l([B)`.
+- `smali/b0/J.smali`: definición `a(short)`.
+- Datos crudos de `assets/mymap/mapTable39`, `mapTable40`, `mapTable41`.
+- Proyecto decodificado #37/#38 idéntico.
