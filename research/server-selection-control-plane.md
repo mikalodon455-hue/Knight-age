@@ -1016,3 +1016,51 @@ Therefore, the strongest supported transition point in the inspected client is n
 5. **Screen transition:** confirmed when outer -28/subcommand 15 completes and calls `b0/l.f()`; superclass `h0/k.f()` sets `Lf0/a.a0` to the world-scene instance.
 
 Evidence scope: REA #37 decoded Smali only. REA #38 has not been source-level cross-checked for these findings. A compatible server/parser must preserve the separate packet boundaries, signedness, counts, byte normalization, 24-pixel tile geometry, and the ordering above.
+
+
+## 40. Map auxiliary flags: confirmed bit tests, renderer effects, and local mutation
+
+**Evidence scope:** REA #37 decoded Smali only, principally `b0/J.smali` and movement/position code in `b0/e.smali`. This section records client-side use; it does not assign undocumented game meanings to individual bits.
+
+### 40.1 The auxiliary array is a bitfield
+
+- `b0/J.h` is an `int[]` with the same number of entries as the map grid. Its index is row-major: `tileX + tileY * mapWidth`.
+- `b0/J.o(tileX,tileY)` returns the raw integer at that cell. On an out-of-range/error path it returns sentinel `1000`; that fallback is not a valid flag combination.
+- `b0/J.p(pixelX,pixelY,mask)` converts pixel coordinates to tile coordinates by integer division by 24, then tests `(flags & mask) == mask`. This is direct evidence that the array is a combinable bitfield.
+- `b0/J.q(pixelX,pixelY)` returns the raw flags at the corresponding tile. It also returns 1000 on its caught error path.
+- `b0/J.h(pixelX,pixelY)` clears bit `0x200` at that tile using `flags & ~0x200`; it leaves all other bits unchanged.
+
+### 40.2 Bit tests with visible renderer consequences
+
+The map drawing code in `b0/J` performs these confirmed tests:
+
+| Mask | Observed client behavior | What is not established |
+|---:|---|---|
+| `0x10` | Calls the special tile-overlay helper `b0/J.m(...)` with a horizontally adjusted screen position. | The semantic object represented by the flag. |
+| `0x20` | Draws a 24×24 overlay from image resource `b0/J.j`; source-frame selection depends on the animation/frame counter. | Whether this is water, foliage, a hazard, or another tile effect. |
+| `0x40` | Gates entry into a conditional map-rendering branch. | A gameplay label such as passable, blocked, or animated. |
+| `0x80` | Draws a 24×24 overlay from image resource `b0/J.k`, also with frame selection. | The exact visual/environmental meaning. |
+| `0x100` | Causes the relevant tile-rendering branch to skip that cell. | Whether this means hidden, empty, occluded, or a special rendering layer. |
+| `0x200` | In map mode value 2, invokes `b0/J.m(...)` for a non-default tile value; another branch also uses this mask to select that overlay helper. | The world object or gameplay state represented. |
+
+These are rendering consequences, not decoded semantic names. A private implementation should preserve the bit tests and their independent combination rather than replace them with a guessed enum.
+
+### 40.3 Movement code modifies the bitfield locally
+
+A movement/position routine in `b0/e.smali` checks mask `0x400` through `b0/J.p(...,0x400)`. When that test succeeds, it ORs `0x200` into two cells in `b0/J.h` near the entity's position. Other branches test mask `0x200` at adjacent coordinates and call `b0/J.h(...)` to clear that bit.
+
+This proves that at least some flag values are mutable client-side runtime state, not just immutable bytes copied from the initial map packet. The code ties the `0x200` marker to movement/nearby-cell handling, but does not establish its exact gameplay meaning. Do not model `h` as a read-only server snapshot.
+
+### 40.4 Protocol implications and open questions
+
+1. Preserve the initial `h` array independently from tile values `g`.
+2. Preserve 24-pixel coordinate-to-cell conversion and row-major indexing.
+3. Preserve bitwise OR/AND behavior, including the selective clear of `0x200`.
+4. Do not infer collision semantics from the presence of the `0x400` test alone; trace the caller and all movement branches before naming it.
+5. The inspected writes are local array mutations. No separate inbound packet that incrementally patches `h` has yet been confirmed.
+6. Exact meanings of masks `0x2`, `0x10`, `0x20`, `0x40`, `0x80`, `0x100`, `0x200`, and `0x400` remain partly or wholly unknown. The observed effects above are the current evidence-backed labels.
+
+### 40.5 Source files inspected
+
+- `smali/b0/J.smali`: raw flag accessors, mask tests, map tile rendering and overlay helpers.
+- `smali/b0/e.smali`: movement/position logic that tests `0x400`, sets `0x200` in nearby cells, and clears `0x200`.
