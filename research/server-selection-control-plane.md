@@ -6319,3 +6319,89 @@ Es una operación server→cliente de **recuperación total + reposicionamiento 
 No es equivalente a outer 56: outer 56 actualiza HP y presenta el feedback de impacto; outer 84 restaura HP/KI a máximos, cambia coordenadas y reinicia estados.
 
 Fuentes: `smali/a0/a.smali` (`:pswitch_34`); `smali/b0/e.smali` (`Y()`, campos HP/KI y coordenadas); `smali/b0/l.smali`. Evidencia #38/#37.
+
+
+### 148. Outer -95 (0xA1): máquina de eventos para objetos b0/u y daño temporizado (REA #38/#37)
+
+**Enrutamiento:** `a0/a.n` packed-switch mapea outer **-95** a `:pswitch_2b`. El payload comienza con un signed byte de subcomando; se identificaron ramas 0–7. Este paquete controla instancias `b0/u` que viven en `b0/l.G1` y pueden vincularse a entidades o a otros objetos.
+
+#### 148.1. Subcomando 0: crear controlador de objeto ligado a entidad
+
+Payload: signed byte 0, int32 `entityId`, signed short consumido sin conservar y signed int64 `parameter`.
+
+- Resuelve la entidad local o remota.
+- Crea una nueva instancia `b0/u` con el ID de entidad y el long recibido.
+- Para jugador local, la coloca a un offset horizontal de ±40 px según orientación y a la altura actual; para entidad remota usa su posición actual.
+- Marca `J=true`, asigna el objeto a `entity.F0` y lo añade a `G1`.
+- En la rama local crea además efecto `m/e` ID 18 en la posición del objeto y fija `G0=30`.
+
+#### 148.2. Subcomando 1: enlazar dos objetos
+
+Payload: signed byte 1, int32 `entityId`, signed byte `objectIndex`.
+
+- Resuelve la entidad local/remota.
+- Busca `G1[objectIndex]`.
+- Si ambos objetos existen, llama `entity.F0.h(otherObject)`.
+- `b0/u.h(other)` enlaza el objeto, activa `Y=true`, limpia la referencia directa a entidad `D`, reinicia los índices de animación y calcula orientación/desplazamiento hacia el otro objeto.
+
+#### 148.3. Subcomando 2: asociar objetivo y valor de HP
+
+Payload: signed byte 2, int32 `ownerEntityId`, int32 `targetEntityId`, signed int64 `amount`, signed int64 adicional consumido pero no retenido en esta rama.
+
+- Resuelve entidad propietaria y objetivo.
+- Obtiene `owner.F0`.
+- Si el objeto ya está en estado enlazado `Y=true`, llama al objetivo `z(amount,0,true,false)`.
+- Si todavía no está enlazado, guarda `amount` en `F0.E` y llama `F0.z(target)` para iniciar la secuencia dirigida al objetivo.
+- El método `b0/e.z(JJZZ)` resta los valores recibidos de HP/KI actuales, clampa ambos a cero y activa flags/timers de feedback. El objeto `b0/u` llama a este método desde su ciclo de actualización cuando la animación llega a la fase correspondiente.
+- Por tanto, el efecto puede aplicar el valor de HP en un momento temporizado de la animación, no necesariamente en el mismo frame de recepción.
+
+#### 148.4. Subcomando 3: enlazar objetivo con magnitudes y feedback
+
+Payload: signed byte 3, int32 `ownerEntityId`, int32 `targetEntityId`, signed int64 `amount`, signed int64 `displayAmount`.
+
+- Resuelve propietario y objetivo, tanto local como remoto.
+- Si el objeto está activo, puede aplicar `amount` mediante `target.z(...)`; si no, guarda el valor en `F0.E` e inicia `F0.z(target)`.
+- El segundo long se usa para texto flotante: si es el sentinel -1, muestra la cadena especial localizada; si no, presenta el número con estilo de feedback.
+- Esta rama conecta el controlador visual, el objetivo y el número que se muestra; no calcula el valor de daño.
+
+#### 148.5. Subcomando 4 y 6: cerrar/resetear controlador
+
+- Subcmd 4: signed byte 4 + int32 `entityId`.
+- Subcmd 6: signed byte 6 + int32 `entityId`.
+- En ambos casos resuelve entidad local/remota y llama `entity.F0.C()` si existe.
+- `b0/u.C()` marca `l0=true`, pone `h=0`, selecciona el estado `n=1`, reinicia contadores de animación y cambia la dirección/velocidad de salida. No elimina inmediatamente el objeto de `G1`; inicia su cierre.
+
+#### 148.6. Subcomando 5: ejecutar definición de habilidad sobre un objeto
+
+Payload: signed byte 5, int32 `ownerEntityId`, signed byte `skillIndex`, int32 `objectIndex`, signed int64 `parameter`, signed int64 `displayAmount`.
+
+- Resuelve la entidad propietaria y el objeto de escena.
+- Selecciona `b0/l.u1[skillIndex]` y llama `entity.G0(definition,mode)`; el modo es 0 si el bit 0x02 de la celda del mapa está presente, 1 si no.
+- Asigna el objeto de escena a `entity.E0`, actualiza el long `object.h` y llama `object.E()` para recalcular porcentaje/estado visual.
+- El segundo long puede generar feedback flotante; el sentinel -1 selecciona la cadena especial.
+- Es un vínculo explícito entre el catálogo `NR_skill`, la entidad y un objeto de escena.
+
+#### 148.7. Subcomando 7: retirar todos los objetos del propietario
+
+Payload: signed byte 7 + int32 `entityId`.
+
+- Si el ID corresponde al jugador local, limpia `entity.F0`.
+- Recorre `G1` y elimina las instancias cuyo campo `w` coincide con el ID.
+- Para entidades remotas hace la misma limpieza de su referencia y de la colección compartida.
+
+#### 148.8. Comportamiento temporal del objeto
+
+- `b0/u.D()` actualiza la animación y los estados de la instancia.
+- Si `Y=true` y hay una entidad objetivo `D`, el objeto puede llamar a `D.z(E,F,...)` en el momento de la secuencia; si el objetivo es otro `b0/u`, puede llamar a su método `B()`.
+- `E/F` son magnitudes long de HP/KI usadas por la secuencia; el renderer/actualizador no deriva fórmulas de daño, solo entrega esos valores al método de entidad.
+- `b0/u.E()` convierte `h/i` a porcentaje (escala 0–100) y cambia la representación visual por tramos de progreso. Este porcentaje es del objeto/acción, no el HP del jugador.
+- `C()` inicia el cierre; subcmd7 realiza la retirada final de objetos por propietario.
+
+#### 148.9. Límites
+
+- El sistema demuestra efectos/objetos temporizados que pueden aplicar cambios de HP/KI proporcionados por el servidor, con animación y feedback.
+- No demuestra que todos los objetos `b0/u` sean jefes, trampas o NPCs; sus definiciones `Z/x` determinan la función concreta.
+- No hay fórmula local de daño en estos handlers: los longs recibidos se almacenan/usan como magnitudes y el cliente solo los resta/aplica en el momento de animación.
+- Los shorts/longs consumidos pero no usados deben conservarse en cualquier parser compatible.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_2b`, outer -95); `smali/b0/u.smali` (`C()`, `D()`, `E()`, `h()`, `z()`); `smali/b0/e.smali` (`z(JJZZ)`, `G0()`); `smali/b0/l.smali` (`G1`, `I(index)`); `smali/m/e.smali`, `smali/m/c.smali`. Evidencia #38/#37.
