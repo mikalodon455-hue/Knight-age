@@ -689,3 +689,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 40/41/43 (sección 163):** 40 crea Z/T con short/byte, UTFs, arrays de textos y parámetros/umbrales; 41 incrementa etapa `q0.a` y reinicia `h=0`; 43 actualiza progreso `h` y dos shorts opcionales A1/B1. Renderer muestra `h / b[i]` y cambia al completar. Panel progresivo; dominio exacto pendiente. REA #38/#37.
+
+
+- **Outer 38 / 0x26 (sección 164):** signed short dialogId + UTF text + signed short opcional. Busca Z/z existente en H1 y actualiza con m/b.f; si no existe, crea diálogo con contexto E2 y refresca UI. Diálogo persistente server-driven, separado del chat común. REA #38/#37.
