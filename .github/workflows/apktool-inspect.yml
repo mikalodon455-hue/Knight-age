@@ -56,6 +56,9 @@ jobs:
       - name: Apply UI list allocation optimization
         run: python3 patches/optimize_ui_list.py
 
+      - name: Apply player animation sprite cache optimization
+        run: python3 patches/optimize_player_sprite_cache.py
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o output-unsigned.apk
