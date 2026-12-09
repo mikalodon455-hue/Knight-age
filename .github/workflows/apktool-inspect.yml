@@ -137,6 +137,16 @@ jobs:
           echo "$?" > report/rea/class-G-i.exit
           rea inspect-android-class "$APK" 'b0.E' --json > report/rea/class-b0-E.json 2> report/rea/class-b0-E.stderr
           echo "$?" > report/rea/class-b0-E.exit
+          # Inspect the network reader/writer, packet dispatcher and server configuration paths.
+          for spec in 'G.i run' 'G.i a' 'G.i b' 'g0.b a' 'g0.b b' 'g0.b c' 'g0.b d' 'g0.b e' 'g0.b f' 'g0.b g' 'g0.b h' 'g0.b i' 'g0.b j' 'g0.b k' 'b0.E d' 'b0.E e' 'b0.E f' 'b0.E g' 'b0.E h' 'b0.E i' 'b0.E j' 'b0.E k' 'b0.E l' 'b0.E m' 'b0.E n' 'b0.E o' 'b0.E p' 'b0.E q' 'b0.E r' 'b0.E s'; do
+            class_name="${spec% *}"
+            method_name="${spec##* }"
+            safe_name="$(echo "${class_name}-${method_name}" | tr '. ' '--')"
+            rea inspect-android-method "$APK" "$class_name" "$method_name" --json > "report/rea/method-${safe_name}.json" 2> "report/rea/method-${safe_name}.stderr"
+            echo "$?" > "report/rea/method-${safe_name}.exit"
+            rea trace-android-references "$APK" "$class_name" --method-name "$method_name" --json > "report/rea/refs-${safe_name}.json" 2> "report/rea/refs-${safe_name}.stderr"
+            echo "$?" > "report/rea/refs-${safe_name}.exit"
+          done
           {
             echo "## REA Android analysis"
             echo
