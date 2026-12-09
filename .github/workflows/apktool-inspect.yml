@@ -62,6 +62,9 @@ jobs:
       - name: Apply player animation sprite cache optimization
         run: python3 patches/optimize_player_sprite_cache.py
 
+      - name: Optimize particle list rendering
+        run: python3 patches/optimize_particle_list_draw.py
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o output-unsigned.apk
