@@ -615,3 +615,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Skillbar (sección 137):** dos arreglos locales independientes de 10 slots (`V2` y `W2`) se serializan por outer -113 como diez signed bytes con el código `Z/N.a` o -1 para vacío. Callbacks 0x2b71/0x2b70 modifican una u otra lista y emiten el paquete. La respuesta -113 devuelve diez bytes; el cliente reconstruye ambas listas y selecciona la habilidad activa desde el primer byte. Semántica exacta de las dos listas/modos pendiente. REA #38/#37.
+
+
+- **Outer -30/subcmd 62: actualizaciones de habilidad (sección 138):** payload signed short `Z/K.b` + signed byte subtype. Tipo 0 lee short y actualiza `K.m`, que el panel representa como progreso 0–1000. Tipo 1 lee byte grupo y consulta/prepara 20 entradas de caché local `Skills_{N.a}_{grupo}_{0..19}`. Tipo 2 resuelve `Z/K` desde `Z/O.a` y reemplaza referencias por tipo en `m0`, `n0`, `W2`, `V2` y habilidad activa, mostrando nombre/nivel. No demuestra qué evento de usuario causó la actualización. REA #38/#37.
