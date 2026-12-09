@@ -4878,3 +4878,65 @@ Esto confirma que outer -84 actualiza el denominador de la ecuación h/i de una 
 No se asigna al long el nombre «duración total» sin una definición adicional; solo está confirmado que ocupa el campo `i) utilizado como divisor por `E()`.
 
 Fuente: `smali/a0/a.smali`, `:pswitch_21` y `:pswitch_data_6`; proyecto #37/#38 idéntico.
+
+
+### 118. Matriz de paquetes que mutan el progreso h/i y los estados de b0/u (REA #37/#38)
+
+Esta matriz reúne los caminos de red ya identificados que afectan el par h/i, sus cachés visuales y los resets. Separa los paquetes que recalculan `f0) de los que dejan la caché visual intacta.
+
+| Outer / subcomando | Payload relevante | Mutación | ¿Llama E()? |
+|---|---|---|---|
+| -84 (0xAC) | unsigned byte índice G1 + signed long | asigna el long a `i) | No |
+| -95 (0xA1), subcmd 0 | int32 ID, short, long | crea nueva instancia; constructor recibe ese long como `h) e `i) | Sí, constructor |
+| -95, subcmd 4 | int32 owner ID, int32 índice de objeto, long `h), long secundario | enlaza objeto y owner; asigna `h); secundario controla texto/retorno de posición | Sí |
+| -95, subcmd 5 | int32 owner ID, byte selector, int32 índice de objeto, long `h), long secundario | fija `E0) del owner; asigna `h); secundario controla texto/retorno de posición | Sí |
+| -95, subcmd 6 | int32 entity ID | llama `C()` al `F0) del entity | No |
+| -9 (0xF7) | unsigned byte índice G1, long `h), long secundario, boolean, byte | asigna `h); luego evalúa el long secundario y puede llamar `B()` | Sí, después de h |
+| -13 (0xF3) | unsigned byte índice G1, byte G, byte H, long | fija G/H, j/k, n=5, l0=false; asigna el mismo long a `h) e `i) | Sí |
+| -12 (0xF4) | unsigned byte índice G1, long, boolean | si `n != 0), llama `C()`; puede mostrar texto `-long` | No |
+
+#### 118.1. Detalles de outer -9
+
+Después de asignar `h) y llamar `E()`, el handler lee un segundo signed long:
+
+- Si vale exactamente 1, cierra el mensaje y retorna antes de leer el boolean y el byte finales.
+- Si es mayor que 1, llama a `B()`.
+- Si es menor que 1, no llama a `B()` y continúa.
+- Luego lee boolean y signed byte para la rama posterior de efecto/estado.
+
+El segundo long no se asigna a `i) en esta ruta.
+
+#### 118.2. Detalles de outer -12
+
+El handler resuelve una instancia G1 por índice. Solo si existe y `n != 0` llama a `C()`. Luego lee un long y un boolean; si el boolean es true, crea un texto flotante con el prefijo literal "-" y el long. `C()` deja `h=0) pero no llama a `E()`, así que el valor visual anterior puede permanecer.
+
+#### 118.3. Detalles de outer -13
+
+La rama `:pswitch_5b` (packed-switch base -0x0D) lee:
+
+1. unsigned byte índice en G1;
+2. signed byte → `G`;
+3. signed byte → `H`;
+4. si H no es cero, asigna `X = b0/C.j(0,3)`;
+5. copia `r/s) a `j/k);
+6. asigna `n=5), `l0=false);
+7. lee un signed long y lo copia tanto a `h) como a `i);
+8. llama a `E()`;
+9. llama a `m/o.c(j,k,1)`.
+
+Como h e i reciben el mismo long, la fórmula normalmente produce 100 si el producto no desborda y el divisor no es cero. El código conserva igualmente la aritmética exacta de sección 115.
+
+#### 118.4. Implicaciones
+
+- Outer -84 es una actualización parcial del denominador; no actualiza inmediatamente la barra.
+- Outer -95/4, -95/5 y -9 actualizan h y recalculan.
+- Outer -13 actualiza ambos longs al mismo valor y recalcula.
+- Outer -95/6 y -12 reinician mediante C() sin recalcular.
+- No convertir todos los mensajes de progreso en una única función genérica: sus payloads y efectos colaterales difieren.
+- Mantener la relación owner/child y el índice de G1: varios mensajes operan por índice, no por ID de definición.
+
+#### 118.5. Fuentes y alcance
+
+- `smali/a0/a.smali`: `:pswitch_2b` (outer -95), `:pswitch_21` (outer -84), `:pswitch_57` (outer -9), `:pswitch_5a` (outer -12), `:pswitch_5b` (outer -13), tablas packed-switch.
+- `smali/b0/u.smali`: `C()`, `B()`, `E()`.
+- Proyecto decodificado #37/#38 idéntico.
