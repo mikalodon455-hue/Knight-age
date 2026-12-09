@@ -293,3 +293,10 @@ REA #37 confirms two distinct map-init messages. Outer -24 (0xe8) selects the ma
 The -28/15 handler delegates scene metadata to `a0/a.g()`. Its first two signed shorts are assigned to local singleton `b0/e.Y4.p/q` (also mirrored to D1/E1 and W2/X2), establishing initial local-player coordinates. It then parses counted scene-associated records, including `Z/X` records and `b0/u` scene-object families; exact labels for every subtype remain unresolved. Tile images are loaded through `b0/J.i()`; background definitions use `/mapBackGround/{id}.png`, so tile atlas, cell flags, backgrounds and scene-object records are distinct components.
 
 The exact active-screen transition occurs after -28/15's grid and scene data parsing: the handler calls `b0/l.J().f()`, whose superclass `h0/k.f()` assigns the world-scene object to `Lf0/a.a0` and enables full-screen mode. Thus -30/0 initializes local-player ID/state, -24 selects map/base data, and -28/15 supplies live grid + initial coordinates + scene records and activates the world screen. Full five-point trace and caveats are in section 39 of `research/server-selection-control-plane.md`.
+
+
+### Deep-dive update — map auxiliary flag bitfield (section 40)
+
+REA #37's Smali confirms that the map's auxiliary `b0/J.h` array is a row-major integer bitfield separate from tile values `b0/J.g`. The client tests individual masks to select renderer behavior: `0x20` and `0x80` draw animated 24×24 overlays; `0x10` and `0x200` route through a special overlay helper; `0x100` skips a rendering branch; and `0x40` gates a conditional rendering path. These are observed effects, not semantic names for terrain types.
+
+The client also mutates this array locally: movement/position logic tests `0x400`, ORs `0x200` into nearby cells under a branch, and clears only `0x200` through `b0/J.h(pixelX,pixelY)`. Thus the auxiliary array is not necessarily a read-only copy of initial server data. Exact gameplay meanings and any separate incremental server update packet remain unresolved. See section 40 of `research/server-selection-control-plane.md`.
