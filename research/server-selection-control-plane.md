@@ -1421,3 +1421,65 @@ This table is consumed by image-loading/drawing code in `h0/h` and by callers in
 - `smali/h0/h.smali`, `smali/Z/u.smali`: NR_image metadata consumers.
 - `smali/b0/e.smali`, `smali/a0/a.smali`: skill/part consumers and action paths.
 
+
+
+## 54. Outer -74 (0xB6): resource-transfer control subtypes 0, 1, 2 and 3
+
+**Evidence scope:** REA #37 decoded Smali only. Main handler: `a0/a.n(Y/a)`, sparse-switch entry `-0x4a -> :sswitch_e`. The branch is skipped entirely when the global resource-transfer guard `b0/E.w` is true.
+
+The subtype byte controls four distinct operations. They must not be collapsed into one generic file-transfer record.
+
+### Subtype 0 — compare a remote resource/version value with local saved state
+
+- Reads one signed int32.
+- Reads a locally saved string/value using the handler's resource key, parses it as an integer when present, and compares it with the received int32.
+- If the local value equals the received value, the client clears the cached image/resource object `b0/G.k`, marks resource/UI state flags, and refreshes the applicable resource/loading screen. Depending on the active screen, it calls either `b0/E.f()` or `h0/d.j()`.
+- If no local value exists or the values differ, it invokes `b0/E.r()` instead.
+- No explicit file bytes are carried by subtype 0.
+
+The client code establishes a version/value comparison and divergent refresh path. The exact server-side meaning of the int32 and the resource key's domain are not named by this branch alone.
+
+### Subtype 1 — short-valued resource-channel update
+
+- Reads one signed short into `b0/E.E`.
+- Calls `La0/b.D().O((byte)2)`.
+
+This is a distinct short payload followed by a resource-channel mode/update call. The semantic name of the short is not established; do not call it a port, version, or resource count without more evidence.
+
+### Subtype 2 — named file transfer
+
+This is the file-oriented transfer described in section 47:
+- modified UTF path;
+- signed int32 byte length;
+- exactly that many bytes via `readFully`;
+- local destination `x{clientType}{basename}`;
+- compare existing file bytes and skip rewriting if identical;
+- increment transfer progress counters.
+
+The subtype-2 path also enables the resource-transfer flag and calls the resource/loading preparation routine before reading the file.
+
+### Subtype 3 — persist a resource-related value and reset/reload client state
+
+- Clears the resource-transfer flag.
+- Reads one signed int32.
+- Converts it to a decimal string and persists it under the same resource key used by this handler.
+- Calls `La0/b.D().O((byte)3)` and the resource/loading preparation routine.
+- Clears the cached image/resource object `b0/G.k`, calls `h0/h.c()`, requests garbage collection, sets resource/UI state flags, invokes `b0/l.X()`, resets `b0/l.V0`, and calls `La0/b.D().G0()`.
+- If the active screen is not the special `h0/d` screen, it refreshes `b0/E.f()`.
+
+This is a control/reset path, not a byte-array file payload. The exact interpretation of the saved int32 remains unknown.
+
+### Protocol boundary and implementation notes
+
+- The subtype byte is signed in the Java reader; compare its exact values 0–3.
+- Payload schemas differ: subtype 0 = int32; subtype 1 = int16; subtype 2 = UTF + int32 + raw bytes; subtype 3 = int32.
+- The parser's state changes include global UI/resource flags and connection-wrapper mode changes. Preserve ordering, not just field values.
+- The same numeric outer message ID can be routed by different connection contexts elsewhere in the client. This section describes the `a0/a` resource dispatcher only; do not merge it with gameplay dispatcher branches that reuse an opcode number.
+
+## 54 source files inspected
+
+- `smali/a0/a.smali`: complete `:sswitch_e` branch for outer -74 and its four subtype paths.
+- `smali/b0/E.smali`: resource transfer counters, flags and loading-state routines.
+- `smali/b0/l.smali`: resource-table reload path `X()` and resource parsing methods.
+- `smali/La0/b.smali`: resource-channel mode calls `O()` and `G0()`.
+
