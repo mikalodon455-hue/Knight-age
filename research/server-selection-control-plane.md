@@ -390,3 +390,16 @@ The dynamic appearance resource exchange is now **confirmed end-to-end at the cl
 - renderer consumes the returned sprite IDs.
 
 Still unknown: how the server decides which IDs to return, whether the same response is shared across client versions, and the pixel-data transport/cache path for the sprite IDs themselves.
+
+
+## 19. Clarification of metadata string X
+
+Additional UI call sites in `Z/j` and `b0/D` show that `b0/e.X` is drawn as a text label in the selected character/server preview area, adjacent to the rendered character preview. This strengthens the conclusion that X is presentation text, not a binary resource key or network address. The actual content category (e.g. player label, server description, character title) remains unknown because the client simply displays the supplied string without assigning a semantic type.
+
+## 20. -63 response consumption by renderer
+
+The returned `La/b.c` short array is not merely cached: `b0/I` iterates through the array and passes each short to `h0/h.b(...)` for drawing. The renderer also passes the full array to `b0/e.d0(...)`, which is the common character-part draw path. Thus each returned short is a sprite identifier consumed by the existing local sprite renderer. The response is a compact sprite-ID sequence; it does not carry pixel bytes.
+
+## 21. Verification note
+
+The response mapping was derived from the actual packed-switch table at the end of `a0/a.smali`: outer ID -63 maps to `:pswitch_48`. That handler reads `readShort()`, `readByte()`, then conditionally `readShort()` repeated count times, and inserts the object into the completed cache. This is a direct opcode-to-handler mapping, not an inference from the request constructor alone.
