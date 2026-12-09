@@ -1352,3 +1352,72 @@ The parser stores the definitions in `b0/l.w1`. A runtime consumer in `m/n` inde
 - `smali/Z/d.smali`: dart definition fields and arrays.
 - `smali/m/g.smali`, `smali/m/o.smali`, `smali/m/n.smali`: runtime consumers of effect/dart definitions.
 - `smali/Z/z.smali`, `smali/b0/e.smali`: additional effect-table consumers.
+
+
+## 51. NR_skill: skill-definition table and nested action records
+
+**Evidence scope:** REA #37 decoded Smali only. Parser: `b0/l.z0()`; model classes: `Z/M` and `Z/L`; consumers include the central inbound parser `a0/a` and entity/action code in `b0/e`.
+
+The private resource blob `NR_skill` is parsed as a count-prefixed definition table:
+
+1. signed short definition count.
+2. Allocate `b0/l.u1` with length equal to the current `Z/O.a` dictionary size (not necessarily equal to the wire count).
+3. For each wire definition:
+   - signed short definition/index key;
+   - special key `0x0457` is remapped to `wireCount - 1`;
+   - signed short stored in `Z/M.b`; if the value is <=0, client substitutes 80;
+   - one signed byte is consumed and discarded by this parser;
+   - signed-byte count for the first `Z/L[]` collection, stored in `Z/M.c`;
+   - each first-collection entry reads one signed byte into `Z/L.a`, followed by 12 signed shorts into `Z/L.b` through `Z/L.m`;
+   - signed-byte count for a second `Z/L[]` collection, stored in `Z/M.d`;
+   - each second-collection entry has the same structure: one signed byte plus 12 signed shorts.
+
+The parser indexes `u1` by the remapped definition key and also stores that key in `Z/M.a`. Counts are signed bytes and all numeric entry fields are read with `readShort()` (signed 16-bit). The parser does not read strings or inline image bytes in this table.
+
+**Consumer evidence:** the array is not dead data. The gameplay receive parser reads indexes and resolves them through `b0/l.u1`; entity/action code passes selected `Z/M` definitions into entity methods such as `G0` and `v0`. The client also has special handling for definitions in ID ranges 0x80–0x86 and 0x6B–0x71 in one action/effect path. This supports identifying the table as skill/action definitions, but does not yet name every field or prove the game meaning of each ID range.
+
+**Implementation consequence:** preserve the dictionary-sized allocation, special 0x0457 remap, default value 80, discarded byte, two independent nested arrays, and the exact per-entry byte + 12-short layout. Do not flatten the two arrays or replace signed counts/values with unsigned parsing.
+
+## 52. NR_part: indexed character-part definition groups
+
+**Evidence scope:** REA #37 decoded Smali only. Parser: `b0/l.R()`; model: `Z/D`; consumers include `b0/e`, `b0/y`, `b0/j`, `Z/z`, `Z/j`, and `Z/V`.
+
+The `NR_part` resource begins with a signed-short group count. For each group:
+
+1. Read a signed byte element count.
+2. Construct a wrapper `La0/b` whose payload is an array of exactly that many `Z/D` records.
+3. Each `Z/D` record contains:
+   - signed short `Z/D.a`;
+   - signed byte `Z/D.b`;
+   - signed byte `Z/D.c`.
+
+The group array is stored in `b0/l.x1`. The parser consumes no per-record strings or variable-length subarrays. The signed-byte group length controls allocation directly.
+
+Multiple rendering and entity/UI call sites index `x1` and consume the wrapped `Z/D` records. This is consistent with the previously documented use of `x1` as a local appearance-part lookup table (including the `e2/f2/g2` appearance selectors and the server-list preview path). The source establishes the lookup structure and its consumers, but the semantic names/units of the three record fields remain unresolved.
+
+**Implementation consequence:** retain the two-level indexing (group -> part record), signed group and entry fields, and wrapper semantics. A parser must not assume that the first short is a global resource ID or that the two bytes are booleans without tracing each consumer.
+
+## 53. NR_image: image metadata table and rendering consumers
+
+**Evidence scope:** REA #37 decoded Smali only. Parser is the second half of `b0/l.R()`; destination table is `h0/h.a`; consumers include `h0/h`, `Z/u`, `b0/e`, and `MainActivity`.
+
+The `NR_image` blob begins with a signed short record count. The parser allocates `h0/h.a` as a two-dimensional integer array with shape `[recordCount][5]`. Each record reads exactly five fields:
+
+1. unsigned byte -> column 0;
+2. signed short -> column 1;
+3. signed short -> column 2;
+4. signed short -> column 3;
+5. signed short -> column 4.
+
+This table is consumed by image-loading/drawing code in `h0/h` and by callers including `Z/u`. The rendering path checks the first four numeric values against a 0x100 threshold in one branch and uses the fifth value to select a further image/resource slot; the full meaning of the columns is not yet resolved. Do not label the columns as width/height/offset/frame without further proof.
+
+**Implementation consequence:** column 0 is explicitly unsigned (0–255), while the remaining four columns are signed shorts. Preserve the fixed five-column layout and record order. This metadata table is separate from the raw file-transfer path in outer -74/subtype 2: it describes image records, while -74/subtype 2 stores complete named resource files.
+
+## 51–53 source files inspected
+
+- `smali/b0/l.smali`: `z0()` parses NR_skill; `R()` parses NR_part and NR_image; `v0()` parses NR_arrow; `y0()` gates resource-table reload.
+- `smali/Z/M.smali`, `smali/Z/L.smali`: skill definition and nested entry models.
+- `smali/Z/D.smali`: appearance-part record model.
+- `smali/h0/h.smali`, `smali/Z/u.smali`: NR_image metadata consumers.
+- `smali/b0/e.smali`, `smali/a0/a.smali`: skill/part consumers and action paths.
+
