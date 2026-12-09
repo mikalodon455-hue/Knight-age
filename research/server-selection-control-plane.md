@@ -598,3 +598,48 @@ Section 25's statement that index 3 triggers `-103/0` is correct only for the `M
 ### 26.5 Next trace target
 
 Continue from the state-18 input/render methods, especially hit-testing and record activation paths that access `b0/y.h0`. The next proof required is a specific selected-record callback and its outbound packet, followed by the inbound transition into world state. Do not infer this from the list request itself.
+
+
+## 27. State-18 record activation — selection request identified
+
+The state-18 record activation path is now mapped from the UI callback into the outbound serializer. This finding comes from direct Smali inspection of the REA #37 decoded APK; it has not yet been independently source-cross-checked against a decoded REA #38 tree.
+
+### 27.1 Record preview and action menu
+
+The state-18 input/tick path reads the selected record from `b0/y.h0` and stores it in `b0/y.T`. The selected object is a `Z/l` record. The client then builds a contextual action menu using localized strings `LZ/Y.P3` and `LZ/Y.t1`, with callback IDs `0x272e` and `0x272f`. The preview builder `b0/y.m(Z/l)` consumes the selected record's `Z/q` definition and its `Z/o[]` components to build the detail/preview text and presentation. This is direct evidence that the list records are selectable appearance-bearing entities; the exact localized labels should still be resolved from the active language resources.
+
+### 27.2 Confirm/select callback `0x272e`
+
+In `b0/y.e(int,Object)`, callback `0x272e`:
+
+1. Obtains the active connection wrapper through `La0/b.D()`.
+2. Reads the currently selected list index from `b0/y.x0` and narrows it to a byte.
+3. Calls `La0/b.I((byte)1, (byte)x0)`.
+4. Calls `b0/y.N()` to close/reset the transient menu/UI state.
+
+`La0/b.I(byte,byte)` constructs outer message **-103** (`0x99`). It writes the first signed byte subcommand and, because the subcommand is nonzero, writes the second signed byte argument. Therefore the confirmed outbound selection payload is exactly:
+
+| Order | Type | Value |
+|---:|---|---|
+| 1 | signed byte | subcommand = 1 |
+| 2 | signed byte | selected record index (`x0`, narrowed to byte) |
+
+This is the actual record-selection request, distinct from the `-103/0` list-fetch request. The client does not directly set its world/gameplay state in this callback; it sends the selection request and resets the UI overlay. The server response and world-entry transition remain to be traced.
+
+### 27.3 Cancel/close callback `0x272f`
+
+The second menu callback `0x272f` calls `g0/b.t.c()` on the primary connection singleton. It does not send the `-103/1` selection request. This is the close/leave path, not another selection mode. The precise user-facing label remains subject to localization-string resolution.
+
+### 27.4 Inbound outer -103, subcommand 1 — do not assume it is the selection ACK
+
+The existing inbound handler in `M/a.V(Y/a)` for outer **-103**, subcommand **1**, reads an int32 object/entity ID and one signed byte. It updates `b0/e.y1` on the current object if IDs match, otherwise looks up the object by ID and updates it; it then calls `b0/l.K(value,id)`.
+
+Although the outer ID and inner subcommand match the outbound selection request, the inbound payload schema is not a simple echo of the selected list index. The handler's observed behavior is an object-state update. Until the surrounding server flow proves correlation, do **not** call this the selection acknowledgement or successful world-entry response.
+
+### 27.5 Next trace targets
+
+1. Trace what connection state and receive dispatcher are active immediately after `-103/1` is sent.
+2. Identify any response that changes the active player/entity, switches the screen into world state, or initializes the map/zone.
+3. Map `LZ/Y.P3` and `LZ/Y.t1` to their localized labels.
+4. Determine whether the selected index is stable across list refreshes and whether the server returns a player/entity ID separately.
+5. Cross-check these paths against a decoded REA #38 Smali artifact if that artifact can be recovered; do not imply this specific new trace has already been cross-checked.
