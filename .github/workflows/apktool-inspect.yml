@@ -2,6 +2,9 @@ name: Inspect Knight Age APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apktool-inspect.yml'
 
 permissions:
   contents: read
