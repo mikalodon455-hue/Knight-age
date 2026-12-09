@@ -3530,3 +3530,74 @@ Se recorrieron las escrituras Smali de los campos `b0/u.h` y `b0/u.i` en los 580
 
 - Escrituras localizadas en `smali/b0/u.smali`, `b0/a.smali`, `b0/c.smali`, `b0/d.smali`, `b0/x.smali` y `a0/a.smali`.
 - Búsqueda sobre 580 Smali del artefacto REA #37. No contrastada a nivel de código con REA #38 ni con tráfico real.
+
+
+### 92. Semántica numérica exacta de h/i y matriz corregida de los paquetes que los modifican (REA #37)
+
+**Prioridad alta:** esta sección refina el modelo de progreso de las secciones 88–91 después de reexaminar directamente el parser `a0/a.n(Y/a)`, el constructor base `b0/u.<init>` y `b0/u.E()`. La matriz anterior era incompleta: outer -95 tiene más de una rama que escribe `h`, y otras subramas de ese paquete modifican asociación/estado sin tocar `h/i`.
+
+#### 92.1. Definición exacta del cálculo
+
+En `b0/u.E()`:
+
+1. Lee `h:J` (int64 con signo).
+2. Multiplica por el literal 100 mediante `mul-long`.
+3. Divide el resultado por `i:J` mediante `div-long/2addr`.
+4. Convierte el resultado con `long-to-int` y lo guarda en `f0:I`.
+
+Equivalente a:
+
+\[
+ f0 = (int32)\left(\frac{(int64)(h\times100)}{i}\right)
+\]
+
+No hay división de punto flotante ni redondeo al entero más cercano. Dalvik define `div-long` como división con signo truncada hacia cero y lanza `ArithmeticException` si el divisor es cero. `mul-long` opera en aritmética de complemento a dos de 64 bits; `long-to-int` trunca a 32 bits. El método contiene una primera multiplicación/división cuyo resultado no se usa y repite el cálculo para producir `f0`; no cambia el valor final en condiciones normales.
+
+#### 92.2. Efectos secundarios exactos de E()
+
+- Si `f0 >= 100`, copia `f0` a `g0`. Si `f0 < 100`, esta rutina no reinicia explícitamente `g0`; por ello puede conservar un valor anterior.
+- Reinicia `i0=0`.
+- Selecciona la textura de relleno `h0` según `f0`: `N2` para valores menores que 30, `O2` para 30–59 y `Q2` para 60 o más.
+- La barra de los renderers derivados usa `f0` para calcular el ancho `texturaWidth*f0/100`. En `b0/x`, `g0` interviene además en la animación de cola cuando el valor visual anterior supera al actual.
+- No existe clamp general de `f0` a 0–100 dentro de E(). El límite 100 solo participa en la actualización condicional de `g0`.
+
+#### 92.3. Constructor: qué significa recibir dos longs
+
+El constructor base `b0/u.<init>(IZZZIIJJSSBB)` asigna el primer long de la pareja a `h`, el segundo a `i` y llama a `E()`. Por tanto, son dos magnitudes independientes en el modelo de objeto; el cliente no las deriva de HP/KI ni de otros atributos.
+
+En outer -95, subcomando 0, el cliente crea un nuevo `b0/u` y pasa el mismo long recibido a ambas posiciones del constructor. En esa rama inicial el resultado es 100 (si el long no es cero y la aritmética no desborda), pero eso no autoriza a interpretar el valor como una barra llena de vida: es una inicialización de instancia con `h=i`.
+
+#### 92.4. Matriz corregida de mensajes de escritura
+
+| Outer | Subcomando/selector | Lectura relevante | Efecto confirmado sobre h/i |
+|---|---|---|---|
+| `-84 (0xAC)` | selector unsigned-byte de `G1` | índice + long | Asigna el long a `i`; no llama a `E()` en esa rama. |
+| `-95 (0xA1)` | 0 | byte subcmd, int32 entity ID, int16, long | Crea/adjunta una instancia `b0/u`; el long se pasa a ambos campos `h` e `i` del constructor. |
+| `-95 (0xA1)` | 1 | int32 entity ID + byte índice | Vincula/relaciona objetos mediante `b0/u.h(b0/u)`; no escribe h/i directamente. |
+| `-95 (0xA1)` | 2 | dos int32 + dos int64 | Opera sobre asociación/estado de `b0/u` y campo `E`; no escribe h/i en el fragmento inspeccionado. |
+| `-95 (0xA1)` | 3 | dos int32 + dos int64 | Resuelve entidad y objeto; asigna el primer long a `h`, llama `E()`; el segundo long condiciona tratamiento posterior de posición/texto. |
+| `-95 (0xA1)` | 4 | — | No hay rama explícita para el valor 4 en este bloque del parser. |
+| `-95 (0xA1)` | 5 | int32, byte, int32, dos int64 | Resuelve entidad y objeto asociado; asigna el segundo long a `h`, llama `E()`; el primer long se usa en lógica posterior de posición/visualización. |
+| `-9 (0xF7)` | — | índice unsigned-byte en `G1`, long, long, boolean, byte y campos condicionales | Asigna el primer long a `h` y llama `E()`. El segundo long gobierna ramas posteriores de efecto/posición/texto; no se asigna a `i` en esta ruta. |
+| `-13 (0xF3)` | — | índice unsigned-byte en `G1`, dos bytes, long | Actualiza campos `G/H`, reinicia parte del estado y asigna el mismo long a `h` e `i`; llama `E()`. |
+
+**Nota de precisión:** la tabla describe el bloque de parser y las ramas realmente inspeccionadas; no asigna nombres de gameplay a los longs auxiliares ni a las asociaciones. Los bytes/índices y el orden de lectura son parte del contrato de compatibilidad.
+
+#### 92.5. Interpretación correcta para reconstruir el servidor
+
+- `h` es el numerador actual del cociente visual; `i` es el denominador/objetivo usado por el cliente. Esta es una descripción matemática y de flujo de datos, no una etiqueta de dominio.
+- No asumir que `i` es constante: outer -84 puede cambiarlo de forma independiente.
+- No asumir que todo cambio de `h` recalcula la barra: outer -84 no llama E(); resets locales tampoco siempre lo hacen inmediatamente.
+- No sustituir el par `(h,i)` por un porcentaje transmitido: el cliente recibe/almacena longs y calcula localmente.
+- Para un servidor compatible, conservar valores signed int64, orden de paquetes, selector unsigned-byte, ramas condicionales y momento exacto del recálculo.
+- Cero en `i` provoca excepción en E(); no se ha observado tráfico real para establecer si el servidor garantiza evitarlo.
+
+#### 92.6. Corrección explícita de las secciones anteriores
+
+La sección 91 resumía outer -95 de forma demasiado estrecha al mencionar únicamente las ramas 0 y 5. La matriz correcta incluye también la rama 3 como escritura de `h`, la rama 2 como operación sobre `E`/asociación sin escritura directa de `h/i`, y la rama 1 como vínculo entre objetos. La sección 88 ya advertía que no debía atribuirse el long auxiliar de -9 a `i`; se confirma esa precaución. Esta sección 92 prevalece sobre cualquier resumen anterior que contradiga la tabla 92.4.
+
+#### 92.7. Alcance y fuentes
+
+- `smali/b0/u.smali`: constructor base y `E()`.
+- `smali/a0/a.smali`: dispatcher/parser `n(LY/a;)`, ramas outer -84, -95, -9 y -13.
+- Evidencia REA #37, Smali recuperado y reexaminado. No hay contraste a nivel de código con REA #38 ni captura de tráfico real.
