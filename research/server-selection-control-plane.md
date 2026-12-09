@@ -6111,13 +6111,13 @@ En el dispatcher secundario de `a0/a.n`, la comparación directa con outer **-3*
 
 Efectos:
 
-- kind 0: suma `delta` al long `b0/e.m`;
-- kind 1: suma `delta` al long `b0/e.R` (saldo de potential points);
-- kind 2: suma `delta` a ambos `m` y `R`;
+- kind 0: suma `delta` al long `b0/e.m`, que la UI etiqueta literalmente **Power**;
+- kind 1: suma `delta` al long `b0/e.R`, saldo de **potential points**;
+- kind 2: suma `delta` a ambos `m` (Power) y `R` (potential points);
 - después llama `b0/e.n()` para actualizar estado/formato local y, cuando el estado `B0` no es 3, presenta un texto flotante con el signo y la magnitud del delta.
 - Si el delta es positivo y hay un objeto contextual activo, hay una rama adicional que puede actualizar el estado de ese objeto; su semántica se mantiene pendiente.
 
-Esto confirma que el paquete -3 es una actualización incremental de recursos en esta ruta, no el mensaje de coordenadas de las entidades. El nombre funcional del recurso `m` no está demostrado; el recurso `R` sí es potential points por la UI.
+Esto confirma que el paquete -3 es una actualización incremental de recursos en esta ruta, no el mensaje de coordenadas de las entidades. Los dos recursos están identificados por sus etiquetas UI: `m` = Power y `R` = potential points.
 
 #### 143.3. Reglas de implementación
 
