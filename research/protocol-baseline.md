@@ -503,3 +503,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Transiciones locales adicionales de b0/u (sección 98):** `B()` no depende exclusivamente de outer -9: también se invoca desde rutas locales de actualización/animación y desde `b0/e.X0()`. `D()` tiene un reinicio autónomo separado de `C()`: al terminar su contador local, puede retirar entradas de `G1` bajo `J), restaurar `h=Z/x.d), poner `n=v=0) y no recalcular inmediatamente `f0`. Los enlaces `h(child)` y `z(owner)` establecen `n=3), `Y=true) y asociaciones entre instancias; no se hallaron llamadas directas en el árbol Smali recuperado. REA #37 solamente.
+
+
+- **Selección contextual E0/I0 y paquetes de salida (sección 99):** al completar una secuencia de opciones, `b0/e.e1()` puede llamar a `u0()`. En modo `f0), la construcción local es excluyente: `I0` tiene prioridad; si no existe, se agrega `E0`. Solo objeto: outer 0x36 con `w) como byte o, si `J), byte -1 + int32 `w). Solo entidad: outer -60 con ID int32. La rama combinada -4/0x43 está codificada, pero no se demostró alcanzable por la construcción excluyente. Estos payloads no llevan h/i ni coordenadas; no confundirlos con movimiento -7 ni con el parser inbound de eliminación outer -4. Semántica servidor pendiente. REA #37 solamente.
