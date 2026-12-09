@@ -2165,3 +2165,74 @@ The inspected primary inbound dispatchers `M/a.V(Y/a)` and `a0/a.n(Y/a)` do not 
 - `smali/a0/b.smali`: outbound serializer `C0(B)`.
 - `smali/b0/e.smali`: action controller `G0()` and state routine `h1()`.
 - `smali/M/a.smali` and `smali/a0/a.smali`: inspected inbound dispatcher switch tables for bounded receive-side check.
+
+
+## 69. Outer -28 (0xE4), subcommand 7: server-supplied skill/action catalogue and local cache
+
+**Evidence scope:** REA #37 decoded Smali only. Outer -28 handler: `a0/a.j(Y/a)`; subcommand-7 parser: `a0/a.c(DataInputStream)`; UI rebuild: `b0/l.y0()`; cache key/value: `NRskill` and `NRskillVersion`.
+
+### Dispatch and persistence sequence
+
+The main inbound handler for outer **-28 (0xE4)** reads a signed-byte subcommand. Subcommand **7** executes this sequence:
+1. marks the stream and invokes `a0/a.c()` to parse the skill/action catalogue;
+2. resets the stream to the marked position;
+3. reads the remaining payload bytes in full;
+4. stores those raw bytes in app-private cache `NRskill`;
+5. stores the current one-byte catalogue version (`b0/l.b2`) in `NRskillVersion`;
+6. clears the loading flag and invokes `b0/l.y0()` to rebuild dependent UI/state.
+
+This proves the action catalogue is delivered by the server and cached locally. It is not simply a fixed table hardcoded in the APK. The parser runs before the raw payload is persisted; the cache stores the full payload, not a reserialized object graph.
+
+### Catalogue wire structure parsed by `a0/a.c()`
+
+All counts below are signed bytes as read by `DataInputStream.readByte()`; do not silently reinterpret them as unsigned without matching the client's handling.
+
+1. **Catalogue version:** one signed byte, stored as `b0/l.b2`.
+2. **Preceding string block:** one signed-byte count, followed by that many modified UTF strings. The parser consumes these strings but does not assign them to retained fields in this method; their role remains unknown.
+3. **Category/group block:** one signed-byte category count, used to allocate `b0/l.J1`.
+4. For each category, the parser consumes one modified UTF string (not retained by this parser), then reads a signed-byte descriptor count and allocates an array of `Z/N` records.
+5. For each `Z/N` descriptor, fields are read in this exact order:
+   - `a`: signed byte;
+   - `b`: modified UTF string;
+   - `c`: signed byte;
+   - `d`: signed byte;
+   - `e`: signed byte;
+   - `f`: signed short;
+   - `i`: modified UTF string;
+   - one further modified UTF string, passed through the locale string resolver `h0/j.f(languageCode, text)` and stored as `g:[String]`;
+   - signed-byte count of nested `Z/K` entries, stored as `h:[Z/K]`.
+6. For each nested `Z/K` entry, fields are read in this order:
+   - `b`: signed short;
+   - `c`: signed byte;
+   - `d`: signed int64;
+   - `i`: signed short;
+   - `e`: signed int32;
+   - `g`: signed short;
+   - `h`: signed short;
+   - one signed byte consumed but not retained by this parser;
+   - `k`: signed short;
+   - one signed short consumed but not retained;
+   - `l`: modified UTF string.
+
+Each nested `Z/K` is also inserted into `Z/O.a`, a lookup table keyed by its signed-short `b` value. This gives the action-selection code a direct descriptor lookup by short ID.
+
+### Locale handling and device-dependent string selection
+
+The parser selects the language-code argument for `h0/j.f()` using the app's display/device configuration fields: one branch uses code 100 when `Lf0/a.T == 0x80` or `Lf0/a.U <= 0xD0`; otherwise it uses code 130. The returned string array is stored in `Z/N.g`. Do not replace this with a fixed locale rule without tracing the resolver and configuration source.
+
+### Relationship to the one-byte action-control packet
+
+The parsed `Z/N.a` descriptor byte is exactly the field later inspected by `b0/e.G0()` when selecting action behavior (section 68). That method may send a different one-byte command in outer -45. The catalogue also contains nested `Z/K` records, which are the objects stored in the descriptor's `h` array and used by the action controller. This links the server-supplied catalogue to the local action UI and the outer -45 command path.
+
+The nested fields' gameplay semantics (damage, cooldown, resource cost, target mode, animation ID, etc.) are not established solely by their types or names. In particular, the presence of int64/int32/short values does not prove which is damage or cooldown. Preserve all fields and consumed-but-not-retained values exactly until each consumer is traced.
+
+**Implementation consequence:** implement outer -28/subcommand-7 as a versioned, count-prefixed server catalogue. Preserve signed count reads, nested record ordering, locale-dependent string resolution, raw-payload caching, and the short-key lookup table. Keep catalogue descriptor IDs separate from outer -45 command bytes.
+
+## 69 source files inspected
+
+- `smali/a0/a.smali`: outer -28/subcommand-7 dispatch and parser `c(DataInputStream)`.
+- `smali/Z/N.smali`: descriptor record fields.
+- `smali/Z/K.smali`: nested action/option record fields.
+- `smali/Z/O.smali`: short-key lookup table.
+- `smali/b0/e.smali`: action-controller consumer `G0()`.
+- `smali/b0/l.smali`: catalogue-dependent UI rebuild `y0()`.
