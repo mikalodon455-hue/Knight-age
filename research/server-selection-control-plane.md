@@ -949,3 +949,70 @@ Finally it calls `com.blue.dragonball.MainActivity.a()`. Inspection of that meth
 #### 38.3 Updated interpretation and remaining gaps
 
 The complete -30/0 handler is a broad local-player/session initialization payload with multiple definition-backed arrays, counters, per-mode values, and timing state. One of its collections has explicit merge/compaction behavior, consistent with quantity-bearing records. Exact labels for the three arrays remain open. The branch does not parse a clear tile grid/map dimensions/terrain payload in the inspected code, and its final helper is billing-related, not scene transition. The map/zone loader and the precise screen-state switch remain separate targets. Evidence scope: REA #37 decoded Smali only.
+
+
+### 39. World map bootstrap, tile grid, scene objects, spawn coordinates, and screen switch (REA #37)
+
+The requested five areas can now be tied to two distinct inbound messages and the scene lifecycle. This is a confirmed client-side sequence, not a claim about the server's internal implementation.
+
+#### 39.1 Map identity and local base-map file — outer -24 (0xe8)
+
+The central `a0/a.n(Y/a)` dispatcher maps outer ID -24 (`0xe8`) to the map-setup branch. Its payload prefix is:
+
+1. unsigned byte -> `b0/J.q` (map identifier)
+2. signed byte -> `b0/J.w`
+3. signed byte -> `b0/J.e` (tile/resource-set selector used by `b0/J.i()`)
+4. signed byte -> `b0/J.t`
+5. one additional signed byte consumed without a retained field in this branch
+6. modified UTF -> `b0/J.p` (map-associated string)
+7. signed byte -> `b0/J.s`
+
+The handler clears several prior scene/map collections and resets transient scene state before loading the local base map through `b0/J.j()`. That method opens `/mymap/{mapId}`, reads the first two bytes as grid width `b0/J.a` and height `b0/J.b`, allocates `g` with capacity based on the grid, and reads width × height cell bytes into it. It then allocates the same-sized auxiliary array `h`. The file is a local base-map resource selected by the server-provided map ID; do not assume the file alone is the complete live map.
+
+#### 39.2 Dynamic terrain/tile grid — outer -28 (0xe4), subcommand 15
+
+The dispatcher maps outer -28 to `a0/a.j(Y/a)`. That handler reads a signed-byte subcommand; subcommand 15 (0x0f) is the map-grid branch:
+
+- reads signed-byte width into `b0/J.a`;
+- reads signed-byte height into `b0/J.b`;
+- allocates `b0/J.g` of width × height;
+- reads one byte per cell, normalizing negative signed-byte values by adding 256 (so stored cell values are unsigned 0–255);
+- allocates `b0/J.h` with the same length;
+- delegates the remaining map-scene data to `a0/a.g(Y/a)`;
+- reads one further signed byte and stores `b0/J.o = (value != 0)`.
+
+The map renderer indexes cells row-major as `x + y * width`. Tile coordinates are scaled in 24-pixel units (the accessors divide pixel coordinates by 24 and the renderers multiply cell coordinates by 24). `b0/J.g` is the primary per-cell tile/value grid. `b0/J.h` is a distinct per-cell integer flag grid queried by collision/render helpers; its individual bit meanings are not all established. Render code explicitly tests masks including 0x20, 0x40, 0x80, and 0x100, so preserve it as a bitfield rather than flattening it into a boolean.
+
+#### 39.3 Tile graphics, background layers, and scene objects
+
+The tile renderer uses the grid arrays plus image resources. `b0/J.i()` resolves the selected tile set from `b0/J.e` and loads a tile image through the client resource loader (paths include `/t/{tileSetId}$1.png` and the client-type-specific tile-set path). Drawing helpers render 24×24 map cells and apply the separate `h` bitfield to select overlay/animated tile treatments.
+
+The delegated `a0/a.g()` parser begins by reading two signed shorts and assigning them to the local player singleton `b0/e.Y4.p` and `Y4.q`; the same values are copied to the entity's map/session coordinate mirrors `D1/E1` and `W2/X2`. It then parses counted scene-associated records, including records constructed as `Z/X` (four shorts, two booleans, and modified UTF) and a counted `b0/u` family with multiple flags, short/int/long fields and subtype-specific objects. These are stored/processed through scene collections including `b0/l.G1` and `b0/u.t0`. Their exact gameplay labels are not established solely by this parser, so describe them as scene-object/metadata records rather than assuming every one is a door, NPC, decoration, or collision object.
+
+A separate background-definition path constructs image paths under `/mapBackGround/{backgroundId}.png` for map-background entries. The map scene therefore has at least three distinguishable visual/data components: (a) the per-cell tile grid and tile atlas, (b) per-cell flags/overlay treatments, and (c) background/scene-object records. Do not treat them as one flat tile array.
+
+#### 39.4 Initial local-player coordinates
+
+The first two signed shorts in `a0/a.g()` are assigned directly to the local singleton's `p/q` position fields and mirrored into `D1/E1` and `W2/X2`. This parser is called immediately after the dynamic map grid is read in outer -28/subcommand 15. Combined with the earlier outer -30/0 assignment of the server entity ID to `Y4.y`, this establishes the local-player identity and initial position as separate pieces of the initialization sequence:
+
+- outer -30/0: assigns the server-provided entity ID to local singleton `Y4.y` and initializes player/session state;
+- outer -24: selects map ID and loads local base-map metadata/grid;
+- outer -28/15: supplies the live grid, then supplies the local singleton's initial `p/q` coordinates and scene-object records.
+
+Coordinates are signed shorts in the wire format. Their unit is consistent with the entity coordinate fields used by movement packet -3; the renderer and map grid use 24-pixel cells. Do not assume the spawn coordinates are tile indices: they are assigned directly to the entity's position fields.
+
+#### 39.5 Exact screen-state switch to the world scene
+
+After `a0/a.g()` returns and the trailing map flag is read, the outer -28/subcommand-15 handler closes/releases the message streams and calls `b0/l.J().f()`. `b0/l.f()` performs scene-entry setup and invokes its superclass `h0/k.f()`. That superclass method explicitly executes `sput-object p0, Lf0/a;->a0:Lh0/k;` and enables full-screen mode. This is the concrete active-screen assignment: the current screen reference becomes the `b0/l` world-scene instance.
+
+Therefore, the strongest supported transition point in the inspected client is not the earlier -30/0 player-state packet and not the outer -24 map-ID packet. It is the completion path of outer -28/subcommand 15, after the live grid and associated scene data are parsed, when `b0/l.f()` calls the superclass screen setter.
+
+#### 39.6 Five-point status
+
+1. **Map dimensions:** confirmed as signed-byte width/height in the live grid packet; the local `/mymap/{id}` file also begins with width/height bytes.
+2. **Terrain/tiles:** confirmed as width × height row-major byte values in `b0/J.g`, normalized to unsigned 0–255; tile cell size is 24 px.
+3. **Layers/static elements:** confirmed separate tile atlas, per-cell flag bitfield, map-background image definitions, and counted scene-object/metadata collections. Exact semantic labels for every object subtype remain open.
+4. **Initial coordinates:** confirmed as the first two signed shorts parsed by `a0/a.g()`, assigned to local singleton `Y4.p/q`.
+5. **Screen transition:** confirmed when outer -28/subcommand 15 completes and calls `b0/l.f()`; superclass `h0/k.f()` sets `Lf0/a.a0` to the world-scene instance.
+
+Evidence scope: REA #37 decoded Smali only. REA #38 has not been source-level cross-checked for these findings. A compatible server/parser must preserve the separate packet boundaries, signedness, counts, byte normalization, 24-pixel tile geometry, and the ordering above.
