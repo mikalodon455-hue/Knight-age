@@ -496,3 +496,5 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Ciclo de vida del objeto temporizado (sección 95):** outer -95/6 llama `b0/u.C()` (h=0 y reset de estado, sin recalcular E()); -95/7 elimina la instancia de `G1` y limpia `F0`. En outer -9, el primer long actualiza h y recalcula; el segundo long, si >1, puede invocar `B()`, que con h>0 y estados permitidos cambia n/v y puede ajustar posición. El segundo long no es i. REA #37 solamente.
+
+- **Selección contextual de objetos de escena (sección 96):** b0/e.A() arma candidatos dentro de un rectángulo de mundo y examina por separado D1 (entidades), E1 (Z/m), G1 (objetos b0/u) y H1 (Z/z). Los objetos temporizados de G1 tienen una ruta especial de elegibilidad b0/l.T; el filtro considera estado local, bandera J, objeto actualmente asociado F0 y entidad propietaria w. b0/e.B(Object) guarda el objeto elegido en E0, pero estos métodos no construyen un paquete de red. Próximo paso: rastrear los consumidores de E0 y sus callbacks para identificar las acciones de interacción. REA #37 solamente.
