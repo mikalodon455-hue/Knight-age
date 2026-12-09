@@ -6405,3 +6405,93 @@ Payload: signed byte 7 + int32 `entityId`.
 - Los shorts/longs consumidos pero no usados deben conservarse en cualquier parser compatible.
 
 Fuentes: `smali/a0/a.smali` (`:pswitch_2b`, outer -95); `smali/b0/u.smali` (`C()`, `D()`, `E()`, `h()`, `z()`); `smali/b0/e.smali` (`z(JJZZ)`, `G0()`); `smali/b0/l.smali` (`G1`, `I(index)`); `smali/m/e.smali`, `smali/m/c.smali`. Evidencia #38/#37.
+
+
+### 149. Outer -8 a -13: subprotocolo de entidades y objetos de escena (REA #38/#37)
+
+Los IDs -8 a -13 son ramas distintas del dispatcher `a0/a.n`. No deben confundirse con el ciclo de entidades -5/-6/-7 ni con outer -95.
+
+#### 149.1. Outer -8 (0xF8): estado auxiliar de entidad
+
+Payload: signed int32 `entityId`, signed byte `A0`, signed short `h3`, signed short `i3`.
+
+- Resuelve la entidad con `b0/l.D(entityId)`.
+- Asigna el byte a `entity.A0`.
+- Llama `entity.j1(h3,i3)`, que almacena los dos shorts en `h3/i3`.
+- No modifica directamente HP/KI ni coordenadas `p/q`. La semántica funcional de A0/h3/i3 sigue pendiente.
+
+#### 149.2. Outer -9 (0xF7): progreso y finalización de objeto G1
+
+Payload:
+1. unsigned byte `objectIndex`;
+2. signed int64 `progressValue`;
+3. signed int64 `eventAmount`;
+4. boolean `styleFlag`;
+5. signed byte `effectId`.
+
+Efectos:
+- Resuelve `G1[objectIndex]`, asigna `h=progressValue` y llama `E()`, que calcula porcentaje `h*100/i` y selecciona el tramo visual.
+- Si `eventAmount==1`, termina la rama sin feedback adicional.
+- Si `eventAmount>1`, llama `B()`, que puede mover el objeto a su estado final `n=7`.
+- Si `effectId!=-1`, crea un efecto `m/e` en la posición del objeto.
+- Con `styleFlag=true`, muestra el valor con estilo de recompensa; si false y `eventAmount==-1`, vuelve a la posición base `r/s` y muestra texto especial; si es >1, muestra la magnitud.
+- Es un mensaje de progreso/terminación y feedback para el objeto, no un HP update de entidad.
+
+#### 149.3. Outer -10 (0xF6): HP de entidad asociado a objeto de escena
+
+Payload: unsigned byte `objectIndex`, int32 `entityId`, int64 `newHp`, int64 `newKi`.
+
+- Obtiene `G1[objectIndex]` y la entidad destino.
+- Calcula `object.E = entity.L - newHp`, es decir, la diferencia entre el HP actual y el nuevo HP absoluto recibido.
+- Asigna `entity.K=newKi`.
+- Si el objeto ya está enlazado (`Y=true`), llama `entity.z(object.E,0,true,false)`; si no, llama `object.z(entity)` para iniciar la secuencia dirigida.
+- La animación `b0/u.D()` puede aplicar el valor E al objetivo en la fase correspondiente. No se calcula daño: `newHp` llega desde el servidor.
+
+#### 149.4. Outer -11 (0xF5): evento de daño HP/KI con efectos múltiples
+
+Payload:
+1. unsigned byte `objectIndex`;
+2. signed int64 `hpDelta`;
+3. signed int64 `kiDelta` (lectura tolerante a excepción; si falla conserva el valor fallback);
+4. boolean `styleFlag`;
+5. signed byte `effectId`;
+6. signed byte `particleCount`;
+7. por partícula: cuatro signed shorts y un signed int32.
+
+Efectos:
+- Resuelve el objeto y reinicia flags locales de combate/UI.
+- Si el objeto ya está enlazado, aplica `entity.z(hpDelta,kiDelta,false,true)` al jugador local; si no, guarda ambos valores en `object.E/F` y enlaza el objeto al jugador.
+- Si `effectId!=-1`, crea `m/e` en la posición del objeto.
+- Cada registro de partícula crea un `Z/m` con coordenadas/offsets y un campo int32, añadido a `b0/l.E1`.
+- La boolean controla el estilo del texto flotante de magnitud; el valor se presenta junto al objeto.
+
+Esta rama es evidencia directa de que el cliente puede restar HP y KI recibidos del servidor mediante `b0/e.z(JJZZ)`, con efectos y partículas sincronizados.
+
+#### 149.5. Outer -12 (0xF4): cierre, recompensa/feedback y partículas
+
+Payload: unsigned byte `objectIndex`, signed int64 `amount`, boolean `styleFlag`, signed byte `particleCount`, y por entrada cuatro signed shorts + signed int32.
+
+- Si el objeto existe y su estado `n!=0`, llama `C()` para iniciar cierre.
+- Presenta `amount` como texto flotante; el estilo cambia con `styleFlag`.
+- Crea cada `Z/m` con los cuatro shorts y el int32, y añade los efectos a `E1`.
+- No actualiza directamente `entity.L/K` en esta rama.
+
+#### 149.6. Outer -13 (0xF3): estado/progreso de objeto
+
+Payload: unsigned byte `objectIndex`, signed byte `G`, signed byte `H`, signed int64 `progressValue`.
+
+- Resuelve `G1[objectIndex]`.
+- Asigna `G` y `H`; si H!=0, inicializa un parámetro de variación/ángulo `X`.
+- Restaura posición de animación `j/k` desde `r/s`, fija `n=5`, limpia `l0`.
+- Asigna `h=i=progressValue` y llama `E()` para recalcular porcentaje/estado visual.
+- Ejecuta el efecto auxiliar `m/o.c(...)` en la posición del objeto.
+
+#### 149.7. Lectura conjunta
+
+- -9/-13 son actualizaciones de progreso/estado de objetos.
+- -10/-11 son rutas de HP/KI y daño asociadas a objetos/animaciones.
+- -12 cierra el objeto y acompaña la transición con feedback y partículas.
+- -8 modifica campos auxiliares de entidad que aún no tienen etiqueta funcional.
+- Los objetos se identifican por índice unsigned byte en `G1`, no por ID global de entidad.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_56..`:pswitch_5b`); `smali/b0/u.smali` (`B()`, `C()`, `D()`, `E()`, `z()`); `smali/b0/e.smali` (`j1(SS)`, `z(JJZZ)`); `smali/Z/m.smali`; `smali/m/e.smali`; `smali/m/c.smali`. Evidencia #38/#37.
