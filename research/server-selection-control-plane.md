@@ -2236,3 +2236,72 @@ The nested fields' gameplay semantics (damage, cooldown, resource cost, target m
 - `smali/Z/O.smali`: short-key lookup table.
 - `smali/b0/e.smali`: action-controller consumer `G0()`.
 - `smali/b0/l.smali`: catalogue-dependent UI rebuild `y0()`.
+
+
+## 70. Client-side HP/KI accounting: action cooldown, cost modes, passive regeneration, and percentage recovery
+
+**Evidence scope:** REA #37 decoded Smali only. Main consumers: `b0/e.G0()` (selected action use), `b0/e.O0()` (entity/action update), `b0/e.Y()` (resource reset); data fields from the `Z/N` and `Z/K` catalogue records parsed in section 69. Localization labels: `Z/Y.N4="HP"`, `Z/Y.O4="KI"`.
+
+### Resource identity
+
+The player/entity fields are two current/max pairs:
+- `L` / `M`: current HP and maximum HP. The recovery path displays the amount next to the localized label **HP**.
+- `K` / `N`: current KI and maximum KI. The recovery path displays the amount next to **KI**.
+
+The reset routine `Y()` assigns `L=M` and `K=N`, then resets the entity's state fields. Other update paths cap `L` at `M` and `K` at `N` after regeneration.
+
+### Action cooldown
+
+When `G0()` processes a selected `Z/K` option, it compares current milliseconds against the option's `f` timestamp:
+
+`now - Z/K.f < Z/K.e`
+
+If true, it sets `Z/K.j=false` and returns without proceeding through the normal action-use path. Otherwise it updates `Z/K.f=now`. Thus:
+- `Z/K.e` is used as a client-side elapsed-time gate (milliseconds, because it is compared against `System.currentTimeMillis()` delta);
+- `Z/K.f` is the last-use timestamp;
+- `Z/K.j` is a local availability/selection flag cleared when the gate blocks.
+
+This confirms a client-side cooldown/delay check. It does not prove that the server accepts the client's cooldown or that the server uses the same value.
+
+### KI cost calculation and mode selector
+
+After the cooldown check, the client reads `Z/N.d` from the parent descriptor and `Z/K.i` from the selected nested option:
+
+| Parent `Z/N.d` | Client-side KI update |
+|---:|---|
+| 2 | Sets current KI `K=1` (special branch; do not reinterpret as a normal subtraction) |
+| Nonzero other than 2 | `K = K - Z/K.i` |
+| 0 | `K = K - (Z/K.i × N / 100)` |
+
+After the calculation, if `K<0`, the client clamps it to zero. Therefore `Z/K.i` acts as either a fixed KI amount or a percentage factor depending on `Z/N.d`. The special mode-2 assignment to 1 is preserved literally; its gameplay meaning is still unknown.
+
+### Passive HP/KI regeneration
+
+In the entity update routine, when the relevant transient vector is empty and the global regeneration gate `Lf0/a.Q` is true:
+- positive `I` is added to current HP `L`;
+- positive `J` is added to current KI `K`;
+- `L` is capped at maximum HP `M`;
+- `K` is capped at maximum KI `N`.
+
+This is a local periodic/update-path increment. The precise interval and source of `I/J` are not identified by this branch alone, so do not assume a per-second rate.
+
+### Percentage recovery attached to an action option
+
+A separate timed update path reads `Z/K.k` as a percentage and applies:
+
+- HP increment: `M × Z/K.k / 100` added to `L`;
+- KI increment: `N × Z/K.k / 100` added to `K`.
+
+The client then constructs floating text showing the calculated amount with the explicit labels **HP** and **KI**. This confirms `Z/K.k` is used as a percentage recovery parameter in this path. The exact action/effect trigger and whether the server independently validates these values remain unresolved. The inspected arithmetic does not itself establish a post-recovery clamp in this specific branch.
+
+### What is not yet a damage formula
+
+These findings reconstruct client-side resource spending and recovery, not attack damage. None of the traced calculations here derives target HP loss from attack, defense, level, critical chance, or buffs. The nested catalogue's other fields (`Z/K.c/d/e/g/h/l`, etc.) remain candidates for further tracing, not yet assigned meanings.
+
+**Implementation consequence:** model HP and KI as separate current/max values; preserve the cooldown timestamp and delay; preserve all three parent cost modes exactly; clamp the cost result at zero; implement passive increments with their observed max clamps; and keep percentage recovery separate from passive regeneration. Do not make the client the authority for combat outcomes in a server implementation.
+
+## 70 source files inspected
+
+- `smali/b0/e.smali`: action cooldown/cost path `G0()`, update/recovery paths `O0()`, reset `Y()`.
+- `smali/a0/a.smali`: catalogue field population for `Z/N` and `Z/K`.
+- `smali/Z/Y.smali`: HP and KI display labels.
