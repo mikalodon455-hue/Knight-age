@@ -545,3 +545,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Inventario de assets (sección 111):** 2842 archivos en assets, 2718 PNG, 26 WAV, 7 MP3 y 3 TTF; familias x1–x4, música, sonidos, fuentes y mapas base. Se relacionan las rutas effectdata, mapBackGround, t, tWater y mymap con loaders ya confirmados. `assets/info.txt` es un RAR v4 distinto de `res\\info`; no se halló referencia literal en Smali. Aplicable a #37/#38.
+
+
+- **mapTable parseado (sección 112):** formato exacto `short count + count*(short resourceId, short tileX, short tileY)`; tablas 39/40/41 contienen 10/13/8 colocaciones. Los loaders resuelven definiciones h0/a, convierten tile coords a píxeles ×24, guardan en `Z/v.g[mapIndex]` y usan cache/outer -32 si falta el PNG. Separado del grid principal `b0/J.g/h` y de `/mymap/{id}). Aplicable a #37/#38.
