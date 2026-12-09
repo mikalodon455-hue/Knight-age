@@ -189,3 +189,6 @@ Key refinements:
 - `e2/f2/g2` are used as indexes into the local `NR_part` appearance-part table. `h2`, under the renderer's conditions, is used as a dynamic part/resource key and can trigger outer packet `-63` with that short ID.
 - The extension block is persisted separately as `NRlink_extra`; it is not part of `NRlink3`.
 - The exact semantics of `X`, icon 0/1/2, and the trigger for inbound outer `0x18` remain unresolved.
+
+
+The deep-dive was extended with byte-by-byte payload tables, parser pseudocode, signedness/conditional-field requirements, and the current negative result of the trigger search. Latest deep-dive commit: `0433426`. See `research/server-selection-control-plane.md`.
