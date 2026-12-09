@@ -5290,3 +5290,75 @@ Total: **40 outer IDs** tienen una ruta de despacho en este método (15 comparac
 - El inventario se calculó directamente desde las comparaciones y las cinco tablas packed-switch del Smali.
 
 Fuente: `smali/M/a.smali`, `V(LY/a)` y `:pswitch_data_0..4`. Proyecto decodificado #37/#38 idéntico.
+
+
+### 126. Inventario completo del dispatcher principal a0/a.n: 109 outer IDs (REA #37/#38)
+
+**Objetivo:** construir el mapa de cobertura del parser inbound general de escena, recursos, sesión y mundo. Este dispatcher es distinto de `M/a.V` (sección 125).
+
+#### 126.1. Ramas directas por comparación
+
+| Outer decimal firmado | Hex | Etiqueta de control |
+|---:|---:|---|
+| 0 | 0x00 | `:cond_1c2` |
+| 1 | 0x01 | `:cond_17d` |
+| 2 | 0x02 | `:cond_17b` |
+| -4 | 0xFC | `:cond_16f` |
+| 6 | 0x06 | `:cond_16e` |
+| 7 | 0x07 | `:cond_135` |
+| -77 | 0xB3 | `:cond_16d` |
+| -76 | 0xB4 | `:cond_169` |
+| 11 | 0x0B | `:cond_161` |
+| 12 | 0x0C | `:cond_160` |
+| 32 | 0x20 | `:cond_15b` |
+| 33 | 0x21 | `:cond_158` |
+| 46 | 0x2E | `:cond_157` |
+| 47 | 0x2F | `:cond_156` |
+| 68 | 0x44 | `:cond_152` |
+| 69 | 0x45 | `:cond_150` |
+| 112 | 0x70 | sparse-switch `:sswitch_0` |
+
+#### 126.2. Packed-switch ranges
+
+| Outer range | Hex range | Cantidad de IDs |
+|---|---|---:|
+| -70 a -59 | 0xBA–0xC5 | 12 |
+| 38 a 41 | 0x26–0x29 | 4 |
+| 56 a 58 | 0x38–0x3A | 3 |
+| 62 a 66 | 0x3E–0x42 | 5 |
+| 81 a 88 | 0x51–0x58 | 8 |
+| -99 a -90 | 0x9D–0xA6 | 10 |
+| -88 a -79 | 0xA8–0xB1 | 10 |
+| -53 a -50 | 0xCB–0xCE | 4 |
+| -47 a -41 | 0xD1–0xD7 | 7 |
+| -37 a -34 | 0xDB–0xDE | 4 |
+| -32 a -28 | 0xE0–0xE4 | 5 |
+| -26 a -24 | 0xE6–0xE8 | 3 |
+| -22 a -18 | 0xEA–0xEE | 5 |
+| -13 a -5 | 0xF3–0xFB | 9 |
+| 95 a 97 | 0x5F–0x61 | 3 |
+
+Total: **109 outer IDs** (16 comparaciones directas + 1 sparse-switch + 92 valores en 15 packed-switch).
+
+#### 126.3. Ramas importantes ya correlacionadas
+
+- Outer 0x01: resultado de login, sección 110.
+- Outer 0x0B: respuesta de recursos Mob, sección 104.
+- Outer 0x18: familia de estado/servidores, sección 109.
+- Outer -32 (0xE0): imagen de fondo, sección 105.
+- Outer -63 (0xC1): respuesta de apariencia dinámica, secciones 17–18.
+- Outer -84 (0xAC): update de `b0/u.i), sección 117.
+- Outer -95 (0xA1): lifecycle de objetos/progreso, secciones 87–95 y 118.
+- Outer -30 (0xE2): inicialización de jugador/sesión, secciones 37–38.
+- Outer -28 (0xE4): mapa/grid/entrada a escena, secciones 39–42.
+- Outer -24 (0xE8): identidad/base map, sección 39.
+- Outer -5/-4/-3: ciclo de entidades, sección 35.
+
+#### 126.4. Requisitos de cobertura
+
+- Un outer presente en este dispatcher no implica que también aparezca en `M/a.V`; cada dispatcher tiene su propio dominio.
+- Los mismos IDs pueden tener diferentes payloads según dirección o subcomando.
+- Para un parser compatible, conservar el byte firmado, el orden de las ramas y la separación entre outer y subcomandos internos.
+- Esta tabla es un índice de cobertura; las etiquetas `:cond`, `:pswitch` y `:sswitch` son destinos de código, no semántica del juego.
+
+Fuente: `smali/a0/a.smali`, método `n(LY/a)`, comparaciones directas, sparse-switch y packed-switch `:pswitch_data_0..e`. Proyecto decodificado #37/#38 idéntico.
