@@ -661,3 +661,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - **Outer -57 (sección 152):** outbound subcmd0 + entityId solicita confirmación para objetivo; inbound UTF mensaje + dos int crea diálogo “Ya/Tidak”; callback Sí envía subcmd1 + ambos ints, No envía subcmd2 + ambos ints. 
 - **Outer -14 (sección 153):** entityId int32 + tres signed shorts; crea una instancia Z/m en E1 en la posición de la entidad con offsets/parámetro. No altera HP/KI ni entidades. REA #38/#37.
+
+
+- **Aplicación de daño común (sección 154):** `b0/e.z(hpDelta,kiDelta,bool,bool)` resta HP/KI actuales, clampa a cero, reinicia timers de feedback, muestra `-hpDelta`/texto especial y dispara efecto 80. No calcula daño ni aplica defensa/crítico; consume deltas recibidos por red/controlador de objeto. REA #38/#37.
