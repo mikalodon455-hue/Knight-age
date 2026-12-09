@@ -683,3 +683,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 50 / 0x32 (sección 161):** signed-byte count + registros short ID, UTF title, UTF description. Llena `P2` con `b0/k`; `d` indica marcador/recurso local `id+". "`. La UI dibuja título y marca de descarga si falta; al seleccionar guarda marcador y muestra descripción dividida. Catálogo descargable, categoría exacta pendiente. REA #38/#37.
+
+
+- **Comparación original/optimizado (sección 162):** 580 Smali por árbol; 571 idénticos y 9 clases modificadas (16 métodos). Solo `a0/a.n` cambia un método de protocolo y solo en outer -74/subcmd2 (read→readFully, evita write idéntico y delay). Serializadores `a0/b`, dispatcher `M/a.V`, `b0/l`, `b0/u`, `b0/y` y métodos de combate `b0/e` no cambiaron. Los demás handlers de red son idénticos al original. REA pristine + #37/#38.
