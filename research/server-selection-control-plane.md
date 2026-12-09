@@ -5115,3 +5115,52 @@ El callback -103/1 envía el índice de fila, no el ID `q.a` ni el sprite `q.f`.
 El catálogo `Z/q` se reutiliza en más pantallas; los campos no son exclusivos de banderas. El análisis identifica los usos en el renderer del estado 18 y no afirma que `q.c) sea el valor de bandera que se envía en el paquete.
 
 Fuentes: `smali/Z/q.smali`, `smali/Z/r.smali`, `smali/b0/y.smali`, `smali/a0/a.smali`. Proyecto decodificado #37/#38 idéntico.
+
+
+### 123. Outer -103/subcmd 2: petición y respuesta lazy del sprite asociado a una bandera (REA #37/#38)
+
+**Hallazgo:** el subcomando 2 completa la representación visual del byte de bandera que llega por -103/1.
+
+#### 123.1. Tabla local de mapeos
+
+`b0/l.I1` contiene objetos `Z/B` con dos campos:
+
+- `Z/B.a`: signed byte de bandera (`flagValue`).
+- `Z/B.b`: int con el índice de sprite asociado (`spriteIndex`).
+
+`b0/e.M(byte)` recorre esa tabla y devuelve true si existe un `Z/B.a) igual al byte recibido.
+
+#### 123.2. Petición outbound
+
+Cuando `b0/l.K(flagValue,entityId)` necesita aplicar el icono:
+
+- Si la tabla está vacía, envía outer -103/subcmd 2 con el signed byte `flagValue`.
+- Si la tabla ya tiene entradas, resuelve el jugador local o la entidad por ID. Si `b0/e.M(flagValue)` devuelve false, vuelve a enviar outer -103/subcmd 2 + `flagValue`.
+- Si el valor ya existe, busca el `Z/B` coincidente y asigna `Z/B.b` a `b0/e.z1` de la entidad.
+
+#### 123.3. Respuesta inbound
+
+En `M/a.V(LY/a)`, outer -103/subcmd 2 lee:
+
+1. signed byte `flagValue`.
+2. signed short `spriteIndex`.
+
+Crea `Z/B` con esos dos valores y lo agrega a `b0/l.I1`. Después recorre `b0/l.D1`: para cada entidad cuyo `y1 == flagValue`, asigna `z1 = spriteIndex`. Finalmente actualiza también `z1` del jugador local si su `y1) coincide.
+
+No hay contador inicial ni ID de entidad en este payload de respuesta: es una entrada de tabla por mensaje.
+
+#### 123.4. Contrato request/response
+
+| Dirección | Outer | Payload |
+|---|---:|---|
+| Cliente → servidor | -103 (0x99), subcmd 2 | signed byte flagValue |
+| Servidor → cliente | -103 (0x99), subcmd 2 | signed byte flagValue, signed short spriteIndex |
+
+#### 123.5. Consecuencia
+
+- El byte de -103/1 es el valor de bandera aplicado a la entidad.
+- El short de -103/2 no es el valor de bandera: es el índice de sprite que el cliente usa para dibujarla.
+- La tabla se carga bajo demanda; el cliente puede recibir primero el flagValue y pedir después su spriteIndex.
+- No confundir este subcomando 2 con -103/0 (lista de opciones) ni -103/1 (cambio de bandera).
+
+Fuentes: `smali/b0/l.smali` (`K(BI)`), `smali/b0/e.smali` (`M(B)`), `smali/M/a.smali` (outer -103/subcmd 2), `smali/Z/B.smali`. Proyecto #37/#38 idéntico.
