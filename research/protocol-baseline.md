@@ -584,3 +584,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -127 identificado (sección 124):** alimenta un panel de tiradas/recompensas con slots, coste gold/gem, límite por cantidad de un item/ticket `N), autoacción de siete slots y respuesta con IDs de resultados. Submodo 0 configura prizes/currency/cost/ticket; submodo 1 entrega IDs de resultados. El outbound reutiliza dos bytes con formas distintas: `[k(),total]`, `[j,0]`, `[j,3]`. Probabilidades y algoritmo server-side siguen desconocidos. Aplicable a #37/#38.
+
+
+- **Cobertura M/a.V (sección 125):** dispatcher gameplay/session contiene 40 outer IDs: 15 ramas directas y 25 en cinco packed-switch. Se registra la lista completa decimal/hex y se enlaza la cobertura funcional de -128, -127 y -103..-100. No confundir con `a0/a.n`; un ID ausente aquí puede pertenecer a otro dispatcher. Aplicable a #37/#38.
