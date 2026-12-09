@@ -645,16 +645,15 @@ Although the outer ID and inner subcommand match the outbound selection request,
 5. Cross-check these paths against a decoded REA #38 Smali artifact if that artifact can be recovered; do not imply this specific new trace has already been cross-checked.
 
 
-## 28. Localization correction — callback 0x272e is labeled “Tinggalkan” in the Indonesian string set
+## 28. Corrected localization mapping — distinguish “Change flag” from “Leave”
 
-A localization lookup in `Z/Y.smali` refines the interpretation of the state-18 action menu:
+A second pass over the menu construction sites found that the earlier section 28 conflated two distinct actions in the same UI method. Correct mapping:
 
-- The first menu label passed by `b0/y.o1()` is `Z/Y.P3`. In the Indonesian localization initialization, `P3` is assigned the literal string `Tinggalkan` (“Leave”).
-- The second menu label is `Z/Y.t1`, assigned `Kembali` (“Back”) in the same Indonesian string set.
-- The first callback (`0x272e`) is therefore **not safely describable as a generic “Confirm” button**. Its localized text is “Leave” in that language branch, and it sends outer `-103` subcommand 1 with the selected row index.
-- The second callback (`0x272f`) is labeled “Back” in that string set and closes the primary connection singleton.
+- The menu entry constructed with label Z/Y.I1 is **“Ganti bendera”** (“Change flag”) in the Indonesian localization. It is wired to callback 0x272e.
+- The second entry is Z/Y.t1, **“Kembali”** (“Back”), wired to callback 0x272f.
+- The separate Z/Y.P3 label is **“Tinggalkan”** (“Leave”), but it is wired to callback 0x7d6, not 0x272e. It must not be used to describe outer -103 subcommand 1.
 
-This changes the business interpretation, not the byte-level evidence. The client definitely sends `-103/1` with the selected list index when the first action is invoked, but the action's exact game meaning (leave a group/instance, remove/exit a selected entity, or another operation) is still unknown. The list records must not be called playable characters or character-selection entries on this evidence alone. Section 27's neutral “record activation/action request” wording should be preferred over “character selection”.
+When callback 0x272e runs, the client sends outer -103 with subcommand 1 and the selected row index. The exact action is therefore a **change-flag request**, not a generic confirmation and not the “Leave” action. The list's overall game purpose remains unresolved; do not infer it from this action label alone.
 
 
 ## 29. State-18 records resolve through the local `NRitem0` definition table
@@ -717,3 +716,18 @@ A deeper trace of the detail builder b0/y.m(Z/l) reveals additional semantics fo
 The -103/0 records are not arbitrary player profiles. They are definition-backed entries whose details can include a race restriction, a required-power threshold, the player's current power, a description, and typed attributes. This makes a **skill/ability-like catalogue** a plausible interpretation, especially given the app's separate localized "Skill" UI label, but the exact state-18 screen purpose and the operation behind -103/1 are **not yet proven**. Keep the protocol implementation neutral until the caller/navigation path identifies the screen unambiguously.
 
 Evidence scope: REA run #37 decoded Smali only. No claim is made that this particular field interpretation has been independently cross-checked against REA #38 source-level Smali.
+
+
+## 31. REA #37 — identify the -103/1 action as a change-flag request
+
+The menu construction and response handler together narrow the semantics of outer -103, subcommand 1:
+
+- In b0/y.o1(), the menu entry wired to callback 0x272e uses Z/Y.I1. The Indonesian localization assigns I1 the literal **“Ganti bendera”** (“Change flag”). The adjacent callback 0x272f is labeled **“Kembali”** (“Back”).
+- A separate entry using Z/Y.P3 (**“Tinggalkan”**, “Leave”) is wired to callback 0x7d6. That is a different action and must not be conflated with -103/1.
+- Callback 0x272e sends outer -103 with subcommand byte 1 and the selected row index as its second byte.
+- The inbound -103/subcommand-1 handler reads an int32 entity/object ID followed by a signed byte. It updates the matching object's b0/e.z1 field (or finds the object by ID), then calls b0/l.K(value,id).
+- b0/e.z1 is used by the renderer as the first argument to h0/h.b(IIIIILa0/b;), which resolves/draws a sprite resource. Thus the response's signed byte is used to update a rendered sprite/flag-like marker on the entity.
+
+**Conclusion:** -103/1 is a client request to change the selected record's flag/marker; the server's subcommand-1 response supplies an entity ID and a new signed-byte sprite/marker value. This does not yet identify what the records represent or whether the flag is a country flag, team marker, status icon, or another visual flag. Preserve the byte as an opaque flag/sprite selector in a private-server implementation until the resource mapping is decoded.
+
+Evidence scope: REA #37 decoded Smali only.
