@@ -386,3 +386,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -79 peer metadata (section 67):** after trade-panel entry, the client requests outer -79 with an int32 peer entity ID. The inbound handler consumes an int32, then—only if the trade UI's peer reference exists—reads an int64 into peer field `m` and modified UTF into `W0`. The trade UI displays the peer name and the long beside the localization label “Power”. The value's calculation and server-side meaning are unknown; it is not identified as currency, health or damage. Evidence REA #37 only.
+
+
+- **Outer -45 / 0xD3 action-control message (section 68):** outbound serializer writes exactly one signed byte and no other payload. The entity action controller maps selected descriptor byte `Z/N.a` values to commands: 6→0; 8→1/3 toggle; 10/11→4; 12→4; 13→6; 14→7; 19→9; 21→10. These are observed client call-site mappings, not decoded server semantics. The same command 4 is also used by a separate local action-state routine. No dedicated receive branch was identified in the two inspected dispatchers; this is bounded negative evidence only. Evidence REA #37 only.
