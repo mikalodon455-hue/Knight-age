@@ -2118,3 +2118,50 @@ Therefore this message supplies a peer display-name field and a numeric value pr
 - `smali/a0/a.smali`: inbound outer -79 handler.
 - `smali/b0/y.smali`: trade entry and peer metadata renderer.
 - `smali/Z/Y.smali`: localization string `Q2` (“Power”).
+
+
+## 68. Outer -45 (0xD3): one-byte action-control commands from the entity action controller
+
+**Evidence scope:** REA #37 decoded Smali only. Serializer `a0/b.C0(B)`; action selection/controller `b0/e.G0(Z/M,int)`; related action-state routine `b0/e.h1(boolean)`.
+
+### Exact outbound format
+
+`a0/b.C0(B)` constructs outer message **-45 (0xD3)** and writes exactly one signed byte: the caller's argument. No entity ID, skill ID, coordinates, target ID, or extra field is written by this serializer. It then sends the message through the `a0/b` connection wrapper's active `g0/b` transport.
+
+### Action-controller call sites
+
+`b0/e.G0()` reads the selected action descriptor from `p0:LZ/K`, then `a:LZ/N`, and branches on `Z/N.a` (a signed byte). In the inspected branches, it sends these one-byte command values:
+
+| Selected descriptor byte `Z/N.a` | Outbound outer -45 byte | Confirmed local behavior around the send |
+|---:|---:|---|
+| 6 | 0 | Clears/updates local action-controller state and associated UI/effect state |
+| 8 | 1 or 3 | Toggle: first path sets `Y0=true` and records current time; second sends 3 and resets `Y0=false` |
+| 10 or 11 | 4 | Sends command 4 from the selected-action branch |
+| 12 | 4 | Sends command 4 from the selected-action branch |
+| 13 | 6 | Closes/updates a local action-related UI path and resets local flags |
+| 14 | 7 | Closes the local action UI path, sends 7, and calls `h1(false)` |
+| 19 | 9 | Sends command 9 and returns from this action branch |
+| 21 | 10 | Sends command 10 and returns from this action branch |
+
+These are call-site correlations, not decoded server meanings. The selected descriptor byte and transmitted command byte are different fields and must not be conflated. Other branches in `G0()` also alter local state, animations, cooldown/timing counters, or UI without necessarily sending `C0()`.
+
+### Related local action-state routine
+
+`b0/e.h1(boolean)` also sends outer -45 byte **4** in specific branches while starting or stopping a local action-state sequence. It resets/updates local counters and flags such as `K2`, `J2`, `Z0`, `G1`, `I2`, and `H2`, and consults map state in one path. This confirms command 4 is reused in more than one local action context; its exact server-side semantics cannot be named from the client alone.
+
+### Receive-side boundary
+
+The inspected primary inbound dispatchers `M/a.V(Y/a)` and `a0/a.n(Y/a)` do not expose a dedicated outer -45 response handler in their relevant packet switch tables. This is bounded negative evidence only: it does not prove that the server sends no related state update through another outer message or another dispatch path.
+
+### Protocol implications
+
+- Treat outer -45 as a compact action-control message with one signed-byte payload.
+- Keep the selected descriptor byte (`Z/N.a`) separate from the outbound command byte.
+- Do not infer damage, target selection, skill identity, cooldown duration, or server acceptance from these commands.
+- To decode the meanings, correlate these command sends with other inbound state changes and the action descriptor/localization tables; do not assign names based only on the local UI branches.
+
+## 68 source files inspected
+
+- `smali/a0/b.smali`: outbound serializer `C0(B)`.
+- `smali/b0/e.smali`: action controller `G0()` and state routine `h1()`.
+- `smali/M/a.smali` and `smali/a0/a.smali`: inspected inbound dispatcher switch tables for bounded receive-side check.
