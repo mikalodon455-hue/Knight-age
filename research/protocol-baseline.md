@@ -356,3 +356,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -28/subcommands 6 and 7 (section 57):** subcommand 6 validates and stores the complete NRmap payload, with version byte and nested string/record tables; subcommand 7 validates and stores NRskill, with version byte, group placeholders, nested Z/N records and subordinate Z/K entries. Both persist the full payload after parser validation and call the resource reload gate. Evidence REA #37 only.
+
+
+- **Outer -28/subcommand 8 (section 58):** invokes the item/resource parser with persistence enabled. Payload starts with version byte + mode byte; modes 0, 1, 100 and 101 have separate layouts and cache as NRitem0, NRitem1, NRitem100 and NRitem101 (mode 1 also persists NRitemVersion). Mode 1 rebuilds the Z/q dictionary used by selectable-list records. Evidence REA #37 only.
