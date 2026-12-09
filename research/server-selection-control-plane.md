@@ -3208,3 +3208,52 @@ Outer -5 (0xFB) remains the entity-registration handler documented earlier, and 
 - smali/Z/v.smali: cuerpo de f(La0/b) y búsqueda de callers.
 - smali/b0/J.smali: regiones Z/X y condición de mapa.
 - smali/Z/V.smali: registros creados por outer -65.
+
+
+### 85. G0(Z/M,mode): temporizadores, ramas de habilidad/estado y efectos asociados (REA #37)
+
+#### 85.1. Guardas y temporizador de estado
+
+- `G0(definition,mode)` limpia primero `L2`; retorna si `O3=true`. No es una asignación directa de definición: aplica múltiples guardas antes y después de procesar el estado.
+- Si `f0=true` y la definición actual `p0.a.a` tiene tipo `Z/N.a==9`, compara los contadores largos L y M/10; si L<=M/10 retorna sin continuar.
+- Cuando `f0=true`, consulta relaciones E0/I0 y puede llamar a `L0()` para limpiar/reinicializar estados cuando faltan relaciones o los estados de E0/I0 entran en determinados valores. Para el tipo `Z/N.a==23`, hay guardas adicionales basadas en z3 y los estados de E0/I0.
+- El método utiliza `System.currentTimeMillis()` y el timestamp `Z/K.f` para controlar intervalos según `Z/K.e`. Al cumplirse el intervalo actualiza `K` y decrementa `U0`; según `Z/N.d`, el decremento es 1, el valor `Z/K.i`, o `Z/K.i * N / 100`. El valor se limita a cero.
+- Durante ese ciclo activa `b0/l.v0` y reinicia `b0/l.u0`. La función exacta de estos acumuladores globales no se ha identificado.
+
+#### 85.2. Acciones diferenciadas por tipo Z/N.a
+
+Cuando `f0=true`, G0 también toma ramas específicas por el tipo byte de la definición actual. Los efectos confirmados son:
+
+| Z/N.a | Acción local observada |
+|---:|---|
+| 10, 11 | Llama al helper de conexión `C0(4)`. |
+| 7 | Incrementa el contador de recurso/estado `LD/a.d(22,0.5)`. |
+| 6 | Llama `C0(0)`, activa `b0/l.S` e incrementa `LD/a.d(21,0.5)`. |
+| 8 | Alterna `Y0`; primera fase inicializa `h0/c` y llama `C0(1)`, fase siguiente llama `C0(3)` y limpia Y0. |
+| 13 | Si v3!=0 limpia `b0/l.P` y retorna; si A2=true retorna; de lo contrario cierra `h0/c`, llama `C0(6)`, pone K2=0 y x3=true. |
+| 4 | Cierra `h0/c`, llama `C0(7)` y ejecuta `h1(true)`. |
+| 9 | Llama `C0(10)` y retorna. |
+| 12 | Llama `C0(4)`. |
+| 19 | Llama `C0(2)` y retorna. |
+
+- Estos valores son tipos internos `Z/N.a`, no IDs de paquetes de red. `C0(byte)` es una llamada a un helper de conexión/acción, pero el formato de mensaje que emite cada valor aún no está reconstruido en esta extracción.
+
+#### 85.3. Reasignación de definiciones y efectos especiales
+
+- Después de las ramas anteriores, si el ID de la definición recibida está entre 0x80 y 0x86, G0 la sustituye por `b0/l.u1[id-0x41]`. Si existe I0, copia sus coordenadas p/q; si existe E0, copia sus coordenadas j/k; en ambos casos limpia N1. Después crea un efecto `m/o` selector 60 en la posición resultante y marca M3=true.
+- Si el ID está entre 0x6B y 0x71, la definición se sustituye por `b0/l.u1[id-0x2C]` y se crea un `m/e` con tipo 23, posición derivada de p/q y b0/2, y parámetros constantes 3,2,1.
+- Finalmente, llama a `v0(definition,mode)`, que guarda la definición en B2 y prepara C2/otros campos de estado a partir de sus parámetros. Este es el punto final de aplicación de la definición después de los remapeos y efectos.
+- El método no demuestra por sí solo el significado visual/de juego de cada tipo Z/N ni de los IDs de definición; conservarlos como códigos opacos hasta encontrar las tablas y el render asociado.
+
+#### 85.4. Límites
+
+- Los argumentos de `C0(byte)` se registran como llamadas de acción, no como packet IDs: falta localizar la implementación exacta del helper y emparejar cada llamada con el serializador real.
+- Los tipos 4,6,7,8,9,10,11,12,13,19 y 23 de Z/N son códigos internos; no se renombran como montura, transformación, habilidad, teleport, etc.
+- Evidencia REA #37 Smali; no contrastada a nivel de código con REA #38.
+
+## 85 source files inspected
+
+- smali/b0/e.smali: `G0(LZ/M;I)`, `L0()` y `v0(LZ/M;I)`.
+- smali/Z/K.smali y smali/Z/N.smali: campos de temporización y definición usados por G0.
+- smali/b0/l.smali: tabla `u1` y acumuladores globales.
+- smali/LD/a.smali: contadores locales consultados por ramas de tipos 6/7.
