@@ -6245,3 +6245,44 @@ Fuentes: `smali/a0/a.smali` (sparse-switch `-0x6b -> :sswitch_f`); `smali/b0/e.s
 - Falta localizar qué eventos de juego generan subcmd0/1 y qué IDs de sprite representan los distintos estados.
 
 Fuentes: `smali/a0/a.smali` (sparse-switch `-0x70 -> :sswitch_10`); `smali/b0/l.smali` (`H(B)`, `G1`); `smali/b0/u.smali` (`A(S)`, `j()`, `v(La0/b)`). Evidencia #38/#37.
+
+
+### 146. Outer 56 (0x38): actualización de HP con feedback de impacto y número flotante (REA #38/#37)
+
+**Enrutamiento:** `a0/a.n` packed-switch mapea outer **56** a `:pswitch_3f`. Este es uno de los mensajes más claros de resultado de combate: actualiza HP de una entidad y puede producir un indicador flotante y un efecto visual.
+
+#### 146.1. Payload y destino
+
+1. signed int32 `entityId`;
+2. signed int64 `newHp` → `entity.L`;
+3. signed int64 `reportedAmount`;
+4. boolean `styleFlag` (lectura protegida; si falla, usa false);
+5. signed byte `effectId` (lectura protegida; -1 significa no crear el efecto).
+
+El destino se resuelve primero contra el ID del jugador local `b0/e.a0().y`; si coincide, usa el singleton local. Si no, busca la entidad remota con `b0/l.D(entityId)`. Si no existe, termina el handler.
+
+#### 146.2. Efectos locales
+
+- Asigna siempre `newHp` a HP actual `L`.
+- Si `reportedAmount != -1`, llama a `entity.y()` para actualizar la reacción/estado visual de la entidad.
+- Si `effectId != -1`, crea una instancia `m/e` en la posición actual `p/q` de la entidad y la agrega a `m/c`.
+- Para el jugador local y entidades remotas, cuando `B0 != 4`, genera un texto flotante en la posición de la entidad:
+  - si `reportedAmount == -1`, usa la cadena localizada `Z/Y.v2` con estilo de evento especial;
+  - en otro caso, convierte el long a texto y lo presenta con estilo dependiente de `styleFlag`.
+- Si `B0==4`, se omite esa presentación flotante, aunque el HP ya se haya actualizado y el efecto visual opcional pueda haberse creado.
+
+#### 146.3. Interpretación y límites
+
+- **Confirmado:** es una actualización server→cliente de HP absoluto acompañada por un valor de evento/feedback y un ID opcional de efecto.
+- **Alta confianza:** `reportedAmount` es la magnitud que el cliente muestra como feedback de impacto/curación; su signo/presentación depende de la cadena y del estilo.
+- **No demostrado:** que el long sea exactamente el daño neto, el daño bruto, curación o una magnitud anterior a defensas. El cliente no calcula el valor: lo recibe y lo presenta.
+- Este paquete no incluye fórmula de daño, defensa, crítico, multiplicadores ni origen de ataque; esos cálculos no pueden reconstruirse a partir de este handler.
+
+#### 146.4. Diferencia frente a otras actualizaciones HP
+
+- Outer -30/subcmd5 actualiza HP local `L` y puede mostrar delta HP, sin entity ID en el payload.
+- Outer -30/subcmd9–15 actualiza campos de HP/estado de entidades por ID.
+- Outer -42 y -107 incluyen snapshots más amplios.
+- Outer 56 es el camino que combina de forma explícita entity ID, nuevo HP, feedback numérico y efecto visual opcional.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_3f`); `smali/b0/e.smali` (`y()`, `L`, `B0`); `smali/m/e.smali`; `smali/m/c.smali`; `smali/b0/l.smali` (`J0(...)`, `D(id)`). Evidencia #38/#37.
