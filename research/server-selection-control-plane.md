@@ -820,7 +820,7 @@ We now have a concrete distinction: -128 carries per-entity animated-effect life
 
 ### 35. Active world-entity lifecycle: add, remove, and coordinate update (REA #37)
 
-The central inbound parser `a0/a.n(Y/a)` has a packed-switch range beginning at outer ID `-13`. The branch at `-5` (0xfb) is a concrete entity-registration path; adjacent branches `-4` and `-3` implement removal and position update against the same registry.
+The central inbound parser `a0/a.n(Y/a)` has a packed-switch range beginning at outer ID `-13`. The branch at `-5` (0xfb) is a concrete entity-registration path; adjacent branches `-6` and `-7` implement removal and position update against the same registry.
 
 #### 35.1 Outer -5 — parse and register an entity
 
@@ -837,17 +837,17 @@ After a successful body parse, the outer -5 handler also reads a signed byte int
 
 The entity registry is explicitly `b0/l.D1`: `b0/l.D(id)` linearly searches this vector by `b0/e.y`, and the world renderer iterates this same vector to update/draw entities. Thus -5 is confirmed as an active-world-entity create/register packet, not just a menu preview record. The body fields `p/q` are the entity's coordinates: the adjacent movement handler updates those same fields through `b0/e.Z(x,y,0)`, and rendering uses them as entity position inputs. Avoid assigning semantic names to the remaining obfuscated fields without further call-site evidence.
 
-#### 35.2 Outer -4 — remove an entity by ID
+#### 35.2 Outer -6 — remove an entity by ID
 
-The -4 branch reads one int32 entity ID and searches `b0/l.D1`. For the matching entity it may first enqueue a removal/transition effect using its current `p/q` coordinates, depending on entity flags; if the entity is not marked for retention, it removes that object from the registry. This is a world-entity removal path.
+The -6 branch reads one int32 entity ID and searches `b0/l.D1`. For the matching entity it may first enqueue a removal/transition effect using its current `p/q` coordinates, depending on entity flags; if the entity is not marked for retention, it removes that object from the registry. This is a world-entity removal path.
 
-#### 35.3 Outer -3 — update an entity's coordinates
+#### 35.3 Outer -7 — update an entity's coordinates
 
-The -3 branch reads an int32 entity ID, finds it in `b0/l.D1`, then reads two signed shorts and calls `entity.Z(x,y,0)`. The `Z` method compares the incoming coordinates with current `p/q`, computes movement deltas, and updates the entity's movement/position state. This confirms that `p/q` are positional coordinates and that -3 is an entity movement/update message.
+The -7 branch reads an int32 entity ID, finds it in `b0/l.D1`, then reads two signed shorts and calls `entity.Z(x,y,0)`. The `Z` method compares the incoming coordinates with current `p/q`, computes movement deltas, and updates the entity's movement/position state. This confirms that `p/q` are positional coordinates and that -3 is an entity movement/update message.
 
 #### 35.4 What this establishes — and what remains open
 
-We now have a concrete active-world object lifecycle: `-5` create/register, `-3` move/update coordinates, and `-4` remove. This is the first strong world-scene entity pipeline found in the inspected code. It still does not, by itself, identify the initial map/zone bootstrap, the exact message that changes the active screen, or which entity ID represents the local player. The evidence is from REA #37 decoded Smali only; REA #38 has not been source-level cross-checked for these branches.
+We now have a concrete active-world object lifecycle: `-5` create/register, `-7` move/update coordinates, and `-6` remove. This is the first strong world-scene entity pipeline found in the inspected code. It still does not, by itself, identify the initial map/zone bootstrap, the exact message that changes the active screen, or which entity ID represents the local player. The branches were cross-checked against the identical decoded projects #37 and #38 (see section 101).
 
 
 ### 36. How the active entity registry participates in the world frame (REA #37)
@@ -6085,3 +6085,46 @@ No hay contador de longitud en este branch: el parser consume el bloque en el or
 - Identificar si outer -42 se envía al entrar al mundo, al abrir el panel de estado o tras eventos concretos.
 
 Fuentes: `smali/a0/a.smali` (`n(LY/a)`, `:pswitch_12`); `smali/b0/y.smali` (`B()`); `smali/b0/e.smali` (campos de estado). Evidencia #38/#37.
+
+
+### 143. Corrección del ciclo de vida de entidades y significado real de outer -3 (REA #38/#37)
+
+Una auditoría directa de las tablas packed-switch del dispatcher `a0/a.n` detectó un desplazamiento de IDs en la sección 35. La tabla que comienza en -13 mapea explícitamente `:pswitch_53` a -5, `:pswitch_54` a -6, `:pswitch_55` a -7 y `:pswitch_56` a -8. La sección 35 ya fue corregida para reflejar los IDs reales.
+
+#### 143.1. IDs correctos del ciclo de entidad
+
+| Outer ID | Handler | Operación confirmada |
+|---:|---|---|
+| -5 (0xFB) | `:pswitch_53` | Crear/registrar entidad en `D1`. |
+| -6 (0xFA) | `:pswitch_54` | Buscar entidad por int32 ID, generar efecto de salida si aplica y quitarla de `D1` salvo retención. |
+| -7 (0xF9) | `:pswitch_55` | Leer int32 ID, buscar entidad, leer dos signed shorts y llamar `Z(x,y,0)`. |
+| -8 (0xF8) | `:pswitch_56` | Rama distinta; no es el movimiento descrito en sección 35. |
+
+Por tanto, el ciclo probado es **-5 crear, -7 mover, -6 retirar**. No usar -3 ni -4 para estas tres operaciones.
+
+#### 143.2. Outer -3: delta de recursos, no movimiento
+
+En el dispatcher secundario de `a0/a.n`, la comparación directa con outer **-3** entra en `:cond_1b2` y consume:
+
+1. signed byte `resourceKind`;
+2. signed int32 `delta`.
+
+Efectos:
+
+- kind 0: suma `delta` al long `b0/e.m`;
+- kind 1: suma `delta` al long `b0/e.R` (saldo de potential points);
+- kind 2: suma `delta` a ambos `m` y `R`;
+- después llama `b0/e.n()` para actualizar estado/formato local y, cuando el estado `B0` no es 3, presenta un texto flotante con el signo y la magnitud del delta.
+- Si el delta es positivo y hay un objeto contextual activo, hay una rama adicional que puede actualizar el estado de ese objeto; su semántica se mantiene pendiente.
+
+Esto confirma que el paquete -3 es una actualización incremental de recursos en esta ruta, no el mensaje de coordenadas de las entidades. El nombre funcional del recurso `m` no está demostrado; el recurso `R` sí es potential points por la UI.
+
+#### 143.3. Reglas de implementación
+
+- Mantener separados los IDs -5/-6/-7 del delta outer -3.
+- Para -7, conservar el orden ID int32 → X short → Y short y llamar al método de movimiento con modo 0.
+- Para -3, conservar signed byte de tipo y signed int32 con signo; no convertir el delta a unsigned.
+- No asumir que `m` y `R` comparten unidad o significado: kind 2 actualiza ambos con el mismo delta, pero son campos separados.
+- La corrección se aplica también al baseline y prevalece sobre cualquier resumen anterior que mencione -4/-3 como remove/move.
+
+Fuentes: `smali/a0/a.smali` (tablas packed-switch de `n(LY/a)`, `:pswitch_53..`:pswitch_56`, comparación directa con -3); `smali/b0/e.smali` (`Z(III)`, `n()`); `smali/b0/l.smali` (`D(id)`, `D1`). Evidencia #38/#37.
