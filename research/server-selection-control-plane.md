@@ -526,3 +526,33 @@ This confirms a second state-update path keyed by a byte category. The meaning o
 - Subcommand 0 is a server-supplied list of appearance-bearing selectable/preview records and transitions the client into UI state 18.
 - Subcommands 1 and 2 update per-object state keyed by ID/category.
 - Next, trace the state-18 selection callback to identify the exact outbound action when a record is chosen, and trace the server response that transitions from this list into the actual world. Also decode `a0/a.u` and map `Z/l`/`Z/o` fields to rendered labels and character-part slots.
+
+
+## 25. Refinement — -103/0 request trigger and nested record component format
+
+### 25.1 UI trigger for the list request
+
+The `b0/y.C()` input/action handler contains a branch for selected UI index `x0 == 3` (the first packed-switch table maps index 3 to `:pswitch_6`). That branch calls `a0/b.I(0, -1)` and then `b0/H.c()`.
+
+Because `a0/b.I` writes only the first byte when its subcommand is zero, this call emits outer **-103** with payload consisting of the single byte `0`. The second argument is not serialized for subcommand 0. This directly links a UI action to the `-103/0` list request and the previously documented inbound `-103/0` list response. The user-facing label of UI index 3 is still unresolved; do not call it “select character” or “enter world” until its localized string and surrounding screen context are matched.
+
+### 25.2 Nested `Z/o` component parser (`a0/a.u`)
+
+Each part-array element in a `-103/0` list record is parsed by `a0/a.u(Y/a)`. The method reads:
+
+1. signed 16-bit type/index value `t`;
+2. signed 32-bit integer value `v`.
+
+If `t == -1`, it returns null after consuming both fields. Otherwise it creates a `Z/o` object:
+- Normally, stores `v` in `Z/o.a` and resolves `Z/o.c` as `b0/l.k[t]`.
+- If `t == 22`, multiplies `v` by 1000 and remaps `t` to 6 before indexing `b0/l.k`.
+- If `t == 23`, multiplies `v` by 1000 and remaps `t` to 7 before indexing `b0/l.k`.
+
+Thus the nested wire element is a short-plus-int pair resolved against a local typed table, with two special type remappings and scaling rules. The semantic label of each `b0/l.k` entry and the meaning/unit of `v` depend on the local table and rendering/selection call sites; those are not guessed here. A compatible parser must preserve the read order, signedness, sentinel behavior, and special cases exactly.
+
+### 25.3 Remaining unknowns
+
+- Exact localized label and purpose of UI index 3.
+- Full meaning of `Z/l.b`, `Z/l.a[]`, and the other fields of each list record.
+- Whether every list record is a player character or whether the list can contain other selectable preview entities.
+- Which action on a populated state-18 record selects it and what packet begins world entry.
