@@ -3839,3 +3839,74 @@ Esta sección enlaza el objeto seleccionado E0 con el movimiento local. No ident
 - smali/b0/l.smali: g(), rama que consulta E0/G1 y puede asignar p/q desde b0/u.j/k.
 - smali/a0/b.smali: i(), serializador outer -7 y condiciones de envío.
 - Evidencia REA #37, 580 Smali recuperados. No contrastada a nivel de código con REA #38 ni con tráfico real.
+
+
+### 98. Transiciones locales adicionales del ciclo b0/u: B(), finalización de animación y reinicio autónomo (REA #37)
+
+**Objetivo:** completar la lectura de los métodos de ciclo de vida de `b0/u` después de la sección 97. Se distingue qué transiciones nacen de paquetes y cuáles ocurren localmente durante los ticks de escena. No se asignan nombres de gameplay a los estados numéricos.
+
+#### 98.1. B() tiene más de un disparador
+
+El método `b0/u.B()` aplica estas guardas y mutaciones:
+
+1. Exige `h > 0`.
+2. Rechaza los estados `n == 3` y `n == 7`.
+3. Si pasa las guardas, asigna `v = 4` y `n = 7`.
+4. Consulta la definición `Z/x` del objeto. Si `Z/x.c != 0` y la distancia absoluta entre `j` y `r` es menor que 30, desplaza `j) restándole `10*l`.
+
+La sección 95 ya había documentado una llamada desde el parser de outer -9 cuando el segundo long supera 1. El barrido de llamadas directas del árbol Smali #37 revela otros disparadores:
+
+- `b0/u.D()`: cuando `Y == true), `n != 3) y no hay propietario `D), llama a `B()` sobre el objeto enlazado `m0), si existe.
+- `b0/u.F()`: al terminar una secuencia de frames/animación, si no hay propietario `D), llama a `B()` sobre `m0).
+- `b0/e.X0()`: durante el recorrido de entradas `D2), llama a `B()` para una instancia `b0/u` cuyo registro `Z/g.e` es false.
+
+Por tanto, **B() no es exclusivo de outer -9**. Puede formar parte de transiciones locales de animación/relación entre objetos. No debe implementarse como efecto directo único de un paquete.
+
+#### 98.2. Enlaces de objeto y propietario
+
+Los métodos `b0/u.h(b0/u)` y `b0/u.z(b0/e)` realizan inicializaciones paralelas:
+
+- `h(child)`: asigna `m0 = child`, pone `Y = true`, limpia `D`, reinicia `o/p/S) y establece `n = 3`.
+- `z(owner)`: asigna `D = owner`, limpia `m0`, pone `Y = true`, reinicia `o/p/S) y establece `n = 3`; además toma coordenadas del propietario para inicializar el seguimiento.
+
+En el árbol Smali #37 no aparecen invocaciones directas de `h(b0/u)` ni `z(b0/e)`; sí aparecen sus definiciones y efectos. Se conservan como rutas implementadas en el cliente, pero no se afirma que se activen en el flujo normal observado.
+
+#### 98.3. Finalización local y reinicio desde la definición
+
+En `b0/u.D()` hay una secuencia local distinta del reset de red `C()`:
+
+1. El método actualiza el estado de movimiento/animación y un contador `q`.
+2. Cuando `q > 0`, lo decrementa en un tick.
+3. Cuando el decremento alcanza cero, activa `A = true`.
+4. En una actualización posterior, la rama `A) limpia la bandera. Si `J == true`, elimina de `b0/l.G1` las instancias cuyo `w) coincide con el ID de esta instancia.
+5. Reinicia `o = 0), `p = 0), `k = 0), `j = 0).
+6. Recupera `Z/x.d` y lo asigna a `h`.
+7. Pone `n = 0) y `v = 0), y termina el tick.
+
+La asignación local `h = Z/x.d` **no llama a E() en esa misma rama**. En consecuencia, el valor de `f0` y la textura/estado visual derivados pueden permanecer con el cálculo previo hasta que otra ruta ejecute `E()`.
+
+Esto debe distinguirse de `b0/u.C()`, que es el reset invocado por outer -95/6: activa `l0`, asigna `h = 0), `n = 1), `o = -3), `p = -l) y `q = 0). Son dos resets diferentes, con orígenes y valores distintos.
+
+#### 98.4. Métodos auxiliares con efecto limitado
+
+- `A(short)` solo activa `a = true) y guarda el short en `b); no se encontró llamada directa en el árbol Smali recuperado.
+- `w()` limpia `o0).
+- `x()` pone `g = 0) si era distinto de cero.
+- `y()` limpia `p0).
+- Ninguno de estos métodos, en su cuerpo inspeccionado, serializa un paquete.
+
+#### 98.5. Consecuencias para la réplica
+
+- No equiparar `B()` con un evento remoto único.
+- Mantener separado el reset de red `C()` del reinicio autónomo de `D()`.
+- Preservar el orden: el contador llega a cero, marca `A), y el reinicio completo sucede en un tick posterior.
+- Preservar que la restauración de `h) desde `Z/x.d` no recalcula inmediatamente `f0).
+- No eliminar objetos de `G1` salvo bajo la guarda `J == true) de esa rama concreta.
+- No traducir `n/v/o/p/q) a nombres funcionales hasta completar el mapa de escritores, lectores y renderizadores.
+
+#### 98.6. Fuentes y alcance
+
+- `smali/b0/u.smali`: `B()`, `C()`, `D()`, `F()`, `A(short)`, `h(b0/u)`, `z(b0/e)`, `w()`, `x()`, `y()`.
+- `smali/b0/e.smali`: `X0()`.
+- Barrido de invocaciones directas en los 580 archivos Smali recuperados de REA #37.
+- Sin contraste de código fuente con REA #38 ni tráfico real. La ausencia de una invocación directa no excluye reflexión, callbacks indirectos o rutas no presentes en el artefacto.
