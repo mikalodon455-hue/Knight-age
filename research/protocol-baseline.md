@@ -530,3 +530,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Formato interno Mob (sección 106):** el bloque outer 11 contiene una tabla de recortes `Lm/k` (N; signed byte a; b/c/d/e compactos), grupos `LH/b` (short x/y + byte índice de recorte) y una tabla final de shorts. El primer grupo calcula `Lm/f.h/i) como dimensiones del recurso y outer 11 las copia a `b0/u.t/u`. No confundir esos int32/dimensiones con los longs `b0/u.h/i` del progreso. Aplicable a #37/#38.
+
+
+- **Contenedor Android y arranque (sección 107):** package `com.bluedragonss.boysss`, launcher `MainActivity` en `sensorLandscape), permisos de red/estado telefónico/billing, SurfaceView `f0/a`, UI inmersiva y factor de recursos por resolución. Billing se gestiona por `InapV3` y queda separado de la autenticación del juego. Aplicable a #37/#38.
