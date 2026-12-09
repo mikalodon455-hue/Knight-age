@@ -3401,3 +3401,54 @@ Un servidor compatible debe distinguir los cuatro caminos de escritura, no susti
 4. -13 sincroniza h e i al mismo valor y crea un efecto.
 
 Pendiente: enumerar todos los subcomandos de -95 y -9, identificar las entidades/objetos afectados por cada rama y correlacionar el significado de los longs con eventos observables. Evidencia estática REA #37; no se ha observado tráfico real ni comportamiento de servidor.
+
+
+### 89. Subclases de escena 0x46/0x47/0x48 y su vínculo real con la ecuación h/i (REA #37)
+
+**Objetivo:** precisar qué tipos concretos de objetos de escena reciben los dos longs del progreso y comprobar si la fórmula `(h*100)/i` es exclusiva de una clase o compartida por varias.
+
+#### 89.1. Correspondencia de subtipos del parser
+
+El parser de escena `a0/a.g(Y/a)` crea las siguientes subclases de `b0/u` según el byte de subtipo:
+
+| Subtipo | Clase concreta | Constructor | Campo C |
+|---|---|---|---|
+| `0x46` | `b0/d` | `(IIJJSS)` | fija `C=0x46` |
+| `0x47` | `b0/a` | `(ISSJJ)` | fija `C=0x47` |
+| `0x48` | `b0/c` | `(ISSJJ)` | fija `C=0x48` |
+
+La condición booleana adicional del parser también puede crear un objeto `b0/x`, otra subclase de `b0/u`; su constructor recibe `(IIJJSS)` y conserva el segundo entero como `C`. No se debe confundir este objeto adicional con el subtipo principal del registro.
+
+#### 89.2. Origen y asignación de los longs
+
+- En `b0/d`, el primer long del constructor se asigna a `b0/u.h` y el segundo a `b0/u.i`.
+- En `b0/a` y `b0/c`, se realiza la misma asignación: primer long → `h`; segundo long → `i`.
+- En `b0/x`, también se asigna primer long → `h` y segundo long → `i`.
+- Las cuatro rutas llaman a `b0/u.E()` después de inicializar ambos valores. Por tanto, el cálculo de progreso heredado se ejecuta al construir cualquiera de estas subclases.
+- Los constructores de `b0/a`, `b0/c` y `b0/d` fijan su propio byte de subtipo; `b0/x` recibe ese código como argumento. No se debe inferir el significado funcional del código a partir del nombre de clase.
+
+#### 89.3. Recursos visuales y límite de interpretación
+
+- `b0/a`, `b0/c` y `b0/x` cargan `/mainImage/shadowBig.png` y `/mainImage/myTexture2dmobHP.png`.
+- `b0/d` carga `/mainImage/shadowBig.png`; en su inicializador estático inspeccionado no aparece la carga de `myTexture2dmobHP.png`.
+- El hecho de que tres clases carguen un recurso cuyo nombre contiene `mobHP` es una pista de presentación, no demuestra que `h/i` sea HP. El cálculo heredado también se usa en `b0/d`, y aún no se ha demostrado una relación entre estos longs y los campos HP/KI de `b0/e`.
+- Los métodos `C()` de estas subclases reinician `h=0` y modifican el estado/movimiento del objeto. En el cuerpo de esos métodos no aparece una llamada inmediata a `E()`; no asumir que el porcentaje se recalcula en el mismo instante del reset.
+
+#### 89.4. Consecuencia para el protocolo y el modelo de datos
+
+La ecuación `f0=(int)((h*100L)/i)` no pertenece solo a un objeto genérico: también inicializa objetos tipados 0x46, 0x47, 0x48 y el objeto adicional `b0/x`. Un parser/servidor compatible debe conservar ambos longs como campos independientes por instancia y mantener el subtipo/clase asociado. No reemplazar esos valores por HP, KI ni por un porcentaje ya calculado.
+
+La división sigue siendo entera truncada en 64 bits, sin clamp explícito y sin guarda interna para `i==0`. No se ha observado una ejecución con denominador cero; la posibilidad de excepción es una propiedad estática del código.
+
+#### 89.5. Archivos y alcance de evidencia
+
+- `smali/a0/a.smali`: parser de registros de escena y selección de subclases.
+- `smali/b0/u.smali`: campos comunes `h/i` y rutina `E()`.
+- `smali/b0/a.smali`, `b0/c.smali`, `b0/d.smali`, `b0/x.smali`: constructores, asignación de longs, reinicio `C()` y recursos estáticos.
+- Evidencia REA #37, Smali recuperado y reexaminado; no contrastada a nivel de código con REA #38. No se ha observado tráfico real ni comportamiento del servidor.
+
+#### 89.6. Siguiente investigación
+
+1. Seguir las llamadas de actualización que cambian `h`/ `i` en cada subtipo concreto y distinguir las rutas de red de los resets locales.
+2. Determinar qué dibuja cada `v(renderer)` sobrescrito y cómo usa `f0/g0`, los recursos `mobHP` y los arreglos de frames.
+3. Completar la tabla de subcomandos de outer -95 y outer -9 sin asignar nombres de gameplay no demostrados.
