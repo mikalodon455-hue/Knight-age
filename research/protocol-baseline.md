@@ -707,3 +707,8 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 20/subtipo 2, identificación de Z/h (sección 169):** corrección: los argumentos `l/m` no son coordenadas de mapa; el handler pasa `f0/a.V/W`, inicializados como centro de pantalla `T/2,U/2`. El modo 0/1/2 carga respectivamente `/e/e_4.png`, `e_5.png`, `e_6.png`. El objeto se dibuja en X central y Y animada desde 0 hasta `U/3+10`, avanzando frame cada 5 ticks y terminando tras más de 100 ticks. Es un efecto visual local, no una ruta/portal/waypoint. REA #38.
+
+
+- **Motor de efectos Z/h (sección 170, REA #38):** modos 16–26 catalogados con claves `Skills_{grupo}_{e}_{frame}`, fallbacks `/e/e_n.png`, ciclo update/draw por buckets `Z/f`, y activación inbound outer -45/subtipo 0x15. Códigos recibidos 0x18/0x19/0x1A crean pares locales 18/24, 19/25 y 20/26; el modo 26 puede aplicar posiciones/flags a objetivos `b0/u` o entidades `b0/e`. Modo 25 crea una secuencia escalonada de 15 proyectiles visuales. Nombres de habilidades y semántica server-side siguen sin probarse. Tabla exacta de recursos corregida en sección 170. REA #38.
+
+- **Recursos ImageSource y blobs numéricos (sección 171, REA #38):** outer -111 (0x91) recibe catálogo `count + UTF name + signed byte type`, guarda `ImageSource2.5.0` y responde con un mensaje -111 vacío cuya serialización solo incluye count + nombres. Outer -110 (0x92) distingue modo 1 (consulta caché int32; respuesta con bytes o ID -1) y modo 0 (recibe ID + longitud + bytes y persiste). No se ha demostrado un vínculo entre ImageSource, blobs -110 y los sprites `Skills_`; mantenerlos como rutas separadas. REA #38.
