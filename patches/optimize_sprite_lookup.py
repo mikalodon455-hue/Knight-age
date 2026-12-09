@@ -24,22 +24,22 @@ block = """    move-object/from16 v18, v0
     # Lazily build a direct sprite-id table once per effect definition.
     iget-object v0, v1, Lm/f;->j:[Lm/k;
     if-nez v0, :sprite_cache_ready
-    iget-object v20, v1, Lm/f;->b:[Lm/k;
-    if-eqz v20, :sprite_cache_ready
-    const/16 v21, 0x100
-    new-array v0, v21, [Lm/k;
-    array-length v22, v20
-    const/4 v23, 0x0
+    iget-object v4, v1, Lm/f;->b:[Lm/k;
+    if-eqz v4, :sprite_cache_ready
+    const/16 v5, 0x100
+    new-array v0, v5, [Lm/k;
+    array-length v6, v4
+    const/4 v7, 0x0
     :sprite_cache_build_loop
-    if-ge v23, v22, :sprite_cache_build_done
-    aget-object v24, v20, v23
-    iget v19, v24, Lm/k;->a:I
-    and-int/lit16 v19, v19, 0xff
-    aget-object v21, v0, v19
-    if-nez v21, :sprite_cache_next
-    aput-object v24, v0, v19
+    if-ge v7, v6, :sprite_cache_build_done
+    aget-object v8, v4, v7
+    iget v9, v8, Lm/k;->a:I
+    and-int/lit16 v9, v9, 0xff
+    aget-object v10, v0, v9
+    if-nez v10, :sprite_cache_next
+    aput-object v8, v0, v9
     :sprite_cache_next
-    add-int/lit8 v23, v23, 0x1
+    add-int/lit8 v7, v7, 0x1
     goto :sprite_cache_build_loop
     :sprite_cache_build_done
     iput-object v0, v1, Lm/f;->j:[Lm/k;
