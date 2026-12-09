@@ -6552,9 +6552,10 @@ No se observó un ACK cliente por cada archivo individual; el flujo de control v
 
 #### 150.6. Alcance y cautela sobre la optimización
 
-- La estructura de subcomandos, path, longitud y bytes está confirmada en el build optimizado #37/#38.
-- Esta rama contiene modificaciones introducidas por los parches de optimización: `readFully`, comparación byte-a-byte para evitar escrituras idénticas y omisión del retardo artificial cuando el recurso ya existe igual.
-- Esas optimizaciones cambian el comportamiento local de lectura/escritura/tiempos, no la forma wire observada. La versión original sin parches se está decodificando para comprobar la equivalencia del parser y registrar diferencias antes de cerrar conclusiones sobre el cliente original.
+- La estructura de subcomandos, path, longitud y bytes fue comparada contra el APK original sin parches (SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`). El parser wire es el mismo.
+- En el original, esta rama usa `DataInputStream.read([BII)I`, escribe siempre el archivo y aplica el retardo artificial por archivo.
+- En el optimizado, usa `readFully`, compara byte-a-byte para evitar escrituras idénticas y omite el retardo artificial cuando el recurso ya existe igual.
+- Por tanto, el formato de red no cambió, pero sí cambió el comportamiento local de lectura/escritura/tiempos. El `read()` original puede devolver menos bytes que los solicitados; el build optimizado corrige ese riesgo con `readFully`. La comparación completa de los proyectos se documenta en la sección 162.
 - No confundir este outer -74 con outer -32 (petición de un fondo faltante), outer -63 (apariencia dinámica) ni outer -112 (modo visual de objeto de escena).
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_e`); `smali/a0/b.smali` (`O(B)`); `smali/LM/a.smali` (`E`, `D`, `Y`, `a0`); `smali/b0/E.smali`; `smali/b0/l.smali`. Evidencia #38/#37, build optimizado.
@@ -6884,3 +6885,51 @@ Es un catálogo server-driven de entradas asociadas a recursos locales descargab
 El booleano `d` refleja la comprobación local de un marcador/recurso, no un estado online/offline del servidor.
 
 Fuentes: `smali/a0/a.smali` (`:sswitch_5`); `smali/b0/y.smali` (`T(La0/b)`, `o1()`, `P2/Q2`); `smali/b0/k.smali`; `smali/LM/a.smali` (`D`, `Z`). Evidencia #38/#37.
+
+
+### 162. Comparación integral del APK original y el optimizado: alcance real de las diferencias (REA pristine + REA #37/#38)
+
+**Objetivo:** comprobar si las conclusiones de protocolo extraídas de los builds optimizados describen también el cliente original sin parches.
+
+#### 162.1. Artefactos y hashes
+
+- APK original 2.5.0 descargado por el workflow desde la fuente de distribución configurada:
+  - SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+- APK optimizado analizado por REA #37/#38:
+  - SHA-256: `6d100101bdfdc055c1a2bbf814e5c69d2df5236d1edcc5a05b2d2253efc8a8ff`.
+- Ambas decodificaciones contienen exactamente **580 archivos Smali**; no hay archivos Smali presentes solo en una de las dos.
+- Comparación SHA-256 archivo por archivo: **571 archivos idénticos y 9 archivos distintos**.
+- REA sobre el original ejecutó package inspection + 9 class inspections; los 10 archivos `.exit` terminaron en código 0.
+
+#### 162.2. Clases y métodos modificados
+
+| Clase | Métodos distintos | Área |
+|---|---|---|
+| `M/a` | `X(String,String,String)`, `D(String,[B)` | Caché/consulta de recursos locales |
+| `a0/a` | `n(LY/a;)` | Recepción de recursos outer -74 |
+| `b0/E` | `f()`, `s()` | Pantalla/estado de descarga |
+| `b0/e` | `cachePlayerSprite(Z)`, `l0(La0/b;)` | Caché de sprites del jugador |
+| `b0/t` | `b(La0/b;)` | Caché/render de listas UI |
+| `m/c` | `b(La0/b;III)` | Render compartido de efectos |
+| `m/e` | `d(La0/b;)` | Render de efecto |
+| `m/f` | `a(IIIII,La0/b;)`, `b(DataInputStream)`, `d(String)`, `e(B,[B)` | Caché/carga/lookup de sprites |
+| `m/n` | `a(La0/b;)` | Render de partículas |
+
+No se detectaron diferencias en `a0/b` (serializadores), `M/a.V` (dispatcher gameplay), `b0/l` (registro de entidades), `b0/u` (objetos de escena), `b0/y` (pantallas/render UI) ni en los métodos de combate `b0/e.z`, `G0`, `Y`.
+
+#### 162.3. Diferencia wire dentro de a0/a.n
+
+El único método de protocolo modificado es `a0/a.n(LY/a;)`, pero el diff se limita al subcomando 2 de outer -74:
+- Original: `read([BII)I` → `LM/a.Y(key,bytes)` siempre → retardo artificial por archivo.
+- Optimizado: `readFully([BII)V` → compara con `LM/a.D(key,bytes)` → solo escribe si es distinto → omite retardo si ya era idéntico.
+- El prefijo del paquete, UTF path, int32 length y bytes de contenido no cambiaron.
+- El resto de `a0/a.n` es idéntico; por ello los demás handlers inbound de ese dispatcher (incluidos -45, -95, -74 subcmd0/1/3, -107, -112, -57, -14, 50, 54, 90, 92, 94 y 112) tienen el mismo código Smali original/optimizado.
+
+#### 162.4. Consecuencia para el estudio
+
+- Los hallazgos de protocolo y gameplay documentados en las secciones 59–161 son aplicables al APK original, salvo la diferencia local de I/O/pacing de outer -74/subcmd2 indicada en sección 150.
+- Los hallazgos de rendimiento/cache/render deben marcarse como comportamiento del build optimizado cuando correspondan a los 8 métodos de render/cache listados arriba.
+- La comparación #37/#38 demuestra que los dos artefactos optimizados son iguales en Smali; la comparación original/pristine ahora demuestra exactamente qué cambios se introdujeron respecto del APK distribuido.
+- No se ha modificado el APK original ni se ha probado una sesión real de juego; esto es análisis estático de los binarios.
+
+Fuentes: REA pristine artifact del workflow `research-original-audit-20261209`; `report/original-sha256.txt`, `report/optimized-sha256.txt`, `report/rea-original/*`; comparación de los 580 archivos `.smali` entre `decoded-original` y `decoded`; scripts en `patches/`. Evidencia #37/#38 + original pristine.
