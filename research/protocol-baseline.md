@@ -645,3 +645,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer 84 / 0x54 (sección 147):** entityId int32 + X/Y signed shorts; resuelve jugador local o entidad remota, copia HP/KI máximos a actuales, actualiza coordenadas y llama `Y()`, que reinicia estado/flags y dispara efecto local 109. Recuperación completa y reposicionamiento; etiqueta respawn aún no demostrada. REA #38/#37.
+
+
+- **Outer -95 / 0xA1 (sección 148):** subcmd0 crea `b0/u` ligado a entidad; 1 enlaza dos objetos; 2/3 asocian objetivo y magnitudes/feedback; 4/6 cierran `F0`; 5 ejecuta definición `NR_skill` sobre objeto y recalcula progreso; 7 retira objetos por propietario. El ciclo `b0/u.D()` puede aplicar E/F a HP/KI mediante `b0/e.z()` en fase temporizada. El servidor proporciona las magnitudes; no hay fórmula local de daño demostrada. REA #38/#37.
