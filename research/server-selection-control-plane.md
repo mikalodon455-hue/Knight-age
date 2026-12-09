@@ -3601,3 +3601,54 @@ La sección 91 resumía outer -95 de forma demasiado estrecha al mencionar únic
 - `smali/b0/u.smali`: constructor base y `E()`.
 - `smali/a0/a.smali`: dispatcher/parser `n(LY/a;)`, ramas outer -84, -95, -9 y -13.
 - Evidencia REA #37, Smali recuperado y reexaminado. No hay contraste a nivel de código con REA #38 ni captura de tráfico real.
+
+
+### 93. h se presenta como tiempo en milisegundos y pertenece a un objeto nombrado (REA #37)
+
+**Hallazgo de alta relevancia para interpretar la ecuación:** además de alimentar la barra `f0=(h*100)/i`, el campo `b0/u.h` se formatea y se muestra directamente en una interfaz junto al nombre de la definición `Z/x.e`.
+
+#### 93.1. Ruta de presentación visible
+
+- En `b0/l.j0(La0/b)`, la interfaz obtiene el objeto activo `b0/e.E0`.
+- Obtiene su definición mediante `b0/u.o()`, que indexa `b0/u.r0` con el tipo `C`.
+- Dibuja el texto `Z/x.e` (nombre/etiqueta de la definición) en la interfaz.
+- Para la presentación asociada, lee `b0/u.h` y llama a `LM/a.r(long)`; el texto resultante se dibuja en una segunda posición.
+- Esta ruta confirma que h no es un porcentaje ya calculado: se muestra como magnitud independiente, mientras que f0 se utiliza por separado para el ancho de la barra.
+
+#### 93.2. Unidad/representación del valor h
+
+La función `LM/a.r(long)` divide el valor por 1000, obtiene el residuo módulo 1000 y construye una cadena con parte entera y fracción de tres dígitos cuando corresponde (por ejemplo, un valor de 1234 se representa como `1.234`). Por tanto, la interfaz interpreta h en una escala compatible con milisegundos y lo presenta como segundos.milisegundos.
+
+Esto es evidencia fuerte de que h representa una cantidad temporal en milisegundos o una magnitud expresada en esa escala. No demuestra por sí solo si se trata de tiempo restante, tiempo transcurrido, duración base o temporizador de otra mecánica.
+
+#### 93.3. Relación con la definición Z/x
+
+- El cargador de definiciones crea `b0/u.r0` como un arreglo de `Z/x`.
+- Por cada definición lee, en orden: byte `c`, UTF `e`, long `d`, byte `a`, byte `b`, byte `g`.
+- `b0/u.o()` recupera la definición correspondiente al campo `C` del objeto.
+- En la ruta de reinicialización de `b0/u.D()`, el cliente asigna `Z/x.d` a `b0/u.h`. No llama a `E()` inmediatamente después de esa asignación en el fragmento inspeccionado.
+- Por tanto, la definición local aporta un valor temporal inicial/base para h; el servidor puede después actualizar h mediante los mensajes identificados en la sección 92.
+
+#### 93.4. Ciclo de vida y control de estado
+
+- `b0/u.B()` comprueba si h es positivo y si el estado n no es 3 ni 7; en ese caso cambia el estado a 7 y v a 4, y puede ajustar la posición j según la configuración de `Z/x.c`.
+- `b0/u.C()` marca `l0=true`, pone h en cero y reinicia varios campos de estado/movimiento. No llama a `E()` en el cuerpo inspeccionado.
+- `b0/u.D()` forma parte del ciclo de actualización de los objetos de `b0/l.G1`; bajo una rama de reinicialización asigna h desde `Z/x.d` y actualiza estados.
+- El render/UI de `b0/l.j0` presenta el nombre de la definición y h formateado. El campo h también controla si ciertas ramas de interfaz consideran activo el objeto (por ejemplo, comparaciones h>0).
+- En el barrido de las 580 clases Smali no aparece una resta local directa sobre `b0/u.h` que funcione como cuenta atrás por frame. Las escrituras identificadas son constructor, paquetes de red y reinicializaciones locales. Esto favorece la hipótesis de que el valor se actualiza mediante eventos/paquetes y se presenta al cliente, pero no prueba que el servidor sea la única fuente en todos los estados.
+
+#### 93.5. Qué podemos afirmar y qué sigue abierto
+
+**Confirmado:** h se presenta como tiempo con resolución de milisegundos; el mismo objeto tiene una barra basada en h/i; una definición local Z/x aporta un valor inicial d; el objeto participa en un ciclo de estados y en una interfaz con nombre y valor temporal.
+
+**Todavía no confirmado:** significado de dominio del objeto; si h es tiempo restante o transcurrido; si i es duración total, referencia, límite u otro denominador; qué evento inicia/detiene el temporizador; y si el servidor envía actualizaciones periódicas o solo cambios discretos.
+
+No etiquetar esta mecánica como construcción, fabricación, cooldown, energía o HP sin seguir los callbacks y textos asociados.
+
+#### 93.6. Fuentes Smali y alcance
+
+- `smali/b0/l.smali`: `j0(La0/b)` presenta nombre y h; `g()` actualiza/gestiona la colección `G1`.
+- `smali/M/a.smali`: `r(long)` formatea la magnitud temporal.
+- `smali/a0/a.smali`: cargador de `Z/x` y parser de paquetes que actualizan h/i.
+- `smali/b0/u.smali`: `o()`, `B()`, `C()`, `D()`, `E()`.
+- Evidencia REA #37, 580 Smali recuperados. No contrastada a nivel de código con REA #38 ni con tráfico real.
