@@ -12933,3 +12933,166 @@ Aunque comparten outer +24, los subcommands no forman una sola estructura:
 **Pendiente:** localizar quién guarda/descarga los bytes `ImgByName_Erreebanner_*`; identificar la fuente y significado de los anuncios; rastrear la pantalla y callbacks del subcommand 5; resolver el significado de `p4/q4/s4` y de los cuatro campos serializados en `v4`; identificar el evento que asigna `m/a.O` y la política para limpiar `m/a.P`.
 
 **Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_9`; `La0/a.y(LY/a;)`; `m/l.b`; `b0/e.c0`; `b0/J` renderer; `f0/a` update loop; `g0/e` overlay renderer; `b0/l` renderer.
+
+
+## 272. Outer -74 (0xB6): negociación de versión y transferencia de archivos de recursos
+
+**Evidencia primaria:** árbol decoded-original del artefacto workflow #440, a0/a.smali :sswitch_e, a0/b.smali O(byte), b0/E.smali callback e(ILjava/lang/Object;), M/a.smali E/C/Y/a0.
+
+### 272.1. Solicitud inicial cliente → servidor
+
+a0/b.O(byte) construye outer -74 con un único signed byte mode. Envía por la conexión de recursos g0/b.u cuando está disponible y no tiene el flag de estado de bloqueo; en caso contrario usa g0/b.t.
+
+El callback de UI b0/E.e con callback ID 2 inicia el flujo y llama O(1). El cliente, por tanto, puede solicitar el proceso enviando outer -74 / mode 1.
+
+### 272.2. mode 0 entrante: comparar ResVersion
+
+El handler rechaza el mensaje si b0/E.w está activo. Si no:
+1. lee signed byte mode;
+2. para mode 0, lee int32 serverVersion;
+3. lee el archivo privado ResVersion mediante LM/a.E("ResVersion"), que devuelve su contenido UTF-8 como String;
+4. intenta parsear el texto local como int; si no existe o no es numérico usa -1;
+5. compara el entero local con serverVersion.
+
+Si coinciden, el cliente considera que el conjunto local está actualizado, limpia/reinicializa la caché de miniaturas y ajusta el estado de la UI. Si no coinciden, inicia el flujo de descarga/actualización mediante b0/E.r().
+
+ResVersion es un marcador numérico de versión almacenado como texto, no el tamaño del archivo ni el número de bytes transferidos.
+
+### 272.3. mode 2 entrante: un archivo por mensaje
+
+Lee:
+1. modified UTF path;
+2. int32 length;
+3. byte[length] y una única llamada DataInputStream.read(bytes,0,length).
+
+El cliente divide path por "/" y conserva solo el último segmento. Construye la clave privada como escala + basename, donde escala procede de La0/b.h. Después llama LM/a.Y(key,bytes), que guarda el bloque en almacenamiento privado con el sufijo de versión del cliente.
+
+Actualiza el progreso:
+- incrementa b0/E.F en uno;
+- calcula b0/E.D = (F × 100) / E.
+
+No hay contador de chunks en este cuerpo: cada paquete mode2 representa una entrega de archivo con su path y bloque de bytes.
+
+**Detalle de lectura:** igual que otros bloques binarios del cliente original, esta ruta usa read() una sola vez y no comprueba el número de bytes retornados ni usa readFully(). Puede guardar un buffer parcialmente inicializado si el stream entrega menos bytes que length.
+
+Si LM/a.m es 3 o 5, después de escribir el archivo duerme length/100 milisegundos. Es una pausa artificial de la versión original, no parte del protocolo.
+
+### 272.4. mode 3 entrante: confirmar versión y finalizar
+
+Lee int32 newVersion, lo convierte a String y guarda el valor bajo la clave ResVersion mediante LM/a.a0("ResVersion", value).
+
+Después:
+- envía outer -74 / mode 3 como confirmación cliente → servidor;
+- refresca la interfaz;
+- limpia caches temporales de recursos/miniaturas;
+- ejecuta System.gc();
+- actualiza flags de finalización y llama a las rutinas de cierre/refresco de la pantalla de descarga.
+
+### 272.5. Máquina de estados comprobada
+
+| Dirección | Outer -74 | Cuerpo | Efecto |
+|---|---|---|---|
+| cliente → servidor | mode 1 | byte | iniciar comprobación/descarga |
+| servidor → cliente | mode 0 | byte + int32 version | comparar con ResVersion |
+| servidor → cliente | mode 2 | byte + UTF path + int32 length + bytes | guardar un archivo y avanzar progreso |
+| servidor → cliente | mode 3 | byte + int32 newVersion | guardar versión y finalizar |
+| cliente → servidor | mode 3 | byte | confirmar finalización |
+
+La rama entrante no implementa un caso específico para mode 1 en el bloque inspeccionado.
+
+### 272.6. Límites y compatibilidad
+
+- Los directorios de path se descartan para construir la clave local; se conserva el basename junto a la escala.
+- No se observa validación del length antes de asignar el array.
+- No se valida que read() complete el array.
+- La versión se persiste solo en mode 3, después de las entregas mode2.
+- La pausa length/100 depende del modo local LM/a.m y no debe reproducirse como retraso de red en un servidor.
+
+**Pendiente:** identificar cómo se determina E (total de archivos), el límite de length, la política ante nombres repetidos y el mensaje de error/reintento si un archivo llega incompleto.
+
+## 273. Outer -57 (0xC7): diálogo de dos opciones asociado a coordenadas
+
+### 273.1. Payload
+
+El sparse-switch de a0/a.n asigna outer -57 a :sswitch_d. El handler lee:
+1. modified UTF messageText;
+2. int32 x;
+3. int32 y.
+
+Llama b0/l.u(x,y,messageText).
+
+### 273.2. Presentación
+
+b0/l.u crea un objeto La/d y conserva x/y en sus campos a/b. Después construye un diálogo con:
+- texto messageText;
+- botón localizado Z/Y.g1 con callback 0x2EE2;
+- botón localizado Z/Y.h1 con callback 0x2EE3;
+- el mismo objeto La/d como dato asociado a ambos botones.
+
+El diálogo se presenta mediante b0/l.L0(...). No se lee un ID de entidad ni se comprueba que x/y correspondan a una entidad activa.
+
+### 273.3. Límites
+
+El paquete es una invitación/confirmación de dos opciones anclada a dos valores int32. Los callbacks se crean con el objeto de coordenadas, pero no se identificó en el árbol inspeccionado el handler que consume 0x2EE2/0x2EE3; no se atribuye efecto de aceptación/rechazo, compra o movimiento sin esa prueba.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_d; b0/l.u(IILjava/lang/String;); b0/l.L0(String,Z/c,Z/c).
+
+**Pendiente:** localizar el dispatcher real de callbacks 0x2EE2/0x2EE3 y determinar qué representan x/y.
+
+## 274. Outer -14 (0xF2): creación de un marcador animado ligado a una entidad
+
+### 274.1. Payload
+
+El sparse-switch de a0/a.n asigna outer -14 a :sswitch_c. Lee:
+1. int32 entityId;
+2. resuelve la entidad con b0/l.D(entityId); si no existe, cierra el mensaje y retorna;
+3. cuatro signed shorts.
+
+### 274.2. Construcción de Z/m
+
+Crea Z/m con los campos:
+- primer short → posición inicial x;
+- segundo short → posición inicial y;
+- entity.p y entity.q → posición objetivo actual de la entidad;
+- tercer y cuarto short → parámetros adicionales de movimiento/animación.
+
+Agrega el objeto a b0/l.E1.
+
+### 274.3. Ciclo de vida y render
+
+Z/m no se registra en b0/l.D1 y no modifica directamente entity.p/q. Es un objeto visual transitorio:
+- el update loop llama Z/m.i(), que mueve sus coordenadas hacia el objetivo y avanza su estado/animación;
+- el renderer llama Z/m.h(La0/b), que dibuja los recursos asociados a su definición Z/q;
+- cuando llega a su condición terminal, se elimina de E1.
+
+La animación puede usar la definición Z/q del recurso y miniaturas/efectos locales; no es el movimiento normal outer -3 ni el evento de transición Z/V de outer -65.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_c; Z/m.smali constructores <init>(SSIIII), métodos i() y h(La0/b;); b0/l.E1 update/render loops.
+
+**Pendiente:** significado de los dos shorts finales y de los recursos Z/q que seleccionan el aspecto del marcador.
+
+## 275. Outer -112 (0x90): cambio de estado de un objeto b0/u por índice de escena
+
+### 275.1. Payload
+
+El sparse-switch de a0/a.n asigna outer -112 a :sswitch_10. Lee signed byte mode.
+
+- mode 0: lee signed byte objectIndex, resuelve b0/u mediante b0/l.H(index) y llama j().
+- mode 1: lee signed byte objectIndex, resuelve b0/u, lee signed short value y llama A(value).
+- otros valores: no tienen una rama de lectura específica en este handler.
+
+### 275.2. Mutación del objeto
+
+En b0/u:
+- j() asigna a=false;
+- A(short) asigna a=true y guarda el short en b.
+
+El paquete no contiene un ID de entidad ni un ID de definición; el byte identifica una posición en la colección local de objetos b0/u que ya se cargó en la escena.
+
+### 275.3. Alcance
+
+Outer -112 cambia un flag y, opcionalmente, un short de un objeto de escena existente. No crea ni elimina el objeto. El significado de a/b depende del renderer y del subtype de b0/u; no se etiqueta como puerta, interruptor, cofre o mecanismo sin más evidencia.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_10; b0/l.H(byte); b0/u.j() y b0/u.A(short).
+
+**Pendiente:** rastrear el uso de b0/u.a/b por subtype y los eventos de interacción que provocan mode0/mode1.
