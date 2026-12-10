@@ -911,3 +911,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - **Outer +112 (0x70), sección 262, original REA workflow #440:** signed byte subcommand. 0→signed short b0/y.f2 + UTF b0/y.e2. 1→signed byte groupCount; por grupo UTF heading dividido en 1/2 columnas, signed-byte itemCount y filas (signed short rowKey + UTF rowText); guarda en b0/e.y0, z0, b0/y.W1, página P[25], refresca l1/n1.
 - **Outer +94 (0x5E), sección 263, original REA workflow #440:** un modified UTF; añade texto general al feed mundial mediante b0/q.a(type0,text). Deduplica si coincide con el último, cuando hay >10 elimina los primeros 5, crea registro Lb0/p sin entidad y posiciona el primer mensaje respecto al jugador local. No es modal -70 ni chat atribuido a emisor.
+
+
+- **Outer +92 (0x5C), sección 264, original REA workflow #440:** UTF senderName + UTF decoded messageText. Si senderName es sentinel vacío, añade feed general type0 (misma ruta +94). Si no, lee int32 senderEntityId + cinco signed shorts (e2,d2,g2,h2,f2) + signed byte relationFlag; crea b0/e auxiliar no registrado en D1 y llama b0/q.b para entrada feed type3 con emisor; relationFlag==0 se convierte a true. No es spawn de entidad.
