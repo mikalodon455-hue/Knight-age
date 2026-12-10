@@ -12603,3 +12603,72 @@ U0 también se modifica mediante operaciones locales de resta en b0/e, por lo qu
 **Evidencia:** REA workflow #440, APK original, a0/a.smali ramas :pswitch_4d/:pswitch_4e; b0/y.smali renderers que consumen b0/e.U0 y b0/e.t3; b0/e.smali operaciones locales sobre U0.
 
 **Pendiente:** recuperar la traducción de Z/Y.R4 y rastrear el origen de los valores para identificar a qué barra/acción corresponde.
+
+
+## 262. Outer +112 (0x70): actualización de pestaña/lista dinámica del panel de juego
+
+### 262.1. Enrutamiento y subcomandos
+
+El sparse-switch de a0/a.n asigna outer +112 a :sswitch_0. El primer campo es signed byte subcommand.
+
+### 262.2. subcommand 0: encabezado o selección de página
+
+Lee:
+1. signed short → b0/y.f2;
+2. modified UTF → b0/y.e2.
+
+Ambos campos se guardan en el controlador de la interfaz. Esta rama no lee contador ni registros adicionales y termina después de actualizar esos valores.
+
+### 262.3. subcommand 1: carga de filas agrupadas
+
+Lee signed byte groupCount y crea:
+- b0/e.y0: matriz de String[] por grupo;
+- b0/e.z0: matriz de short[] por grupo;
+- b0/y.W1: matriz String[2] por grupo para encabezados/columnas.
+
+Para cada grupo:
+1. crea String[2] en W1;
+2. lee modified UTF headingText;
+3. divide headingText mediante b0/C.n(0,headingText,...) para obtener una o dos columnas. Si obtiene una línea, la segunda columna queda vacía; si obtiene dos, conserva ambas;
+4. lee signed byte itemCount;
+5. crea y0[group][itemCount] y z0[group][itemCount];
+6. por cada fila lee signed short rowKey y modified UTF rowText.
+
+Al terminar, asigna W1 a b0/y.P[25] y llama b0/y.l1() y b0/y.n1() para reconstruir/refrescar la vista.
+
+Los dos contadores son signed byte; los textos son modified UTF; rowKey es signed short. No normalizar los contadores como unsigned ni confundir rowKey con ID de entidad.
+
+### 262.4. Clasificación y límites
+
+Outer +112 entrega datos de presentación agrupados para una página concreta del panel (índice local 25). No se ha identificado todavía el emisor/request que la solicita ni el significado de cada fila. No se asigna a tienda, misión, ranking o inventario sin rastrear navegación y etiquetas.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_0; b0/y.smali métodos l1() y n1(); b0/C.n(...).
+
+**Pendiente:** identificar el callback que solicita subcommand 1, traducir encabezados y textos, y rastrear usos posteriores de e.y0/e.z0.
+
+## 263. Outer +94 (0x5E): línea de texto del servidor al feed visible del mundo
+
+### 263.1. Payload y destino
+
+El sparse-switch de a0/a.n asigna outer +94 a :sswitch_1. El cuerpo contiene un único modified UTF String.
+
+El handler llama b0/l.E2.a(0,text), que decodifica el texto mediante b0/C.c y lo añade al feed administrado por b0/q.
+
+### 263.2. Política local del feed
+
+b0/q.a(type,text):
+- evita agregar el texto si coincide exactamente con el último mensaje del feed;
+- si la colección tiene más de 10 elementos, elimina los primeros 5 antes de agregar;
+- crea un registro Lb0/p mediante LZ/j.a(text,type,null,false);
+- si es el primer registro, calcula la posición inicial respecto de las coordenadas del jugador local;
+- actualiza el flag local de visualización.
+
+La llamada del paquete usa type=0 y no adjunta entidad. Por tanto, es una línea de texto general del servidor en el feed del mundo, no un mensaje atribuido a una entidad concreta por este handler.
+
+### 263.3. Diferencia frente a otros mensajes de texto
+
+No es el diálogo modal outer -70: no contiene dialogId, buttonMode ni URI. Tampoco es un paquete de chat de jugador con ID de emisor; el handler agrega una línea general al feed con tipo local 0.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_1; b0/q.smali método a(int,String); Z/j.a(String,int,Lb0/e,boolean).
+
+**Pendiente:** rastrear qué eventos del servidor emiten este mensaje y si otros outer IDs llaman b0/q.a con tipos distintos.
