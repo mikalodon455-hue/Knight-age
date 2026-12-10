@@ -12672,3 +12672,49 @@ No es el diálogo modal outer -70: no contiene dialogId, buttonMode ni URI. Tamp
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_1; b0/q.smali método a(int,String); Z/j.a(String,int,Lb0/e,boolean).
 
 **Pendiente:** rastrear qué eventos del servidor emiten este mensaje y si otros outer IDs llaman b0/q.a con tipos distintos.
+
+
+## 264. Outer +92 (0x5C): mensaje de feed con emisor opcional y metadatos visuales de entidad
+
+### 264.1. Prefijo común
+
+El sparse-switch de a0/a.n asigna outer +92 a :sswitch_2. El handler:
+1. refresca la interfaz si la escena actual es b0/l.W0;
+2. lee modified UTF senderName;
+3. lee modified UTF messageText y lo decodifica con b0/C.c.
+
+### 264.2. Mensaje general sin emisor asociado
+
+Si senderName coincide con el sentinel local vacío:
+- no crea un objeto b0/e de emisor;
+- concatena el prefijo local con messageText;
+- llama b0/l.E2.a(0,messageText), la misma ruta type0 del feed general documentada en la sección 263.
+
+### 264.3. Mensaje con emisor asociado
+
+Si senderName no coincide con el sentinel vacío, lee además:
+1. int32 senderEntityId;
+2. signed short → b0/e.e2;
+3. signed short → b0/e.d2;
+4. signed short → b0/e.g2;
+5. signed short → b0/e.h2;
+6. signed short → b0/e.f2;
+7. signed byte relationFlag.
+
+Crea un objeto b0/e auxiliar, guarda senderName en su campo X y conserva senderEntityId en y. No registra ese objeto en b0/l.D1 ni le asigna coordenadas del mundo: se utiliza como metadato del mensaje, no como spawn de entidad activa.
+
+Convierte relationFlag a boolean con la regla exacta: cero → true; distinto de cero → false. Luego llama b0/l.F2.b(messageText, senderObject, boolean), que delega en b0/q.b y crea una entrada de feed tipo 3 con el ID de emisor y el objeto auxiliar.
+
+### 264.4. Relación con el feed general
+
+El mismo outer +92 admite dos rutas:
+- senderName vacío → feed general type0;
+- senderName no vacío → feed asociado a emisor type3 con metadatos visuales.
+
+Esto explica por qué no debe tratarse como un paquete de spawn: el objeto b0/e temporal solo alimenta la presentación del mensaje y no entra en el registro de entidades activas.
+
+Si el panel correspondiente está abierto y su estado local es 8, el handler llama b0/y.P() para refrescarlo.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_2; b0/q.smali métodos a(int,String) y b(String,b0/e,boolean); b0/y.P().
+
+**Pendiente:** identificar el significado individual de los cinco shorts de metadatos del emisor y el contexto que decide si el servidor usa type0 o type3.
