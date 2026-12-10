@@ -10668,3 +10668,37 @@ El actor se resuelve local/remoto. Si no existe, el handler termina esa rama. Si
 - Evidencia estática del cliente, no lógica server-side.
 
 **Fuentes:** `smali/a0/a.smali` (outer -95, `:pswitch_2b`, bloques subcmd4/5); `smali/b0/e.smali` (`G0(Z/M,int)`, campos `E0/x/p/q`); `smali/b0/u.smali` (campos `h/j`, `E()`); `smali/b0/J.smali` (`q(pixelX,pixelY)`); `smali/b0/l.smali` (`u1`, `I(int)`, `J0(...)`). REA #37/#38 optimizados; clases inspeccionadas coinciden byte a byte. APK original adjunto coincide con entrada REA por SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Pendiente comparación directa del Smali del APK original. Sin tráfico real capturado.
+
+
+## 221. Separación de los dos recursos de entidad: valor primario L y valor secundario K (REA #37/#38 optimizados)
+
+**Objetivo:** precisar qué hace la rutina común `b0/e.z(longA,longB,flagA,flagB)`, ya vista como destino de trayectorias y eventos. Este apartado describe el comportamiento del cliente; no atribuye al cliente la fórmula autoritativa del servidor.
+
+### 221.1. Aplicación de deltas
+
+En `b0/e.z(JJZZ)`:
+- resta el primer long recibido de `b0/e.L`;
+- resta el segundo long recibido de `b0/e.K`;
+- guarda los dos booleanos en `V/U`;
+- limita ambos acumuladores a cero si la resta los deja negativos;
+- reinicia varios temporizadores/flags de la interfaz global de recursos;
+- si el primer delta es positivo, cambia el byte de estado `F2` a 6;
+- en la rama normal crea texto flotante negativo a partir del primer delta junto a la entidad. Si el primer delta no es positivo, usa texto localizado `Z/Y.v2`.
+
+Por tanto, el orden del payload/delta no es intercambiable: **primer long → L; segundo long → K**. El texto flotante se construye a partir del primer long, no del segundo.
+
+### 221.2. Identificación del recurso primario
+
+La rutina de dibujo `b0/e.k0(x,y,renderer)` calcula el porcentaje `L/M * 100`, lo cuantiza a diez segmentos (0–9) y dibuja el indicador de barra sobre la entidad. Esto confirma que `L` es un recurso principal con máximo `M`, compatible con una barra de vitalidad/vida. En el ciclo de actualización, cuando `L<=0` y la entidad no está protegida por las guardas de clase/estado (`f0`, tipo `Y!=-100`, estados `w!=14/5)), el cliente invoca `J0(p,q)`, una transición local asociada a la posición actual. No se renombra ese método como resurrección/respawn sin seguir su implementación completa.
+
+### 221.3. Recurso secundario y regeneración
+
+La actualización periódica usa los campos `I/J` como incrementos para `L/K` en la rama correspondiente, y limita los resultados a sus máximos `M/N`. El cliente permite esta regeneración solo cuando la guarda global `f0/a.Q` está activa y la entidad cumple las condiciones de la rama. El recurso `K` tiene máximo `N`, pero en este análisis no se ha demostrado su etiqueta visible ni su equivalencia con energía, maná o resistencia; se conserva como **recurso secundario**.
+
+### 221.4. Qué significa para proyectiles/impactos
+
+La terminación de `m/n` que llama `target.z(longA,longB,false,true)` aplica el mismo par de deltas a cualquier entidad destino válida. Así, esa ruta puede reducir el recurso primario y el secundario en una misma llamada. Los sentinels `-100` y `-1` ya descritos en la sección 187 evitan esta aplicación en ramas específicas; no son valores de daño.
+
+**Límite importante:** el cliente aplica los deltas recibidos/calculados y representa el cambio; no contiene aquí una fórmula demostrada de daño base, defensa, crítico, multiplicadores, nivel, buffs ni mitigación. Esos cálculos siguen sin poder reconstruirse sin seguir el protocolo de combate completo y, para la fórmula autoritativa, lógica del servidor.
+
+**Fuentes:** `smali/b0/e.smali` (`z(JJZZ)`, ciclo de actualización de recursos, `k0(IILa0/b)`); `smali/m/n.smali` (llamada terminal a `b0/e.z`). REA #37/#38 optimizados. Los nombres semánticos se limitan a lo que demuestra el renderer y el flujo de estado.
