@@ -10377,3 +10377,54 @@ El emisor outbound -72 sigue confirmado como int32 targetId + modified UTF text.
 No asumir simetría por compartir outer +44. Mantener el ID entrante como identidad de emisor, no como target. La entrega privada permanece sin resolver.
 
 **Fuentes:** smali/a0/a.smali (sparse-switch 0x2C y rama :cond_1a9); smali/a0/b.smali (m(String), j(int,String)); smali/b0/e.smali (m(String), entidad local); smali/b0/l.smali (D(int)); smali/Z/j.smali (a(String,int,b0/e,boolean), c(La0/b,III)); smali/b0/p.smali. Evidencia REA #37/#38 optimizados; sin tráfico real capturado ni contraste con APK original.
+
+
+## 215. Outer +45 decimal (0x2D): actualización de progreso de un objeto G1 y texto flotante (REA #37/#38)
+
+**Distinción:** este es outer **+45 decimal (0x2D)**. No es outer **-45 (0xD3)**, la familia de acciones/estados documentada en las secciones 190–195 y 212.
+
+### 215.1. Parser entrante y formato condicional
+
+El sparse-switch de a0/a.n(Y/a) contiene una rama explícita para +45 (0x2D). El handler:
+
+1. lee un unsigned byte index;
+2. intenta resolver b0/l.G1.elementAt(index) como b0/u;
+3. si la búsqueda falla (por ejemplo, índice fuera de rango), convierte el resultado en null;
+4. solo si obtuvo un objeto válido, lee un signed int64;
+5. asigna ese long a b0/u.h y también a b0/u.i;
+6. llama b0/u.E();
+7. crea un texto flotante con b0/l.J0(Z/Y.v2, object.j, object.k-object.u, -2, 4).
+
+**Importante:** la lectura del int64 es condicional al éxito de la resolución del índice. Preservar esta estructura del parser; no describirlo como un payload fijo de nueve bytes en todas las ramas.
+
+### 215.2. Efecto del long recibido
+
+b0/u.E() calcula:
+
+f0 = (int) ((h * 100) / i)
+
+Es una división entera, con truncamiento. Si el resultado llega a 100 o más, también actualiza g0. Después reinicia i0 y elige una textura local según el porcentaje:
+- menor que 30: b0/l.N2;
+- desde 30 y menor que 60: b0/l.O2;
+- 60 o más: b0/l.Q2.
+
+Esto demuestra que h/i alimentan una presentación porcentual/por-tramos del objeto. No identifica por sí solo qué actividad de juego representa ese porcentaje ni si h es tiempo, cantidad, avance o una métrica distinta.
+
+### 215.3. Texto flotante asociado
+
+En la localización inspeccionada, Z/Y.v2 contiene el literal indonesio “Meleset” (aproximadamente “fallado/miss”). b0/l.J0 almacena el texto y sus coordenadas en un conjunto de cinco slots de mensajes flotantes; el renderer procesa esos slots durante el ciclo de escena.
+
+La evidencia permite afirmar que el handler actualiza la presentación del objeto y muestra ese texto en sus coordenadas derivadas. No permite asignar un nombre definitivo a la acción o al tipo de objeto.
+
+### 215.4. Esquema y cautelas
+
+| Dirección | Outer | Payload |
+|---|---:|---|
+| Servidor → cliente | +45 (0x2D) | unsigned byte índice G1; si resuelve, signed int64 valor |
+
+- El índice referencia la posición actual del vector G1, no un entityId int32.
+- El long se copia a h e i antes de calcular el porcentaje; por tanto, el ratio resultante es 100 para valores válidos no cero, salvo particularidades de overflow/división. Esto sugiere que esta ruta también puede reinicializar/normalizar el indicador, no solo avanzar un numerador. No atribuirle semántica de progreso incremental sin estudiar otros setters.
+- No se identificó un emisor cliente→servidor emparejado para +45.
+- Mantener +45 separado de -45; la coincidencia del valor absoluto 45 no significa que compartan protocolo.
+
+**Fuentes:** smali/a0/a.smali (sparse-switch 0x2D, rama :cond_1a8); smali/b0/u.smali (campos h/i y método E()); smali/b0/l.smali (G1 y J0()); smali/Z/Y.smali (literal v2); smali/b0/l.smali (ciclo/render de mensajes flotantes). Evidencia REA #37/#38 optimizados; a0/a, b0/u, b0/l y Z/j coinciden byte por byte entre ambos árboles para las clases comprobadas. Sin tráfico real capturado ni contraste con APK original.
