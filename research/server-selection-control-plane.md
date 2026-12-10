@@ -11331,3 +11331,84 @@ La ruta `Z/L.k` entre 1 y 99 crea un `Z/b` y le pasa `b0/l.v1[k-1]`. En los dos 
 Son tres catálogos locales distintos. No intercambiar sus índices ni asumir que el número de un registro en un archivo identifica el mismo registro en otro.
 
 **Fuentes:** REA #37/#38, `b0/l.smali` (`v0()`, `w0()`, `x0()`), `b0/e.smali` (`e1()`), `Z/E.smali`, `Z/b.smali`, `Z/d.smali`. `b0/l.smali` y `b0/e.smali` coinciden byte a byte entre ambos artefactos (SHA-256 registrados en sección 231 para esos archivos). Evidencia cliente-side; no demuestra la semántica server-side ni la interpretación de cada valor de catálogo.
+
+
+## 233. Outer -60 (0xC4): activación de habilidad dirigida y lista de objetivos (REA #37/#38 optimizados)
+
+**Evidencia:** dispatcher inbound `a0/a.n(Y/a)`, packed-switch con base `-0x46`; índice 10 → `:pswitch_45` → outer signed byte `-60` (`0xC4`). Confirmado en Smali optimizado #37/#38; comparación contra original en curso.
+
+### 233.1. Parser y orden de campos
+
+1. **Actor:** signed int32 entity ID. Si coincide con `b0/e.a0().y`, usa la entidad local; en caso contrario resuelve por `b0/l.D(id)`. Si el ID remoto no existe, cierra el mensaje y retorna.
+2. **Posición guardada opcional:** si la entidad tiene `N1:Z/y`, copia su posición actual `p/q` a `g/h`, establece `i=10` y coloca `p/q` en `N1.a/b`.
+3. **Índice de habilidad:** unsigned byte, usado directamente como índice en `b0/l.u1:Z/M[]` (catálogo construido desde `NR_skill`).
+4. **Modo de activación:** consulta flags de la celda del actor mediante `b0/J.q(p,q)`; si `flags & 0x02 == 0x02`, llama `actor.G0(u1[index],0)`; de lo contrario, llama `actor.G0(u1[index],1)`. El significado nominal de los modos 0/1 no está demostrado; conservar la bifurcación.
+5. **Cantidad de objetivos:** signed byte.
+   - Si es positiva: lee N signed int32 entity IDs. Cada ID se resuelve al singleton local si coincide con su ID, o a través de `b0/l.D(id)`; guarda las referencias en un array. Si hay al menos una, lo asigna a `actor.M0`, limpia `actor.E0`, pone el primer objetivo en `actor.I0` y ajusta `actor.x` según la posición horizontal del actor respecto del primer objetivo.
+   - Si es cero o negativo: no crea ese array; consume dos signed bytes y un signed int32 adicional. El int32 queda como ID de referencia para el bloque opcional siguiente.
+6. **Bloque de actualización opcional:** lee un signed byte; solo si vale 1 continúa. Lee otro signed byte (`applyMode`), resuelve el ID de referencia (último ID leído de la lista positiva, o el int32 del caso sin objetivos), y si la entidad existe lee un int64 y dos booleanos. Guarda el int64 en `entity.T`, el primer booleano en `W`, el segundo en `V`, y fuerza `U=false`. Si `applyMode==0`, llama inmediatamente `entity.z(T,0,V,false)`; otros valores dejan la aplicación pendiente o bajo otra ruta no demostrada en este branch.
+
+### 233.2. Efecto de la activación
+
+`G0(Z/M,int)` es el mismo punto de entrada local de ejecución de habilidades ya estudiado en secciones 224–228: aplica sus guardas de estado, objetivo y cooldown; cuando corresponde al jugador local, modifica el recurso secundario según `Z/K`; finalmente prepara la variante seleccionada mediante `v0(Z/M,int)`. Por tanto, outer -60 no es un simple aviso visual: el cliente usa el índice recibido para entrar en el flujo de ejecución de una habilidad sobre la entidad indicada y asocia una lista de objetivos.
+
+No se deduce que el byte índice sea el ID estable de habilidad: en este branch es un índice de array `u1`. Tampoco se atribuye semántica a los modos 0/1 más allá de la llamada exacta.
+
+### 233.3. Particularidad de objetivo local y sincronización
+
+Cuando uno de los IDs de objetivo corresponde al jugador local, existe una rama adicional gobernada por flags globales `c3/a3/b3`: puede emitir `La0/b.i0(-1)` y cambiar `c3`. Esto se registra como efecto de protocolo asociado a esa condición; el significado de `-1` en ese canal no está establecido aquí.
+
+**Límite importante:** con N objetivos, el array `M0` conserva la lista, `I0` apunta al primero, pero la referencia temporal usada por el bloque opcional queda en el último ID leído. No asumir que una actualización `T` posterior corresponde siempre al primer objetivo cuando N>1. Mantener el comportamiento exacto del parser.
+
+**Conclusión:** outer -60 es una notificación server→cliente que activa una habilidad sobre una entidad, aporta índice de definición y selección de objetivos, y opcionalmente transporta una actualización de recurso/estado para una entidad. No es por sí solo una fórmula de daño.
+
+---
+
+## 234. Z/E: seguimiento dinámico del objetivo, animación de trayectoria y condición de llegada (REA #37/#38 optimizados)
+
+### 234.1. Selección y preparación
+
+Cuando una etapa `Z/L` tiene `k >= 100`, `b0/e.e1()` selecciona `b0/l.w1[k-100]` (descriptor `Z/d` de `NR_dart`) y crea `Z/E`. El objeto guarda:
+- entidad emisora (`a`);
+- descriptor `Z/d` (`b`);
+- vector de partículas/trail `Lh0/g` (`c`);
+- ángulo actual `d), residuos de punto fijo `i/j), velocidad `f);
+- posición actual `g/h);
+- referencia a la definición `Z/M` (`l`);
+- flag de ejecución `k).
+
+La posición inicial se calcula desde la posición del actor y offsets `Z/L.l/m`, con ajuste horizontal por dirección/escala. El ángulo inicial se calcula hacia el objetivo elegido (`E0`, si existe; si no, `I0`).
+
+### 234.2. Actualización por tick
+
+`Z/E.b()`:
+1. Retorna si `k=false`.
+2. Elige objetivo `E0` o, en su defecto, `I0`. Si no hay ninguno, llama a `Z/E.a()` para finalizar.
+3. Ejecuta hasta `Z/d.h` subpasos por actualización.
+4. En cada subpaso, calcula el delta hacia el objetivo usando su posición horizontal y una referencia vertical basada en `g() - f()/2`. El desplazamiento horizontal de destino incorpora un margen de ±10 según la posición del actor respecto al objetivo.
+5. Si ambos deltas quedan dentro de 20 unidades, considera alcanzada la proximidad. Si `I0` existe y su flag `f0` está activo, llama a `I0.z(I0.T,0,I0.V,I0.U)`; luego finaliza.
+6. Si no llegó, recalcula el ángulo con `b0/C.b(dx,dy)`, gira en pasos de 15 grados (o ajusta directamente cuando la diferencia es menor), aumenta `f` en `0x400` hasta un máximo de `0x2000`, y usa seno/coseno con escala fija de 10 bits. Los residuos se guardan en `i/j`, evitando perder las fracciones entre ticks.
+
+Esto es un efecto visual móvil con dirección recalculada hacia un objetivo que puede moverse; no una interpolación recta a un destino fijo.
+
+### 234.3. Estela y render
+
+Cuando `Z/d.c[]` tiene elementos, cada subpaso crea un `m/p` con edad y posición actual. La edad avanza y cada partícula se elimina al superar la longitud de la secuencia `Z/d.c[]`.
+
+El renderer de entidad (`b0/e.c0(La0/b)`) dibuja `Z/E` usando el descriptor:
+- `Z/d.d[]` y `Z/d.c[]`: secuencias de sprites asociadas a las partículas de la estela;
+- `Z/d.b[][]` y `Z/d.a[][]`: frames base seleccionados por el contador global de animación;
+- `Z/d.e[]` y `Z/d.f[]`: sprites adicionales elegidos alternadamente y sujetos al umbral `Z/d.g`;
+- `Z/E.d` (ángulo): selecciona parámetros de orientación en tablas estáticas de `m/n`.
+
+Así, `NR_dart` contiene tanto parámetros que gobiernan la trayectoria como referencias de frames/efectos visuales; no debe reducirse a una tabla de coordenadas.
+
+### 234.4. Finalización y recurso
+
+`Z/E.a()` limpia `actor.z2`, `A2`, `B2`, `C2` y llama `L0()`; según flags/estado puede registrar la posición final en el gestor de mapa `b0/l.j(g,h)`. También contiene condiciones especiales para el estado de actor `z==2` y el rango de ID de habilidad 77–83.
+
+El punto de llegada puede aplicar `I0.T` mediante `I0.z(T,0,V,U)`. La rutina `b0/e.z(long,long,boolean,boolean)` resta sus dos deltas de los recursos `L` y `K), limita ambos a cero y actualiza flags/UI. En el caso de `Z/E`, el segundo delta se pasa como cero. El paquete -60 puede, en su bloque opcional, establecer `T` y los flags; cuando `applyMode==0`, lo aplica inmediatamente. Para otros modos, la ruta de llegada puede aplicar el valor que quede asociado a `I0`. Por la diferencia entre último ID leído y `I0) (primero de la lista), no se presupone que ambos coincidan en listas de varios objetivos.
+
+**Resultado:** se confirma el enlace entre activación de habilidad, selección de objetivo, efecto móvil que sigue al objetivo y una posible aplicación de recurso en la llegada. El cliente no permite concluir que todos los efectos visuales sean daño ni que `T` sea la fórmula de daño; es un delta de recurso recibido del servidor.
+
+**Fuentes:** REA #37/#38 optimizados, `a0/a.smali` método `n(LY/a;)` outer -60, `b0/e.smali` métodos `G0`, `e1`, `c0`, `z`, `Z/E.smali`, `Z/d.smali`, `m/p.smali`. La comparación con el APK original se está ejecutando en GitHub Actions; no declarar aún estos hallazgos como validados en el binario original.
