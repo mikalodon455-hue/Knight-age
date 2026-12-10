@@ -11956,3 +11956,71 @@ El texto del servidor se presenta en el diálogo, por lo que un servidor compati
 **Evidencia:** REA #440, APK original, a0/b.K0(BBBS)V; b0/l.Q0()V y z()V; a0/a.n(LY/a;)V :pswitch_13; b0/y.S(BLjava/lang/String;BB)V y b0/y.e(ILjava/lang/Object;)V callbacks 0x7D4/0xFA5. El parser entrante se registra como observado en el APK original.
 
 **Pendiente:** identificar la traducción de Z/Y.g1/h1, el significado de Z/q.b==6 y las consecuencias de actionType 0/1/3 en el servidor.
+
+
+## 249. Outer -44 (0xD4): catálogo/lista por modo con registros Z/l de formato variable
+
+### 249.1. Enrutamiento y cabecera
+
+a0/a.n(Y/a) mapea outer -44 al bloque :pswitch_14. Antes de leer el payload calcula un flag de presentación a partir de f0/a.T y b0/y.L2; ese flag no viene del servidor.
+
+Orden de lectura:
+1. signed byte mode
+2. unsigned byte slotCount
+3. reemplaza b0/e.x0 por una matriz [slotCount][]
+4. crea b0/y.M con dos columnas y slotCount más un slot local opcional
+5. si mode==2, crea arrays N[] y O[] de longitud slotCount
+
+Por slot:
+- lee modified UTF y lo separa por saltos de línea en uno o dos textos;
+- si mode==2, lee además un unsigned byte y lo guarda en N[slot];
+- lee unsigned byte itemCount y crea b0/e.x0[slot] de ese tamaño.
+
+El texto se conserva en b0/y.M; si el split produce una sola línea, la segunda columna se inicializa a cadena vacía. Cuando el flag local requiere una pestaña adicional, el cliente la añade con Z/Y.V1.
+
+### 249.2. Registro Z/l y campos dependientes de mode
+
+Para cada registro:
+1. lee signed short definitionId;
+2. si es -1, omite el resto del registro y sigue con el siguiente;
+3. si no, crea Z/l y resuelve Z/q mediante Z/r.a(definitionId);
+4. lee campos adicionales según mode:
+
+| mode | Campos adicionales leídos |
+|---:|---|
+| 0 | int32 → Z/l.j; int32 → Z/l.k |
+| 1 | int64 → Z/l.i |
+| 2 | signed short → Z/l.d; int32 → Z/l.j; int32 → Z/l.k; signed byte → Z/l.o; int32 → Z/l.g; signed byte → Z/l.s |
+| 3 | marca Z/l.p=true; signed short → Z/l.n; int32 → Z/l.l |
+| 4 | modified UTF → Z/l.q |
+| 8 | int32 → Z/l.j; int32 → Z/l.k; int32 → Z/l.g |
+| otros | no se observa bloque adicional específico antes de los campos comunes |
+
+Después de esos campos, para todos los modos:
+- lee unsigned byte partCount; si es >0, crea Z/l.a y lee cada Z/o mediante a0/a.u(Y/a);
+- lee signed byte y asigna Z/l.t = (value != 0);
+- lee signed byte extraFlag; si vale exactamente 1, lee cuatro signed shorts y los asigna a Z/l.u/v/w/x;
+- si mode==2, lee además modified UTF y lo asigna a Z/l.y.
+
+El sentinel definitionId -1 omite también todos estos campos comunes. No reinterpretar los modos como categorías comerciales hasta localizar las etiquetas y sus consumidores.
+
+### 249.3. Construcción de interfaz
+
+Al terminar:
+- si el flag local de presentación está activo, el cliente puede crear una segunda instancia b0/y para la vista secundaria; el camino depende de mode==2;
+- copia b0/y.M a la estructura de pestañas P[1], con una selección distinta de filas cuando mode==2;
+- llama b0/y.k1(mode) y b0/y.n1() para configurar/refrescar la vista.
+
+El paquete -44 es una carga de datos para la interfaz de listas: entrega títulos/filas y registros Z/l tipados por mode. No se ha identificado todavía el mensaje saliente que lo solicita ni si es una respuesta directa a outer -100.
+
+### 249.4. Diferencia frente a outer -100
+
+Outer -44 y outer -100 comparten el destino b0/e.x0 y el modelo Z/l, pero sus estructuras son distintas:
+- -44 comienza con mode + slotCount y usa un esquema variable por modo, además de textos de pestaña.
+- -100 comienza con slot + dos bytes de metadatos + recordCount y tiene un formato de registro fijo con campos opcionales.
+
+No reutilizar el parser de -100 para -44 ni asumir que ambos mensajes describen la misma pantalla.
+
+**Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_14; Z/r.a(S), a0/a.u(Y/a), b0/y.k1(I) y b0/y.n1(). La rama se registra como observada en el APK original.
+
+**Pendiente:** identificar el emisor/request que dispara -44; traducir las cadenas de pestañas por mode; rastrear los campos q/n/l/i y el uso de N/O en las vistas posteriores.
