@@ -914,3 +914,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer +92 (0x5C), sección 264, original REA workflow #440:** UTF senderName + UTF decoded messageText. Si senderName es sentinel vacío, añade feed general type0 (misma ruta +94). Si no, lee int32 senderEntityId + cinco signed shorts (e2,d2,g2,h2,f2) + signed byte relationFlag; crea b0/e auxiliar no registrado en D1 y llama b0/q.b para entrada feed type3 con emisor; relationFlag==0 se convierte a true. No es spawn de entidad.
+
+
+- **Outer +90 (0x5A), sección 265, original REA workflow #440:** unsigned-byte index → b0/l.O1.v0 Z/l; consume int32 + signed byte sin guardarlos; reemplaza Z/l.c por vector nuevo y lee Z/o consecutivos con a0/a.u hasta type=-1 o excepción. Cada Z/o es short type + int32 value con remapeo 22/23 ya documentado.
+- **Outer +54 (0x36), sección 266, original REA workflow #440:** int32 entityId + unsigned-byte actionIndex. Resuelve entidad, toma Z/M desde b0/l.u1 y llama entity.G0(Z/M,0/1) según bit 0x02 del mapa en sus coordenadas. Luego lee hasta diez signed-byte índices en b0/l.G1, asocia b0/u a entity.L0, ajusta entity.x comparando p con primer objeto.j y limpia I0. G0 conecta con el valor U0 de la barra de progreso; semántica Z/M aún no resuelta.
