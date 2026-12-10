@@ -8047,3 +8047,59 @@ El cliente observado tiene al menos estas rutas distintas de producción de `m/e
 No todos esos efectos tienen el mismo ciclo de vida ni pertenecen al mismo contenedor. Mantener `m/c.a`, `V3`, `P1/Q1` y `m/o` separados en el modelo compatible.
 
 Fuentes: `smali/b0/e.smali` (`O0`, `I`, `l`, `l0`); `smali/b0/u.smali` (`D`); `smali/b0/l.smali` (`d`); `smali/m/e.smali` (constructores); búsqueda completa de callsites `Lm/e;-><init>(IIIIII)V` y `Lm/e;->a(Lb0/e;)V` en REA #38. Evidencia optimizada #38; los subcomponentes `m/e` se cotejaron parcialmente con #37.
+
+
+## 183. Campo h2: clave compartida que dispara dos solicitudes distintas (-63 y -66) (REA #38 optimizado)
+
+**Corrección de precisión a la sección 180.4:** el mismo campo `b0/e.h2` sí se usa como valor numérico en ambas rutas. Los parsers/cachés de destino continúan siendo diferentes; lo que comparten es el número de origen, no el formato ni el contenido devuelto.
+
+### 183.1. Entrada y almacenamiento del campo
+
+- El cuerpo común de entidad lee `h2` como signed short y lo almacena en `b0/e.h2`.
+- El parser incremental de entidad usa `C0(..., ..., ..., h2)` para actualizar el mismo campo, y varias ramas de paquetes llaman a `m/e.a(entity)` después de cambiar apariencia/estado.
+- Por ser signed short, los valores negativos y positivos mantienen el signo al entrar en el campo.
+
+### 183.2. Primera ruta: outer -63/0xC1 para partes de apariencia
+
+En `b0/e.e0(...)`:
+- si `h2 >= 0` y `entity.w != 14`, consulta `La/b.g` usando la cadena decimal de h2;
+- si no hay entrada, crea un objeto pending `La/b`, lo inserta en ese Hashtable y envía outer **-63 (0xC1)** con un único signed short igual a h2;
+- al llegar la respuesta -63, el handler almacena un array de signed shorts `La/b.c` bajo la misma clave numérica. El renderer utiliza esos shorts como IDs de sprite/parte.
+
+Por tanto, para valores 0..32767 (sujeto al límite del signed short) el renderer puede consultar esta vía, salvo el estado w==14.
+
+### 183.3. Segunda ruta: effectdata por el mismo h2 cuando 201 ≤ h2 < 2000
+
+`m/e.a(entity)`:
+1. ejecuta `entity.p0(0, 201..1999)` para retirar instancias V3 asociadas a cada ID de ese intervalo;
+2. lee el mismo `entity.h2`;
+3. si `201 <= h2 < 2000`, crea `m/e(h2, entity, layer=2, repeat=-1, delay=10, variant=1)`;
+4. establece explícitamente modo de reproducción `b=5`;
+5. retira una instancia previa con ese mismo ID y agrega la nueva a `entity.V3`.
+
+El constructor de la instancia consulta el catálogo `m/e.z` por el mismo ID y, cuando falta su definición local `/x{clientType}/effectdata/{h2}/data`, puede enviar outer **-66 (0xBE)** con ese ID convertido a signed short. Si la definición existe pero no hay atlas, la instancia no queda lista para dibujar hasta que el atlas se encuentre disponible.
+
+El modo 5 toma la secuencia de frames `m/f.e[entity.w]`, por lo que el estado de la entidad `w` selecciona la variante animada, mientras `h2` selecciona la definición effectdata.
+
+### 183.4. Matriz de efectos del mismo valor h2
+
+| Valor de `h2` | Ruta -63 de apariencia (si w != 14) | Ruta effectdata / -66 |
+|---|---|---|
+| h2 < 0 | No | No |
+| 0 ≤ h2 < 201 | Sí | No |
+| 201 ≤ h2 < 2000 | Sí | Sí, crea instancia modo 5 |
+| h2 ≥ 2000 | Sí | No |
+
+La columna -63 presupone que el render path `e0()` se ejecute y que la clave aún no esté en `La/b.g`. La columna -66 presupone que `m/e.a(entity)` sea invocado para la entidad y que la definición no esté ya cacheada o disponible localmente.
+
+**Excepción:** si `entity.w==14`, la ruta -63 no se ejecuta desde `e0()`; la condición del método `m/e.a(entity)` no contiene esa excepción, por lo que su ruta effectdata puede seguir ejecutándose cuando h2 está en el intervalo 201..1999.
+
+### 183.5. Consecuencias para la especificación compatible
+
+- No separar el campo de origen en dos campos ficticios de protocolo: el cliente recibe un único `h2`.
+- Mantener dos respuestas independientes: `-63 → array de short sprite IDs`; `-66 → definición estructurada + atlas`.
+- Si h2 está en 201..1999, un servidor compatible podría tener que satisfacer ambas solicitudes a partir de dos espacios de datos diferentes.
+- No sustituir automáticamente un payload de -63 por datos effectdata, ni viceversa.
+- El mismo ID compartido no demuestra que el valor sea semánticamente un ID de habilidad, aura, armadura, transformación o NPC. Solo demuestra el doble uso visual.
+
+Fuentes: `smali/b0/e.smali` (`e0`, `C0`); `smali/m/e.smali` (`a(Lb0/e;)`, constructor entity-bound); `smali/a0/a.smali` (lectura h2 y callsites de `m/e.a`); `smali/La/b.smali` y handler -63. Evidencia REA #38 optimizado; clase `m/e` idéntica a #37.
