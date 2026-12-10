@@ -11249,7 +11249,7 @@ Por tanto, el descriptor `Z/L` puede coordinar tres secuencias de sprites distin
 Cuando `Z/L.k` es distinto de cero, `b0/e.e1()` toma dos rutas:
 
 - **1–99:** selecciona `b0/l.v1[k-1]`, crea un objeto `Z/b` y lo posiciona inicialmente en `(entidad.p + Z/L.l, entidad.q + Z/L.m)`. `Z/b.b()` actualiza su posición siguiendo la posición del objetivo vinculado (`E0` o `I0`) o del actor, con interpolación y límites de proximidad; al finalizar limpia la referencia `y2` de la entidad. Es una entidad visual móvil asociada al evento, pero no se etiqueta como proyectil de daño sin correlación adicional.
-- **100 o superior:** si existe objetivo vinculado, crea `Z/E`. El índice de definición es `k - 100` dentro de `b0/l.u1`/la tabla de descriptores `Z/d`; el objeto conserva la definición `Z/M`, la entidad emisora y el punto inicial. Calcula dirección/distancia respecto al objetivo y `Z/E.b()` actualiza la trayectoria y la secuencia temporal. Si no hay objetivo y no se cumplen las guardas auxiliares, no se crea ese objeto.
+- **100 o superior:** si existe objetivo vinculado, crea `Z/E`. El índice de definición es `k - 100` dentro de `b0/l.w1`, la tabla `Z/d` cargada desde `NR_dart`; el objeto conserva la definición `Z/M`, la entidad emisora y el punto inicial. Calcula dirección/distancia respecto al objetivo y `Z/E.b()` actualiza la trayectoria y la secuencia temporal. Si no hay objetivo y no se cumplen las guardas auxiliares, no se crea ese objeto.
 
 En la ruta `Z/E`, la posición inicial usa `Z/L.l` y `Z/L.m` con ajuste horizontal por escala/dirección. El objeto mantiene estado y una colección de eventos/efectos auxiliares, y puede finalizar limpiando la ejecución de la habilidad. Esto demuestra una ruta visual orientada a objetivo, no una fórmula de daño ni un paquete de impacto específico.
 
@@ -11276,3 +11276,58 @@ Los doce shorts de `Z/L` quedan así parcialmente caracterizados por uso directo
 - No convertir una etapa visual en un impacto, daño o consumo de recurso sin evidencia de la ruta server-side.
 
 **Fuentes:** REA #37/#38, archivos `b0/e.smali` (métodos `e1()`, `f0(La0/b;)`, `H0()`), `b0/l.smali` (método `x0()`), `Z/L.smali`, `Z/b.smali`, `Z/E.smali`, `Z/e.smali`, `Z/d.smali`. SHA-256 comparados entre #37 y #38: `b0/e.smali` = `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`; `b0/l.smali` = `aa6840500ca34b1874ea14fcc4c2c4ab277917871030b32f0326a0fe5a48d01d`; `Z/L.smali` = `df5cfe13cc60613c38aad6d2dcc98fabc1bc9236d2a7510f9190decffe5d979b`. Los tres coinciden byte a byte entre ambos artefactos. Evidencia del cliente optimizado; no prueba la lógica server-side ni la semántica de cada ID.
+
+
+## 232. NR_dart y NR_arrow: descriptores de trayectorias y datos auxiliares de movimiento
+
+**Objetivo:** seguir las tablas que alimentan las rutas móviles de la sección 231 y separar el descriptor de trayectoria de los sprites de efecto.
+
+### 232.1. NR_dart → b0/l.w1 → Z/d
+
+`b0/l.w0()` carga `NR_dart` en `b0/l.w1: Z/d[]`. El parser procesa un signed short con el número de definiciones. Por cada definición lee, en orden:
+
+1. signed short consumido y no retenido;
+2. signed short → `Z/d.h`;
+3. signed short multiplicado por 256 → `Z/d.i`;
+4. signed short → `Z/d.g`;
+5. signed short count + ese número de signed shorts → `Z/d.c[]`;
+6. signed short count + shorts → `Z/d.d[]`;
+7. signed short count + shorts → `Z/d.e[]`;
+8. signed short count + shorts → `Z/d.f[]`;
+9. signed short count de filas; cada fila contiene signed short count + ese número de shorts → `Z/d.a[][]`;
+10. signed short count de filas; cada fila contiene signed short count + ese número de shorts → `Z/d.b[][]`.
+
+Se conserva cada array y su longitud. No se asigna significado nominal a los vectores `d/e/f` ni a las matrices `a/b` sin localizar un consumidor que lo pruebe.
+
+### 232.2. Consumidor confirmado: Z/E
+
+La ruta `Z/L.k >= 100` selecciona `b0/l.w1[k-100]` y crea `Z/E`. En el ciclo `Z/E.b()`:
+
+- `Z/d.h` controla el número de iteraciones de la secuencia;
+- la longitud de `Z/d.c[]` se comprueba durante cada iteración;
+- el objeto calcula su posición respecto del objetivo vinculado, mantiene un ángulo y actualiza componentes de movimiento con una escala fija de punto fraccional (desplazamientos acumulados y desplazados a la derecha 10 bits);
+- si el objetivo deja de existir o el actor/objetivo se aproxima lo suficiente, la ruta termina y limpia la ejecución visual asociada;
+- el descriptor se mantiene junto con la definición `Z/M` y la entidad emisora.
+
+Esto confirma que `NR_dart` aporta configuración a una secuencia móvil orientada a objetivo. No prueba que cada iteración corresponda a un impacto ni que el servidor derive daño de estos valores.
+
+### 232.3. NR_arrow → b0/l.v1
+
+`b0/l.v0()` carga `NR_arrow` en `b0/l.v1: La0/b[]`. Formato observado:
+1. signed short: cantidad de registros;
+2. por registro, un signed short consumido y no retenido;
+3. tres signed shorts guardados en un array de tres enteros.
+
+La ruta `Z/L.k` entre 1 y 99 crea un `Z/b` y le pasa `b0/l.v1[k-1]`. En los dos métodos de `Z/b` inspeccionados, el objeto mantiene una posición que se aproxima a la entidad objetivo/actor y se limpia al alcanzar su condición de finalización; el array de tres enteros recibido se conserva como referencia, pero no se encontraron lecturas de sus elementos en esos métodos. Por ello, su papel exacto queda pendiente y no se interpreta como velocidad, daño o animación concreta.
+
+### 232.4. Separación de recursos
+
+| Archivo local | Estructura | Uso confirmado |
+|---|---|---|
+| `NR_effect` | `b0/l.y1: La0/b[]`, frames `Z/e` | Capas de sprites de las etapas `Z/L` |
+| `NR_arrow` | `b0/l.v1: La0/b[]`, tres shorts por registro | Referencia entregada a `Z/b`; semántica interna de los tres shorts pendiente |
+| `NR_dart` | `b0/l.w1: Z/d[]`, vectores y matrices | Configuración de la ruta móvil `Z/E` |
+
+Son tres catálogos locales distintos. No intercambiar sus índices ni asumir que el número de un registro en un archivo identifica el mismo registro en otro.
+
+**Fuentes:** REA #37/#38, `b0/l.smali` (`v0()`, `w0()`, `x0()`), `b0/e.smali` (`e1()`), `Z/E.smali`, `Z/b.smali`, `Z/d.smali`. `b0/l.smali` y `b0/e.smali` coinciden byte a byte entre ambos artefactos (SHA-256 registrados en sección 231 para esos archivos). Evidencia cliente-side; no demuestra la semántica server-side ni la interpretación de cada valor de catálogo.
