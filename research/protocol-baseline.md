@@ -743,3 +743,8 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Doble uso de h2 (sección 183, REA #38 optimizado):** mismo signed short de entidad alimenta dos rutas: h2>=0 dispara lookup/request -63 (salvo entity.w==14) y recibe array de short sprite IDs; si 201<=h2<2000 y se invoca m/e.a(entity), también se crea efecto entity-bound effectdata con ID h2 en modo 5, posiblemente solicitando -66 con ese ID. Comparten el ID fuente, no el payload ni el cache; para 201..1999 el servidor puede necesitar responder ambos protocolos independientemente.
+
+
+- **Alias effectdata 42–46→106 (sección 184, REA #38 optimizado):** el constructor conserva definición lógica f=42..46 pero busca `effectdata/106/{data,img.png}`. Los cuatro assets x1–x4 contienen definición idéntica de 227 bytes (SHA `b7602310...`) y atlas escalado distinto (156×22, 312×44, 468×66, 624×88). No existen carpetas locales 42..46. En funcionamiento normal el recurso local evita solicitud -66. El fallback que pediría ID106 tiene una posible incertidumbre de ID de respuesta porque handler -66 busca entrada exacta; no llamarlo bug sin evidencia server-side. REA #38.
+
+- **h2 setter y refresh (sección 185, REA #38 optimizado):** outer -64/0xC0 recibe int32 entityId + signed short h2, asigna el campo y llama m/e.a(entity) para reemplazar/crear el efecto entity-bound 201..1999. Otros refresh de m/e.a se localizan en el inicializador outer -30, outer -90/0xA6 y outer -6/0xFA; esos tres reevalúan estado/efecto vigente, pero solo -64 se probó como setter explícito de h2. Mantener ruta -63 de apariencia separada de -66 effectdata.
