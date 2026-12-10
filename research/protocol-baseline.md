@@ -881,3 +881,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -44 (0xD4), sección 249, REA #440 original:** a0/a.n lee signed byte mode + unsigned byte slotCount, crea b0/e.x0[slot][item], textos M por slot (split newline), y N/O arrays en mode2. Cada Z/l referencia Z/q y tiene campos mode-specific: 0→j/k ints; 1→i long; 2→d short,j/k ints,o byte,g int,s byte,+UTF y extras; 3→p=true,n short,l int; 4→q UTF; 8→j/k/g ints. Todos tienen partCount unsigned con Z/o, flag t y opcional cuatro shorts u/v/w/x. Refresca pestañas/UI. Distinto del formato outer -100 aunque comparten x0/Z/l; request origen pendiente.
+
+
+- **Outer -45 (0xD3), sección 250, REA #440 original:** prefijo signed byte subtype + int32 entityId + signed short baseValue. subtype20 lee byte,byte,short,byte→bool,byte y consume byte opcional; llama entity.h(base,bool,rawA,rawD,rawB,rawC). subtype21 crea Z/F principal y lista Z/F secundaria con byte type y valor byte o int32; llama entity.i(...). subtype0 lee dos listas (pares de bytes y pares int32+byte) y actualiza b0/u de escena y flags/timestamps de entidades para baseValue 0x2A–0x30. Subtypes1–8 cambian flags/estados, timestamps, L0 o v0 según entidad. No se asignan semánticas como stun/invisibilidad/cooldown sin rastrear consumidores.
