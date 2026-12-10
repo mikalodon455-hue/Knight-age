@@ -872,3 +872,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **La/c renderer, sección 246, REA #440 original:** a/c.b dibuja type0 como d + f multilínea compactada + i formateado/Z/Y.z3; type1 como d + j/k + N2 + i/Z/Y.z3; type2 como d + Z/Y.q3. El estilo visual h selecciona fuente por separado del type. Confirma que La/c.m es una cola de eventos tipados con plantillas distintas, no una lista de strings.
+
+
+- **Outer +6 resource checks, sección 247, REA #440 original:** b0/y.p0 compara b0/e.h0 con Z/l.j y b0/e.i0 con Z/l.k para condicionar la presentación/disponibilidad del registro; b0/y.C suma i0+j0 y compara con un umbral, mostrando Z/Y.q4 si no alcanza. Los campos recibidos funcionan como valores de disponibilidad/requisito, compatibles con recursos/saldos, pero no se nombra moneda ni recurso sin recuperar las etiquetas.
