@@ -13118,7 +13118,7 @@ Outer -112 cambia un flag y, opcionalmente, un short de un objeto de escena exis
 **Pendiente:** rastrear el uso de b0/u.a/b por subtype y los eventos de interacción que provocan mode0/mode1.
 
 
-## 281. Outer +24 (0x18): subcomandos de banner de entidad, imagen de mapa, anuncios y estado de panel temporizado
+## 282. Outer +24 (0x18): subcomandos de banner de entidad, imagen de mapa, anuncios y estado de panel temporizado
 
 **Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `n(LY/a;)V`, rama `:sswitch_9`; `La0/a.y(LY/a;)`; `m/l.smali`; `b0/e.smali`; `b0/J.smali`; `f0/a.smali`; `b0/l.smali`.
 
