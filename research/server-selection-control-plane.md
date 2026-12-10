@@ -12718,3 +12718,72 @@ Si el panel correspondiente está abierto y su estado local es 8, el handler lla
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_2; b0/q.smali métodos a(int,String) y b(String,b0/e,boolean); b0/y.P().
 
 **Pendiente:** identificar el significado individual de los cinco shorts de metadatos del emisor y el contexto que decide si el servidor usa type0 o type3.
+
+
+## 265. Outer +90 (0x5A): reemplazo de atributos Z/o en un registro local Z/l
+
+### 265.1. Enrutamiento y prefijo
+
+El sparse-switch de a0/a.n asigna outer +90 a :sswitch_3, que delega en a0/a.A(message).
+
+El parser lee:
+1. unsigned byte index → selecciona b0/l.O1.v0[index], un registro Z/l de la colección local;
+2. int32 consumido pero no almacenado en este método;
+3. signed byte consumido pero no almacenado en este método.
+
+Si la selección falla por índice o estado inválido, la rutina termina por su ruta de excepción.
+
+### 265.2. Reemplazo de la lista de atributos
+
+Después crea un vector nuevo y lo asigna a Z/l.c, reemplazando el vector anterior. A continuación llama repetidamente a a0/a.u(message), agregando cada Z/o no nulo al nuevo vector.
+
+a0/a.u lee cada elemento como signed short type + int32 value. Si type == -1 devuelve null y termina la secuencia; para type 22/23 aplica la transformación ya documentada (divide value entre 1000 y remapea type a 6/7). Si ocurre una excepción de lectura, el bucle también termina.
+
+No hay contador explícito de elementos en este paquete: el terminador lógico es el registro type=-1 o el fin/error de lectura del mensaje.
+
+### 265.3. Alcance
+
+Outer +90 actualiza los atributos Z/o asociados al registro Z/l seleccionado dentro de b0/l.O1.v0. No reemplaza la definición Z/q, no crea una entidad nueva y no modifica directamente el array Z/l.a de partes. Los dos campos previos consumidos y descartados deben conservarse en el parser compatible aunque su significado no esté resuelto.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_3; a0/a.A(LY/a;); a0/a.u(LY/a;).
+
+**Pendiente:** identificar el propósito de los dos campos descartados y qué evento de UI/servidor selecciona el índice de v0.
+
+## 266. Outer +54 (0x36): selección de acción de entidad y asociación de hasta diez objetos de escena
+
+### 266.1. Payload y destino
+
+El sparse-switch de a0/a.n asigna outer +54 a :sswitch_4. El handler lee:
+1. int32 entityId;
+2. unsigned byte actionIndex.
+
+Resuelve entityId mediante b0/l.D(entityId). Si no existe, cierra el mensaje y retorna.
+
+### 266.2. Acción indexada
+
+Obtiene el objeto Z/M en b0/l.u1[actionIndex]. Consulta el bit 0x02 del valor de mapa asociado a las coordenadas actuales de la entidad:
+- si el bit está presente, llama entity.G0(Z/M,0);
+- si no, llama entity.G0(Z/M,1).
+
+G0 es una ruta local de ejecución de acción sobre la entidad. Entre sus efectos internos se encuentran validaciones de estado, temporización y cambios de valores locales; no se asigna un nombre como ataque, habilidad o interacción a actionIndex sin resolver la tabla Z/M.
+
+### 266.3. Asociación de objetos b0/u
+
+Después prepara un array temporal de diez referencias. En un bucle fijo de hasta diez iteraciones:
+- lee un signed byte;
+- usa ese valor como índice en b0/l.G1;
+- obtiene el objeto b0/u correspondiente y lo guarda.
+
+En la primera referencia, compara entity.p con b0/u.j y fija entity.x en 1 o -1 según el resultado. Si se consiguió leer al menos una referencia, crea entity.L0 con el tamaño realmente leído, copia las referencias y limpia entity.I0.
+
+No existe un contador de longitud explícito para esta lista en el cuerpo inspeccionado: el límite es diez entradas y el handler conserva solo las que pudo leer antes de la ruta de excepción. Los índices se leen como signed byte, no unsigned.
+
+### 266.4. Consecuencia
+
+Outer +54 combina una acción Z/M aplicada a una entidad existente con una asociación de objetos b0/u tomados de la colección de escena G1. No contiene nuevas coordenadas ni crea esos objetos; enlaza referencias que ya están cargadas en el cliente.
+
+La acción G0 puede consumir el valor U0 descrito en la sección 261, por lo que este paquete conecta el selector Z/M con el indicador de progreso/recurso. El nombre del recurso y el significado de cada Z/M siguen sin resolverse.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_4; b0/e.G0(LZ/M;I); b0/l.D(I), b0/l.G1, b0/l.u1; modelo b0/u.
+
+**Pendiente:** decodificar la tabla Z/M, explicar el propósito de entity.L0 y b0/u.j, y rastrear el origen de actionIndex.
