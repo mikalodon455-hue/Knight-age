@@ -11886,3 +11886,22 @@ No se leen campos adicionales en este renderer para type 2.
 La cola La/c no es una colección homogénea de cadenas. Tiene un type que selecciona plantillas de render, un estilo separado h y campos auxiliares que se consumen de forma condicional. Un cliente compatible debe preservar type, h y el orden exacto del parser, aunque las cadenas localizadas no estén traducidas.
 
 **Evidencia:** REA #440, APK original, a/c.smali método b(IILa0/b;)V y a0/a.q(LY/a;I)V. Es una interpretación de la presentación cliente, no una afirmación sobre el nombre del servicio server-side.
+
+
+## 247. Valores recibidos por outer +6: comprobaciones locales de suficiencia frente a requisitos de registros
+
+### 247.1. Uso de h0
+
+El renderer b0/y.p0(La0/b) compara b0/e.h0 (long recibido por outer +6) con el campo Z/l.j del registro que se está mostrando. La comparación cambia la presentación/estado de la opción cuando h0 es menor que j. Esto confirma que h0 funciona como un valor disponible que el cliente contrasta con un requisito numérico del registro.
+
+### 247.2. Uso de i0 y j0
+
+El mismo renderer compara b0/e.i0 con Z/l.k y cambia el estilo según la comparación. Además, b0/y.C() suma i0 + j0 y compara el resultado con un umbral local; si no alcanza, muestra la cadena localizada Z/Y.q4.
+
+Por tanto, los tres campos actualizados por outer +6 no son solo valores de perfil mostrados pasivamente: al menos h0 e i0 intervienen en verificaciones locales de suficiencia, mientras i0+j0 interviene en otra condición. Esto es compatible con recursos/saldos/contadores de requisitos, pero no permite nombrar la moneda ni el tipo de recurso sin resolver Z/Y y el contexto de la pantalla.
+
+### 247.3. Implicación para un servidor compatible
+
+Al responder outer +6, el servidor debe enviar los tres valores en el orden long,int,int y mantenerlos coherentes con los requisitos j/k que entrega en registros Z/l. Si se envían valores incompatibles, el cliente puede mostrar acciones como no disponibles o cambiar su presentación aun cuando la lista de registros sea correcta.
+
+**Evidencia:** REA #440, APK original, b0/y.smali métodos p0(La0/b;)V y C()V; respuesta outer +6 en a0/a.smali :cond_16e. La interpretación se limita a comparaciones numéricas de disponibilidad y no identifica moneda/XP/estadística concreta.
