@@ -875,3 +875,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer +6 resource checks, sección 247, REA #440 original:** b0/y.p0 compara b0/e.h0 con Z/l.j y b0/e.i0 con Z/l.k para condicionar la presentación/disponibilidad del registro; b0/y.C suma i0+j0 y compara con un umbral, mostrando Z/Y.q4 si no alcanza. Los campos recibidos funcionan como valores de disponibilidad/requisito, compatibles con recursos/saldos, pero no se nombra moneda ni recurso sin recuperar las etiquetas.
+
+
+- **Outer -43 (0xD5), sección 248, REA #440 original:** outbound K0 escribe tres signed bytes y solo agrega short si tercer byte == -1; se suprime cuando player.w==14. b0/l.Q0 envía variantes de 3 bytes por slot; b0/l.z encuentra primer t0 item con Z/q.b==6 y envía (0,1,-1,definitionId) con short, sujeto a guards y cooldown local 10 s. Inbound lee byte+byte+byte+UTF y abre diálogo b0/y.S con callbacks 0x7D4/0xFA5; 0x7D4 vuelve a enviar tres bytes (actionType 3 si c==0, si no 1; después b/a), 0xFA5 solo refresca UI. Solicitud/respuesta tienen formatos distintos.
