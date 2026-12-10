@@ -918,3 +918,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer +90 (0x5A), sección 265, original REA workflow #440:** unsigned-byte slotIndex → b0/l.O1.v0 Z/l; consume int32 + signed byte sin guardarlos; reemplaza Z/l.c por vector nuevo y lee Z/o consecutivos (signed short type + int32 value) hasta type=-1 o excepción. Tipos 22/23 multiplican el valor por 1000 y se remapean a 6/7. Z/l.a() clona los Z/o del vector; no se ha hallado consumidor externo ni semántica de los subregistros.
 
 - **Outer +54 (0x36), sección 266, original REA workflow #440:** int32 entityId + unsigned-byte actionIndex. Resuelve entidad, toma Z/M desde b0/l.u1 y llama entity.G0(Z/M,0/1) según bit 0x02 del mapa en sus coordenadas. Luego lee hasta diez signed-byte índices en b0/l.G1, asocia b0/u a entity.L0, ajusta entity.x comparando p con primer objeto.j y limpia I0. G0 conecta con el valor U0 de la barra de progreso; semántica Z/M aún no resuelta.
+
+
+- **Outer +50 (0x32), sección 267, original REA workflow #440:** signed-byte count; reemplaza b0/y.P2 con b0/k records (signed short c, UTF a, UTF b). Comprueba archivo local por clave c+versión y guarda d=disponible. Vista D=23 dibuja título, texto secundario, ID y estado de caché. No descarga el archivo en este handler.
+- **Outer +27 (0x1B), sección 268, original REA workflow #440:** UTF inicial descartado + signed-byte optionCount + pares (UTF label, signed short optionValue); presenta menú b0/t.e. Callback 0x15AF3 devuelve outer +27 con solo el signed short optionValue, no el índice visual.
