@@ -13512,262 +13512,6 @@ No se ha demostrado que la respuesta long sea la contestación a la solicitud de
 
 **Pendiente:** encontrar el mensaje que devuelve los bytes de recurso solicitados por -32 y recuperar la etiqueta Z/Y.O4 para interpretar el contador K.
 
-## 287. Z/h y Z/f: ciclo de vida, capas de dibujo y actualización de efectos compuestos
-
-**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `Z/h.smali`; `Z/f.smali`; `b0/l.smali` métodos `k(Z/h)`, `d(La0/b)`, `g()`; constructores `b0/l.l(...)` y `b0/l.m(...)`.
-
-### 283.1. Cuatro registros estáticos por capa
-
-`Z/f` contiene cuatro vectores estáticos independientes: `a`, `b`, `c` y `d`. `b0/l.k(Z/h)` registra cada objeto según su campo `r`:
-- `r == 0` → `Z/f.d`;
-- `r == 1` → `Z/f.b`;
-- `r == 2` → `Z/f.c`;
-- cualquier otro valor → `Z/f.a`.
-
-El campo `r` decide el bucket/capa de composición; no es el tipo de animación. El campo `f` selecciona la familia de comportamiento interno y `g` funciona como variante adicional en varias ramas.
-
-### 283.2. Integración en el render y update del mundo
-
-El renderer de escena `b0/l.d(La0/b)` dibuja los buckets en pasadas separadas:
-1. `Z/f.a.d(renderer)` en una pasada temprana;
-2. `Z/f.c.d(renderer)` y `Z/f.b.d(renderer)` en una pasada posterior;
-3. `Z/f.d.d(renderer)` en una pasada tardía.
-
-El update `b0/l.g()` avanza los cuatro buckets mediante `Z/f.f()` (orden observado: d, b, c, a). Por tanto, estos objetos participan del ciclo normal de escena y se renderizan en capas distintas; no son una lista exclusiva de la interacción outer +20.
-
-### 283.3. Estado y terminación
-
-`Z/f.f()` recorre cada vector desde el último elemento hacia el primero. Para cada `Z/h`:
-- incrementa `s` (contador de ticks);
-- selecciona la rutina de update según `f` (por ejemplo `r/s/t/v/w/x/y` y ramas auxiliares);
-- actualiza subestructuras `Z/F` cuando corresponde;
-- puede marcar `G=true` por duración temporal, fin de frames, contador `s >= i` o excepción local;
-- elimina el objeto del vector cuando `G` queda true.
-
-En uno de los caminos temporizados, si `E > 0`, compara `Lf0/a.s - F` con `E` y marca finalizado al alcanzar el umbral. Otros modos calculan el final a partir de la longitud de los arrays de frames y del multiplicador `k`. La duración no es uniforme entre todos los valores de `f`.
-
-`Z/f.e()` realiza limpieza completa del bucket: marca `G=true` en los objetos y elimina todas las entradas. Esto es distinto de la finalización natural objeto por objeto.
-
-### 283.4. Estructura interna Z/h
-
-Campos relevantes observados:
-- `f/g`: modo y variante;
-- `r`: bucket/capa;
-- `s`: contador de ticks;
-- `E/F`: parámetro de duración y timestamp de creación en rutas temporizadas;
-- `G`: finalizado;
-- `H`: flag interno adicional;
-- `I`: entidad adjunta opcional;
-- `J/K`: estructuras `Z/F` asociadas;
-- `a`: vector de segmentos `Z/t`;
-- `c/d`: arrays de bytes de estado/frame;
-- `Y`: array de recursos `g0/a` usados por los renderers.
-
-`Z/h.c()` prepara recursos y arrays de dibujo según `f/g`; `Z/h.a()` inicializa el estado de cada modo. `Z/h.d(renderer)` dibuja los elementos `Z/t` del vector `a`: sus cuatro coordenadas se dividen por 1000 antes de pasarse al renderer y, si el flag `Z/t.g` está activo, dibuja además una segunda línea desplazada.
-
-El método `Z/h.b(III)` también puede regenerar el vector geométrico y su array auxiliar `U`, usando la tabla estática `Z/h.a0` y el generador `Lb0/C.d`. Es generación local de geometría, no lectura de un bloque de red.
-
-### 283.5. Dos rutas de creación confirmadas
-
-- `b0/l.l(...)`: crea un `Z/h` sin entidad adjunta obligatoria; inicializa arrays `c/d` de longitud 10, copia parámetros `f/g/e/l/m/r/p`, guarda `E` y timestamp `F`, copia `Z/F[]` si se proporciona, ejecuta `c()` y `a()`, y registra por `k()`. Esta es la ruta usada por outer +20/subtype 2 (sección 269).
-- `b0/l.m(...,entity,Z/F,...)`: crea un `Z/h` con `I` apuntando a una copia/clon de entidad. Conserva su posición y orientación, y puede ajustar la coordenada x del clon antes de inicializar y registrar el objeto. Esta ruta es usada desde `b0/e.h` y otros caminos de animación.
-
-**Conclusión:** `Z/h` es un contenedor de efectos/animaciones compuestas con varias estrategias de update/draw, y `Z/f` es su scheduler y compositor por capas. No se debe interpretar cada instancia como un menú, una entidad del mundo o un paquete independiente.
-
-**Pendiente:** mapear todos los valores admitidos de `f` y `g` a sus recursos; documentar la estructura completa de `Z/F` y `Z/t`; rastrear la ruta de limpieza por transición de escena y por desconexión.
-
-
-## 288. Outer -45 subtype 20 → b0/e.h → pares de efectos Z/h para estados 24–26
-
-**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` handler outer -45 sección 250; `b0/e.smali` método `h(SZBBBS)`; `b0/l.smali` método `m(IIILb0/e;LZ/F;ISS)`; `Z/h.smali`; `Z/f.smali`.
-
-### 284.1. Entrada desde el paquete
-
-La sección 250 documenta que outer -45 subtype 20 lee entityId/baseValue y campos adicionales, resuelve la entidad y llama:
-
-`entity.h(baseValue, booleanRaw != 0, rawA, rawD, rawB, rawC)`
-
-Esta sección sigue esa llamada hasta el generador de efectos. En `b0/e.h`:
-- activa `q4=true`;
-- fija `s4 = currentTimeMillis + 10000`;
-- guarda `baseValue` en `u4`;
-- guarda el booleano en `r4`;
-- guarda `rawA` en `t4`;
-- guarda `rawB` en `x`;
-- reinicia `y4/z4` a cero.
-
-Si la entidad cumple el flag local `f0`, también actualiza el estado energético local: ajusta `K`, decrementa `U0) del singleton jugador, activa `b0/l.v0` y reinicia `b0/l.u0`; el valor `K` se limita para no quedar negativo.
-
-### 284.2. Tres pares de modos Z/h
-
-Cuando `baseValue` es uno de estos valores, crea dos objetos Z/h mediante `b0/l.m`:
-
-| baseValue | Primer modo `f` | Segundo modo `f` | Buckets `r` |
-|---:|---:|---:|---:|
-| 24 (0x18) | 18 | 21 | 3 y 1 |
-| 25 (0x19) | 19 | 22 | 3 y 1 |
-| 26 (0x1A) | 20 | 23 | 3 y 1 |
-
-Ambas instancias reciben el mismo clon de entidad como referencia de origen y los parámetros derivados de `rawD` y `rawC`. El valor `rawD` se copia al parámetro `e` del Z/h; `rawC` se copia a `E`. La capa de cada instancia es diferente, lo que explica por qué se dibujan en pasadas separadas aunque provengan del mismo evento.
-
-### 284.3. Ajuste de posición del clon y referencia a definición 0x4F1
-
-`b0/l.m` clona la entidad recibida y recorre su array `v0`. Si encuentra una entrada cuyo `Z/q.a == 0x4F1`, ajusta la coordenada x del clon según su orientación y el modo:
-- modos `f=18,19,20`: suma `-15 * entity.x`;
-- modos `f=21,22,23`: suma `+15 * entity.x`.
-
-Después guarda en el objeto Z/h:
-- `I`: entidad clonada;
-- `l/m`: coordenadas p/q resultantes;
-- `p`: orientación x;
-- `K`: estructura Z/F si se entregó;
-- `r/E`: bucket y duración/parámetro.
-
-El chequeo de definición 0x4F1 demuestra que la composición visual puede variar por un elemento presente en la colección local del actor. No se asigna significado funcional a esa definición más allá de que controla este desplazamiento.
-
-### 284.4. Arrays de estado para ramas t4
-
-Después de crear los pares, `b0/e.h` prepara arrays byte `v4/w4/x4` cuando `t4` vale 1, 2 o 4. La forma y los valores cambian según `r4` sea true o false. Esos arrays son consumidos por las rutinas posteriores de render/update de la entidad; no forman parte del payload entrante ni se envían como respuesta en este método.
-
-### 284.5. Límites
-
-- El paquete -45/20 no transporta directamente los sprites ni las coordenadas finales del efecto; activa una transición local que genera dos instancias Z/h.
-- Los modos 18–23 de Z/h no son subcomandos del protocolo: son tipos internos del motor de efectos.
-- La referencia 0x4F1 solo se ha demostrado como condición para ajustar la posición del clon.
-- El timeout de 10.000 ms pertenece a `b0/e.h`; no debe confundirse con `Z/h.E`, que es otro parámetro de duración por instancia.
-
-**Conclusión:** outer -45 subtype20 no solo actualiza flags de entidad: para baseValue 24–26 también dispara una pareja de efectos compuestos, colocados en capas distintas y ligados a una copia de la entidad. La cadena de evidencia conecta el parser de estado de entidad (sección 250) con el scheduler/render de Z/h (sección 283).
-
-**Pendiente:** identificar qué eventos del juego producen baseValue 24/25/26; mapear las rutinas que consumen `v4/w4/x4`; comprobar si los clones Z/h se eliminan por timeout, por `G` o por transición de escena en cada modo.
-
-
-## 289. b0/e.O0 → b0/e.j: ejecución por ticks de las secuencias v4/w4/x4
-
-**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/e.smali` métodos `O0()` y `j()`; campos `q4/s4/u4/r4/t4/x/y4/z4/v4/w4/x4`; método generador `h(SZBBBS)` de la sección 284.
-
-### 285.1. Gate de ejecución en O0
-
-El ciclo de actualización de entidad llama `b0/e.O0()`. Cuando `q4 == true`:
-1. compara el reloj global `Lf0/a.s` con el deadline `s4`;
-2. si el deadline venció, o si el estado de entidad `w` es 3 o 5, pone `s4=0` y `q4=false`;
-3. llama `b0/e.j()` para avanzar un paso de la secuencia;
-4. si `S0` está activo, también llama `d1()`;
-5. retorna de esa ruta de update, evitando continuar el resto de la actualización normal de la entidad en esa iteración.
-
-El deadline de 10 segundos inicializado por `b0/e.h` (sección 284) es una condición de ejecución de esta máquina de estados. No es el mismo valor que el parámetro `Z/h.E` de cada efecto.
-
-### 285.2. Fase z4=0: secuencia primaria v4
-
-- Lee `v4:[B`.
-- Si el array tiene longitud 1, reutiliza siempre su único byte.
-- Si tiene varios elementos, usa `v4[y4]`; cuando `y4` supera el último índice, conserva el último byte del array.
-- El byte elegido se asigna a `g0`, que participa en el estado de animación de la entidad.
-- Si `r4 == true` y `y4 < 20`, asigna `s=-3` y resta 3 a `q` en cada paso.
-
-### 285.3. Fase z4=1: secuencia cíclica w4 y movimiento condicionado
-
-- Selecciona `w4[y4 % w4.length]` y lo asigna a `g0`.
-- Compara `currentTimeMillis - B4`; si es positivo, llama `i(2,0,null,0,0,0,null,0)` para activar la rama secundaria de entidad.
-- Cada cinco ticks (`y4 % 5 == 0`) asigna 5 a `b0/l.m3`.
-- Si `t4 == 1` y `y4 < 10`, calcula un punto de prueba horizontal `p - 12*x`, conserva `q` y llama `b0/J.p(x,y,mask)`. El mask elegido es 8 cuando `x==1`, en otro caso 4. Si la comprobación no bloquea el paso, ajusta `p) en `-x`.
-
-Por tanto, esta fase no es solo un cambio de sprite: puede modificar la posición horizontal de la entidad, pero únicamente después de una comprobación contra el mapa.
-
-### 285.4. Fase z4=2: secuencia terminal x4
-
-- Lee `x4:[B` y usa el mismo patrón que v4: array de longitud 1 constante o índice `y4` limitado al último elemento.
-- Asigna el byte seleccionado a `g0`.
-- Si `r4 == true`, reinicia `s=0`, `r=0` y `w=4`.
-- Desactiva `q4` al completar esta fase.
-
-Al final de cada llamada, incrementa `y4` en uno. El método no lee red; consume exclusivamente los arrays creados previamente por `b0/e.h`.
-
-### 285.5. Relación con el paquete -45/20
-
-La cadena completa confirmada queda así:
-1. outer -45 subtype20 entrega baseValue y parámetros;
-2. `b0/e.h` guarda estado de entidad y, para baseValue 24/25/26, crea pares de efectos Z/h (sección 284);
-3. si `t4` es 1, 2 o 4, `b0/e.h` construye arrays `v4/w4/x4` según el booleano `r4`;
-4. el update normal entra en `O0()` mientras `q4` esté activo y llama `j()` para consumir esos arrays;
-5. las fases pueden cambiar `g0`, mover q/p bajo condiciones, llamar `i()` y terminar por fase o deadline.
-
-Los arrays son un pequeño guion local de estados/animación generado por el cliente a partir de campos del paquete; no son arrays recibidos directamente del servidor.
-
-**Pendiente:** mapear los bytes concretos de cada `v4/w4/x4` branch a sprites/poses; determinar qué representa `B4` y qué hace exactamente la llamada `i(2,...)`; revisar cómo se sincronizan los cambios locales p/q con el servidor y si hay un paquete de corrección posterior.
-
-**Evidencia:** REA workflow #440, APK original, `b0/e.O0()`, `b0/e.j()`, `b0/e.h(SZBBBS)`, `b0/J.p(III)`.
-
-
-## 290. Outer +24 (0x18): subcomandos de banner de entidad, imagen de mapa, anuncios y estado de panel temporizado
-
-**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `n(LY/a;)V`, rama `:sswitch_9`; `La0/a.y(LY/a;)`; `m/l.smali`; `b0/e.smali`; `b0/J.smali`; `f0/a.smali`; `b0/l.smali`.
-
-### 272.1. Enrutamiento y estructura general
-
-El sparse-switch asigna outer +24 (0x18) a `:sswitch_9`, que delega en `La0/a.y(message)`. El primer campo del payload es un signed byte `subcommand`. Las ramas implementadas de forma directa son 0, 2, 3, 4 y 5; los demás valores pasan a `La0/a.r(subcommand,message)`, cuyo fallback de esta ruta solo reconoce el valor 0x7F documentado en el flujo de lista de servidores.
-
-No hay un único formato común después del subcommand: cada rama tiene su propio payload y muta subsistemas diferentes.
-
-### 272.2. Subcommand 0: actualización de un short del jugador y refresco de overlay
-
-Lee un signed short y lo asigna a `b0/e.a0().p4` (campo del singleton local). Después llama `h0/c.e()` y `h0/c.g()` para actualizar el subsistema de overlay correspondiente. No consume más campos en esta rama.
-
-### 272.3. Subcommand 2: banner/efecto temporal adjunto a una entidad
-
-Lee:
-1. int32 → `entityId`;
-2. signed byte → `lifetimeSeconds`;
-3. signed short → `bannerId`.
-
-Construye la clave visual `banner_{bannerId}` y consulta/carga `h0/e` mediante `m/l.b(key,m/l.a)`. La caché `m/l.a` está indexada por nombre; al no existir una entrada en memoria, `m/l.b` intenta recuperar bytes locales con la clave `{scale}ImgByName_Erree{key}`, lee el primer byte como parámetro del recurso y decodifica el resto como `Ld0/a`. Si no hay bytes utilizables, conserva un objeto vacío/placeholder; este método no crea una solicitud de red.
-
-Después guarda en `Lf0/a.q0` una entrada:
-- clave: `String(entityId)`;
-- valor: `bannerId + "," + lifetimeSeconds`.
-
-El renderer de entidad `b0/e` consulta esa tabla cuando `C3` está activo. Si encuentra la entrada y todavía no existe `Q1`, parsea ambos shorts, crea `Lm/e` con el recurso `bannerId` en la posición del actor (x = `p`, y = `c3 + 73`), y fija vencimiento `now + lifetimeSeconds * 1000`. En cada render actualiza la posición del efecto; al expirar, limpia `Q1` y elimina la clave de `Lf0/a.q0`.
-
-Esto confirma un banner/efecto gráfico temporal ligado a un entityId, no una modificación del sprite base de la entidad. El byte se usa como duración en segundos en el cálculo de expiración.
-
-### 272.4. Subcommand 3: selección de una miniatura para el renderer del mapa
-
-Lee un signed short `imageId`, llama `h0/h.a(imageId)` y guarda el mismo valor en `m/a.O`.
-
-El renderer de mapa `b0/J` consulta `m/a.O`; si es distinto de cero y `m/a.P` aún es null, toma `h0/h.c[imageId].a` y lo guarda en `m/a.P` para el dibujo del mapa. Por tanto esta rama conecta outer +24 con el subsistema de miniaturas de las secciones 256–257: si la imagen no está en caché, `h0/h.a` puede iniciar la solicitud outer -67. El paquete +24 no contiene bytes de imagen, solo selecciona el ID.
-
-### 272.5. Subcommand 4: cola de anuncios de texto
-
-Lee un modified UTF y lo agrega a `Lf0/a.r0`. El loop de `f0/a` toma el primer texto cuando no hay uno activo, lo copia a `Lf0/a.c1`, inicializa `d1` desde el contador global `T - 60` y reinicia `y0`. El renderer `g0/e` consume `c1` y `d1` para dibujar el texto superpuesto; la cola se procesa de a una entrada. No es el feed E2 de chat ni el diálogo modal outer -70.
-
-### 272.6. Subcommand 5: estado temporizado, lista de registros y respuesta de cierre
-
-Después del subcommand 5, lee un signed byte `mode`:
-
-- **mode 0:** lee un modified UTF que se consume sin guardarse y un signed byte `value`; asigna `b0/l.q4 = value`, `b0/l.p4 = value`, `b0/l.s4 = value * 2` y `b0/l.t4 = false`.
-- **mode 1:** lee int32 `seconds` y signed byte `u4`; fija `b0/l.r4 = currentTimeMillis + seconds * 1000` y `b0/l.t4 = true`.
-- **mode 2:** lee signed bytes `q4` y `p4`, limpia `b0/l.v4`, lee signed-byte `count` y por cada entrada consume signed byte, modified UTF, signed short e int32. Cada entrada se serializa localmente como cadena `byte|utf|short|int32` y se agrega a `v4`.
-- **mode 3:** construye y envía outer +24 con payload de dos bytes `[5,3]`; después reinicia `u4=0`, `r4=0` y `t4=false`.
-- **mode 4:** lee dos signed bytes y los asigna a `b0/l.y4` y `b0/l.z4`.
-- otros modos: no se observa lectura adicional específica.
-
-El renderer de `b0/l` consume `p4/q4/s4` para calcular proporciones y segmentos gráficos, `r4/t4/u4` para el estado temporizado, y `v4/y4/z4` para contenido/variantes de la vista. No se asigna un nombre funcional (ruleta, evento, carrera, tienda, etc.) porque las etiquetas y el origen de la pantalla no están todavía correlacionados.
-
-### 272.7. Separación de los subprotocolos y pendientes
-
-Aunque comparten outer +24, los subcommands no forman una sola estructura:
-- subcommand 2: efecto visual temporal indexado por entityId y bannerId;
-- subcommand 3: ID de miniatura usado por el renderer del mapa;
-- subcommand 4: anuncio textual de una cola global;
-- subcommand 5: estado temporizado y datos de un panel de progreso/lista;
-- subcommand 0: short local más refresco de overlay.
-
-**Pendiente:** localizar quién guarda/descarga los bytes `ImgByName_Erreebanner_*`; identificar la fuente y significado de los anuncios; rastrear la pantalla y callbacks del subcommand 5; resolver el significado de `p4/q4/s4` y de los cuatro campos serializados en `v4`; identificar el evento que asigna `m/a.O` y la política para limpiar `m/a.P`.
-
-**Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_9`; `La0/a.y(LY/a;)`; `m/l.b`; `b0/e.c0`; `b0/J` renderer; `f0/a` update loop; `g0/e` overlay renderer; `b0/l` renderer.
-
-
-
-
 ## 287. Outer -87 (0xA9): paquete compuesto de datos base NR_ y versión de esos recursos
 
 ### 287.1. Enrutamiento y lectura protegida
@@ -14094,3 +13838,259 @@ No se asigna significado de teletransporte, portal, cambio de canal o cambio de 
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_20; b0/l.i(Z), P(), C(); b0/y.N(); m/e constructor; b0/J.q/s.
 
 **Pendiente:** identificar el emisor de mode0/mode1, el significado del UTF descartado y los dos shorts d0/e0.
+
+## 297. Z/h y Z/f: ciclo de vida, capas de dibujo y actualización de efectos compuestos
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `Z/h.smali`; `Z/f.smali`; `b0/l.smali` métodos `k(Z/h)`, `d(La0/b)`, `g()`; constructores `b0/l.l(...)` y `b0/l.m(...)`.
+
+### 283.1. Cuatro registros estáticos por capa
+
+`Z/f` contiene cuatro vectores estáticos independientes: `a`, `b`, `c` y `d`. `b0/l.k(Z/h)` registra cada objeto según su campo `r`:
+- `r == 0` → `Z/f.d`;
+- `r == 1` → `Z/f.b`;
+- `r == 2` → `Z/f.c`;
+- cualquier otro valor → `Z/f.a`.
+
+El campo `r` decide el bucket/capa de composición; no es el tipo de animación. El campo `f` selecciona la familia de comportamiento interno y `g` funciona como variante adicional en varias ramas.
+
+### 283.2. Integración en el render y update del mundo
+
+El renderer de escena `b0/l.d(La0/b)` dibuja los buckets en pasadas separadas:
+1. `Z/f.a.d(renderer)` en una pasada temprana;
+2. `Z/f.c.d(renderer)` y `Z/f.b.d(renderer)` en una pasada posterior;
+3. `Z/f.d.d(renderer)` en una pasada tardía.
+
+El update `b0/l.g()` avanza los cuatro buckets mediante `Z/f.f()` (orden observado: d, b, c, a). Por tanto, estos objetos participan del ciclo normal de escena y se renderizan en capas distintas; no son una lista exclusiva de la interacción outer +20.
+
+### 283.3. Estado y terminación
+
+`Z/f.f()` recorre cada vector desde el último elemento hacia el primero. Para cada `Z/h`:
+- incrementa `s` (contador de ticks);
+- selecciona la rutina de update según `f` (por ejemplo `r/s/t/v/w/x/y` y ramas auxiliares);
+- actualiza subestructuras `Z/F` cuando corresponde;
+- puede marcar `G=true` por duración temporal, fin de frames, contador `s >= i` o excepción local;
+- elimina el objeto del vector cuando `G` queda true.
+
+En uno de los caminos temporizados, si `E > 0`, compara `Lf0/a.s - F` con `E` y marca finalizado al alcanzar el umbral. Otros modos calculan el final a partir de la longitud de los arrays de frames y del multiplicador `k`. La duración no es uniforme entre todos los valores de `f`.
+
+`Z/f.e()` realiza limpieza completa del bucket: marca `G=true` en los objetos y elimina todas las entradas. Esto es distinto de la finalización natural objeto por objeto.
+
+### 283.4. Estructura interna Z/h
+
+Campos relevantes observados:
+- `f/g`: modo y variante;
+- `r`: bucket/capa;
+- `s`: contador de ticks;
+- `E/F`: parámetro de duración y timestamp de creación en rutas temporizadas;
+- `G`: finalizado;
+- `H`: flag interno adicional;
+- `I`: entidad adjunta opcional;
+- `J/K`: estructuras `Z/F` asociadas;
+- `a`: vector de segmentos `Z/t`;
+- `c/d`: arrays de bytes de estado/frame;
+- `Y`: array de recursos `g0/a` usados por los renderers.
+
+`Z/h.c()` prepara recursos y arrays de dibujo según `f/g`; `Z/h.a()` inicializa el estado de cada modo. `Z/h.d(renderer)` dibuja los elementos `Z/t` del vector `a`: sus cuatro coordenadas se dividen por 1000 antes de pasarse al renderer y, si el flag `Z/t.g` está activo, dibuja además una segunda línea desplazada.
+
+El método `Z/h.b(III)` también puede regenerar el vector geométrico y su array auxiliar `U`, usando la tabla estática `Z/h.a0` y el generador `Lb0/C.d`. Es generación local de geometría, no lectura de un bloque de red.
+
+### 283.5. Dos rutas de creación confirmadas
+
+- `b0/l.l(...)`: crea un `Z/h` sin entidad adjunta obligatoria; inicializa arrays `c/d` de longitud 10, copia parámetros `f/g/e/l/m/r/p`, guarda `E` y timestamp `F`, copia `Z/F[]` si se proporciona, ejecuta `c()` y `a()`, y registra por `k()`. Esta es la ruta usada por outer +20/subtype 2 (sección 269).
+- `b0/l.m(...,entity,Z/F,...)`: crea un `Z/h` con `I` apuntando a una copia/clon de entidad. Conserva su posición y orientación, y puede ajustar la coordenada x del clon antes de inicializar y registrar el objeto. Esta ruta es usada desde `b0/e.h` y otros caminos de animación.
+
+**Conclusión:** `Z/h` es un contenedor de efectos/animaciones compuestas con varias estrategias de update/draw, y `Z/f` es su scheduler y compositor por capas. No se debe interpretar cada instancia como un menú, una entidad del mundo o un paquete independiente.
+
+**Pendiente:** mapear todos los valores admitidos de `f` y `g` a sus recursos; documentar la estructura completa de `Z/F` y `Z/t`; rastrear la ruta de limpieza por transición de escena y por desconexión.
+
+
+## 298. Outer -45 subtype 20 → b0/e.h → pares de efectos Z/h para estados 24–26
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` handler outer -45 sección 250; `b0/e.smali` método `h(SZBBBS)`; `b0/l.smali` método `m(IIILb0/e;LZ/F;ISS)`; `Z/h.smali`; `Z/f.smali`.
+
+### 284.1. Entrada desde el paquete
+
+La sección 250 documenta que outer -45 subtype 20 lee entityId/baseValue y campos adicionales, resuelve la entidad y llama:
+
+`entity.h(baseValue, booleanRaw != 0, rawA, rawD, rawB, rawC)`
+
+Esta sección sigue esa llamada hasta el generador de efectos. En `b0/e.h`:
+- activa `q4=true`;
+- fija `s4 = currentTimeMillis + 10000`;
+- guarda `baseValue` en `u4`;
+- guarda el booleano en `r4`;
+- guarda `rawA` en `t4`;
+- guarda `rawB` en `x`;
+- reinicia `y4/z4` a cero.
+
+Si la entidad cumple el flag local `f0`, también actualiza el estado energético local: ajusta `K`, decrementa `U0) del singleton jugador, activa `b0/l.v0` y reinicia `b0/l.u0`; el valor `K` se limita para no quedar negativo.
+
+### 284.2. Tres pares de modos Z/h
+
+Cuando `baseValue` es uno de estos valores, crea dos objetos Z/h mediante `b0/l.m`:
+
+| baseValue | Primer modo `f` | Segundo modo `f` | Buckets `r` |
+|---:|---:|---:|---:|
+| 24 (0x18) | 18 | 21 | 3 y 1 |
+| 25 (0x19) | 19 | 22 | 3 y 1 |
+| 26 (0x1A) | 20 | 23 | 3 y 1 |
+
+Ambas instancias reciben el mismo clon de entidad como referencia de origen y los parámetros derivados de `rawD` y `rawC`. El valor `rawD` se copia al parámetro `e` del Z/h; `rawC` se copia a `E`. La capa de cada instancia es diferente, lo que explica por qué se dibujan en pasadas separadas aunque provengan del mismo evento.
+
+### 284.3. Ajuste de posición del clon y referencia a definición 0x4F1
+
+`b0/l.m` clona la entidad recibida y recorre su array `v0`. Si encuentra una entrada cuyo `Z/q.a == 0x4F1`, ajusta la coordenada x del clon según su orientación y el modo:
+- modos `f=18,19,20`: suma `-15 * entity.x`;
+- modos `f=21,22,23`: suma `+15 * entity.x`.
+
+Después guarda en el objeto Z/h:
+- `I`: entidad clonada;
+- `l/m`: coordenadas p/q resultantes;
+- `p`: orientación x;
+- `K`: estructura Z/F si se entregó;
+- `r/E`: bucket y duración/parámetro.
+
+El chequeo de definición 0x4F1 demuestra que la composición visual puede variar por un elemento presente en la colección local del actor. No se asigna significado funcional a esa definición más allá de que controla este desplazamiento.
+
+### 284.4. Arrays de estado para ramas t4
+
+Después de crear los pares, `b0/e.h` prepara arrays byte `v4/w4/x4` cuando `t4` vale 1, 2 o 4. La forma y los valores cambian según `r4` sea true o false. Esos arrays son consumidos por las rutinas posteriores de render/update de la entidad; no forman parte del payload entrante ni se envían como respuesta en este método.
+
+### 284.5. Límites
+
+- El paquete -45/20 no transporta directamente los sprites ni las coordenadas finales del efecto; activa una transición local que genera dos instancias Z/h.
+- Los modos 18–23 de Z/h no son subcomandos del protocolo: son tipos internos del motor de efectos.
+- La referencia 0x4F1 solo se ha demostrado como condición para ajustar la posición del clon.
+- El timeout de 10.000 ms pertenece a `b0/e.h`; no debe confundirse con `Z/h.E`, que es otro parámetro de duración por instancia.
+
+**Conclusión:** outer -45 subtype20 no solo actualiza flags de entidad: para baseValue 24–26 también dispara una pareja de efectos compuestos, colocados en capas distintas y ligados a una copia de la entidad. La cadena de evidencia conecta el parser de estado de entidad (sección 250) con el scheduler/render de Z/h (sección 283).
+
+**Pendiente:** identificar qué eventos del juego producen baseValue 24/25/26; mapear las rutinas que consumen `v4/w4/x4`; comprobar si los clones Z/h se eliminan por timeout, por `G` o por transición de escena en cada modo.
+
+
+## 299. b0/e.O0 → b0/e.j: ejecución por ticks de las secuencias v4/w4/x4
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/e.smali` métodos `O0()` y `j()`; campos `q4/s4/u4/r4/t4/x/y4/z4/v4/w4/x4`; método generador `h(SZBBBS)` de la sección 284.
+
+### 285.1. Gate de ejecución en O0
+
+El ciclo de actualización de entidad llama `b0/e.O0()`. Cuando `q4 == true`:
+1. compara el reloj global `Lf0/a.s` con el deadline `s4`;
+2. si el deadline venció, o si el estado de entidad `w` es 3 o 5, pone `s4=0` y `q4=false`;
+3. llama `b0/e.j()` para avanzar un paso de la secuencia;
+4. si `S0` está activo, también llama `d1()`;
+5. retorna de esa ruta de update, evitando continuar el resto de la actualización normal de la entidad en esa iteración.
+
+El deadline de 10 segundos inicializado por `b0/e.h` (sección 284) es una condición de ejecución de esta máquina de estados. No es el mismo valor que el parámetro `Z/h.E` de cada efecto.
+
+### 285.2. Fase z4=0: secuencia primaria v4
+
+- Lee `v4:[B`.
+- Si el array tiene longitud 1, reutiliza siempre su único byte.
+- Si tiene varios elementos, usa `v4[y4]`; cuando `y4` supera el último índice, conserva el último byte del array.
+- El byte elegido se asigna a `g0`, que participa en el estado de animación de la entidad.
+- Si `r4 == true` y `y4 < 20`, asigna `s=-3` y resta 3 a `q` en cada paso.
+
+### 285.3. Fase z4=1: secuencia cíclica w4 y movimiento condicionado
+
+- Selecciona `w4[y4 % w4.length]` y lo asigna a `g0`.
+- Compara `currentTimeMillis - B4`; si es positivo, llama `i(2,0,null,0,0,0,null,0)` para activar la rama secundaria de entidad.
+- Cada cinco ticks (`y4 % 5 == 0`) asigna 5 a `b0/l.m3`.
+- Si `t4 == 1` y `y4 < 10`, calcula un punto de prueba horizontal `p - 12*x`, conserva `q` y llama `b0/J.p(x,y,mask)`. El mask elegido es 8 cuando `x==1`, en otro caso 4. Si la comprobación no bloquea el paso, ajusta `p) en `-x`.
+
+Por tanto, esta fase no es solo un cambio de sprite: puede modificar la posición horizontal de la entidad, pero únicamente después de una comprobación contra el mapa.
+
+### 285.4. Fase z4=2: secuencia terminal x4
+
+- Lee `x4:[B` y usa el mismo patrón que v4: array de longitud 1 constante o índice `y4` limitado al último elemento.
+- Asigna el byte seleccionado a `g0`.
+- Si `r4 == true`, reinicia `s=0`, `r=0` y `w=4`.
+- Desactiva `q4` al completar esta fase.
+
+Al final de cada llamada, incrementa `y4` en uno. El método no lee red; consume exclusivamente los arrays creados previamente por `b0/e.h`.
+
+### 285.5. Relación con el paquete -45/20
+
+La cadena completa confirmada queda así:
+1. outer -45 subtype20 entrega baseValue y parámetros;
+2. `b0/e.h` guarda estado de entidad y, para baseValue 24/25/26, crea pares de efectos Z/h (sección 284);
+3. si `t4` es 1, 2 o 4, `b0/e.h` construye arrays `v4/w4/x4` según el booleano `r4`;
+4. el update normal entra en `O0()` mientras `q4` esté activo y llama `j()` para consumir esos arrays;
+5. las fases pueden cambiar `g0`, mover q/p bajo condiciones, llamar `i()` y terminar por fase o deadline.
+
+Los arrays son un pequeño guion local de estados/animación generado por el cliente a partir de campos del paquete; no son arrays recibidos directamente del servidor.
+
+**Pendiente:** mapear los bytes concretos de cada `v4/w4/x4` branch a sprites/poses; determinar qué representa `B4` y qué hace exactamente la llamada `i(2,...)`; revisar cómo se sincronizan los cambios locales p/q con el servidor y si hay un paquete de corrección posterior.
+
+**Evidencia:** REA workflow #440, APK original, `b0/e.O0()`, `b0/e.j()`, `b0/e.h(SZBBBS)`, `b0/J.p(III)`.
+
+
+## 300. Outer +24 (0x18): subcomandos de banner de entidad, imagen de mapa, anuncios y estado de panel temporizado
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `n(LY/a;)V`, rama `:sswitch_9`; `La0/a.y(LY/a;)`; `m/l.smali`; `b0/e.smali`; `b0/J.smali`; `f0/a.smali`; `b0/l.smali`.
+
+### 272.1. Enrutamiento y estructura general
+
+El sparse-switch asigna outer +24 (0x18) a `:sswitch_9`, que delega en `La0/a.y(message)`. El primer campo del payload es un signed byte `subcommand`. Las ramas implementadas de forma directa son 0, 2, 3, 4 y 5; los demás valores pasan a `La0/a.r(subcommand,message)`, cuyo fallback de esta ruta solo reconoce el valor 0x7F documentado en el flujo de lista de servidores.
+
+No hay un único formato común después del subcommand: cada rama tiene su propio payload y muta subsistemas diferentes.
+
+### 272.2. Subcommand 0: actualización de un short del jugador y refresco de overlay
+
+Lee un signed short y lo asigna a `b0/e.a0().p4` (campo del singleton local). Después llama `h0/c.e()` y `h0/c.g()` para actualizar el subsistema de overlay correspondiente. No consume más campos en esta rama.
+
+### 272.3. Subcommand 2: banner/efecto temporal adjunto a una entidad
+
+Lee:
+1. int32 → `entityId`;
+2. signed byte → `lifetimeSeconds`;
+3. signed short → `bannerId`.
+
+Construye la clave visual `banner_{bannerId}` y consulta/carga `h0/e` mediante `m/l.b(key,m/l.a)`. La caché `m/l.a` está indexada por nombre; al no existir una entrada en memoria, `m/l.b` intenta recuperar bytes locales con la clave `{scale}ImgByName_Erree{key}`, lee el primer byte como parámetro del recurso y decodifica el resto como `Ld0/a`. Si no hay bytes utilizables, conserva un objeto vacío/placeholder; este método no crea una solicitud de red.
+
+Después guarda en `Lf0/a.q0` una entrada:
+- clave: `String(entityId)`;
+- valor: `bannerId + "," + lifetimeSeconds`.
+
+El renderer de entidad `b0/e` consulta esa tabla cuando `C3` está activo. Si encuentra la entrada y todavía no existe `Q1`, parsea ambos shorts, crea `Lm/e` con el recurso `bannerId` en la posición del actor (x = `p`, y = `c3 + 73`), y fija vencimiento `now + lifetimeSeconds * 1000`. En cada render actualiza la posición del efecto; al expirar, limpia `Q1` y elimina la clave de `Lf0/a.q0`.
+
+Esto confirma un banner/efecto gráfico temporal ligado a un entityId, no una modificación del sprite base de la entidad. El byte se usa como duración en segundos en el cálculo de expiración.
+
+### 272.4. Subcommand 3: selección de una miniatura para el renderer del mapa
+
+Lee un signed short `imageId`, llama `h0/h.a(imageId)` y guarda el mismo valor en `m/a.O`.
+
+El renderer de mapa `b0/J` consulta `m/a.O`; si es distinto de cero y `m/a.P` aún es null, toma `h0/h.c[imageId].a` y lo guarda en `m/a.P` para el dibujo del mapa. Por tanto esta rama conecta outer +24 con el subsistema de miniaturas de las secciones 256–257: si la imagen no está en caché, `h0/h.a` puede iniciar la solicitud outer -67. El paquete +24 no contiene bytes de imagen, solo selecciona el ID.
+
+### 272.5. Subcommand 4: cola de anuncios de texto
+
+Lee un modified UTF y lo agrega a `Lf0/a.r0`. El loop de `f0/a` toma el primer texto cuando no hay uno activo, lo copia a `Lf0/a.c1`, inicializa `d1` desde el contador global `T - 60` y reinicia `y0`. El renderer `g0/e` consume `c1` y `d1` para dibujar el texto superpuesto; la cola se procesa de a una entrada. No es el feed E2 de chat ni el diálogo modal outer -70.
+
+### 272.6. Subcommand 5: estado temporizado, lista de registros y respuesta de cierre
+
+Después del subcommand 5, lee un signed byte `mode`:
+
+- **mode 0:** lee un modified UTF que se consume sin guardarse y un signed byte `value`; asigna `b0/l.q4 = value`, `b0/l.p4 = value`, `b0/l.s4 = value * 2` y `b0/l.t4 = false`.
+- **mode 1:** lee int32 `seconds` y signed byte `u4`; fija `b0/l.r4 = currentTimeMillis + seconds * 1000` y `b0/l.t4 = true`.
+- **mode 2:** lee signed bytes `q4` y `p4`, limpia `b0/l.v4`, lee signed-byte `count` y por cada entrada consume signed byte, modified UTF, signed short e int32. Cada entrada se serializa localmente como cadena `byte|utf|short|int32` y se agrega a `v4`.
+- **mode 3:** construye y envía outer +24 con payload de dos bytes `[5,3]`; después reinicia `u4=0`, `r4=0` y `t4=false`.
+- **mode 4:** lee dos signed bytes y los asigna a `b0/l.y4` y `b0/l.z4`.
+- otros modos: no se observa lectura adicional específica.
+
+El renderer de `b0/l` consume `p4/q4/s4` para calcular proporciones y segmentos gráficos, `r4/t4/u4` para el estado temporizado, y `v4/y4/z4` para contenido/variantes de la vista. No se asigna un nombre funcional (ruleta, evento, carrera, tienda, etc.) porque las etiquetas y el origen de la pantalla no están todavía correlacionados.
+
+### 272.7. Separación de los subprotocolos y pendientes
+
+Aunque comparten outer +24, los subcommands no forman una sola estructura:
+- subcommand 2: efecto visual temporal indexado por entityId y bannerId;
+- subcommand 3: ID de miniatura usado por el renderer del mapa;
+- subcommand 4: anuncio textual de una cola global;
+- subcommand 5: estado temporizado y datos de un panel de progreso/lista;
+- subcommand 0: short local más refresco de overlay.
+
+**Pendiente:** localizar quién guarda/descarga los bytes `ImgByName_Erreebanner_*`; identificar la fuente y significado de los anuncios; rastrear la pantalla y callbacks del subcommand 5; resolver el significado de `p4/q4/s4` y de los cuatro campos serializados en `v4`; identificar el evento que asigna `m/a.O` y la política para limpiar `m/a.P`.
+
+**Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_9`; `La0/a.y(LY/a;)`; `m/l.b`; `b0/e.c0`; `b0/J` renderer; `f0/a` update loop; `g0/e` overlay renderer; `b0/l` renderer.
+
+
+
