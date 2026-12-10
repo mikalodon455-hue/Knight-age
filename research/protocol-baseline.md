@@ -866,3 +866,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Vista de listas b0/y.Q(), sección 244, REA #440 original:** flags separan tres fuentes: B0→X:[La/a], D0→Y o Z:[La/e], C0→La/c.m. Outer -50/mode0 activa D0 y presenta La/e; outer -51 alimenta La/c.m, que C0 muestra con título Z/Y.Z. Se confirma que la cola La/c y la colección La/e son vistas separadas bajo el mismo controlador, no una sola lista. La/e y La/a mantienen propósito de dominio sin resolver.
+
+
+- **La/e detalle, sección 245, REA #440 original:** b0/y.k(La/e) construye una ficha local: muestra f/h, valores l/k/i/j con etiquetas localizadas I2/J2/L2/M2/O2, texto m con R2 y copia b/d/e a b0/y.u0. No transmite datos; no se asigna significado comercial/estadístico a esos campos sin recuperar traducciones y consumidores.
