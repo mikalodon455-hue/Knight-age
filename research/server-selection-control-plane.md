@@ -10721,3 +10721,52 @@ Comportamiento comprobado de `J0`:
 **Interpretación acotada:** el cliente trata `L=0` como una transición de estado especial (estado 5), con limpieza de acciones y marcadores de entidades. Esto respalda que `L` es el recurso de vida/vitalidad primario, pero no identifica por sí solo el nombre visible de ese estado ni la lógica server-side de muerte, resurrección o reaparición. El caso `W=true` del jugador local es una excepción temprana que debe conservarse en cualquier reproducción.
 
 **Fuentes:** `smali/b0/e.smali` (`J0(SS)`, `L0()`, ciclo de actualización que invoca `J0`). REA #37/#38 optimizados.
+
+
+## 223. Entidad especial de tipo -100: secuencia coordinada multiobjetivo y protocolo outer +127 (REA #37 optimizado)
+
+**Alcance:** clase `b0/s`, parser de gameplay `M/a.V` y alta de entidades en `a0/a`. Se describe una subclase concreta del actor de mundo; no se le asigna el nombre “jefe/boss” porque el código no aporta una etiqueta semántica verificable.
+
+### 223.1. Alta y estructura de la subclase
+
+El alta de entidad outer -5 usa el campo int32 de tipo/clase: cuando vale **-100**, instancia `b0/s` en lugar de la clase base `b0/e`. La subclase conserva la estructura común de entidad y añade:
+- estado de secuencia `v5` (signed byte, sentinel inicial -1);
+- contador/fase de animación `k5` y selector de frame `w5`;
+- punto de destino `p5/q5`;
+- lista de entidades objetivo `r5` y valores long asociados `s5`;
+- entidad/actor de referencia `o5` y efecto visual `n5`;
+- tablas de frames `u5` con cuatro secuencias de índices.
+
+El constructor carga dos definiciones effectdata locales, IDs 102 y 103, desde `/x{clientType}/effectdata/{id}/data` y sus atlas `img.png`. La subclase tiene renderer y ciclo `O0()` propios, por lo que no es solo una entidad base con un flag adicional.
+
+### 223.2. Outer +127 (0x7F): payload de secuencia multiobjetivo
+
+En `M/a.V`, el branch para outer **+127 (0x7F)** consume, en este orden:
+1. signed int32: ID de la entidad especial; se resuelve en `b0/l.D(id)` y se trata como `b0/s`.
+2. signed byte: selector de fase `v5`.
+3. signed short: destino X `p5`.
+4. signed short: destino Y `q5`.
+5. signed byte: cantidad N de objetivos.
+6. N registros, cada uno con signed int32 entity ID y signed int64 valor asociado.
+
+Cada entity ID se resuelve al singleton local si coincide con su ID, o a la entidad remota registrada; el resultado (incluidos posibles null) se guarda en `r5[i]`. El long correspondiente se guarda en `s5[i]`. Finalmente llama `b0/s.l1(phase,x,y,targets,values)`.
+
+`l1` guarda la fase y el destino, conserva la dirección anterior en `l5`, orienta el actor hacia X y retiene los dos arreglos paralelos. No hay un opcode interno adicional por objetivo: todos llegan dentro del mismo outer +127.
+
+### 223.3. Comportamiento observable de las fases
+
+- **Fase 0:** `r(u5[0])` avanza una secuencia local de frames. Al llegar al índice 11, activa `m5` y crea efecto local ID 19. Cuando alcanza el final de la tabla, pasa a fase 2.
+- Durante la fase 0, si `m5` está activo, `O0()` desplaza gradualmente un punto/posición auxiliar hacia `p5`, crea instancias de efecto ID 103 en la trayectoria y, al alcanzar la condición de llegada, restaura la orientación/posición de referencia y aplica a cada entidad de `r5` la llamada `z(s5[i],0,false,false)`. Esta ruta aplica el primer long al recurso `L` de cada entidad resuelta; no se deduce fórmula de daño.
+- **Fase 1:** `r(u5[1])` avanza su tabla y, al llegar al último índice, cambia a fase 3 y ajusta la coordenada vertical del actor en -15.
+- **Fase 3:** sigue secuencialmente las entidades de `r5`. El actor se desplaza hacia la posición de cada objetivo con paso de 3 unidades por actualización; cada cinco ticks globales crea efecto ID 19. Cuando la distancia horizontal y vertical es <=20, aplica `z(s5[index],0,false,false)` a ese objetivo y avanza al siguiente. Al terminar todos los objetivos, vuelve al sentinel de fase -1.
+- **Fase 2:** `r()` puede asignarla al finalizar la secuencia de fase 0; el método `O0()` inspeccionado no contiene una rama específica para fase 2. No asignar una acción adicional a esa fase.
+
+El renderer `c0()` usa el atlas 102 para fases 0/1 y el atlas 103 para las otras fases activas; selecciona frames desde `u5[phase]` y los dibuja con offset vertical `X1`. Cuando `v5==-1`, vuelve al renderer de la clase base.
+
+### 223.4. Interpretación y límites
+
+La estructura demuestra una **secuencia de movimiento/animación coordinada que puede aplicar valores distintos a varias entidades objetivo**. Esto es compatible con una acción de área o una mecánica especial de actor, pero no prueba por sí sola que el actor sea un jefe, que todos los objetivos sean jugadores ni que el valor long sea daño calculado localmente.
+
+El cliente solo aplica cada long como delta sobre `L` mediante `b0/e.z`; no revela fórmula de defensa, mitigación, crítico ni selección autoritativa de objetivos. Tampoco se ha establecido qué respuesta server-side sigue a este paquete.
+
+**Fuentes:** `smali/a0/a.smali` (alta outer -5 y tipo -100); `smali/M/a.smali` (dispatcher outer +127); `smali/b0/s.smali` (constructor, `O0`, `c0`, `k1`, `l1`, `r`); `smali/b0/e.smali` (`z(JJZZ)`). Evidencia REA #37 optimizado. Pendiente contraste directo de esta subclase y del parser outer +127 en REA #38 y en el APK original.
