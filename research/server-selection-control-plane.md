@@ -11166,3 +11166,49 @@ Después de reconstruir las dos listas, `b0/l.Z(byte[])` usa el primer byte reci
 - No se asigna un nombre funcional (barra rápida, preset, página, etc.) a `V2/W2` hasta confirmar la UI exacta.
 
 **Fuentes:** `b0/y.smali` callbacks 0x2B70/0x2B71; `Z/c.smali` método `d()`; `b0/l.smali` métodos `D0()`, `E0()`, `a0([B)`, `b0([B)`, `Z([B)`; `a0/b.smali` métodos `h([B)`, `r0(I)`; `M/a.smali` método `V(Y/a)`. Comparación REA #37/#38: todos los archivos relevantes coinciden byte a byte. Evidencia del cliente; no demuestra la implementación server-side.
+
+
+## 230. Lista de habilidades del personaje: conjunto completo, conjunto elegible y selección activa
+
+**Método central:** `a0/a.B(Z/K)`. Esta rutina explica cómo una variante resuelta desde `Z/O` se integra en las listas de la entidad local.
+
+### 230.1. Dos colecciones con distinto alcance
+
+Cada `Z/K` procesado se añade siempre a `b0/e.m0`. Esta colección es la lista general de variantes registradas para el personaje y es la que consulta `b0/e.F(Z/N)` para localizar una variante existente por `Z/N.a`.
+
+La misma variante solo se añade a `b0/e.n0` si pasa las guardas de elegibilidad:
+
+1. `Z/N.e` debe ser uno de los valores 1, 2, 3 o 4.
+2. Si `Z/N.c == 0`, supera esa parte de la guarda.
+3. Si `Z/N.c > 0`, además exige `Z/K.c > 0`.
+
+La colección `n0` es la fuente usada por el reconstruidor de las dos listas de diez posiciones de sección 229. Por eso no todas las variantes presentes en `m0` necesariamente pueden ocupar una posición en `V2/W2`.
+
+No se asigna significado semántico exacto a `N.e` ni a `N.c`; se documentan sus condiciones de inclusión.
+
+### 230.2. Selección activa al registrar variantes
+
+Si `b0/e.p0` todavía es null, la primera variante registrada se convierte en selección activa. Si ya hay una selección y la categoría `Z/N` de la nueva variante es igual a la categoría de la selección actual, la nueva referencia sustituye a `p0`.
+
+Además, si la variante pasa la guarda de elegibilidad, su tipo `Z/N.a` se compara con `b0/e.D0`. Si coincide, el cliente llama a `a0/b.r0(D0)`, que envía outer **+34 (0x22)** con un signed short que contiene ese tipo.
+
+### 230.3. Integración con los paquetes de lista
+
+En el dispatcher de `a0/a.n(LY/a)` se observan rutas que:
+- leen un único signed short, lo resuelven mediante `Z/O.a(short)` y lo pasan a `a0/a.B`;
+- limpian `m0` y `n0`, leen un signed-byte count y luego ese número de signed shorts, resolviendo cada uno por `Z/O.a(short)` y llamando a `B`;
+- al finalizar la ruta de lista, llaman a `b0/l.I0()`.
+
+La asociación exacta de cada una de esas ramas con el opcode outer todavía debe anotarse desde la tabla de dispatch; aquí no se inventa el número de paquete.
+
+### 230.4. Consecuencia para el modelo de datos
+
+- `m0`: variantes recibidas/registradas para el personaje; se usa para resolver la selección actual por tipo.
+- `n0`: subconjunto que supera las guardas y se usa para reconstruir las dos listas de diez posiciones.
+- `V2/W2`: referencias a elementos de `n0`, serializadas como bytes `Z/N.a` o `-1`.
+- `p0`: variante activa actual.
+- `D0`: byte/int de tipo que se compara con `Z/N.a`; al coincidir, se notifica con outer +34 y un short.
+
+Esta separación evita el error de modelar todas las variantes recibidas como asignables a las listas rápidas.
+
+**Fuentes:** `a0/a.smali` (`B(Z/K)` y parser `n(LY/a)`); `b0/e.smali` (`F(Z/N)` y campos `m0/n0/p0/D0`); `b0/l.smali` (`a0/b0/Z)); `a0/b.smali` (`r0(I)`). Comparación REA #37/#38: archivos relevantes coinciden byte a byte. El significado de los códigos de categoría sigue pendiente.
