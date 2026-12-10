@@ -13332,3 +13332,89 @@ El count es signed byte. No existe un ID por fila ni un mecanismo de merge: el v
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2c; Z/W.smali; b0/y.m1(B) y n1().
 
 **Pendiente:** identificar los títulos y el significado de los campos Z/W a–i mediante sus consumidores y etiquetas localizadas.
+
+
+## 281. Outer -95 (0xA1): máquina de estados de asociación entre entidades y objetos b0/u
+
+### 281.1. Cabecera y modos observados
+
+El packed-switch de a0/a.n asigna outer -95 a :pswitch_2b. Lee signed byte mode. Se observan ramas para 0, 1, 2, 3, 5, 6 y 7; no se encontró una rama de lectura para mode 4.
+
+Esta familia manipula el objeto b0/u asociado al campo F0 de una entidad y la colección global b0/l.G1. No crea una entidad nueva.
+
+### 281.2. mode 0: crear y asociar objeto
+
+Lee:
+1. int32 entityId;
+2. signed short objectType/config;
+3. int64 timeValue.
+
+Si entityId corresponde al jugador local:
+- crea b0/u en una posición lateral calculada desde la coordenada p del jugador (±40 según entity.x) y q actual;
+- marca el objeto J=true;
+- lo asigna a player.F0 y lo agrega a b0/l.G1;
+- crea un efecto m/e con ID 18 en la posición del objeto;
+- asigna player.G0=30.
+
+Si entityId corresponde a una entidad remota existente, crea el objeto en las coordenadas p/q de esa entidad, lo marca J=true, lo asigna a entity.F0 y lo agrega a G1.
+
+Si no hay entidad activa, intenta recuperar un b0/u existente por ID; si no existe, crea un objeto placeholder con coordenadas (-100,-100), lo marca J=true y lo agrega a G1.
+
+El constructor conserva objectType/config y timeValue en los campos internos de b0/u. La llamada también incrementa un contador local h0/c y aplica LM/a.L(17,0.5f).
+
+### 281.3. mode 1: enlazar un objeto existente
+
+Lee:
+1. int32 entityId;
+2. signed byte objectIndex.
+
+Resuelve la entidad local o remota y el objeto mediante b0/l.I(objectIndex). Si ambos existen y la entidad tiene F0, llama F0.h(object) para enlazar el objeto existente. No crea una nueva instancia b0/u.
+
+### 281.4. mode 2: asociar objeto y actualizar tiempo/estado
+
+Lee:
+1. int32 entityId;
+2. int32 objectIndex;
+3. int64 timeA;
+4. int64 timeB.
+
+Resuelve entidad y objeto. Si existen:
+- enlaza el objeto a F0 mediante h(object);
+- guarda timeA en b0/u.h;
+- llama b0/u.E();
+- si timeB == 0, restablece j/k desde r/s y muestra el texto localizado Z/Y.v2 mediante b0/l.J0;
+- si timeB != 0, construye el texto "-"+timeB y lo presenta con el mismo helper.
+
+Los dos long se mantienen separados; no se presupone que ambos sean duración absoluta ni timestamp Unix.
+
+### 281.5. mode 3: acción Z/M y reasignación de objeto
+
+Lee:
+1. int32 entityId;
+2. signed byte actionIndex;
+3. int32 objectIndex;
+4. int64 timeA;
+5. int64 timeB.
+
+Resuelve la entidad. Consulta el bit 0x02 del mapa en sus coordenadas y llama entity.G0(b0/l.u1[actionIndex], 0/1) según ese bit.
+
+Después resuelve el objeto b0/u por objectIndex, actualiza entity.x según la posición horizontal relativa al objeto, lo asigna a entity.E0, guarda timeB en b0/u.h y llama b0/u.E(). Si timeA==0, restablece j/k desde r/s y muestra Z/Y.v2; en otro caso presenta "-"+timeA.
+
+### 281.6. mode 5 y 6: terminar/limpiar estado de objeto
+
+- mode 5: lee int32 entityId; si corresponde a entidad local o remota existente y tiene F0, llama F0.C().
+- mode 6: lee int32 entityId; la ruta limpia la asociación y elimina de G1 los objetos cuyo campo w coincide con entityId. Para la entidad local pone F0=null; para entidad remota hace lo mismo sobre la entidad encontrada.
+
+### 281.7. mode 7: desvinculación completa
+
+Lee int32 entityId. Si corresponde al jugador local, pone F0=null y recorre G1 eliminando objetos cuyo w coincide con entityId. Si es remoto, recorre la misma colección para quitar coincidencias y limpia F0 de la entidad encontrada.
+
+Mode 6 y mode 7 comparten efectos de limpieza, pero siguen siendo ramas separadas en el parser; conservar ambas.
+
+### 281.8. Clasificación y límites
+
+Outer -95 controla un ciclo de vida de objetos b0/u asociados a entidades: creación, enlace, actualización de tiempos/estado, acción Z/M, finalización y eliminación. El cliente muestra texto localizado y crea un efecto m/e en la ruta local. No se asigna un nombre como montura, vehículo, mascota, carga o transporte sin recuperar etiquetas y consumidores del objeto.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2b; b0/u constructors/methods E(), h(), C(); b0/e fields F0/E0/G0; b0/l.G1, I(int), D(int), u1; m/e constructor.
+
+**Pendiente:** resolver b0/u fields J/Y/E/h/w y Z/Y.v2; verificar si mode6 y mode7 representan dos etapas distintas de desmontaje o si uno es compatibilidad histórica.
