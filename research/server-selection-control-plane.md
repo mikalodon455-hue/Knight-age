@@ -10900,3 +10900,151 @@ Finalmente llama a `entity.i(true,k,Z/F,A,B,C,array,finalByte)`. El array es het
 - Los nombres “habilidad”, “acción” y “estado” describen el contexto de la ruta cliente/definiciones; no revelan validación, costes o resultados autoritativos del servidor.
 
 **Fuentes:** REA #37/#38, `smali/a0/a.smali` (`n(Y/a)`, `:pswitch_15`); `smali/b0/e.smali` (`G0`, `h`, `i`, `h1`, `L0`, `v0`); `smali/b0/l.smali` (`D(id)`, `G1`, `u1`). `a0/a.smali` coincide byte a byte entre REA #37 y #38 (SHA-256 `ca9b9816f90d964d914a7b834871005f51cda2cc0f39a34d254f9acea9ad970a`); `b0/e.smali` también coincide (SHA-256 `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`). Evidencia del cliente optimizado; no prueba lógica server-side ni reemplaza la comparación directa con el APK original.
+
+
+## 226. Catálogo de habilidades y tabla NR_skill: dos capas de datos separadas
+
+**Evidencia:** Smali optimizado de REA #37 y #38. Se compararon byte a byte las clases `a0/a.smali`, `b0/l.smali`, `b0/e.smali`, `b0/y.smali` y `Z/K,L,M,N,O.smali`; todas coinciden entre los dos artefactos.
+
+### 226.1. Actualización del catálogo de habilidades
+
+El handler de actualización de recursos `a0/a.k(LY/a;)` lee primero un signed byte de subtipo. En la rama de subtipo **7**, llama a `a0/a.c(DataInputStream)`, guarda el contenido recibido y actualiza la versión local `NRskillVersion`. El parser empieza guardando un byte de versión en `b0/l.b2`.
+
+`a0/a.c` construye la estructura `b0/l.J1`, que es una matriz de grupos y entradas `Z/N`:
+
+1. Lee un byte con la cantidad de registros `LE/h`; cada registro consume un UTF que no se conserva en ese objeto.
+2. Lee un byte con la cantidad de grupos `LG/y`.
+3. Por cada grupo:
+   - guarda su índice en `LG/y.b`;
+   - consume un UTF de grupo que no se conserva en ese campo;
+   - lee un byte con la cantidad de entradas `Z/N`.
+4. Por cada `Z/N`, lee y asigna, en orden:
+   - signed byte `a`;
+   - modified UTF `b`;
+   - signed bytes `c`, `d`, `e`;
+   - signed short `f`;
+   - modified UTF `i`;
+   - otro modified UTF que se procesa con `h0/j.f(...)` y se almacena como array de cadenas `g`;
+   - signed-byte count y un array de variantes `Z/K`.
+
+No se deben confundir los UTF consumidos y descartados con los campos que sí se guardan. El cliente conserva explícitamente `Z/N.b`, `Z/N.i` y el resultado localizado `Z/N.g[]`.
+
+### 226.2. Estructura de cada variante Z/K
+
+Cada entrada `Z/K` de `Z/N.h[]` se construye con este orden de lectura:
+
+| Orden | Lectura | Campo destino |
+|---:|---|---|
+| 1 | signed short | `b` |
+| 2 | referencia al `Z/N` padre | `a` |
+| 3 | signed byte | `c` |
+| 4 | signed int64 | `d` |
+| 5 | signed short | `i` |
+| 6 | signed int32 | `e` |
+| 7 | signed short | `g` |
+| 8 | signed short | `h` |
+| 9 | signed byte consumido | descartado |
+| 10 | signed short | `k` |
+| 11 | signed short consumido | descartado |
+| 12 | modified UTF | `l` |
+
+El objeto también tiene campos runtime que este parser no rellena directamente: `f` (long), `j` (boolean) y `m` (short). No inventar valores para ellos ni incorporarlos al payload de catálogo.
+
+Al finalizar cada variante, el cliente inserta el objeto en `Z/O.a`, un diccionario `Short → Z/K`, usando `Z/K.b` como clave. La búsqueda `Z/O.a(short)` recupera una variante por esa clave. Esto explica por qué el parser de `NR_skill` dimensiona después su array auxiliar según el tamaño de ese diccionario.
+
+### 226.3. Tabla auxiliar local NR_skill
+
+La rutina `b0/l.z0()` abre el archivo privado `NR_skill` mediante `LM/a.C("NR_skill")` y construye `b0/l.u1`, un array de `Z/M`.
+
+Formato confirmado:
+
+1. signed short: cantidad total de registros R.
+2. Para cada registro:
+   - signed short ID;
+   - si el ID es `0x0457`, se sustituye por `R - 1` antes de indexar;
+   - signed short asignado a `Z/M.b`; si es menor o igual a cero, se reemplaza por 80;
+   - un signed byte se consume y descarta;
+   - signed-byte count A;
+   - A registros `Z/L`, cada uno con un signed byte `a` y doce signed shorts `b..m`;
+   - signed-byte count B;
+   - B registros `Z/L` con el mismo formato (signed byte + doce signed shorts).
+
+El índice final se guarda en `Z/M.a`; los dos arrays se guardan en `Z/M.c` y `Z/M.d`. Los 13 valores de cada `Z/L` se conservan como enteros, pero sus significados semánticos individuales todavía no están demostrados.
+
+Esta tabla no es el catálogo `J1`: `J1` contiene grupos y variantes seleccionables `Z/N/Z/K`; `u1` contiene registros auxiliares `Z/M/Z/L` indexados por ID. El handler inbound outer -45/subcmd0 usa `b0/l.u1[k]`, mientras que la selección UI usa `J1` y `Z/K`.
+
+### 226.4. Barrera de versiones antes de cargar recursos
+
+`b0/l.y0()` solo ejecuta la carga local de los cuatro bloques cuando coinciden simultáneamente:
+
+- `d2 == Z1`: datos generales;
+- `e2 == a2`: mapa;
+- `f2 == b2`: habilidades;
+- `g2 == c2`: objetos.
+
+Cuando coinciden, ejecuta `w0()`, `x0()`, `v0()` y finalmente `z0()`, que carga `NR_skill`. Por tanto, tener recibido el catálogo de habilidades no basta por sí solo para afirmar que toda la tabla auxiliar está lista: el cliente sincroniza cuatro versiones antes de ejecutar la carga conjunta.
+
+### 226.5. Conclusiones y límites
+
+- Confirmado: subtipo 7 del handler de recursos procesa el catálogo de habilidades y persiste `NRskillVersion`.
+- Confirmado: `J1` y `u1` son estructuras diferentes con funciones diferentes.
+- Confirmado: cada variante `Z/K` se indexa en `Z/O.a` por su short `b`.
+- Confirmado: `NR_skill` contiene dos arrays de registros `Z/L` por cada `Z/M`.
+- Pendiente: significado de los 12 shorts de cada `Z/L`, del byte `Z/L.a` y de los campos no identificados de `Z/N/Z/K`.
+- No se asigna significado de gameplay a los UTF descartados ni a campos solo por su posición.
+
+**Fuentes:** `a0/a.smali` (`k(LY/a;)`, `c(DataInputStream)`); `b0/l.smali` (`y0()`, `z0()`); `Z/K.smali`, `Z/L.smali`, `Z/M.smali`, `Z/N.smali`, `Z/O.smali`. Comparación REA #37/#38: todos esos archivos, además de `b0/e.smali` y `b0/y.smali`, coinciden byte a byte. Evidencia del cliente optimizado; no demuestra implementación server-side ni reemplaza contraste con el APK original.
+
+
+## 227. Ejecución local de habilidades: cooldown, consumo y guardas
+
+**Método principal:** `b0/e.G0(Z/M,int)`. Esta sección separa lo que el cliente aplica localmente de lo que tendría que confirmar el servidor.
+
+### 227.1. Guardas anteriores al uso
+
+La rutina comienza limpiando `L2` y retorna inmediatamente si `O3` está activo. También hay una guarda para la entidad local cuando el tipo de la variante seleccionada es 9: si `L <= M/10`, la rutina no continúa.
+
+En la ruta local, el método revisa relaciones con objetos/entidades vinculados (`E0`, `I0`), estados `w`, flags `N3/L3` y, para el tipo 23, estados adicionales de los objetivos y del propio actor. Estas comprobaciones ocurren antes de la parte de cooldown/consumo; por ello una llamada a `G0` no implica necesariamente un paquete de red.
+
+### 227.2. Cooldown medido con reloj local
+
+Para la entidad local, toma la variante seleccionada `p0:Z/K` y compara:
+
+`System.currentTimeMillis() - K.f` contra `K.e`.
+
+- Si el tiempo transcurrido es menor que `K.e`, marca `K.j = true` y retorna.
+- Si ya transcurrió el intervalo, actualiza `K.f` con el reloj actual y continúa.
+
+Esto confirma que `K.e` se utiliza como intervalo de reutilización en milisegundos y `K.f` como marca temporal local. No demuestra que el servidor use exactamente el mismo reloj ni que acepte la activación.
+
+### 227.3. Consumo local del recurso secundario
+
+Después de superar el cooldown, la rutina consulta `K.a.d`, es decir, el campo `d` de la categoría `Z/N` asociada a la variante:
+
+| `Z/N.d` | Operación local sobre `b0/e.K` |
+|---:|---|
+| 2 | establece el recurso en 1 |
+| distinto de 1 y 2 | resta `Z/K.i` |
+| 1 | resta `Z/K.i × b0/e.N / 100` |
+
+Después, si el resultado queda por debajo de cero, lo limita a cero.
+
+La operación está demostrada por instrucciones aritméticas del cliente. El nombre semántico exacto del modo `Z/N.d` no está probado; tampoco debe asumirse que el servidor no pueda rechazar, corregir o recalcular el consumo.
+
+### 227.4. Contadores y sincronización local
+
+En la misma ruta se decrementa `U0` de la entidad local, se activa `b0/l.v0`, se pone `b0/l.u0` a cero y se mantienen límites para el recurso secundario. Son efectos locales adicionales asociados a la ejecución, no campos que podamos añadir al paquete de red sin evidencia.
+
+### 227.5. Relación con outer -45
+
+Tras las guardas y actualizaciones locales, la rutina consulta `Z/N.a` y puede llamar a `a0/b.C0(byte)`. Las ramas y bytes ya quedaron enumerados en sección 224. Esto enlaza la definición/categoría local con las notificaciones outbound, pero no demuestra que cada byte sea un comando de activación completo ni que sea el ACK del receptor inbound.
+
+### 227.6. Lo que todavía no podemos afirmar
+
+- No tenemos fórmula de daño autoritativa.
+- No tenemos demostración de que `Z/K.i` sea siempre el coste final aprobado por el servidor.
+- No conocemos la unidad/semántica de `Z/K.d`, aunque la UI la formatea para mostrarla.
+- No se puede equiparar `Z/N.d` con un tipo de energía concreto sin más usos/correlación.
+- El cooldown y el consumo observados son comportamiento cliente-side; la autoridad server-side sigue pendiente.
+
+**Fuentes:** `b0/e.smali` método `G0(LZ/M;I)`; `Z/K.smali`; `Z/N.smali`; `b0/l.smali`. REA #37/#38: archivos comparados byte a byte e idénticos. Sin inferencia server-side.
