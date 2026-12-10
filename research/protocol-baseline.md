@@ -936,3 +936,10 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -57 (0xC7), sección 273:** UTF message + int32 x + int32 y; abre diálogo de dos botones g1/h1 con callbacks 0x2EE2/0x2EE3 y objeto La/d(x,y). Efecto de callbacks pendiente.
 - **Outer -14 (0xF2), sección 274:** int32 entityId + cuatro signed shorts; crea Z/m desde posición inicial, posición actual de entidad y parámetros adicionales, agrega a E1. Z/m se actualiza y dibuja hasta condición terminal; no es spawn ni movimiento -3.
 - **Outer -112 (0x90), sección 275:** signed-byte mode0→signed-byte índice de b0/u y j() (a=false); mode1→signed-byte índice + signed short y A(short) (a=true,b=value). Actualiza objeto de escena existente.
+
+
+- **Outer -94 (0xA2), sección 276:** opcionalmente signed short skillKey + int32 remainingTime; busca Z/K en player.m0 y ajusta f = now - (duration - remainingTime) si remainingTime < duration. Sin contador ni entidad; sincroniza cooldown de slot local existente.
+- **Outer -99 (0x9D), sección 277:** mode byte0 + unsigned-byte count; reemplaza y.g0 con registros entityId int32 + cinco shorts e2/d2/g2/f2/h2 + UTF name + UTF text + boolean; cada registro b0/p lleva entidad auxiliar y flag. UI Y0/n1; no registra spawns.
+- **Outer -98 (0x9E), sección 278:** signed-byte mode0 + UTF bodyText + UTF actionData; diálogo dos botones g1/h1 con callbacks 0xD8E4D/0xD8E4C.
+- **Outer -97 (0x9F), sección 279:** un int32 ampliado a long b0/e.S; UI lo muestra con etiqueta D1 y formatter de separadores de miles.
+- **Outer -96 (0xA0), sección 280:** signed-byte mode + UTF title + signed-byte count; reemplaza y.f0 con Z/W: int32 h/g, cuatro signed shorts a–d, UTF e/f/i; refresca m1(mode)/n1.
