@@ -14283,3 +14283,55 @@ No es un paquete de movimiento incremental como outer -3, ni un simple cambio de
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_b; b0/l.D(int); a0/a.p(Lb0/e;LY/a;); m/e.a(Lb0/e;); entity fields d4/h4/p4.
 
 **Pendiente:** identificar qué eventos generan un refresh completo en lugar de la secuencia de movimiento/estado incremental y si el servidor garantiza que el ID ya está registrado.
+
+
+## 302. Outer -100 (0x9C): solicitudes de acción y navegación de la lista Z/l
+
+### 302.1. Serializador general
+
+a0/b.U(byte,int,byte,int,int) construye outer -100. El primer signed byte mode controla qué campos se escriben:
+
+| mode | Cuerpo escrito después del byte |
+|---:|---|
+| 0 | signed short p2 + signed byte p3 + int32 p4 + int32 p5 |
+| 1 | signed short p2 |
+| 2 | signed short p2 |
+| 3 | signed short p2 + signed byte p3 + int32 p4 |
+| 4 | signed byte p3 + signed byte p4 |
+| 5 | signed short p2 |
+| otros | solo el byte mode |
+
+Los parámetros que no aparecen en una fila se ignoran por completo en esa variante.
+
+### 302.2. Acciones sobre el registro seleccionado
+
+En b0/y.e(int,Object), los callbacks asociados al Z/l seleccionado T envían:
+
+- callback 0x271E → mode 1 + short Z/l.d;
+- callback 0x271F → mode 2 + short Z/l.d;
+- callback 0x2720 → mode 3 + short Z/l.d + byte 0 + int32 Z/l.j;
+- callback 0x2721 → mode 3 + short Z/l.d + byte 1 + int32 Z/l.k;
+- callback 0x2722 → mode 5 + short Z/l.d.
+
+Los callbacks 0x2AF8 y 0x2AF9 usan mode 0:
+- ambos envían short Z/l.d + byte 1 + int32 Z/l.m;
+- 0x2AF8 añade int32 1;
+- 0x2AF9 añade int32 Z/l.h.
+
+Los IDs de callback son identificadores de UI, no subcomandos de red. Las etiquetas visibles de estas opciones no se asignan todavía.
+
+### 302.3. mode 4: navegación de la lista
+
+b0/y.o1() y los métodos de navegación de la vista usan mode 4. El serializador escribe dos signed bytes (p3,p4), que proceden de los índices/posiciones locales de la lista. No escribe un ID de definición ni un ID de entidad en esta variante.
+
+### 302.4. Dirección y relación con la respuesta
+
+El mismo outer -100 se usa para:
+- cliente → servidor: acciones sobre un Z/l o navegación de la lista;
+- servidor → cliente: carga/lista de registros mediante el parser inbound -100 documentado anteriormente.
+
+Los cuerpos son direccionales y no simétricos. El servidor no debe interpretar el primer short de todas las variantes como el mismo tipo de índice: en modes 0/1/2/3/5 corresponde al campo Z/l.d, mientras mode4 transporta dos índices de UI.
+
+**Evidencia:** REA workflow #440, APK original, a0/b.U(BIBII)V; b0/y.e(ILjava/lang/Object;)V; b0/y.o1()V; callbacks 0x271E–0x2722 y 0x2AF8/0x2AF9.
+
+**Pendiente:** traducir las etiquetas de los callbacks, identificar las acciones server-side para modes 0/1/2/3/5 y confirmar si mode4 es scroll, paginación o selección de fila en todas las pantallas.
