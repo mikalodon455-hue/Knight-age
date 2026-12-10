@@ -907,3 +907,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - **Outer -70 (0xBA), sección 260, original REA workflow #440:** signed short dialogId + UTF bodyText + signed byte buttonMode. Crea modal m/b.I via m/b.c. Mode0 añade botón localizado c1/callback1001 (cerrar). Mode1 añade UTF actionUri + UTF actionLabel, botón que ejecuta ACTION_VIEW con ese URI y termina MainActivity (callback1000), más botón cerrar callback1001. El cliente no filtra dominios/URI schemes en ese handler.
 - **Outer -68/-69 (0xBC/0xBB), sección 261, original REA workflow #440:** cada uno lee un signed short: -68→b0/e.U0 (int), -69→b0/e.t3 (short). b0/y muestra barra solo si t3>0; ancho = width(J2)×U0/t3 y etiqueta Z/Y.R4. Se documenta como numerador/denominador de progreso, significado de dominio sin resolver.
+
+
+- **Outer +112 (0x70), sección 262, original REA workflow #440:** signed byte subcommand. 0→signed short b0/y.f2 + UTF b0/y.e2. 1→signed byte groupCount; por grupo UTF heading dividido en 1/2 columnas, signed-byte itemCount y filas (signed short rowKey + UTF rowText); guarda en b0/e.y0, z0, b0/y.W1, página P[25], refresca l1/n1.
+- **Outer +94 (0x5E), sección 263, original REA workflow #440:** un modified UTF; añade texto general al feed mundial mediante b0/q.a(type0,text). Deduplica si coincide con el último, cuando hay >10 elimina los primeros 5, crea registro Lb0/p sin entidad y posiciona el primer mensaje respecto al jugador local. No es modal -70 ni chat atribuido a emisor.
