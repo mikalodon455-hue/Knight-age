@@ -12871,3 +12871,128 @@ El callback confirma que el valor enviado no es el índice visual del menú, sin
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_8; b0/t.e(Lh0/g;); f0/a.smali callback e(ILjava/lang/Object;)V rama :sswitch_1d.
 
 **Pendiente:** identificar el significado del UTF inicial, el destino de optionValue en el servidor y la respuesta que sigue a la selección.
+
+
+## 269. Outer +20 (0x14): máquina de estados de una interacción LZ/k y creación de panel Z/h
+
+### 269.1. Enrutamiento y primer byte
+
+El sparse-switch de a0/a.n asigna outer +20 a :sswitch_a, que llama a0/a.o(message). El método lee un signed byte mode; solo mode == 0 continúa y delega en a0/a.w(message,0). Otros valores terminan sin procesar más campos en esta ruta.
+
+a0/a.w lee un segundo signed byte subtype y aplica una de estas ramas:
+
+### 269.2. subtype 0: creación de contexto LZ/k
+
+Lee, en orden:
+1. signed short → campo b de LZ/k;
+2. modified UTF → j;
+3. modified UTF → k;
+4. int32 → e;
+5. signed short → f;
+6. signed byte → g.
+
+Crea LZ/k con a=0, h=0 e i=0, guarda el objeto en b0/l.i4 y conserva los campos leídos. El objeto también incluye campos mutables c,d,m y timestamp n que se completan en actualizaciones posteriores.
+
+### 269.3. subtype 1: actualización de dos int32
+
+Lee dos int32 y, si b0/l.i4 existe, los asigna a sus campos c y d. Si no hay contexto previo, los valores se consumen sin crear uno.
+
+### 269.4. subtype 2: cierre y creación de panel Z/h
+
+Lee signed byte status:
+- 1 → mode interno 1;
+- 2 → mode interno 2;
+- cualquier otro valor → mode interno 0.
+
+Después limpia b0/l.i4 y llama b0/l.l(...) para crear un Z/h:
+- inicializa una colección de opciones;
+- crea dos arrays de bytes de longitud 10;
+- copia los parámetros numéricos recibidos/defaults;
+- conserva un short y un array opcional Z/F[];
+- ejecuta Z/h.c(), Z/h.a() y lo registra mediante b0/l.k(Z/h).
+
+Esta ruta reemplaza el contexto LZ/k por un panel/objeto de interacción Z/h; no se puede asumir que sea una compra o intercambio sin resolver las etiquetas y el origen del evento.
+
+### 269.5. subtype 4 y 5: actualización parcial
+
+- subtype 4: lee dos signed bytes y, si LZ/k existe, actualiza h e i.
+- subtype 5: lee signed short y, si LZ/k existe, actualiza m y guarda el timestamp local actual en n.
+- subtype 3 y otros valores: no tienen una rama de lectura adicional identificada aquí.
+
+### 269.6. Límites
+
+El paquete es una máquina de estados dirigida por dos bytes de modo/subtipo. Los campos UTF, int32, shorts y bytes tienen anchuras distintas y deben preservarse exactamente. No se identificó todavía el paquete saliente que inicia la interacción ni el nombre funcional de LZ/k/Z/h.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_a; a0/a.o(LY/a;), a0/a.w(LY/a;,I); b0/l.l(IIIIIIIS[LZ/F;)V; Z/k.smali; Z/h.smali.
+
+**Pendiente:** localizar callbacks que crean el modo 0, traducir j/k y los textos de Z/h, y seguir subtype 2 hasta el siguiente estado de servidor.
+
+## 270. Outer +29 (0x1D): reemplazo de tabla de filas con campos opcionales
+
+### 270.1. Enrutamiento
+
+El sparse-switch de a0/a.n asigna outer +29 a :sswitch_7, que delega en b0/l.c0(message). El handler llama primero b0/H.a() y luego lee un signed byte count.
+
+### 270.2. Estructura por registro
+
+Crea arrays de longitud count:
+- n:[I]
+- o:[I]
+- p:[I]
+- q:[I]
+- r:[I]
+- s:[I]
+- t:[String]
+- u:[String]
+
+Por cada registro lee cuatro signed bytes y los guarda en n/o/p/q. Después lee un signed byte hasExtra:
+- si hasExtra == 1, lee modified UTF → t; int32 → r; modified UTF → u; int32 → s;
+- cualquier otro valor no consume esos cuatro campos y deja los valores por defecto.
+
+Los arrays se reemplazan por completo en cada paquete. No hay ID por registro ni una operación de merge.
+
+### 270.3. Efecto en la interfaz
+
+Después de parsear, el handler:
+- establece b0/y.D=3;
+- llama S0(0) y Q0();
+- reinicia los índices locales m/n;
+- llama n1() para configurar/refrescar la vista.
+
+La pantalla consume la tabla de registros; el cliente no asigna nombres de dominio a n–u en el parser.
+
+### 270.4. Compatibilidad
+
+count y hasExtra son signed byte; los cuatro campos base también son signed byte. Los dos textos son modified UTF y los dos valores asociados son int32. Un parser compatible debe respetar que el bloque de cuatro campos extra solo existe cuando hasExtra == 1.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_7; b0/l.c0(LY/a;); b0/y.S0(I), Q0(), n1().
+
+**Pendiente:** identificar la pantalla D=3, las etiquetas de sus ocho arrays y el evento que solicita esta tabla.
+
+## 271. Outer +43 (0x2B): actualización de contador Z/T y dos parámetros espaciales del jugador local
+
+### 271.1. Payload y destino
+
+El sparse-switch de a0/a.n asigna outer +43 a :sswitch_6. La rama:
+1. establece f0/a.N = 50;
+2. lee signed short → b0/e.a0().q0.h;
+3. si b0/e.a0().H0 no es null, llama Z/z.k1(), que recorre b0/l.H1 y limpia en cada Z/z los campos k2 y j2;
+4. intenta leer dos signed shorts → b0/e.a0().A1 y B1.
+
+La lectura de A1/B1 está dentro de un try/catch local; si falla, la rama conserva los campos que hayan podido actualizarse.
+
+### 271.2. Uso confirmado de q0.h
+
+El renderer b0/y muestra q0.h en la interfaz cuando el tipo q0.a coincide con 10. En ese caso forma el texto como q0.h / q0.b[10], y lo dibuja junto a otros elementos del panel. Esto confirma que h es el valor actual de una pareja contador/total en ese modo específico.
+
+### 271.3. Uso de A1/B1
+
+El update loop de b0/e consulta A1 y B1 cuando ambos son distintos de cero y el estado de entidad no es 14. Los usa junto con las coordenadas p/q para calcular una región/offset de actualización alrededor de la entidad. No se interpretan como coordenadas absolutas ni como destino de movimiento: el código los consume como parámetros de una rama espacial local.
+
+### 271.4. Límites
+
+El paquete contiene tres signed shorts, pero sus campos no tienen la misma función: q0.h se presenta como contador en un modo concreto; A1/B1 afectan a una rutina espacial local. El mensaje no incluye ID de entidad porque modifica directamente el singleton local.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_6; b0/y.smali renderer de q0.h; b0/e.smali update loop; Z/z.k1().
+
+**Pendiente:** identificar la etiqueta q0 asociada al modo 10 y el propósito espacial de A1/B1; averiguar qué evento del servidor envía outer +43.
