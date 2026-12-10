@@ -943,3 +943,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -98 (0x9E), sección 278:** signed-byte mode0 + UTF bodyText + UTF actionData; diálogo dos botones g1/h1 con callbacks 0xD8E4D/0xD8E4C.
 - **Outer -97 (0x9F), sección 279:** un int32 ampliado a long b0/e.S; UI lo muestra con etiqueta D1 y formatter de separadores de miles.
 - **Outer -96 (0xA0), sección 280:** signed-byte mode + UTF title + signed-byte count; reemplaza y.f0 con Z/W: int32 h/g, cuatro signed shorts a–d, UTF e/f/i; refresca m1(mode)/n1.
+
+
+- **Outer -95 (0xA1), sección 281, original REA workflow #440:** signed-byte mode 0/1/2/3/5/6/7. mode0 int32 entityId + short objectType + int64 timeValue: crea/adjunta b0/u en entidad local/remota (local añade efecto m/e ID18 y G0=30); mode1 int32 entityId + signed-byte objectIndex enlaza b0/u existente; mode2 int32 entityId + int32 objectIndex + dos longs actualiza timeA/timeB y muestra texto; mode3 entityId + actionIndex + objectIndex + dos longs, llama G0(Z/M) según bit mapa 0x02 y reasigna E0; mode5 llama b0/u.C; mode6/7 limpian asociación y remueven G1 por ID. No se asigna etiqueta montura/vehículo/mascota sin prueba.
