@@ -11789,3 +11789,31 @@ El callback 0xFA0 envía outer -51 mediante a0/b.m(2, La/a.a, ""): byte 2, modif
 **Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V ramas :pswitch_19 y :pswitch_18; a0/a.q(LY/a;I)V; a/c.smali métodos a(La/c;IZ)V y render/interaction; b0/y callback e(ILjava/lang/Object;)V.
 
 **Pendiente:** rastrear el origen de La/a, las cadenas localizadas por type, el renderer La/c.b(La0/b) y la pantalla b0/y.Q(); determinar si la cola La/c y la colección La/e pertenecen al mismo servicio o a subsistemas distintos.
+
+
+## 244. b0/y.Q: separación de las tres colecciones UI y confirmación de la vista de avisos
+
+### 244.1. Selección de la fuente por flags
+
+El método b0/y.Q() recalcula la pantalla a partir de flags independientes. No trata X, Y, Z y La/c.m como una única colección:
+- Si B0=true, el número de filas se calcula como 2 + X.length cuando X existe y el título V0 usa Z/Y.g3.
+- Si D0=true, limpia W0, selecciona Y cuando está disponible y, en caso contrario, Z. R se calcula como tamaño de esa colección + 2. El título V0 combina Z/Y.V2 con el nombre de la entidad guardado en U.c o, si U es null, el nombre de la entidad local b0/e.Z.c.
+- Si C0=true, R se calcula como La/c.m.size + 2, el título V0 se toma de Z/Y.Z y W0 se limpia.
+
+Después calcula el área desplazable con R × e - r0, restaura el scroll desde l[E], y limita h/i al rango válido.
+
+### 244.2. Correlación con los paquetes anteriores
+
+- Outer -50/mode0 pone D0=true, reemplaza Y y llama Q(): la vista selecciona el conjunto de registros La/e recién recibido.
+- Outer -50/mode1/mode2 modifican Z; Q() solo selecciona Z cuando Y no está disponible en esa rama.
+- Outer -51 actualiza La/c.m. Cuando C0=true, Q() presenta esa cola bajo el título localizado Z/Y.Z.
+
+Esto demuestra que la lista La/c es una vista distinta de la colección La/e, aunque ambas se administren desde el mismo controlador b0/y. La asociación de La/c con avisos/eventos se refuerza porque usa una cola limitada, deduplicada por ID, con tipos y textos; no se asigna un nombre de producto más específico.
+
+### 244.3. Otros datos aún separados
+
+La ruta B0/X usa un array de La/a y un título diferente. No se debe mezclar con La/e ni con La/c. La configuración U0 de pestañas/acciones también depende del estado local de la entidad y del tamaño de Z, por lo que la interfaz no se puede reconstruir únicamente a partir de la lista entrante.
+
+**Evidencia:** REA #440, APK original, b0/y.smali método Q()V; a0/a.smali ramas outer -50/-51. El método Q()V es lógica local de presentación y no constituye un paquete de red.
+
+**Pendiente:** identificar el propósito de La/e y La/a, localizar los callbacks de navegación entre B0/D0/C0, y rastrear las cadenas Z/Y.g3, V2 y Z.
