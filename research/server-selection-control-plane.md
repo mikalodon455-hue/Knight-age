@@ -8192,3 +8192,172 @@ En `m/e.a(entity)`:
 La creación puede cargar definición/atlas local o solicitar outer -66 si faltan archivos. Esto no altera la ruta independiente -63 de partes de apariencia activada por el renderer cuando h2>=0 y `entity.w!=14`.
 
 Fuentes: `smali/a0/a.smali` (`n`, `k`, ramas `:pswitch_26`, `:pswitch_49`, `:pswitch_54`); `smali/m/e.smali` (`a(Lb0/e;)`); `smali/b0/e.smali` (`p0`). Evidencia REA #38 optimizado.
+
+
+## 186. Segundo motor visual m/d: tablas NR_effect, animaciones por ID y buckets de actualización/render (REA #38 optimizado)
+
+**Alcance:** clases `m/d`, `m/o`, `m/g`, loader `b0/l.x0()` y callsites estáticos. Este motor es distinto de `m/e` (effectdata), `Z/h` (Skills) y `m/n` (trayectorias con tabla NR_dart).
+
+### 186.1. Tabla NR_effect y estructura por frame
+
+`b0/l.x0()` carga bytes privados mediante `LM/a.C("NR_effect")` y construye `b0/l.y1:[La0/b]`:
+1. signed short: cantidad total de definiciones;
+2. por cada índice de definición, consume un signed short que no se conserva en el objeto;
+3. signed byte: cantidad de frames de esa definición;
+4. por cada frame crea un `Z/e` con:
+   - signed short `c`: ID de sprite/imagen que consume el renderer;
+   - signed byte `a`: offset X;
+   - signed byte `b`: offset Y.
+
+Los arrays se guardan por posición de tabla, sin un ID explícito almacenado en cada `La0/b`. Los constructores `m/o` y `m/g` reciben un `effectIndex` de base 1 y hacen `y1[effectIndex-1]`. Así, el índice lógico es distinto del ID de sprite de cada frame. No se asignan nombres semánticos a las definiciones.
+
+### 186.2. Buckets estáticos de m/d
+
+La clase abstracta `m/d` posee seis vectores globales:
+- `a`: contiene instancias `m/g`;
+- `b`: contiene `m/o` y `m/n`, además de la instancia especial `m/b`;
+- `c`: vector de limpieza diferida; en `b0/l.g()` cada entrada se quita de `b` y luego se elimina de `c`. En el árbol inspeccionado no se encontró una inserción normal en `c`;
+- `d`, `e`, `f`: colecciones adicionales del mismo motor, actualizadas por el ciclo general; no se asignan productores/semánticas exhaustivas a todos los buckets en esta pasada.
+
+Cada instancia implementa `a(renderer)` para dibujar y `b()` para avanzar/eliminar. `b0/l.g()` realiza la actualización tras el ciclo principal de entidades/objetos: procesa primero `c` como limpieza, luego recorre `b`, `d`, `e`, `f` y `a`, llamando a `b()` en cada elemento. El orden es importante porque las rutinas pueden retirar sus propias instancias.
+
+### 186.3. Instancia m/o: sprite temporal NR_effect
+
+Las fábricas observadas:
+- `m/o.c(effectIndex,x,y,repeat)`: posición fija, repetición convertida a short; añade a `m/d.b`.
+- `m/o.d(effectIndex,entity,repeat)`: sigue `entity.p/q` en el renderer; añade a `m/d.b`.
+- `m/o.f(effectIndex,object)`: sigue `b0/u.j/k`, repetición 1; añade a `m/d.b`.
+- `m/o.g(effectIndex,x,y,extra)`: posición fija, repetición 1 y guarda un parámetro extra de dibujo; añade a `m/d.b`.
+
+Dibujo:
+- puede actualizar la posición desde una entidad o un `b0/u`;
+- toma `Z/e[h]`, suma offsets `a/b` a `i/j` y dibuja el sprite `c` con `h0/h.b(..., mode=3)`;
+- dibuja solo si el punto resultante está dentro de la región aceptada por `f0/a.n(x,y)`;
+- utiliza el contador de coste `b0/l.R2`: cuando el renderer tiene `La0/b.h==1`, incrementa el contador y solo dibuja si queda por debajo de 11.
+
+Actualización:
+- incrementa `h` por tick;
+- al superar el último frame, decrementa `m` (repeticiones short);
+- si `m<=0`, elimina la instancia de `m/d.b`; de lo contrario reinicia `h=0`;
+- una instancia ligada a entidad remota se elimina cada 11 ticks si esa entidad ya no está en `b0/l.D1`. El singleton local no se elimina por esa comprobación.
+
+### 186.4. Instancia m/g: animación breve en bucket a
+
+`m/g.c(effectIndex,x,y)`:
+- usa la misma tabla `y1[effectIndex-1]`;
+- guarda posición fija;
+- fija repetición short = 2;
+- inserta en `m/d.a`.
+
+Cada actualización avanza un frame. Al llegar al final decrementa la repetición; cuando llega a cero se elimina de `m/d.a`, y si aún quedan repeticiones reinicia frame 0. El renderer suma los offsets `Z/e.a/b`, dibuja sprite `Z/e.c` mediante `h0/h.b(..., mode=3)` y comparte un presupuesto separado de coste: incrementa `R2` en renderer mode 1 y dibuja solo cuando `R2<8`.
+
+La ruta de dibujo de bucket `a` aparece en el renderer de la pantalla/UI `b0/y`, separado de las pasadas principales de `b0/l.d`.
+
+### 186.5. Orden de dibujo y presupuesto
+
+`b0/l.d(renderer)` reinicia `R2=0` y, si la escena permite dibujar:
+1. dibuja el bucket `f` antes de una parte de la composición;
+2. dibuja el bucket `b` en una pasada posterior, excluyendo instancias `m/b` (que tienen renderer separado);
+3. dibuja `e` solamente si `f0/a.r()` es false;
+4. dibuja `d` en otra pasada posterior.
+
+El bucket `a` se dibuja desde `b0/y`, no dentro de esta secuencia de mundo. `m/o` y `m/g` consumen el presupuesto `R2` con umbrales 11 y 8, respectivamente. `m/n` dibuja su composición propia y no usa esos umbrales en el método `a()` inspeccionado.
+
+### 186.6. Productores concretos localizados
+
+- `m/o.c` aparece en múltiples métodos de `b0/e`, `b0/u`, `b0/c`, `b0/d`, `b0/a`, `b0/x`, `Z/m`, `Z/u`, `Z/V`, `M/a`, `a0/a` y `b0/l`.
+- `m/o.d` aparece en rutas de entidad/impacto y también como efecto final de la trayectoria `m/n` (IDs 0x50 y 0x51).
+- `m/o.f` se llama en tres ramas de `b0/u` y liga el sprite a la posición de ese objeto.
+- `m/o.g` aparece en `Z/V` y `b0/e`, con parámetro adicional específico de dibujo.
+- `m/g.c` aparece en dos callsites de `b0/y`.
+
+Los métodos/callsites son muchos y no se etiquetan por nombre de gameplay solo por su clase contenedora. La lista prueba uso transversal, no el significado de cada ID.
+
+Fuentes: `smali/m/d.smali`, `m/o.smali`, `m/g.smali`; `smali/b0/l.smali` (`x0`, `g`, `d`); callsites de `Lm/o;` y `Lm/g;`. Evidencia REA #38 optimizado.
+
+
+## 187. m/n: trayectoria dinámica con destino de entidad, partículas y resolución de impacto (REA #38 optimizado)
+
+**Alcance:** clase `m/n`, tabla `NR_dart` y callsites encontrados. La clase extiende `m/d` y se registra en el mismo bucket `m/d.b` que `m/o`; no reutiliza el formato NR_effect ni effectdata.
+
+### 187.1. Tabla NR_dart → Z/d
+
+`b0/l.w0()` lee la clave local `NR_dart`:
+1. signed short: número de registros; reserva `b0/l.w1:[LZ/d;`;
+2. por registro consume un signed short inicial que no se almacena;
+3. lee signed short `h`;
+4. lee signed short y lo multiplica por 256 antes de guardarlo como int `i`;
+5. lee signed short `g`;
+6. lee signed short count + count signed shorts en `c`;
+7. lee signed short count + count signed shorts en `d`;
+8. repite el mismo formato para `e` y `f`;
+9. lee signed short count de `a[][]`, luego por fila signed short length + shorts;
+10. lee signed short count de `b[][]`, luego por fila signed short length + shorts.
+
+`Z/d` conserva esos arrays y scalars. Los nombres internos se mantienen tal cual; el renderer usa `a/b` como tablas de frames/ángulo y `c/d/e/f` en generación de partículas y efectos. La función exacta de cada campo no se renombra sin comparar sus valores y consumidores con datos reales.
+
+### 187.2. Fábrica y campos iniciales
+
+`m/n.c(startX,startY,longA,longB,targetEntity,typeIndex)`:
+- obtiene `Z/d = b0/l.w1[typeIndex]` (índice directo, **sin restar 1**, a diferencia de `m/o`);
+- guarda startX/startY en `k/l`, los longs en `n/o` y la entidad destino en `p`;
+- inicializa rapidez `g=Z/d.i`;
+- calcula ángulo `i = b0/C.b(target.p-startX, target.q-startY)` (cuando target existe; las rutinas usan coordenadas cero si no hay entidad);
+- calcula un primer componente de velocidad fija `j = sin/cos-table(i) * g >> 10`;
+- registra la instancia en `m/d.b`.
+
+Si el origen horizontal está dentro de la banda visible `[b0/l.h1, b0/l.h1 + screenWidth]`, reproduce sonido ID 14 para `typeIndex==13`, en otro caso sonido ID 16, ambos a volumen 0,2. No se asigna significado de gameplay a esos IDs de sonido.
+
+### 187.3. Tabla angular y orientación de sprite
+
+Constantes:
+- límites de sector `u[]`: 0, 15, 37, 52, 75, 105, 127, 142, 165, 195, 217, 232, 255, 285, 307, 322, 345, 370 grados;
+- mapa de orientación `v[]`: [0,0,0,7,6,6,6,2,2,3,3,4,5,5,5,1];
+- patrón temporal `w[]` de 25 entradas: ciclo repetido [0,1,2,1].
+
+`m/n.d(angle)` busca el intervalo inclusivo de `u` y devuelve sector 0..15; si queda fuera retorna 0. En dibujo, el motor usa `360-angle`, consulta el patrón `w` con un frame global, y el mapa `v` para seleccionar los índices de las tablas `Z/d.a/b`. Esto transforma la dirección de movimiento en una orientación y secuencia de sprites.
+
+### 187.4. Actualización de trayectoria
+
+Cada `b()` realiza hasta `Z/d.h` subpasos:
+- si `Z/d.c` tiene elementos, agrega una muestra `m/p(startX,startY)` a la cola de partículas `q`;
+- actualiza el vector hacia el objetivo: `targetX=entity.p`, `targetY=entity.q-10`;
+- incrementa un contador de vida `m`;
+- para entidades en los estados `w=5` o `w=14`, suaviza la posición de lanzamiento hacia el actor con `current + (actor-current)/2`;
+- el límite interno de tiempo es 600 subpasos cuando `b0/J.q==0`, o 60 en otro caso;
+- recalcula el ángulo al objetivo. Si la diferencia angular/ distancia satisface las guardas, actualiza la dirección por pasos de 15 grados (±0x0F) en lugar de girar instantáneamente;
+- acelera `g` en 0x400 por subpaso hasta un máximo de 0x2000;
+- calcula los componentes de velocidad con las tablas trigonométricas del cliente en formato fijo 10-bit, suma esos componentes a `k/l` y conserva los 10 bits fraccionarios en `r/s`.
+
+La condición terminal combina cercanía del objetivo (guardas de distancia alrededor de 16 unidades) y expiración del contador; no debe reemplazarse por una colisión de tile o hitbox de servidor sin evidencia adicional.
+
+### 187.5. Al finalizar: impacto, daño delegado y efectos secundarios
+
+Cuando entra en la rama terminal:
+- si hay entidad destino válida (`p.y>=0`) y `longB != -1`:
+  - si `longB == -100`, crea el efecto `m/o.d(0x50,target,1)`;
+  - en otro caso llama `target.z(longA,longB,false,true)`, que usa la misma rutina de entidad que resta los longs a `L/K`;
+- quita la trayectoria de `m/d.b`;
+- si `longB != -100`, crea `m/o.d(0x51,target,1)`;
+- si la posición horizontal del impacto cae dentro de la banda visible, reproduce sonido ID 17 a volumen 0,5.
+
+Por tanto, `m/n` puede ser tanto un movimiento con actualización de recursos como un evento visual especial (longB=-100) o visual sin aplicación de recursos (longB=-1). El cliente entrega los valores que recibió/calculó a `b0/e.z`; la fórmula autoritativa de impacto/daño sigue siendo del servidor y no se deduce del movimiento.
+
+### 187.6. Cola de partículas y dibujo
+
+- `q` contiene muestras `m/p` asociadas al camino; al avanzar cada subpaso, incrementa el índice/frame de las muestras existentes y elimina una muestra cuando supera `Z/d.c.length`.
+- `a(renderer)` dibuja la cola usando `Z/d.d` con posiciones de cada `m/p`, dibuja el núcleo del proyectil usando `Z/d.b[][]` y `Z/d.a[][]` según orientación/frame global, y añade destellos aleatorios con arrays `e/f` sujetos al threshold `Z/d.g`.
+- Los recortes se entregan al helper `h0/h.b(..., mode=3)`. No comparte el renderer `m/f` de effectdata ni el atlas `Z/e` de NR_effect.
+
+### 187.7. Call sites y códigos de tipo observados
+
+La búsqueda exhaustiva del call signature `m/n.c(IIJJLb0/e;I)` encontró:
+- `b0/c.F()`: llama con typeIndex 24 y valores de long/objetivo extraídos de arrays del objeto `b0/c`;
+- `b0/d.F()`: llama con typeIndex 24 y valores análogos de arrays de `b0/d`;
+- `b0/u.D()`: usa typeIndex 25 y longs `-100/-100` en una rama con destino construido desde una entidad;
+- `b0/u.F()`: usa un typeIndex dinámico `Z/x.g` y los longs `b0/u.E/F`; otra rama construye una entidad auxiliar para servir de destino;
+- `a0/a.k(LY/a;)`, parser de outer -30: usa typeIndex 29 y longs `-1/-1` para una instancia ligada al jugador local.
+
+Los números 24, 25 y 29 son índices directos en `NR_dart`, no IDs de sprite ni índices de `NR_effect`. El uso de -100 y -1 es un sentinel de la rutina m/n, no un valor de daño. No se han asignado nombres de ataque o proyectil a estas clases de origen.
+
+Fuentes: `smali/m/n.smali` (`c`, `d`, `a`, `b`); `smali/Z/d.smali`; `smali/b0/l.smali` (`w0`, campo `w1`, update `g`, renderer `d`); callsites en `b0/c`, `b0/d`, `b0/u`, `a0/a`. Evidencia REA #38 optimizado.
