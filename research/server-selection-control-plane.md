@@ -11685,3 +11685,107 @@ La tabla documenta el enlace de cliente entre callback y serializer, no la opera
 **Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
 
 **Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver los callbacks 0xBBC/0xBBD y las cadenas Z/Y.v0.
+
+
+## 242. Outer -50 (0xCE): colección de registros La/e con reemplazo, eliminación y actualización
+
+### 242.1. Enrutamiento y modo
+
+El dispatcher a0/a.n(Y/a) mapea outer -50 al bloque :pswitch_18. El cuerpo comienza con un signed byte mode:
+- mode 0: reemplaza la colección visible b0/y.Y por una lista completa.
+- mode 1: elimina una entrada por índice.
+- mode 2: actualiza/reemplaza una entrada existente por su ID.
+
+No se lee una longitud común fuera de cada modo.
+
+### 242.2. Registro La/e
+
+En mode 0 y mode 2 se crea La/e y se leen, en orden:
+1. int32 → a
+2. signed short → b
+3. signed short → c
+4. signed short → d
+5. signed short → e
+6. modified UTF → f
+7. signed byte → g
+8. modified UTF → h
+9. int32 → i
+10. int32 → j
+11. int32 → l
+12. int32 → se transforma con LM/a.o(int) a String y se guarda en m
+
+Los campos son datos opacos del registro hasta completar el rastreo de sus consumidores. No traducirlos a nivel, precio, tiempo, clase o estado por su tipo numérico.
+
+### 242.3. Mode 0: reemplazo completo
+
+1. Lee signed byte count.
+2. Crea un array/lista nueva b0/y.Y.
+3. Lee count registros La/e con el formato anterior.
+4. Activa D0=true, B0=false y C0=false.
+5. Ajusta R a tamaño de la lista + 2.
+6. Llama b0/y.Q() para reconstruir/refrescar la pantalla.
+
+El contador es signed byte, no unsigned byte.
+
+### 242.4. Mode 1: eliminación por índice
+
+Lee un signed byte index, elimina ese elemento de b0/y.Z y decrementa b0/y.R. Después llama b0/y.Q(). Esta rama opera sobre Z, no sobre Y; mantener separadas ambas colecciones.
+
+### 242.5. Mode 2: actualización por ID
+
+Lee un registro La/e completo. Busca en b0/y.Z otro registro cuyo campo a coincida con el nuevo a:
+- Si lo encuentra, elimina el anterior e inserta el nuevo en la misma posición.
+- Si el ID coincide con el ID de la entidad local, copia el nuevo campo g a b0/e.a0.
+- Si no encuentra coincidencia, esta rama no lo añade a la colección; termina sin insertar.
+
+El comportamiento de mode 2 es una actualización in-place por ID, no una operación de append.
+
+### 242.6. Relación con solicitudes salientes
+
+El callback 0xFA1 de b0/y.e envía outer -50 con un solo int32 La/a.a. El parser entrante -50, sin embargo, empieza por mode byte y puede transportar una lista o mutación. Son formatos direccionales distintos. No asumir que el int32 solicitado es el único dato de respuesta.
+
+**Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_18; b0/y.smali callback e(ILjava/lang/Object;)V; modelo La/e. El dispatcher completo a0/a.n contiene diferencias respecto al optimizado, por lo que este formato se registra como observado en el APK original y no como bloque byte-idéntico entre builds.
+
+## 243. Outer -51 (0xCD): evento tipado La/c y cola local limitada
+
+### 243.1. Enrutamiento
+
+Outer -51 llega a :pswitch_19 dentro de a0/a.n(Y/a). El handler llama La/a.q(message,0), que crea un objeto La/c. Después, si la pantalla activa y sus flags coinciden con determinadas condiciones, refresca b0/y.Q().
+
+### 243.2. Prefijo común de La/c
+
+La rutina a0/a.q lee:
+1. signed byte type → La/c.b
+2. int32 → La/c.a (ID)
+3. int32 → La/c.c
+4. modified UTF → La/c.d
+5. signed byte → La/c.h
+6. int32 → se le suma 1.000.000.000, se convierte a long y se guarda en La/c.e
+
+El int32 del paso 6 no se conserva como valor bruto: el cliente suma exactamente 0x3B9ACA00 antes de guardarlo.
+
+### 243.3. Variantes por type
+
+- type 0: lee un modified UTF adicional, lo transforma en array de líneas según el alto disponible de la UI y lo guarda en La/c.f; luego lee signed byte → La/c.g. Activa el flag global b0/l.Z2.
+- type 1: lee dos signed bytes → La/c.j y La/c.k; luego lee un byte de flag. Si vale exactamente 1, activa b0/l.Z2. Si el ID c coincide con el ID local, compara j/k y puede adjuntar una cadena localizada Z/Y.w2. Si existe el panel s0, llama b0/y.u1(j,k).
+- type 2: si el campo b0/e.a0 del jugador local vale cero, activa Z2 y asigna a La/c.l dos cadenas localizadas Z/Y.o1 y Z/Y.x2.
+- otros valores: no se documenta una rama específica de campos adicionales.
+
+### 243.4. Cola, deduplicación y límite
+
+La/c.a(La/c,int,boolean) administra la colección estática La/c.m:
+- busca registros con el mismo ID a;
+- si encuentra el mismo ID, elimina el anterior y coloca el nuevo en la posición previa o al principio, según el booleano;
+- durante el recorrido elimina entradas cuyo k no es cero y cuyo j == k;
+- si no hay coincidencia, agrega al final cuando el argumento de posición vale -1 o inserta al principio en otro caso;
+- limita la colección a 20 elementos, eliminando el último cuando se supera el máximo.
+
+Esto confirma una cola/lista local de eventos o avisos tipados con deduplicación por ID y expiración/terminación basada en j/k. No asigna por sí solo un nombre de producto a la pantalla.
+
+### 243.5. Relación con el mensaje saliente
+
+El callback 0xFA0 envía outer -51 mediante a0/b.m(2, La/a.a, ""): byte 2, modified UTF vacío e int32 ID. La respuesta -51 tiene un formato tipado mucho más amplio; no es un eco de esa solicitud. La asociación funcional exacta entre La/a y La/c permanece abierta.
+
+**Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V ramas :pswitch_19 y :pswitch_18; a0/a.q(LY/a;I)V; a/c.smali métodos a(La/c;IZ)V y render/interaction; b0/y callback e(ILjava/lang/Object;)V.
+
+**Pendiente:** rastrear el origen de La/a, las cadenas localizadas por type, el renderer La/c.b(La0/b) y la pantalla b0/y.Q(); determinar si la cola La/c y la colección La/e pertenecen al mismo servicio o a subsistemas distintos.
