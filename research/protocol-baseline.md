@@ -878,3 +878,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -43 (0xD5), sección 248, REA #440 original:** outbound K0 escribe tres signed bytes y solo agrega short si tercer byte == -1; se suprime cuando player.w==14. b0/l.Q0 envía variantes de 3 bytes por slot; b0/l.z encuentra primer t0 item con Z/q.b==6 y envía (0,1,-1,definitionId) con short, sujeto a guards y cooldown local 10 s. Inbound lee byte+byte+byte+UTF y abre diálogo b0/y.S con callbacks 0x7D4/0xFA5; 0x7D4 vuelve a enviar tres bytes (actionType 3 si c==0, si no 1; después b/a), 0xFA5 solo refresca UI. Solicitud/respuesta tienen formatos distintos.
+
+
+- **Outer -44 (0xD4), sección 249, REA #440 original:** a0/a.n lee signed byte mode + unsigned byte slotCount, crea b0/e.x0[slot][item], textos M por slot (split newline), y N/O arrays en mode2. Cada Z/l referencia Z/q y tiene campos mode-specific: 0→j/k ints; 1→i long; 2→d short,j/k ints,o byte,g int,s byte,+UTF y extras; 3→p=true,n short,l int; 4→q UTF; 8→j/k/g ints. Todos tienen partCount unsigned con Z/o, flag t y opcional cuatro shorts u/v/w/x. Refresca pestañas/UI. Distinto del formato outer -100 aunque comparten x0/Z/l; request origen pendiente.
