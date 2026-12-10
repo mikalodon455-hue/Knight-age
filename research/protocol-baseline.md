@@ -890,3 +890,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -47 (0xD1), sección 252, REA #440 original:** signed-byte count; count0 limpia b0/y.X y asigna W0=Z/Y.y3; si no, lee La/a[] con int32 a, UTF c/d, short b, UTF f/i, unsigned byte g/h, int32 e. Activa vista B0 y refresca Q(). Los callbacks 0xFA0/-51 y 0xFA1/-50 reciben La/a y envían su campo a; así se enlaza la lista -47 con acciones -50/-51, aunque sus respuestas usan modelos La/e y La/c distintos.
+
+
+- **Outer -52 (0xCC), sección 253, REA #440 original:** signed-byte mode. mode0 lee La/e completo y agrega a b0/y.Z; mode1 lee signed-byte index y elimina; mode2 lee La/e y reemplaza por ID La/e.a, actualizando b0/e.a0 desde g si es ID local. A diferencia de outer -50, mode0 agrega a Z, no reemplaza Y.
+- **Outer -53 (0xCB), sección 254, REA #440 original:** int32 profileId; -1 limpia La/a local, La/c.m, b0/y.Y y Z y puede cerrar panel. En otro caso actualiza La/a (ID, UTF c/d, short b, UTF f/i, unsigned g/h, signed byte player.a0, int32 k, signed byte j), reemplaza Z con La/a.g registros La/e (incluye int32 i/j/l/k y string m derivado), y lee unsigned-byte cantidad de La/c events mediante parser a0/a.q. Es una sincronización compuesta; el panel exacto no está identificado.
