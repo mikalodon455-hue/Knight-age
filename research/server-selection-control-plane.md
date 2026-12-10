@@ -7975,3 +7975,75 @@ En cada `e()`, el motor obtiene la definición `m/f` por ID y detiene la actuali
 - `m/e.k/l`: contadores de repetición y temporización usados por los modos.
 
 Fuentes: `smali/m/e.smali` (`<init>(IIIIII)`, `<init>(ILb0/e;IIIB)`, `e()`, `d()`); `smali/m/f.smali` (campos `d/e` y parsers); `smali/b0/e.smali` (`p0`); `smali/b0/l.smali` (ciclo global); `smali/m/c.smali` (lista global). Evidencia REA #38 optimizado; clase m/e idéntica al Smali reportado en #37.
+
+
+## 182. Generadores locales adicionales de m/e: flags de entidad, objetos de escena y ambiente del mapa (REA #38 optimizado)
+
+**Objetivo:** inventariar creadores locales de instancias globales `m/e` que no dependen directamente de `eff` ni del parser outer -128. Los booleanos/códigos internos se conservan como tales; no se asignan nombres de mecánica.
+
+### 182.1. Efectos creados por la actualización de entidad b0/e.O0()
+
+En el ciclo `b0/e.O0()`, después de las guardas generales de entidad, aparecen estas ramas:
+
+| Guarda observada | Instancia creada/actualizada | Parámetros observados |
+|---|---|---|
+| `N3=true` | ID `0x29` (41) | en `(p,q)`, layer 3, repeat 1, delay 1; cada 10 ticks globales `f0/a.M` |
+| `K3=true` | ID `0x27` (39) | en `(p,q)`, layer 3, repeat 3, delay 1; la guarda se limpia al crearla |
+| `B3=true` | slot `P1`, ID `0x21` (33) | en `(p,c3+0x49)`, layer 3, repeat 3, delay 1; creado por la rama temporizada y luego actualizado cada tick mediante `e()`, ajustando su posición a `p,c3+0x49` |
+| `C3=true` | slot `Q1`, ID leído de datos por entidad | busca en `f0/a.q0` la clave decimal del entity ID; interpreta la cadena como dos shorts separados por coma. El primero es el ID effectdata; el segundo se multiplica por 1000 y se suma al reloj de `LM/a.i()` para guardar `Q1.r`. Layer 1, repeat -1, delay -1; luego se actualiza y sigue `p,c3+0x49`. |
+
+Estas referencias `P1/Q1` no se añaden a `m/c.a` ni a `V3`; se mantienen como campos individuales de la entidad y se actualizan/dibujan dentro de su ciclo `O0/c0`. El método `O0` puede retornar antes de estas ramas si `C4`, `U1` o `M2` están activos; preservar el orden de guardas.
+
+### 182.2. Efectos generados durante la actualización de b0/u
+
+En `b0/u.D()`, la actualización del objeto global de escena puede crear:
+- Si `p0=true`, cada 10 ticks globales crea ID `0x29` (41) en `(j,k)`, layer 3, repeat 1, delay 1.
+- Si `g!=0`, cada 2 ticks globales crea una instancia cuyo ID es el propio `g`, en `(j,k+0x18)`, layer 3, repeat 5, delay 1.
+- Una rama anterior, si `o0=true`, genera además un efecto mediante `m/o.c(0x71,j,k,2)` cada cinco ticks. Este último no es una instancia `m/e`; se registra para no mezclar ambos motores de efectos.
+
+El valor `g` es un campo del objeto `b0/u` y se usa directamente como ID effectdata; no se interpreta aquí como tipo de objeto o categoría de juego.
+
+### 182.3. Efectos periódicos de escena/mapa en b0/l.d(renderer)
+
+En la ruta de dibujo de `b0/l.d`, cuando el flag de escena `Q0=true`:
+- incrementa el contador `R0`;
+- crea un efecto ID `0x13` (19) en una X aleatoria entre `mapCenterX-50` y `mapCenterX+50`, Y=0x154 (340), layer 2, repeat 1, delay -1, cuando se cumple la condición de módulo del frame;
+- crea un efecto ID `0x12` (18) en X aleatoria entre `mapCenterX-5` y `mapCenterX+5`, Y aleatoria entre 0x12C (300) y 0x140 (320), layer 2, repeat 1, delay -1, en la condición de módulo 15.
+
+El método también usa `R0==100` para llamar a `j(mapCenterX,300)`. El hecho de que el código cree esos IDs bajo `Q0` permite clasificarlos como efectos periódicos de una ruta de escena/mapa, pero no demuestra su apariencia o significado de gameplay. Las cadencias de la primera rama dependen del valor actual del registro de módulo y de la condición de frame; se evita asignar un número de ticks donde el registro no se mantiene constante en el flujo completo.
+
+### 182.4. Evento de entidad I(): efecto 0x6B
+
+`b0/e.I()` establece `U1=true` y crea una instancia global con:
+- ID `0x6B` (107);
+- X = `entity.p`;
+- Y = `entity.q+0x19`;
+- layer 3, repeat 15, delay 1.
+
+La rutina `I()` se invoca desde otras rutas de estado/evento, incluida la rama subtipo 2 de outer -65 ya documentada. No se asigna nombre semántico al evento ni al recurso 107.
+
+### 182.5. Otras familias de callsites localizadas
+
+La búsqueda global de invocaciones al constructor `m/e(IIIIII)` en el árbol REA #38 encontró además creaciones desde:
+- `Z/V.b()`, `Z/z.c0()`, `b0/s.O0/k1/r()`, `b0/c.v()`, `b0/d.v()`, `b0/i.g()`, `b0/y.p1()`;
+- `b0/l.i()`, `b0/l.m0()`, `b0/l.n()`;
+- `b0/e.G0()`, `b0/e.l()`, `b0/e.z0()`, `b0/e.l0()`;
+- ramas de parser central `a0/a.n()` distintas del handler de outer -128;
+- `M/a.V()` (otro handler de paquete).
+
+Estas llamadas son evidencia de que el efecto visual se utiliza transversalmente en lógica de entidad, objetos de escena, UI/estado y eventos entrantes. En esta pasada no se renombra el significado de todos esos productores: para hacerlo habrá que vincular individualmente cada método con su caller y con el estado/código que habilita la rama. La lista no sustituye el inventario de las instancias globales, entity-bound y slots separados de secciones 179–180.
+
+### 182.6. Modelo consolidado de creación
+
+El cliente observado tiene al menos estas rutas distintas de producción de `m/e`:
+1. **Configuración remota de escena:** clave `eff` → instancia global `m/c.a`.
+2. **Evento remoto entity-bound:** outer -128/subtipo 0 → `entity.V3`.
+3. **Apariencia/estado de entidad:** `m/e.a(entity)` sustituye IDs effectdata 201–1999 en `V3` usando `h2`.
+4. **Flags locales de entidad:** `O0()` crea/actualiza `P1/Q1) o agrega IDs 41/39 globales.
+5. **Flags locales de objeto de escena:** `b0/u.D()` agrega IDs 41 o el ID dinámico `g`.
+6. **Condiciones de escena/mapa:** `b0/l.d()` produce los IDs 19/18 bajo `Q0`.
+7. **Eventos de estado y subclases:** varios métodos de entidades/objetos crean IDs fijos o dinámicos en `m/c.a`.
+
+No todos esos efectos tienen el mismo ciclo de vida ni pertenecen al mismo contenedor. Mantener `m/c.a`, `V3`, `P1/Q1` y `m/o` separados en el modelo compatible.
+
+Fuentes: `smali/b0/e.smali` (`O0`, `I`, `l`, `l0`); `smali/b0/u.smali` (`D`); `smali/b0/l.smali` (`d`); `smali/m/e.smali` (constructores); búsqueda completa de callsites `Lm/e;-><init>(IIIIII)V` y `Lm/e;->a(Lb0/e;)V` en REA #38. Evidencia optimizada #38; los subcomponentes `m/e` se cotejaron parcialmente con #37.
