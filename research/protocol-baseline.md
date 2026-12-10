@@ -729,3 +729,8 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Byte type en outer 0x42 (sección 178, REA #38 optimizado):** el signed byte recibido junto a la imagen es el número de frames apilados verticalmente. `M/a.q` calcula `scaledBitmapHeight / type`; `g0/a` dibuja la franja vertical `frameIndex * frameHeight`. El loader 0x42 es compartido: lo usan nombres `Skills_...` y también `banner_{id}` solicitado desde outer 0x18/subtipo 2. No confundir nombre indexado 0..19 con el número interno de frames verticales. Original sin optimizar aún no contrastado.
+
+
+- **Ciclo de vida m/e (sección 179, REA #37/#38 optimizados):** separar caché de definiciones `m/e.z`, lista global de instancias `m/c.a`, lista entity-bound `b0/e.V3` y slots individuales `P1/Q1`. `eff` de configuración de escena crea instancias globales con ID, layer, coordenadas, repeat/delay y parámetros opcionales. `b0/l.g` actualiza la lista global; `b0/l.d` y `m/c.b` la dibujan por capa; las listas V3 se actualizan/dibujan dentro del ciclo de cada entidad. La clase m/e es idéntica byte-for-byte en Smali entre REA #37 y #38, pero ambos son builds optimizados, no el original.
+
+- **Outer -128 sobre efectos entity-bound (sección 180, REA #38):** subtipo 0 recibe entity ID + effectId short + byte layer + byte repeat + short delay + byte variant, reemplaza una coincidencia en `V3` y agrega la instancia `m/e`; subtipo 1 recibe entity ID + effectId y retira una coincidencia; subtipo 2 recibe entity ID y limpia toda `V3`. Los efectos se actualizan desde `b0/e.N0` y se renderizan dentro de `b0/e.c0`. ID 0x4E usa modo 5 especial; modo 4 sigue coordenadas del actor. Mantenerlo separado de efectos globales `eff` y del uso de h2.
