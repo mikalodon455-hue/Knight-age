@@ -13604,3 +13604,165 @@ Los arrays son un pequeño guion local de estados/animación generado por el cli
 **Pendiente:** mapear los bytes concretos de cada `v4/w4/x4` branch a sprites/poses; determinar qué representa `B4` y qué hace exactamente la llamada `i(2,...)`; revisar cómo se sincronizan los cambios locales p/q con el servidor y si hay un paquete de corrección posterior.
 
 **Evidencia:** REA workflow #440, APK original, `b0/e.O0()`, `b0/e.j()`, `b0/e.h(SZBBBS)`, `b0/J.p(III)`.
+
+
+## 282. Outer -93 (0xA3): tabla de validación ligera para caché de recursos indexados
+
+### 282.1. Payload
+
+El packed-switch de a0/a.n asigna outer -93 a :pswitch_29. Lee:
+1. signed short count;
+2. crea h0/a.r:[B] de longitud count;
+3. lee count signed bytes y los guarda en la tabla.
+
+No hay ID por registro: el índice de la tabla es el ID corto del recurso que después consulta h0/a.
+
+### 282.2. Consumidor y algoritmo
+
+En h0/a.d(La0/b), al abrir un recurso con ID h0/a.c:
+1. lee los bytes del archivo privado asociado a ese recurso;
+2. si h0/a.r existe, toma expected = r[resourceId];
+3. calcula actual = cachedBytes.length % 127;
+4. compara actual con expected.
+
+Si coincide, decodifica los bytes y los guarda en la caché gráfica local. Si falta el archivo o el residuo no coincide, intenta resolver una alternativa mediante LM/a.A(resourceKey). Si tampoco existe, crea un placeholder y llama La0/b.F(resourceId).
+
+La tabla no contiene hashes ni sumas criptográficas: es una comprobación de longitud módulo 127. No garantiza integridad del contenido, solo detecta algunas diferencias de tamaño.
+
+### 282.3. Relación con solicitudes
+
+La0/b.F(short) construye outer -32 (0xE0) con un único signed short resourceId, usando el canal de recursos cuando está disponible. Este es el fallback de solicitud para el recurso h0/a que falta o no pasa la comprobación.
+
+No se ha emparejado esta solicitud con un paquete de respuesta de bytes: el parser entrante outer -32 observado en el dispatcher principal tiene otro cuerpo (un long para el estado local), descrito en la sección 286. No asumir que ese parser sea la respuesta del recurso.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_29; h0/a.d(La0/b;); a0/b.F(short); LM/a.C/A.
+
+**Pendiente:** identificar el mensaje de entrega de bytes que completa la solicitud -32 y establecer si el residuo módulo 127 se recalcula al guardar cada archivo.
+
+## 283. Outer -92 (0xA4): cambio remoto de clienttype y limpieza selectiva de recursos locales
+
+### 283.1. Payload
+
+El packed-switch de a0/a.n asigna outer -92 a :pswitch_28. Lee un único signed byte newClientType y lo asigna a LM/a.m.
+
+### 283.2. Persistencia y limpieza
+
+Comprueba la existencia de la clave local ResVersion:
+- si existe, llama LM/a.e();
+- si no existe, no ejecuta esa limpieza y muestra el mensaje localizado Z/Y.C2.
+
+LM/a.e() enumera los archivos del directorio privado de la aplicación y elimina los que no estén en esta lista de excepciones:
+- archivo de versión del cliente 2.5.0;
+- svselect;
+- acc;
+- pass;
+- check.
+
+Los valores de preferencias preservados no se registran ni se reproducen aquí. Después de la limpieza, el handler persiste:
+- newClientType bajo la clave clienttype;
+- el zoom actual La0/b.h bajo lastZoomlevel.
+
+La limpieza elimina también los recursos descargados/versionados que no estén en las excepciones, incluida la clave ResVersion. No es una simple modificación visual del byte de cliente.
+
+### 283.3. Consecuencia
+
+Outer -92 es una orden remota de cambio de clienttype que puede invalidar la caché privada y forzar una futura actualización/descarga de recursos. El byte debe conservarse como signed byte en el parser; la escritura de preferencias se realiza mediante LM/a.Z.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_28; M/a.e(), M/a.Z(int,String), M/a.E(String).
+
+**Pendiente:** determinar qué valores de clienttype existen y qué conjuntos de recursos selecciona cada uno.
+
+## 284. Outer -91 (0xA5): reemplazo de dos columnas de etiquetas de pestañas
+
+### 284.1. Payload
+
+El packed-switch de a0/a.n asigna outer -91 a :pswitch_27. Lee:
+1. signed byte count;
+2. por cada índice, modified UTF firstLabel y modified UTF secondLabel.
+
+Crea dos arrays String[count] y los asigna a b0/y.K y b0/y.L.
+
+### 284.2. Presentación
+
+Después llama b0/y.g1() y n1() para reconstruir/refrescar la vista. Las dos cadenas de cada índice son etiquetas paralelas para la misma posición de pestaña/fila; el parser no lee IDs, flags ni datos de contenido.
+
+El count es signed byte. No se mezcla con la lista de filas outer +112 ni con los encabezados de outer -96: son arrays distintos y tienen rutas de presentación diferentes.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_27; b0/y.g1() y n1().
+
+**Pendiente:** identificar la pantalla que consume K/L y si las dos columnas representan nombre/subtítulo, dos idiomas o dos estados.
+
+## 285. Outer -90 (0xA6): actualización de estado y apariencia parcial de una entidad
+
+### 285.1. Prefijo y sentinel
+
+El packed-switch de a0/a.n asigna outer -90 a :pswitch_26. Lee:
+1. signed byte mode;
+2. int32 entityId.
+
+Resuelve la entidad local o remota. El valor mode solo actúa como sentinel:
+- mode == -1: no lee los campos siguientes;
+- cualquier otro valor: lee tres signed shorts y un signed byte.
+
+### 285.2. mode distinto de -1
+
+Lee:
+1. signed short → entity.e2;
+2. signed short → entity.g2;
+3. signed short → entity.f2;
+4. signed byte → entity.v3.
+
+Si la entidad existe, activa entity.d=true. Para la entidad local, cuando v3 != 0, además limpia x3 y G1. Cada short se asigna solo si su valor es distinto de -1; el sentinel -1 conserva el campo previo.
+
+### 285.3. mode == -1
+
+Si la entidad existe, limpia:
+- entity.d=false;
+- entity.v3=0.
+
+No lee shorts ni byte de estado en esta rama.
+
+### 285.4. Reconciliación de efectos y flags globales
+
+Si la entidad existe, el handler llama m/e.a(entity), que reconstruye/limpia su estado de efectos como en outer -64. Si h2==30 y f0 es true, activa b0/l.x4.
+
+Si entity.f0 es true, reinicia los flags globales A4/B4 y recorre los slots t0 del jugador local. Para definiciones Z/q con ID 17 o 193, si el campo de cantidad g es positivo, actualiza A4 o B4 respectivamente.
+
+### 285.5. Diferencia frente a outer -64
+
+Outer -64 solo lee entityId + effectKey y llama m/e.a(entity). Outer -90 añade un modo sentinel y puede actualizar d, v3, e2, g2 y f2 antes de reconciliar los efectos. No son dos serializaciones intercambiables.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_26; b0/e fields d/v3/e2/g2/f2/f0/h2/t0; m/e.a(Lb0/e;); b0/l flags x4/A4/B4.
+
+**Pendiente:** significado de d/v3 y de los IDs de definición 17/193; determinar si el paquete se usa para estados temporales, montura, transformación u otra condición.
+
+## 286. Outer -32 (0xE0): actualización entrante de un contador largo, distinta de la solicitud saliente de recurso
+
+### 286.1. Cuerpo entrante
+
+En el dispatcher principal a0/a.n, outer -32 cae en :pswitch_c. El cuerpo entrante contiene un único int64 newValue, asignado a b0/e.K.
+
+El handler conserva oldValue, compara ambos:
+- si newValue > oldValue, crea un texto con la diferencia newValue-oldValue y la etiqueta localizada Z/Y.O4;
+- muestra el texto mediante b0/l.J0 en una posición calculada respecto al jugador local;
+- actualiza el contador visual/sonoro local mediante h0/c y LM/a.L(17,0.5f).
+
+Si newValue no supera oldValue, no muestra esa notificación positiva.
+
+### 286.2. Cuerpo saliente observado
+
+El método a0/b.F(short) construye el mismo outer -32 con un único signed short resourceId. Se usa desde:
+- la carga de ciertos recursos de fondo/escena cuando falta una imagen local;
+- el fallback de h0/a.d cuando el archivo de recurso no existe o no supera la comprobación módulo 127 (sección 282).
+
+Por tanto, el ID outer -32 es bidireccional pero los cuerpos observados no son simétricos:
+- cliente → servidor: signed short resourceId;
+- servidor → cliente: signed int64 newValue.
+
+### 286.3. Límite de correlación
+
+No se ha demostrado que la respuesta long sea la contestación a la solicitud de recurso short. De hecho, el parser entrante actualiza b0/e.K y presenta una diferencia numérica, mientras que las llamadas salientes F(short) provienen de cargadores de recursos. Se mantienen como dos usos direccionales independientes hasta encontrar un correlador explícito o una captura autorizada que los vincule.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_c; a0/b.F(short); b0/l.J0(...); b0/e.K; h0/a.d(La0/b;).
+
+**Pendiente:** encontrar el mensaje que devuelve los bytes de recurso solicitados por -32 y recuperar la etiqueta Z/Y.O4 para interpretar el contador K.
