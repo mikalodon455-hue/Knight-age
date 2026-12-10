@@ -9911,3 +9911,72 @@ Se encontraron tres callsites directos del método `m/l.b(name,cache)`:
 Además del callsite genérico, se localizaron numerosos consumidores de `M/a.q` dentro de `Z/h` y `b0/e`, por lo que la ruta 0x42 no se limita a las imágenes de habilidades ni banners. No se asigna una categoría de juego a los nombres dinámicos construidos por esos consumidores hasta seguir cada uno de sus formatos.
 
 Fuentes: `smali/a0/a.smali` (`x`, `y`); `smali/M/a.smali` (`q`); `smali/m/l.smali`; `smali/h0/e.smali`. Evidencia REA #38.
+
+
+## 208. Outer +42 decimal (0x2A): formulario “Cập nhật thông tin” y respuesta de un byte (REA #38)
+
+**Distinción de IDs:** +42 decimal es **0x2A**. No es outer +66 decimal (**0x42**) de imágenes por nombre, documentado en sección 207. Comparten únicamente que sus representaciones hexadecimales contienen los dígitos 4/2; son códigos distintos.
+
+### 208.1. Pantalla y campos que el cliente conserva
+
+El predespachador `M/a.V` reconoce outer **+42 (0x2A)** antes del dispatcher principal. Su respuesta tiene un único signed byte; si `f0/a.f0` todavía es null, construye `b0/B(byte)`, guarda la instancia global y finalmente llama a `b0/B.f()`.
+
+El constructor `b0/B(byte)` prepara una pantalla cuyo encabezado visible en el método de dibujo es el literal vietnamita **“Cập nhật thông tin”** (“Actualizar información”). Conserva cinco controles `h0/i` como campos de instancia:
+
+| Campo local | Etiqueta configurada en el cliente | Orden del control en la pantalla |
+|---|---|---:|
+| `l` | “Số điện thoại” (número de teléfono) | 1 |
+| `h` | “Họ và tên” (nombre completo) | 2 |
+| `i` | “Ngày sinh” (día de nacimiento) | 3 |
+| `j` | “Tháng sinh” (mes de nacimiento) | 4 |
+| `k` | “Năm sinh” (año de nacimiento) | 5 |
+
+El constructor también instancia temporalmente cuatro controles con etiquetas de dirección, documento nacional/pasaporte, fecha de expedición y lugar de expedición, pero esos objetos locales no se guardan en campos de `b0/B` ni se dibujan en `b0/B.d(La0/b)`. No asumir que sean campos activos del formulario ni que su contenido llegue al servidor.
+
+### 208.2. Byte de respuesta y ciclo de presentación
+
+La rama de `M/a.V` para `packet.a == 0x2A`:
+1. llama a `Lf0/a.j()` para actualizar/cerrar el estado previo;
+2. limpia flags locales `h0/d.C` y `b0/e.c5`;
+3. lee un signed byte `mode`;
+4. si `f0/a.f0` es null, crea `new b0/B(mode)` y almacena esa instancia;
+5. llama a `f0/a.f0.f()`.
+
+`b0/B.f()` prepara el overlay/pantalla, aplica estado de foco/habilitación a los controles y llama al `f()` de la superclase. No lee más bytes del paquete, no emite un acuse adicional y no serializa ningún campo de vuelta en esta rama.
+
+El constructor usa `mode == 1` para precargar textos de ejemplo en sus controles (p. ej. número, nombre, día/mes/año, dirección y campos de documento). Ese modo cambia valores iniciales locales del formulario; no debe interpretarse como un booleano genérico de “éxito” sin evidencia adicional.
+
+### 208.3. Envío del formulario: outer +42 con nueve modified UTF
+
+El callback de formulario `b0/B.e(callback,object)`, rama **0x7D8**, comprueba que los cinco controles persistentes `h/i/j/k/l` no estén vacíos. Después ejecuta validación adicional sobre `h.g`:
+- cuando `Z/Y.r5 == 2`, exige que el texto contenga tanto `@` como `.`;
+- en la otra rama, intenta parsearlo como long y revisa longitud de 8–12 caracteres y prefijo `0` o `84`.
+
+**Observación no resuelta:** el control `h` tiene etiqueta visible “Họ và tên” (nombre completo), pero esta validación lo trata como dirección de correo o número telefónico según `r5`. El control `l` está etiquetado como número de teléfono y solo aparece en la comprobación de no vacío del fragmento inspeccionado. Mantener documentada esta discordancia; no intercambiar campos basándose en lo que parezca más lógico.
+
+Si las validaciones pasan, construye outer **+42 (0x2A)** y ejecuta nueve llamadas `DataOutputStream.writeUTF`, en este orden:
+
+| Posición | Origen | Valor transmitido |
+|---:|---|---|
+| 1 | `i.g` | Día de nacimiento |
+| 2 | `h.g` | Texto del campo “Họ và tên” |
+| 3 | `k.g` | Año de nacimiento |
+| 4 | literal | cadena vacía |
+| 5 | literal | cadena vacía |
+| 6 | literal | cadena vacía |
+| 7 | literal | cadena vacía |
+| 8 | `j.g` | Mes de nacimiento |
+| 9 | `l.g` | Texto del campo “Số điện thoại” |
+
+No se escriben subcomando, count, valores numéricos ni identificador de entidad. Las nueve posiciones son modified UTF; incluso las cuatro posiciones vacías serializan su longitud UTF correspondiente.
+
+### 208.4. Par request/response y lo que no demuestra
+
+- **Client→server +42:** nueve modified UTF en el orden de 208.3.
+- **Server→client +42:** exactamente un signed byte `mode`, interpretado por el constructor/reutilización de la pantalla.
+- No se observó una confirmación estructurada con status, mensaje de error o eco de los nueve campos en esta ruta.
+- La respuesta reinicia/prepara la pantalla de actualización; no equivale por sí sola a un “guardado exitoso”.
+- El cliente envía este paquete por el wrapper obtenido de `a0/b.D()`, sin forzar explícitamente el canal auxiliar. No inferir que siempre sale por t si el wrapper global puede cambiar el destino.
+- En el inventario de emisores estáticos revisado, `b0/B.e` es el único constructor encontrado para outer +42 decimal. No se descarta una vía dinámica fuera de ese patrón.
+
+Fuentes: `smali/b0/B.smali` (constructor, `d(La0/b)`, `e(ILjava/lang/Object;)`, `f()`); `smali/M/a.smali` (`V(LY/a;)`, rama 0x2A); `smali/h0/i.smali`. Evidencia REA #38; no se ha observado una sesión real del formulario.
