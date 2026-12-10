@@ -9528,3 +9528,206 @@ No se asume que las cuatro respuestas lleguen en un orden fijo ni que el servido
 - No inferir que el cliente hace checksum o validación criptográfica de versiones: la comparación observada es igualdad de bytes.
 
 Fuentes: `smali/a0/a.smali` (`n()`, `j()`, `a(DataInputStream)`, `b(DataInputStream)`, `c(DataInputStream)`, `h(DataInputStream,boolean)`); `smali/b0/l.smali` (carga de marcadores locales, `y0()`); `smali/a0/b.smali` (`G0/I0/J0/H0`); `smali/M/a.smali` (predespacho no maneja 0x7E y predespacho/dispatcher relacionados). Evidencia REA #38 y comparación estática #37/#38; no se ha probado el servidor remoto.
+
+
+## 203. Outer -67 (0xBD): solicitud y entrega de imágenes Small{id}, con cache y cola diferida (REA #38)
+
+### 203.1. Catálogo/estado previo: outer -77 (0xB3)
+
+El dispatcher principal `a0/a.n` recibe outer **-77 (0xB3)** en la rama `:cond_16d`. El payload es:
+1. signed short `count`;
+2. exactamente `count` signed bytes.
+
+El cliente reemplaza:
+- `h0/h.f:[B` con los bytes recibidos;
+- `h0/h.h:S` con el count;
+- `h0/h.c:[Z/P` con un array nuevo de la misma longitud.
+
+Cada byte en `f[id]` se usa como una huella compacta de la imagen Small{id}: al validar el blob local, `h0/h.a(id)` calcula `blob.length % 127` y lo compara con `f[id]`. No es CRC/hash criptográfico: es una comprobación local de longitud módulo 127. Si el vector `f` aún no existe, el cache local no puede validarse con este criterio.
+
+### 203.2. Lookup de imagen y fallback local
+
+`h0/h.a(int id)` crea o rellena el wrapper `Z/P` en `h0/h.c[id]`:
+1. prueba primero la imagen local empaquetada `/SmallImage/Small{id}.png` mediante `LM/a.z(path)`;
+2. si existe, construye `Z/P(bitmap,id)` y termina;
+3. si no existe y `clientType == 1`, usa la imagen placeholder `h0/h.e`;
+4. para otros clientType, consulta el blob privado con clave `{clientType}Small{id}` mediante `LM/a.C`;
+5. si el blob existe y `h0/h.f` está disponible, valida `blob.length % 127 == f[id]`; si no hay tabla f, la ruta acepta el blob sin esa comparación;
+6. si el blob es aceptado, intenta decodificarlo con `Ld0/a.a(bytes)` y lo coloca en `Z/P.a`;
+7. si falta, no coincide o no decodifica, deja un placeholder en el wrapper y pide el ID al servidor.
+
+El índice usado en `h0/h.c` es el ID numérico recibido; no se introduce un offset ni se resuelve a través de la tabla NR_image en esta ruta.
+
+### 203.3. Solicitud outbound: outer -67 con un solo int32
+
+El serializer `a0/b.j0(int id)` construye outer **-67 (0xBD)** y escribe exclusivamente:
+- signed int32 `id`.
+
+El wrapper selecciona `g0/b.u` si está conectado y no está en conexión; si no, usa `g0/b.t` (fallback definido en sección 199).
+
+El envío puede ser inmediato o diferido:
+- Si la pantalla activa es exactamente `Lf0/a.m1`, `h0/h.a(id)` manda el request inmediatamente.
+- En otra pantalla, agrega el objeto `Z/P` a la cola estática `h0/h.g`; el ID para enviar después es `Z/P.b`.
+
+### 203.4. Drenado de la cola SmallImage
+
+El ciclo `f0/a.a()` procesa como máximo una entrada pendiente por llamada, bajo estas guardas:
+
+- En la pantalla `m1`: solo cuando `f0/a.M % 2 == 0` y la cola `h0/h.g` no está vacía. Envía el ID del primer `Z/P` con `j0(id)` y luego elimina esa entrada del índice cero.
+- Fuera de `m1`: solo cuando `f0/a.w0 == 2`, `currentTimeMillis() > f0/a.x0`, `M % 2 == 0` y existe pantalla activa. Si la pantalla actual es el mundo `b0/l.J()`, además reinicia determinados flags de efectos/descarga. Después envía y retira únicamente el primer elemento pendiente.
+
+La cola preserva orden FIFO y evita emitir todos los IDs en una sola actualización. La retirada ocurre después de encolar el request, no después de confirmar que el servidor ya entregó la imagen.
+
+### 203.5. Respuesta inbound: outer -67 con ID + bloque binario
+
+El dispatcher principal mapea outer -67 a `:pswitch_4c`. El handler lee:
+1. signed int32 `id`;
+2. bloque binario `LM/a.O(message)`.
+
+`LM/a.O` lee un signed int32 `length`; si `length > 1`, reserva `byte[length]` y ejecuta una sola llamada `DataInputStream.read(bytes)`, sin comprobar el número de bytes leídos ni usar `readFully`. Si la longitud es 1 o menor o ocurre excepción, devuelve null. Esta es una fragilidad del lector del cliente, no una restricción que deba copiar un servidor nuevo.
+
+Si `h0/h.c` ya existe, el handler toma `h0/h.c[id]`, intenta decodificar el blob con `Ld0/a.a(bytes)` y asigna la imagen al campo `Z/P.a`. Si la decodificación falla, instala un bitmap placeholder de fallback. Si el bloque es no-null y `clientType > 1`, persiste los bytes crudos bajo `{clientType}Small{id}` usando `LM/a.Y`.
+
+Si el array `h0/h.c` aún no está inicializado, el paquete se consume pero esta rama no tiene wrapper de destino en el que colocar el bitmap.
+
+### 203.6. Framing exterior e interior
+
+Outer -67 (0xBD) está incluido en la lista de ocho IDs cuya **longitud de frame entrante** usa tres bytes sesgados por +128 (sección 199). Dentro de ese payload existe otra longitud distinta: el signed int32 que precede a los bytes de imagen y que consume `LM/a.O`.
+
+No confundir:
+- longitud exterior del paquete TCP: framing especial 24-bit para el outer -67;
+- longitud del blob SmallImage: signed int32 dentro del payload, seguida de bytes crudos.
+
+El serializer cliente de salida sigue utilizando la longitud de frame 16-bit común, según la asimetría documentada en sección 199.
+
+### 203.7. Reglas de compatibilidad y límites
+
+- Request: outer -67 + int32 ID.
+- Response: outer -67 + int32 ID + int32 length + blob bytes.
+- Outer -77 precede/acompaña el catálogo de validación: short count + count signed bytes de longitud módulo 127.
+- Mantener IDs como índices directos en `h0/h.c`, no como posiciones relativas ni claves NR_image.
+- El cliente no confirma expresamente cada imagen recibida en esta ruta.
+- No inferir el significado semántico de IDs Small ni que todos existan para todos los clientType.
+
+Fuentes: `smali/h0/h.smali` (`a(I)`, `g)); `smali/Z/P.smali`; `smali/a0/a.smali` (outer -77, `:pswitch_4c`); `smali/a0/b.smali` (`j0(I)`); `smali/M/a.smali` (`O(LY/a;)`); `smali/f0/a.smali` (cola diferida). Evidencia REA #38; sin sesión real observada.
+
+
+## 204. Outer -74 (0xB6): descarga de recursos por ruta, control de versión ResVersion y progreso (REA #38 optimizado)
+
+**Diferenciación:** este protocolo transfiere archivos individuales identificados por una ruta/filename. Es independiente de los paquetes versionados NRdata/NRmap/NRskill/NRitem de sección 202, y también distinto de los blobs numéricos -110 y las imágenes Small -67.
+
+### 204.1. Entrada de control: subcomando 0 y versión remota
+
+El dispatcher principal recibe outer **-74 (0xB6)** en `:sswitch_e`. Si `b0/E.w` ya está activo, el handler cierra/abandona este mensaje antes de procesarlo. En el caso normal lee un signed byte `subcommand`.
+
+Para **subcommand 0**:
+1. lee un signed int32 `remoteVersion`;
+2. lee la preferencia local `LM/a.E("ResVersion")` como texto UTF-8;
+3. si es una cadena no vacía, intenta convertirla a int; si no existe, utiliza -1;
+4. compara el valor local con el int32 remoto.
+
+Si coinciden, el cliente:
+- inicializa/limpia los recursos de imagen grandes mediante `h0/h.c()`;
+- pone `b0/E.J=true`;
+- limpia `b0/G.k` (bitmap temporal);
+- continúa la inicialización de pantalla/estado que corresponda.
+
+Si no coinciden, llama a `b0/E.r()`, que reinicia contadores/flags de descarga y, cuando aún no hay confirmación, presenta una opción localizada **“Download”** (`Z/Y.U5`) mediante el control `LZ/c`.
+
+### 204.2. Inicio elegido por el usuario: subcomando 1
+
+El control “Download” usa callback ID **2** de `b0/E.e(int,Object)`. Ese callback:
+- pone `b0/E.w=false`;
+- construye el overlay de progreso/cancelación;
+- si `b0/E.G) indica que todavía no se ha iniciado, emite `a0/b.O((byte)1)`.
+
+El serializer `a0/b.O(byte)` construye outer -74 y escribe un único signed byte. El request inicial del cliente es por tanto **[-74, subcommand 1]**, sin versión, ruta, nombre de archivo ni tamaño. El wrapper lo envía por u cuando está disponible, con fallback a t.
+
+### 204.3. Respuesta de preparación: subcomando 1 y total de archivos
+
+Cuando el servidor envía outer -74/subcommand **1**, el handler:
+1. lee un signed short;
+2. lo guarda en `b0/E.E` como total esperado de recursos/archivos;
+3. emite outer -74/subcommand **2** mediante `a0/b.O((byte)2)`.
+
+Este es un segundo paso explícito del protocolo: el cliente no comienza a recibir archivos antes de guardar este total y responder con 2.
+
+### 204.4. Entrega de cada archivo: subcomando 2
+
+Para cada mensaje outer -74/subcommand **2**, el cliente:
+1. pone `La0/a.c=true` para marcar la fase de transferencia;
+2. lee modified UTF `remotePath`;
+3. divide el texto por `/` y conserva únicamente el último segmento `basename`;
+4. construye la clave local `x{clientType}{basename}`;
+5. lee signed int32 `length`;
+6. reserva `byte[length]` y lee todos los bytes mediante `readFully`;
+7. compara el archivo privado existente con el bloque completo mediante `LM/a.D(key,bytes)`;
+8. solo si difiere o falta, lo escribe mediante `LM/a.Y(key,bytes)`.
+
+La carpeta/directorio original de `remotePath` no se conserva en la clave: dos rutas distintas con el mismo basename y clientType colisionarían en el mismo nombre privado. El código tampoco transmite aquí una categoría o tipo de recurso aparte del path.
+
+Progreso:
+- incrementa `b0/E.F` por cada archivo recibido;
+- calcula `b0/E.D = F * 100 / E`, donde E es el total comunicado en subcommand 1.
+- En el build optimizado, un archivo idéntico omite tanto la escritura como el retardo artificial por archivo. Para archivos que difieren, permanece la rama de pacing dependiente del modo `LM/a.m`; la comparación con el APK original está delimitada en la sección 162.
+
+### 204.5. Finalización: subcomando 3 y confirmación de versión
+
+Para outer -74/subcommand **3**:
+1. pone `La0/a.c=false`;
+2. lee un signed int32 `completedVersion`;
+3. convierte ese número a texto decimal y lo almacena mediante `LM/a.a0("ResVersion", decimal)`;
+4. emite outer -74/subcommand **3** como confirmación;
+5. reinicia/limpia temporizadores, overlays, bitmaps temporales y estructuras de escena que correspondan;
+6. llama a `b0/l.X()` para reevaluar el estado del mundo/recursos;
+7. emite también outer **-87 (0xA9)** vacío mediante `a0/b.G0()`, iniciando la comprobación/carga del bundle NRdata.
+
+La confirmación -74/3 y la solicitud -87 son mensajes distintos y consecutivos: no convertir el final de la descarga de archivos individuales en una respuesta del bundle NRdata.
+
+### 204.6. Payloads compactos del intercambio
+
+| Dirección | Outer | Payload |
+|---|---:|---|
+| Cliente → servidor (usuario acepta Download) | -74 | signed byte 1 |
+| Servidor → cliente (anuncia cantidad) | -74 | signed byte 1 + signed short total |
+| Cliente → servidor (confirma preparación) | -74 | signed byte 2 |
+| Servidor → cliente (archivo) | -74 | signed byte 2 + modified UTF path + signed int32 length + bytes |
+| Servidor → cliente (finalización) | -74 | signed byte 3 + signed int32 version |
+| Cliente → servidor (ack final) | -74 | signed byte 3 |
+| Cliente → servidor (reconsulta bundle) | -87 | payload vacío |
+
+Subcommand 0 entrante es el anuncio inicial de versión: signed byte 0 + signed int32 remoteVersion.
+
+### 204.7. Guardas, límites y notas de compatibilidad
+
+- Subcomandos observados: 0/1/2/3; conservar la dirección: 0 es server→client, 1 es bidireccional en fases distintas, 2 idem, 3 idem.
+- El total es signed short; el tamaño de cada archivo es signed int32.
+- El cliente conserva solo basename en caché, con prefijo `x{clientType}`; no recrea el path remoto.
+- La lectura de archivos en esta ruta usa `readFully` en el build optimizado, a diferencia del helper `LM/a.O` usado por SmallImage.
+- No inferir que `ResVersion` sea la misma versión de NRdata/NRmap/NRskill/NRitem; es un marcador separado y se negocia con outer -74.
+- El resultado describe el flujo cliente/formatos; no prueba cómo el servidor descubre, enumera ni organiza los recursos en disco.
+
+Fuentes: `smali/a0/a.smali` (`:sswitch_e`, outer -74); `smali/a0/b.smali` (`O(byte)`, `G0()`); `smali/b0/E.smali` (`e(ILjava/lang/Object;)`, `r()`, `f()`); `smali/M/a.smali` (`E(String)`, `O(LY/a;)`, `a0(String,String)`, `D(String,[B)`); `smali/h0/h.smali` (`c()`); `smali/f0/a.smali`. Evidencia REA #38 optimizado; no se ha probado la negociación contra un servidor real.
+
+
+## 205. Outer -111 (0x91): el cliente observado siempre envía un catálogo vacío en su sincronización local (ampliación de sección 171; REA #38)
+
+La sección 171 documentó el formato genérico del serializer `a0/b.S(Vector)` y el formato inbound del catálogo. El trazado de todos los callsites de `S(Vector)` y del método `b0/o.a()` permite precisar el comportamiento efectivo del cliente:
+
+- `b0/o.a()` crea un `Vector` nuevo vacío al inicio.
+- Si el archivo local `ImageSource` no existe, llama `a0/b.S(vector)` con ese vector vacío y retorna inmediatamente.
+- Si existe, parsea el archivo local en `b0/o.d`, pero no añade esos registros al vector temporal que va a enviar; al final vuelve a llamar `S(vector)` con el mismo vector vacío.
+- Los dos callsites observados de `a0/b.S(Vector)` pertenecen a esos dos caminos de `b0/o.a()`. No se encontraron otros callsites del serializer.
+
+Por tanto, el intercambio efectivo del cliente es:
+1. Recibe outer -111 con short count y registros UTF name + signed byte type.
+2. Reemplaza `b0/o.c` por el catálogo recibido.
+3. Carga, si existe, el catálogo previo `ImageSource` en `b0/o.d`.
+4. Emite outer -111 con **short count = 0**; no envía nombres ni bytes type en esta salida.
+5. Persiste el catálogo recibido de `b0/o.c` bajo `ImageSource2.5.0`.
+
+Esto estrecha la interpretación del paquete vacío: es el comportamiento real de sincronización del cliente observado, pero el significado server-side (acuse, solicitud de reemplazo, señal de disponibilidad u otro) sigue sin demostrarse.
+
+**Regla de implementación:** no llenar el vector outbound con `b0/o.d` por inferencia; el cliente actual envía cero entradas. Mantener asimetría: inbound acepta name+type, outbound serializa solo name y en los callsites observados no serializa ninguna entrada.
+
+Fuentes: `smali/b0/o.smali` (`a()`, `b()`); `smali/a0/b.smali` (`S(Vector)`). Evidencia REA #38.
