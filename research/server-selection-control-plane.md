@@ -11593,3 +11593,51 @@ Por tanto, el servidor entrega datos que condicionan las operaciones disponibles
 **Evidencia:** REA #440, APK original, b0/y.smali método A()V y M/a.smali método V(LY/a;)V. El método A()V de b0/y es idéntico byte a byte entre original y optimizado. No se infiere que la pantalla sea tienda, mercado, inventario ni sistema de intercambio.
 
 **Pendiente:** correlacionar cada callback Z/c con su handler efectivo; resolver las cadenas localizadas Z/Y y los consumidores de Z/l.j/k/i/l/p; determinar cuáles de las acciones generan outer -100 y qué respuestas reciben.
+
+
+## 240. Outer +6 (0x06): acciones indexadas del menú contextual y actualización de tres contadores
+
+### 240.1. Serializador de solicitud
+
+El método a0/b.g(byte,int) construye outer +6 (0x06) con exactamente:
+1. signed byte actionCode
+2. signed short selectedValue
+
+No hay un segundo campo de longitud variable en este serializador. La conversión de int a short ocurre en DataOutputStream.writeShort, por lo que deben conservarse sus 16 bits bajos.
+
+### 240.2. Tres acciones de menú correlacionadas
+
+En b0/y.A(), cuando el modo local n0 == 4, se construyen tres acciones con las cadenas localizadas Z/Y.e2, Z/Y.d1 y Z/Y.f2. b0/y.e(int,Object) correlaciona sus callbacks:
+- callback 0x7531 → a0/b.g(0, b0/y.x0)
+- callback 0x7532 → a0/b.g(1, b0/y.x0)
+- callback 0x7533 → a0/b.g(2, b0/y.x0)
+
+Por tanto, el valor enviado como short es el índice seleccionado x0 de la colección visible, no el ID de entidad del mundo ni el ID de definición Z/q. El código demuestra tres acciones distintas sobre el elemento seleccionado, pero no resuelve el significado textual/comercial de las opciones.
+
+Otra ruta de b0/y.e() usa callback 0xBB8 y envía a0/b.g(0, Z/q.a), donde el segundo campo sí es el ID de definición del objeto. No mezclar ese caso con las tres acciones indexadas por x0.
+
+### 240.3. Respuesta entrante con el mismo outer ID
+
+El dispatcher a0/a.n(Y/a), después de delegar el paquete al dispatcher M/a.V, reconoce outer +6 y ejecuta la rama :cond_16e. El cuerpo entrante es distinto del saliente y se lee así:
+1. signed int64 → b0/e.h0
+2. signed int32 → b0/e.i0
+3. signed int32 → b0/e.j0
+
+Después genera tres representaciones de texto:
+- b0/e.a desde h0 mediante b0/C.f(long)
+- b0/e.b desde i0 convertido a long y pasado a M/a.G(long)
+- b0/e.c desde j0 convertido a long y pasado a M/a.G(long)
+
+Finalmente llama f0/a.j() para refrescar la interfaz.
+
+No hay byte de subcomando en esta respuesta. No reutilizar el parser de solicitud. Los nombres de campos no establecen por sí solos si son monedas, puntos, experiencia, saldo o estadísticas; se documentan como tres contadores/valores de perfil mostrados en UI hasta rastrear sus consumidores y etiquetas.
+
+### 240.4. Dirección y compatibilidad
+
+Outer +6 es bidireccional, con formatos independientes:
+- cliente → servidor: byte de acción + short de selección/definición;
+- servidor → cliente: long + int + int, que actualizan tres campos locales y refrescan UI.
+
+**Evidencia:** REA #440, APK original, a0/b.smali método g(BI)V; b0/y.smali métodos A()V y e(ILjava/lang/Object;)V; a0/a.smali método n(LY/a;)V rama :cond_16e. Los métodos g(BI), b0/y.A(), b0/y.e() y la rama correspondiente de a0/a.n se contrastaron entre los árboles decodificados original/optimizado; la rama del parser pertenece al dispatcher que presenta diferencias en otras zonas, por lo que la afirmación se limita al bloque de lectura descrito.
+
+**Pendiente:** resolver las etiquetas localizadas e2/d1/f2 y a/b/c; rastrear todos los consumidores de h0/i0/j0; correlacionar el resto de callbacks del mismo menú con sus paquetes.
