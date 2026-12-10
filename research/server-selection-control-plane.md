@@ -11434,3 +11434,45 @@ La diferencia de SHA-256 del contenedor APK no representa una diferencia del có
 El hash del APK original es idéntico en ambos informes, lo que confirma que los dos workflows partieron de la misma descarga original. Esto no sustituye la comparación de contenido original vs optimizado; esa comparación directa ya se añadió al workflow y está en ejecución.
 
 **Método:** descarga de los dos artefactos, extracción del APK interno y de ambos `decoded-project-optimized.zip`, comparación de entradas ZIP por SHA-256 y comparación recursiva de todos los archivos `.smali`. Evidencia reproducible en el entorno de análisis de esta sesión.
+
+
+## 236. NR_arrow → Z/b: sprite direccional de tres recursos y movimiento con seguimiento (REA #37/#38 optimizados)
+
+Esta sección corrige y amplía la interpretación provisional de `NR_arrow` en la sección 232. Aunque los métodos de actualización `Z/b.a/b()` no leen los tres enteros de su descriptor, el renderer de entidad sí los consume.
+
+### 236.1. Formato y referencia
+
+`b0/l.v0()` carga `NR_arrow`:
+1. signed short: cantidad de registros.
+2. Por registro: signed short consumido y no retenido, seguido de tres signed shorts guardados en `La0/b.a` como `int[3]`.
+3. Cada registro queda en `b0/l.v1:La0/b[]`.
+
+Cuando `Z/L.k` está entre 1 y 99, `b0/e.e1()` selecciona `v1[k-1]`, crea `Z/b`, guarda la entidad emisora y el wrapper de sprites, asigna `actor.y2` y establece la posición inicial con `actor.p + Z/L.l` y `actor.q + Z/L.m`. El contador `Z/b.a` recibe el valor de duración/vida que calcula la etapa; no renombrarlo como número de impactos.
+
+### 236.2. Consumo de los tres IDs en el renderer
+
+En `b0/e.c0(La0/b)`, el cliente:
+- calcula el ángulo desde la posición actual del efecto hacia el objetivo;
+- busca el sector angular entre 17 límites de `Z/b.k` (16 sectores);
+- usa el índice de sector para consultar `Z/b.j`, que mapea los sectores a los tres slots de sprite con el patrón cíclico 0,1,2,1;
+- obtiene el ID elegido desde `Z/b.i.a[int[3]]`;
+- usa el valor correspondiente de `Z/b.l` como parámetro adicional de dibujo y llama a `h0/h.b(resourceId,x,y,drawParam,3,renderer)`.
+
+La rutina `h0/h.b` usa el primer entero como clave de recurso gráfico, por lo que queda confirmado que los tres shorts de `NR_arrow` son tres IDs de sprite utilizados por el renderer. No asignamos nombres como punta, cola o fotograma de impacto; el código solo confirma selección direccional de tres recursos.
+
+### 236.3. Movimiento y finalización de Z/b
+
+`Z/b.b()` sigue a `E0` si existe; si no, a `I0`. Para `E0` usa su caja/centro derivado de `j/k/t/u`; para `I0` usa `p/q) y su altura `b0). Si no hay objetivo, limpia `actor.y2`.
+
+El movimiento ajusta `b/c` hacia `d/e`, mantiene residuos `f/g` y aplica pasos por eje según la distancia relativa. Decrementa `a` en cada actualización y limpia el objeto cuando el contador llega a cero o cuando la posición entra en la caja objetivo. Esta ruta no invoca `z()` ni modifica por sí misma `L/K`: es un efecto móvil/visual.
+
+### 236.4. Diferencia entre las dos rutas móviles de Z/L.k
+
+| Selector de `Z/L.k` | Objeto | Catálogo | Comportamiento probado |
+|---|---|---|---|
+| 1–99 | `Z/b` (`actor.y2`) | `NR_arrow` → `b0/l.v1` | Seguimiento suavizado del objetivo; sprite direccional seleccionado entre tres recursos |
+| 100+ | `Z/E` (`actor.z2`) | `NR_dart` → `b0/l.w1` | Trayectoria guiada con ángulo, aceleración fixed-point, estela `m/p` y varias capas de sprites |
+
+Ambas rutas se actualizan desde el ciclo de entidad `b0/e.O0()` y se dibujan desde `b0/e.c0()`, pero mantienen objetos, catálogos y mecánicas separados. No mezclar sus índices.
+
+**Fuentes:** REA #37/#38 optimizados, `b0/l.smali` (`v0()`, `y0()`), `b0/e.smali` (`e1()`, `O0()`, `c0()`), `Z/b.smali`, `Z/E.smali`, `Z/d.smali`, `h0/h.smali`. Los 580 Smali coinciden entre #37/#38 (sección 235). Comparación del original contra optimizado generada por el workflow, todavía pendiente de recuperar el informe completo. 
