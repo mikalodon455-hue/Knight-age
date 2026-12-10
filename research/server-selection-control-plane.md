@@ -12202,3 +12202,96 @@ El contador count es signed byte. Los dos bytes g/h se leen unsigned; b se lee s
 **Evidencia:** REA #440, APK original, a0/a.smali :pswitch_17; b0/y.Q()V y b0/y.e(ILjava/lang/Object;)V. La ruta de presentación B0 selecciona La/a[] y no la lista La/e ni la cola La/c.
 
 **Pendiente:** rastrear el origen server-side de La/a, los consumidores de b/c/d/e/f/g/h/i, y las mutaciones posteriores a los callbacks -50/-51.
+
+
+## 253. Outer -52 (0xCC): mutaciones incrementales de la colección Z de registros La/e
+
+### 253.1. Modo 0: insertar
+
+Lee un signed byte mode. Para mode==0 lee un registro La/e completo:
+- int32 a
+- signed shorts b,c,d,e
+- modified UTF f
+- signed byte g
+- modified UTF h
+- int32 i,j,l
+- int32 transformado por LM/a.o(int) a String m
+
+Si b0/y.Z es null, las ramas previas de la pantalla pueden haberlo creado; este handler añade el nuevo objeto al vector Z y llama b0/y.Q().
+
+### 253.2. Modo 1: eliminar por índice
+
+Lee un signed byte index, elimina Z[index], decrementa R y llama Q(). No hay ID de registro en esta variante.
+
+### 253.3. Modo 2: reemplazar por ID
+
+Lee un registro La/e completo con el mismo formato de campos que mode0. Busca en Z por igualdad de La/e.a:
+- si encuentra coincidencia, reemplaza el registro en la misma posición;
+- si el ID coincide con el ID local, copia La/e.g a b0/e.a0;
+- si no encuentra coincidencia, no inserta el nuevo objeto.
+
+La rama de mode2 termina después de la sustitución; no llama a un append alternativo.
+
+### 253.4. Diferencia frente a outer -50
+
+Outer -52/mode0 agrega a Z; outer -50/mode0 reemplaza la colección Y completa. Ambos usan La/e y comparten los modos de eliminación/reemplazo por índice/ID, pero no comparten el mismo destino ni el mismo comportamiento de mode0.
+
+**Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_1a. La colección destino es b0/y.Z; modelo La/e y refresco b0/y.Q().
+
+## 254. Outer -53 (0xCB): paquete compuesto de perfil La/a, registros La/e y eventos La/c
+
+### 254.1. Sentinela de limpieza
+
+El payload comienza con int32 profileId.
+- Si profileId == -1, limpia b0/e.Z (La/a), la cola La/c.m y los vectores b0/y.Y y b0/y.Z.
+- Si la pantalla activa es la escena b0/l.J(), llama b0/y.D0() para reconstruir/cerrar el panel.
+
+El sentinel es int32 -1, no short ni byte.
+
+### 254.2. Cabecera La/a
+
+Si profileId != -1:
+1. Limpia el helper local b0/y.t.
+2. Crea b0/e.Z como La/a si aún no existe.
+3. Lee y asigna:
+   - int32 inicial → La/a.a (profileId)
+   - modified UTF → La/a.c
+   - modified UTF → La/a.d
+   - signed short → La/a.b
+   - modified UTF → La/a.f
+   - modified UTF → La/a.i
+   - unsigned byte → La/a.g
+   - unsigned byte → La/a.h
+   - signed byte → b0/e.a0
+   - int32 → La/a.k
+   - signed byte → La/a.j
+
+### 254.3. Lista La/e asociada
+
+Reemplaza b0/y.Z por un vector nuevo. Lee exactamente La/a.g registros La/e. Cada registro consume:
+- int32 a
+- signed shorts b,c,d,e
+- modified UTF f
+- signed byte g
+- modified UTF h
+- int32 i,j,l,k
+- int32 transformado por LM/a.o(int) a String m
+
+A diferencia de las variantes anteriores, aquí también se conserva La/e.k como int32, además de i/j/l.
+
+### 254.4. Cola La/c adjunta
+
+Después de los registros La/e lee un unsigned byte eventCount. Para cada evento llama a0/a.q(message,-1), que usa el mismo parser La/c descrito en la sección 243. Por tanto, este paquete compone en una sola entrega:
+- un objeto de cabecera La/a;
+- una lista de registros La/e;
+- cero o más eventos tipados La/c.
+
+Si cualquiera de los flags B0/D0/C0 indica que el panel está visible, llama b0/y.D0() para reconstruir la interfaz.
+
+### 254.5. Interpretación y límites
+
+Outer -53 es un mensaje compuesto de sincronización/actualización de un panel local, no una simple lista. Su sentinel limpia simultáneamente tres estructuras diferentes; la ruta positiva actualiza perfil, colección y eventos. No se asigna un nombre funcional (perfil, buzón, clan, mercado, etc.) sin recuperar las etiquetas localizadas y el flujo de navegación que lo abre.
+
+**Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_1b; a0/a.q(LY/a;I)V; modelos La/a, La/e y La/c; b0/y.D0().
+
+**Pendiente:** rastrear el origen de outer -53 y quién solicita este paquete; interpretar La/a.k/j y La/e.k; identificar los flags de visibilidad que provocan D0().
