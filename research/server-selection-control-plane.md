@@ -7580,3 +7580,153 @@ Dado que `z(JJZZ)` resta el primer long de `L` y el segundo de `K`, esta rama es
 No derivar todavía fórmulas de daño, mitigación, críticos o coste de habilidad a partir de estas ramas. Son rutas de entrega/sincronización de valores al cliente. Separar el cálculo autoritativo del servidor de la presentación/temporización local.
 
 Fuentes: `smali/a0/a.smali` (dispatch -9/-10/-11); `smali/b0/u.smali` (`E`, `B`, `z`, `F`); `smali/b0/e.smali` (`z(JJZZ)`). Evidencia REA #38.
+
+
+## 175. Catálogo de habilidades, precarga de sprites y arreglos de diez ranuras (REA #38 optimizado)
+
+**Alcance y cautela:** los métodos descritos se leyeron en REA #38, cuyo APK analizado es una compilación optimizada. La estructura de estos parsers no muestra una alteración protocolaria obvia en las ramas documentadas, pero se debe contrastar el APK original antes de convertirlo en especificación definitiva.
+
+### 175.1. Outer -30, subcomando 1: actualización de definición/recursos de habilidad
+
+El dispatcher outer -30 llama a `a0/a.k(LY/a;)`. Este parser lee un signed byte de subcomando. El valor 1 delega en `a0/a.x(LY/a;)`, que consume:
+
+1. signed short `skillKey`;
+2. signed byte `mode` (si esa lectura falla, el código conserva -1).
+
+Ramas:
+- **mode 0:** lee otro signed short y, en `b0/e.m0`, busca `Z/K` cuyo campo `b` coincide con `skillKey`; almacena el short adicional en `Z/K.m`. No se ha identificado la semántica de `m`.
+- **mode 1:** lee signed byte `resourceGroup`; busca el objeto `Z/K` cuyo `b` coincide con `skillKey`. Para frames 0..19 crea los nombres `Skills_{Z/K.a.a}_{resourceGroup}_{frame}` y consulta cada uno mediante `m/l.b(name, m/l.a)`. Si falta en caché/almacenamiento local, `m/l.b` emite la solicitud 0x42 documentada en sección 172. Después actualiza/reemplaza las referencias de ese tipo de habilidad en las colecciones `b0/e.m0`, `b0/e.n0`, los dos arreglos de ranuras `V2/W2` y la selección `p0`, cuando corresponda.
+- **otro mode, incluido el sentinel -1:** resuelve `skillKey` mediante `Z/O.a(short)` y reemplaza la entrada de tipo equivalente en las listas `m0/n0`, ranuras `V2/W2` y habilidad seleccionada `p0`. Si hay selección, actualiza el texto de UI con las cadenas localizadas y los campos de descripción de `Z/N`/`Z/K`.
+
+Esto demuestra una ruta de actualización de habilidad que puede precargar hasta veinte nombres de imagen por grupo. Los veinte índices son nombres/frames solicitados; no se prueba que todos existan en servidor o que el servidor responda a todos.
+
+### 175.2. Outer -30, subcomando 2: tres identificadores de listas de habilidad
+
+Esta rama lee:
+1. modified UTF `name`;
+2. signed int32 `length`;
+3. reserva `byte[length]` y ejecuta una sola llamada `DataInputStream.read(bytes)` (no comprueba que se hayan leído todos los bytes).
+
+El nombre determina el consumidor:
+- `KSkill` → `b0/l.a0(bytes)`, configura `V2`;
+- `OSkill` → `b0/l.b0(bytes)`, configura `W2`;
+- `CSkill` → `b0/l.Z(bytes)`, elige `b0/e.p0`.
+
+Los bytes de KSkill/OSkill se interpretan como códigos de tipo `Z/N.a`, que se resuelven contra el catálogo local `b0/e.n0`. Si el bloque es null, las funciones copian por defecto hasta diez entradas iniciales de `n0` y serializan la lista resultante. Para CSkill, si el bloque está vacío/null, selecciona la primera habilidad disponible; si trae al menos un byte, busca el tipo correspondiente en `n0`.
+
+El nombre UTF `KSkill`, `OSkill` o `CSkill` es un selector de rama de este bloque de estado, no un opcode de red independiente.
+
+### 175.3. Outer -113 (0x8F): serializar arreglos de diez ranuras
+
+El método `a0/b.h(byte[])` construye outer **-113 (0x8F)** y escribe diez bytes, uno por índice de `b0/l.W2`. El emisor no añade count ni longitud: la longitud queda implícita en el arreglo de diez ranuras.
+
+Cada byte:
+- contiene `Z/K.a.a` (tipo `Z/N.a`) cuando la ranura tiene una habilidad;
+- es -1 cuando la ranura está vacía.
+
+Dos preparadores producen los bloques:
+- `b0/l.D0()` serializa `V2` a diez bytes y llama a `a0/b.h`;
+- `b0/l.E0()` serializa `W2` y llama a `a0/b.h`.
+
+Los call sites de UI en `Z/c` insertan o mueven una referencia `Z/K` a una ranura de V2 o W2, eliminan referencias duplicadas de ese mismo objeto en el arreglo y disparan D0/E0. La estructura demuestra dos grupos independientes de diez ranuras editables. Los nombres KSkill/OSkill sugieren dos categorías, pero no se les asigna una traducción funcional sin evidencia de UI adicional.
+
+La auditoría del dispatcher central de recepción `a0/a.n` no encontró un handler de entrada para outer -113 en sus tablas sparse/packed. Esta es evidencia negativa acotada a ese dispatcher; el cliente observado lo emite, pero no se afirma que no exista otra ruta indirecta.
+
+### 175.4. Outer 0x22: comunicar la habilidad seleccionada
+
+`b0/l.Z(bytes)` establece `b0/e.p0` con una entrada de `n0`; si encuentra una habilidad seleccionada, llama `a0/b.r0(typeId)`. Este serializer construye outer **0x22** y escribe un único signed short: el campo `Z/N.a` de la habilidad seleccionada.
+
+Por tanto, la elección de habilidad activa usa un mensaje distinto del envío de los arreglos de ranuras 0x8F. No confundir `skillKey` (short que identifica una entrada `Z/K.b` en el parser -30/1), `Z/N.a` (tipo de habilidad enviado por 0x22/0x8F) y `resourceGroup` (byte intermedio de los nombres Skills).
+
+### 175.5. Flujo conjunto confirmado
+
+1. El cliente recibe outer -30/subcomando 1 con skillKey/mode.
+2. Si mode=1, construye veinte nombres Skills para skillType + resourceGroup.
+3. `m/l.b` consulta caché y, cuando falta la imagen, solicita cada nombre con outer 0x42.
+4. El estado de las ranuras V2/W2 se sincroniza mediante outer -113 (10 bytes).
+5. La habilidad actualmente seleccionada se comunica separadamente mediante outer 0x22 (un signed short).
+
+Los pasos 4 y 5 son serializaciones salientes observadas; no se ha encontrado en el dispatcher central un parser que empareje esos mismos opcodes como respuestas entrantes. No inferir el estado server-side más allá de lo que estos mensajes codifican.
+
+Fuentes: `smali/a0/a.smali` (`k`, `x`, dispatcher `n`); `smali/a0/b.smali` (`h([B)`, `r0(I)`); `smali/b0/l.smali` (`a0`, `b0`, `Z`, `D0`, `E0`); `smali/Z/c.smali` (reordenación UI de V2/W2); `smali/M/a.smali` (`q(String)`); `smali/m/l.smali` (`b(String,cache)`). Evidencia REA #38 optimizado.
+
+
+## 176. Estructura interna de effectdata y consumidores del renderer (REA #38 optimizado)
+
+**Alcance:** parser y consumidores de `m/f`/`m/e` observados en el APK optimizado REA #38. La estructura de lectura del recurso se describe como observación de esta compilación; se requiere comparación con el APK original antes de fijarla como especificación inmutable.
+
+### 176.1. Definición cacheada y ciclo de instancia
+
+- `m/e.z` es el vector de definiciones `m/f`, consultado por ID mediante `m/e.b(id)`.
+- Una instancia `m/e` conserva el ID de definición `a`, referencia opcional a una entidad `f`, posición/offsets, índice de frame `h` y otros parámetros de modo/estado.
+- El constructor obtiene o crea `m/f`; cuando el archivo local está disponible, carga `/x{clientType}/effectdata/{id}/data` y `img.png`. Si falta `data`, solicita la definición mediante outer -66.
+- `m/e.e()` avanza el estado/índice del efecto; `m/e.d(renderer)` obtiene `m/f` y llama a `m/f.a(frame,x,y,mode,offset,renderer)`. La definición por sí sola no representa una instancia visible: varias instancias pueden usar el mismo objeto cacheado `m/f`.
+
+### 176.2. Estructura de la definición binaria, variante base
+
+En `m/f.b(DataInputStream)`, la lectura comienza así:
+
+1. signed byte `spriteCount`;
+2. por cada entrada de sprite, un `m/k` con:
+   - signed byte `spriteId` (`a`);
+   - cuatro unsigned bytes convertidos a short (`b,c,d,e`), usados por el dibujador como rectángulo de origen dentro de la imagen atlas;
+3. signed short `frameCount`;
+4. por cada frame:
+   - signed byte `componentCount`;
+   - por componente: signed short offsetX, signed short offsetY, signed byte spriteId;
+5. signed short `extraCount`, seguido de `extraCount` signed shorts.
+
+El renderer selecciona `c[frame]`, itera sus componentes, usa cada `spriteId` para localizar el rectángulo `m/k`, y dibuja el recorte del atlas en `baseX+offsetX, baseY+offsetY`. El modo de dibujado admite ramas -1, 0, 1 y 2 con colocación/reflejo/ajustes distintos; los nombres semánticos de esos modos no están demostrados.
+
+Para definiciones con ID `m/f.f >= 201`, la variante base lee los shorts extra y también agrupa secuencias en la matriz `e[16]` usando el desplazamiento constante 500. Para IDs menores, conserva la lista lineal `d`. Los valores no se renombran como partes del cuerpo, capas, sonidos o habilidades.
+
+### 176.3. Variantes de parser effectdata
+
+- `m/f.c(path)` abre un recurso local y usa el parser base `b(DataInputStream)`.
+- `m/f.d(path)` abre el formato local de IDs entre 101 y 199. Usa los mismos conceptos de tabla de sprites y frames, pero su rama tiene lectura separada; los rectángulos de sprite son cuatro unsigned bytes.
+- `m/f.e(mode,bytes)` parsea la variante que llega desde el paquete -66: el primer signed byte es spriteCount. Cada sprite lee signed byte ID; si mode==1, b/c son unsigned bytes; en otro modo, b/c son signed shorts; d/e son unsigned bytes. Sigue signed short frameCount y las listas de componentes con offsets short/short e ID byte, y finalmente signed short extraCount + shorts.
+
+No se debe asumir que los bytes de definición son PNG u otro formato de imagen: la imagen del atlas viaja en el segundo bloque de -66 y se decodifica separadamente. El primer bloque define cómo recortar/posicionar piezas del atlas.
+
+### 176.4. Uso transversal en renderers
+
+La auditoría de llamadas a `m/f.a(...)` encuentra consumidores en `m/c`, `m/e`, `b0/e`, `b0/u`, `b0/s`, `b0/x`, `b0/a`, `b0/c`, `b0/d` y `b0/r`. Esto descarta la hipótesis de que effectdata sea exclusivo de las habilidades del jugador: el mismo motor de definición/atlas se utiliza desde entidades y otros renderers de escena. No se asignan etiquetas funcionales concretas a cada clase solo a partir de su nombre ofuscado.
+
+### 176.5. Límite de interpretación
+
+La relación demostrada es: ID → definición `m/f` cacheada → tabla de atlas + frames/composición → instancia `m/e` → render en una o más ubicaciones. No se puede inferir por el ID si el recurso representa un ataque, impacto, aura, mascota, decoración, animación ambiental u otra categoría. Esa clasificación requiere seguir cada constructor/call site y su estado de entidad.
+
+Fuentes: `smali/m/e.smali` (constructores, `b`, `d`, `e`); `smali/m/f.smali` (`b`, `c`, `d`, `e`, `a`); `smali/m/k.smali`; `smali/H/b.smali`; llamadas a `m/f.a` en las diez clases citadas. Evidencia REA #38 optimizado.
+
+
+## 177. Auditoría de procedencia: REA #37/#38 examinaron APK optimizados, no el original (verificación de artefactos)
+
+Esta auditoría corrige una posible ambigüedad de procedencia que afecta la interpretación de las secciones nuevas y de otros hallazgos marcados REA #37/#38.
+
+Los manifiestos de hash dentro de los dos artefactos descargados indican el mismo binario original de entrada:
+- `input/game-original.apk`: SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+Pero los APK que REA decodificó dentro de los ZIP son compilaciones optimizadas diferentes:
+- REA #37 `Chú-Be-Rong-2.5.0-optimized.apk`: SHA-256 `ba8e035a9b95c9efd66c39f0f8f491ed124eb6a0b4eadc4b53587d2071a7206d`.
+- REA #38 `Chú-Be-Rong-2.5.0-optimized.apk`: SHA-256 `02945b5e8041903f56e960bdc73ccc2a374d91780dedb4f726d0725cae4db71d`.
+
+### 177.1. Cambio de optimización confirmado en m/f
+
+En `m/f.smali` de REA #38 se detecta una adición explícita:
+- campo nuevo `j:[Lm/k;`;
+- en `m/f.a(...)`, creación perezosa de una tabla de 256 posiciones;
+- cada `m/k` se indexa por `spriteId & 0xff`, reteniendo la primera entrada si hay duplicados;
+- la ruta de dibujo consulta esa tabla por índice directo;
+- los parsers `b`, `d` y `e` invalidan la tabla poniendo `j=null` después de reemplazar `b`.
+
+El propio Smali contiene comentario de la caché directa. Por lo tanto, esta estructura es una optimización añadida a la compilación analizada, no una característica que se atribuya al cliente original. La lógica de recorte/posición observada puede describir la estructura de uso actual, pero el algoritmo de búsqueda interno y el campo `j` deben excluirse de una especificación del original.
+
+### 177.2. Regla de evidencia desde ahora
+
+- Las secciones apoyadas en #37/#38 describen comportamiento del **APK optimizado inspeccionado** hasta que se contrasten con el binario original.
+- Cuando una modificación sea visible y separable (como la caché `m/f.j`), se identifica como parche de optimización y no como protocolo.
+- El hash del APK original está identificado, pero el archivo original no vino dentro de los ZIP descargados; su comparación binaria/source-level sigue pendiente.
+- Las diferencias entre los dos APK optimizados no se tratan como comportamiento de juego sin explicar su posible origen en parches.
+- No se inicia otra optimización ni se usa esta caché como requisito de un servidor compatible.
+
+Fuentes: `report/original-sha256.txt` y `report/optimized-sha256.txt` de REA #37/#38; `smali/m/f.smali` de `Chú-Be-Rong-2.5.0-optimized.apk` en REA #38. Evidencia de hashes #37/#38; detalle del parche #38.
