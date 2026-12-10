@@ -8103,3 +8103,92 @@ La columna -63 presupone que el render path `e0()` se ejecute y que la clave aú
 - El mismo ID compartido no demuestra que el valor sea semánticamente un ID de habilidad, aura, armadura, transformación o NPC. Solo demuestra el doble uso visual.
 
 Fuentes: `smali/b0/e.smali` (`e0`, `C0`); `smali/m/e.smali` (`a(Lb0/e;)`, constructor entity-bound); `smali/a0/a.smali` (lectura h2 y callsites de `m/e.a`); `smali/La/b.smali` y handler -63. Evidencia REA #38 optimizado; clase `m/e` idéntica a #37.
+
+
+## 184. Resolución del alias effectdata 42–46 → 106: recurso local compartido, no bug confirmado (REA #38 optimizado)
+
+**Objetivo:** cerrar la posible discrepancia entre el ID original de la instancia, el ID utilizado para buscar el archivo y el ID de solicitud outer -66.
+
+### 184.1. Comportamiento del constructor
+
+En ambos constructores global y entity-bound de `m/e`:
+1. el objeto nuevo `m/f` recibe primero `f = originalEffectId`;
+2. si el ID está en el rango 42..46 (0x2A..0x2E), la variable usada para construir el path local se sustituye por 106 (0x6A);
+3. el constructor intenta cargar `/x{clientType}/effectdata/106/data` y `/x{clientType}/effectdata/106/img.png`;
+4. si los archivos están presentes, parsea la definición en el objeto `m/f` cuyo campo `f` sigue siendo el ID original 42..46;
+5. solo si falta el archivo `data`, envía outer -66 con signed short 106.
+
+La definición se registra en `m/e.z` bajo el ID original, no bajo 106. El método de búsqueda `m/e.b(id)` compara exactamente con `m/f.f`; no aplica ningún alias.
+
+### 184.2. Verificación del paquete de recursos
+
+El ZIP decodificado incluye los assets locales para los cuatro directorios de tipo de cliente:
+- `x1/effectdata/106/data`: 227 bytes, SHA-256 `b7602310dbb1d0c668b972d27713b24a1d74feea7a9bb1b8398673df8273e59c`.
+- `x2/effectdata/106/data`: mismos 227 bytes y mismo SHA-256.
+- `x3/effectdata/106/data`: mismos 227 bytes y mismo SHA-256.
+- `x4/effectdata/106/data`: mismos 227 bytes y mismo SHA-256.
+
+Los atlas `img.png` no son iguales porque se distribuyen en escalas distintas:
+- x1: 156×22;
+- x2: 312×44;
+- x3: 468×66;
+- x4: 624×88.
+
+No aparecen directorios locales `effectdata/42`, `43`, `44`, `45` o `46` en esos cuatro árboles; los cinco IDs reutilizan el path 106. La estructura `data` común describe 10 registros de rectángulo de sprite y 10 registros de composición con 3,3,4,4,5,5,2,2,2,2 componentes, respectivamente. El parser especial `m/f.d(path)` es el que lee esta forma para IDs 101..199. El contador final de la secuencia lineal `d[]` es cero en este archivo; el lector deja dos bytes finales sin consumir.
+
+### 184.3. Resolución de la aparente incompatibilidad de -66
+
+El handler de respuesta outer -66 recibe un signed short `responseId` y llama a `m/e.b(responseId)`. Si no existe una entrada exacta, la rama intenta usar el resultado sin una guarda null antes de procesar el payload. Por tanto, una respuesta ID 106 solo podría rellenar un objeto registrado con `m/f.f==106`; el constructor de un efecto original 42..46 no crea tal entrada, sino una con `f==42..46`.
+
+Sin embargo, en los directorios x1–x4 del cliente el alias local 106 está empaquetado, por lo que la ruta normal carga ambos bloques localmente y **no necesita enviar la solicitud -66** para esos cinco IDs. No se declara bug del flujo normal.
+
+Si esos archivos faltaran (por ejemplo, una variante/build no empaquetada), el ID que el servidor debe devolver y la posible existencia de una entrada 106 precreada no están probados por el código estático disponible. Se registra como caso de fallback pendiente, no como conclusión sobre un servidor remoto.
+
+### 184.4. Implicación para la emulación
+
+- Tratar 42..46 como IDs lógicos de instancia/definición.
+- Para la resolución local, mapear sus archivos de definición/atlas al recurso compartido 106, manteniendo el atlas escalado según `clientType`.
+- No registrar las definiciones lógicas 42..46 con ID 106 en `m/e.z`; el cliente conserva el original.
+- No enviar respuestas outer -66 con ID 106 para una instancia lógica 42..46 a menos que se demuestre que existe una entrada `m/f.f==106` correspondiente.
+- En condiciones normales del paquete x1–x4, no hay transferencia de red: el par de archivos local resuelve el recurso.
+
+Fuentes: `smali/m/e.smali` (ambos constructores, método `b(I)`); `smali/a0/a.smali` (handler -66); `decoded/assets/x1..x4/effectdata/106/{data,img.png}`; hashes calculados de los cuatro archivos data. Evidencia REA #38 optimizado.
+
+
+## 185. Actualización incremental de h2 y re-aplicación de efectos entity-bound (outer -64, -90, -6 y preparación -30) (REA #38 optimizado)
+
+### 185.1. Outer -64 (0xC0): setter explícito de h2
+
+El dispatcher central `a0/a.n` asigna outer signed byte **-64 (0xC0)** a la rama `:pswitch_49`. Su payload es exactamente:
+1. signed int32 `entityId`;
+2. signed short `newH2`.
+
+El handler resuelve el singleton local cuando el ID coincide con su `y`, o busca una entidad remota con `b0/l.D(entityId)`. Si no encuentra la entidad, cierra el mensaje y retorna. Si existe:
+- asigna `entity.h2 = newH2`;
+- llama inmediatamente a `m/e.a(entity)` para reemplazar/crear el efecto ligado a h2 según la regla 201..1999 de sección 183;
+- si `newH2==0x1E` y la entidad tiene flag `f0=true`, activa el flag global `b0/l.x4`.
+
+Esta es la ruta incremental explícita que cambia h2 y solicita re-aplicar su efecto. Mantener ID de entidad int32 y h2 signed short.
+
+### 185.2. Otros callsites que reevalúan m/e.a(entity)
+
+La búsqueda global de invocaciones directas a `Lm/e;->a(Lb0/e;)V` en el Smali #38 encontró cuatro puntos en `a0/a.smali`:
+- **`a0/a.k(LY/a;)`**, rama del paquete de inicialización outer -30: después de aplicar los campos iniciales de apariencia/estado de la entidad local y sus campos d4/h4/p4 llama a `m/e.a`. Es preparación de la entidad inicial, no un setter independiente de h2.
+- **outer -90 (0xA6), `:pswitch_26`:** después de procesar la actualización de estado/definición de una entidad, vuelve a ejecutar `m/e.a`. Este handler no escribe h2 en el fragmento observado; reevalúa el campo vigente.
+- **outer -64 (0xC0), `:pswitch_49`:** asigna h2 desde short y después llama `m/e.a`; es el setter explícito de 185.1.
+- **outer -6 (0xFA), `:pswitch_54`:** tras actualizar estado de entidad y sincronizar `y1` mediante `b0/l.K`, vuelve a llamar `m/e.a`. Este callsite vuelve a aplicar h2 existente; no es la asignación explícita de h2.
+
+Los cuatro callsites se deben conservar como puntos de re-evaluación del efecto. Solo el paquete -64 descrito aquí demuestra una escritura directa de h2 dentro del handler correspondiente.
+
+### 185.3. Secuencia de sustitución del efecto por h2
+
+En `m/e.a(entity)`:
+1. recorre IDs 201..1999 y pide a `entity.p0(0,id)` eliminar cualquier efecto entity-bound de ese intervalo;
+2. lee el h2 actual;
+3. si h2 está entre 201 y 1999, crea `m/e(h2, entity, layer=2, repeat=-1, delay=10, variant=1)`;
+4. fuerza `b=5`;
+5. vuelve a eliminar una posible instancia con el mismo ID y la agrega a `entity.V3`.
+
+La creación puede cargar definición/atlas local o solicitar outer -66 si faltan archivos. Esto no altera la ruta independiente -63 de partes de apariencia activada por el renderer cuando h2>=0 y `entity.w!=14`.
+
+Fuentes: `smali/a0/a.smali` (`n`, `k`, ramas `:pswitch_26`, `:pswitch_49`, `:pswitch_54`); `smali/m/e.smali` (`a(Lb0/e;)`); `smali/b0/e.smali` (`p0`). Evidencia REA #38 optimizado.
