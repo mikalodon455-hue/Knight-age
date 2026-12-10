@@ -12401,3 +12401,143 @@ Cuando La0/b.h > 1 y los bytes son válidos, el handler también persiste el blo
 No son dos variantes del mismo paquete: -62 es catálogo/índice; -67 transporta el contenido de una imagen. El uso de h0/h.c[] y el almacenamiento privado por clave Small{id} conectan ambos niveles.
 
 **Pendiente:** límites máximos de length, política de reintento cuando el bloque -67 llega incompleto, y si existe un paquete explícito de error/ausencia de miniatura.
+
+
+## 257. Outer -66 (0xBE): descarga de definiciones de efectos animados y su atlas gráfico
+
+**Evidencia primaria:** árbol decoded-original del artefacto del workflow #440, a0/b.smali (H(short)), a0/a.smali (:pswitch_4b), m/e.smali y m/f.smali.
+
+### 257.1. Solicitud y disparador local
+
+La0/b.H(short) construye outer -66 con un único signed short effectId.
+
+La solicitud se origina en el constructor m/e(ILb0/e;IIIB) cuando necesita crear una instancia de efecto y no encuentra en la caché m/e.z un objeto m/f para ese ID. El constructor crea m/f, conserva el ID original en m/f.f y comprueba el archivo local:
+
+/x{scale}/effectdata/{pathId}/data
+
+La ruta local aplica una equivalencia especial: IDs 42–46 usan pathId 106 para buscar los datos, aunque la clave de caché m/f.f sigue siendo el ID original. Si los datos existen:
+- para IDs 101–199 utiliza el parser alternativo m/f.d(path);
+- para los demás utiliza m/f.c(path), que llama a m/f.b(DataInputStream).
+Después intenta cargar la imagen local /x{scale}/effectdata/{pathId}/img.png.
+
+Si el archivo data no existe, envía outer -66 con el ID original reducido a short y agrega el objeto m/f recién creado a m/e.z. La lista m/e.z funciona como caché de definiciones por ID y también deja un destino para la respuesta pendiente.
+
+### 257.2. Respuesta entrante
+
+La tabla packed-switch de a0/a.n asigna outer -66 a :pswitch_4b. El handler lee:
+1. signed short effectId;
+2. bloque binario data mediante LM/a.O;
+3. signed byte dataMode;
+4. segundo bloque binario image mediante LM/a.O.
+
+Busca la definición ya creada mediante m/e.b(effectId). Si dataMode == 0, envuelve el primer bloque en ByteArrayInputStream/DataInputStream y llama m/f.b(stream). Si dataMode != 0, llama m/f.e(dataMode, bytes), que usa un esquema alternativo de anchuras para parte de los campos.
+
+Después decodifica el segundo bloque con Ld0/a.a(bytes) y lo guarda en m/f.a como imagen/atlas del efecto. Finalmente actualiza la marca temporal de recursos mediante LM/a.i().
+
+La respuesta no crea por sí sola una definición nueva si m/e.b(effectId) no encuentra un objeto; el camino depende del objeto m/f pendiente creado al intentar cargar el efecto.
+
+### 257.3. Estructura interna del primer bloque
+
+El parser m/f.b consume, en orden:
+1. signed byte cantidad de entradas Lm/k;
+2. por cada entrada: signed byte tipo y cuatro unsigned bytes almacenados en Lm/k.a–e;
+3. signed short cantidad de grupos LH/b;
+4. por cada grupo: signed byte cantidad de elementos; cada elemento contiene signed short, signed short y signed byte. El parser calcula dimensiones/extensiones usando el primer grupo y los metadatos Lm/k;
+5. signed short cantidad de índices/secuencias, seguido de signed shorts.
+
+Para IDs m/f.f >= 201, el último bloque se reorganiza en hasta 16 listas internas m/f.e[][] según el valor del índice y su transformación con el desplazamiento 500. Para IDs inferiores, los shorts quedan en m/f.d. El parser alternativo m/f.e(mode,bytes) conserva la misma estructura general, pero cambia el ancho/lectura de dos campos según mode.
+
+No se asignan nombres como frames, hitboxes o partículas a cada subcampo sin rastrear todos sus consumidores. Sí queda confirmado que m/f reúne tablas de composición, secuencias de shorts y una imagen que el renderer usa para dibujar instancias m/e.
+
+### 257.4. Relación con el sistema de efectos ya documentado
+
+- La entidad contiene instancias m/e en su vector V3.
+- Cada m/e referencia una definición m/f mediante su ID.
+- La definición m/f puede cargarse desde assets locales o solicitarse por outer -66.
+- La respuesta -66 completa la definición con tablas binarias y un bitmap.
+- El renderer m/e.d(La0/b) usa m/f.a y las tablas para dibujar el efecto.
+
+Esto cierra la ruta de descarga de la familia de efectos animados; no es la misma familia de miniaturas Small{id} de outer -67 ni la de sprites de apariencia outer -63.
+
+**Pendiente:** significado de dataMode distinto de cero, validación de tamaños de los dos bloques y semántica exacta de las 16 listas internas.
+
+## 258. Outer -64 (0xC0): cambio del identificador de efecto asociado a una entidad
+
+### 258.1. Payload y resolución de entidad
+
+El handler :pswitch_49 lee:
+1. int32 entityId;
+2. signed short effectKey.
+
+Resuelve el ID contra la entidad local (b0/e.a0()) o la tabla activa b0/l.D(entityId). Si no existe la entidad, cierra el mensaje y retorna sin aplicar el cambio.
+
+### 258.2. Actualización
+
+Si encuentra la entidad:
+1. asigna effectKey a entity.h2;
+2. llama m/e.a(entity).
+
+m/e.a(entity) limpia primero los slots de efecto asociados a IDs 201–1999 llamando entity.p0(0, id) para cada ID de ese intervalo. Después:
+- si h2 está entre 201 inclusive y 2000 exclusivo, crea una instancia m/e con parámetros (h2, entity, 2, -1, 10, 1);
+- fija el modo local b=5 en esa instancia;
+- vuelve a limpiar el slot del ID seleccionado mediante entity.p0(0,h2);
+- agrega la instancia al vector entity.V3.
+
+Si h2 == 30 y entity.f0 es true, también activa el flag global b0/l.x4.
+
+### 258.3. Conexión con outer -66
+
+La nueva instancia m/e creada por m/e.a(entity) pasa por el constructor que busca la definición m/f. Si no está disponible en el almacenamiento local ni en la caché, se genera la solicitud outer -66 descrita en la sección 257.
+
+Por tanto, outer -64 cambia el ID de efecto de una entidad y puede provocar, como consecuencia, una descarga -66 de la definición requerida. El paquete -64 no transporta el contenido del efecto: solo el ID y la entidad destino.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_49; m/e.smali métodos a(Lb0/e;), b(I), constructor <init>(ILb0/e;IIIB); b0/e.smali modelo de entidad.
+
+**Pendiente:** resolver el significado especial del ID 30 y el rol del flag b0/l.x4; distinguir qué IDs 201–1999 corresponden a cada efecto visual concreto.
+
+## 259. Outer -65 (0xBF): transición animada asociada a una entidad existente
+
+### 259.1. Payload
+
+El handler :pswitch_4a lee:
+1. int32 entityId;
+2. signed byte transitionType.
+
+Si transitionType == 0, termina sin mutación.
+
+### 259.2. Entidad local
+
+Si entityId coincide con el ID del jugador local:
+- activa La0/a.d;
+- establece b0/l.z1 = 500;
+- limpia el control visual Lh0/k.b de la escena actual;
+- para transitionType 1 o 3, crea un objeto Z/V usando las coordenadas y campos de orientación actuales del jugador y lo agrega a Z/V.u;
+- para transitionType 2, establece b0/l.z1 = 50 y llama b0/e.I() sobre el jugador.
+
+En la variante transitionType 1, el último argumento de Z/V procede del campo entity.z; para transitionType 3 se usa el valor 3.
+
+### 259.3. Entidad remota
+
+Si el ID no corresponde al jugador local, busca la entidad en b0/l.D(entityId):
+- para transitionType 1 o 3, si existe, activa entity.f, crea Z/V a partir de sus coordenadas/campos actuales, guarda entityId en Z/V.g y añade el objeto a Z/V.u;
+- para transitionType 2, llama entity.I().
+
+No se leen coordenadas nuevas en el paquete. Z/V se construye a partir del estado espacial ya presente en el cliente.
+
+### 259.4. Ciclo de vida de Z/V
+
+Z/V no es un simple flag:
+- Z/V.u es una colección global de objetos transitorios;
+- el update loop de b0/l invoca Z/V.b();
+- el renderer de escena invoca Z/V.a(La0/b);
+- el objeto mantiene posición, orientación, tipo y flags de transición, avanza su estado por ticks y se elimina de la colección cuando termina.
+
+El renderer selecciona sprites de Z/V.v y dibuja el objeto sobre el mundo; el update puede modificar la posición de la entidad asociada y activar rutinas auxiliares m/o.g(...). Esto confirma una secuencia visual/mecánica de transición de entidad, no un movimiento normal del paquete outer -3.
+
+### 259.5. Límites semánticos
+
+El cliente demuestra tres transitionType no nulos con rutas distintas (1, 2 y 3), pero no permite nombrarlos de forma segura como muerte, resurrección, teleport, cambio de mapa o transformación. El mensaje no contiene posición de destino ni duración; esos datos se derivan de la entidad y de la lógica local Z/V.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_4a; Z/V.smali métodos a(La0/b;) y b(); b0/l.smali update/render loops; b0/e.smali método I()V.
+
+**Pendiente:** resolver las etiquetas/recursos de Z/V.v y el efecto de entity.I(); determinar si transitionType 1/2/3 se usa en más de un contexto de gameplay.
