@@ -10770,3 +10770,13 @@ La estructura demuestra una **secuencia de movimiento/animación coordinada que 
 El cliente solo aplica cada long como delta sobre `L` mediante `b0/e.z`; no revela fórmula de defensa, mitigación, crítico ni selección autoritativa de objetivos. Tampoco se ha establecido qué respuesta server-side sigue a este paquete.
 
 **Fuentes:** `smali/a0/a.smali` (alta outer -5 y tipo -100); `smali/M/a.smali` (dispatcher outer +127); `smali/b0/s.smali` (constructor, `O0`, `c0`, `k1`, `l1`, `r`); `smali/b0/e.smali` (`z(JJZZ)`). Evidencia REA #37 optimizado. Pendiente contraste directo de esta subclase y del parser outer +127 en REA #38 y en el APK original.
+
+
+### 223.5. Contraste REA #37/#38 completado
+
+Se recuperó el Smali decodificado del artefacto #38 y se compararon byte a byte las tres clases que sostienen esta sección:
+- `b0/s.smali`: SHA-256 `0c23235a4149fda7792aacfe9df361ab2b6f1850f58b7fb26b5d509400e3a146` en ambos artefactos.
+- `M/a.smali`: SHA-256 `280426a2773b7207132bfbf32ed8cf19d05395480c2a7c99e89ef2d31a711a64` en ambos.
+- `a0/a.smali`: SHA-256 `ca9b9816f90d964d914a7b834871005f51cda2cc0f39a34d254f9acea9ad970a` en ambos.
+
+Los tres archivos son idénticos byte a byte entre REA #37 y #38. Por tanto, la construcción de la subclase, la rama de alta tipo -100 y el parser outer +127 descritos aquí quedan contrastados en los dos artefactos optimizados. Esto no sustituye la comparación con el APK original ni demuestra la lógica del servidor.
