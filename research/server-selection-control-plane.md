@@ -9037,7 +9037,7 @@ Cuando coincide:
 2. llama a `a0/b.t0()` (outer -121);
 3. invierte el booleano `b0/l.c4`.
 
-Por tanto, hay un disparador de diagnóstico originado en la ruta de entrada de texto/chat del cliente. No es un opcode ni un paquete de red entrante llamado pingABCD.
+Después de ejecutar los dos probes y alternar c4, el callback continúa por la ruta normal de envío de chat y, si el texto no está vacío, también emite outer +44 (0x2C) con el UTF pingABCD. No hay return en la rama del literal. Por tanto, el comando produce dos probes vacíos y el mensaje de texto normal; no es un opcode ni un paquete de red entrante llamado pingABCD.
 
 ### 197.3. Repetición programada: condición literal y cautela
 
@@ -9980,3 +9980,206 @@ No se escriben subcomando, count, valores numéricos ni identificador de entidad
 - En el inventario de emisores estáticos revisado, `b0/B.e` es el único constructor encontrado para outer +42 decimal. No se descarta una vía dinámica fuera de ese patrón.
 
 Fuentes: `smali/b0/B.smali` (constructor, `d(La0/b)`, `e(ILjava/lang/Object;)`, `f()`); `smali/M/a.smali` (`V(LY/a;)`, rama 0x2A); `smali/h0/i.smali`. Evidencia REA #38; no se ha observado una sesión real del formulario.
+
+
+## 209. Outer -85 (0xAB): desafío de selección de caracteres tipo CAPTCHA (REA #38)
+
+**Identificación de la interfaz:** el cliente carga la textura local literal /mainImage/myTexture2dmobCapcha.png. La rama de interacción dibuja además el bitmap recibido como parte del mismo panel, trabaja sobre una cadena de caracteres y envía el carácter de la posición tocada. Esto permite clasificar la experiencia del cliente como una pantalla CAPTCHA/selección de caracteres; el algoritmo que el servidor usa para validar la respuesta sigue sin conocerse.
+
+### 209.1. Respuesta entrante: tres modos
+
+Outer -85 (0xAB) entra por el packed-switch principal de a0/a.n con base -0x58; el ID -0x55 cae en :pswitch_22.
+
+El handler lee primero un signed byte mode:
+
+**mode 0 — cargar/reiniciar el reto**
+1. lee un unsigned short imageLength;
+2. reserva byte[imageLength] y hace una sola llamada DataInputStream.read(bytes,0,imageLength);
+3. decodifica el bloque con Ld0/a.a(bytes) y lo guarda en b0/l.j3;
+4. asigna b0/l.r0 = "-----";
+5. lee un modified UTF text y lo guarda en b0/l.l0;
+6. crea b0/l.q0 como int array con longitud igual a text.length();
+7. crea un nuevo helper b0/l.v = new b0/u();
+8. limpia el control actual h0/k.c.
+
+El tamaño binario de imagen usa unsigned short, no int32. La lectura hace un solo read y no comprueba que se hayan recibido todos los bytes; un servidor compatible debe suministrar el bloque completo.
+
+**mode 1 — cambiar estado visual**
+- establece Z/w.m = true;
+- no lee campos adicionales.
+
+**mode 2 — cerrar/continuar el panel**
+- establece Z/w.h = true;
+- restaura h0/k.c con la referencia de control b0/l.j;
+- no lee campos adicionales.
+
+No se observa un string de resultado, código de error o contador de intentos en los modos 1/2.
+
+### 209.2. Renderizado del reto
+
+Z/w carga estáticamente la textura local /mainImage/myTexture2dmobCapcha.png. En b0/l.m0(La0/b):
+- se dibuja el bitmap dinámico b0/l.j3;
+- se dibuja la textura Z/w.a;
+- se muestra el string de interacción b0/l.r0;
+- el booleano Z/w.m altera la animación/posición del panel y se vuelve a poner false después de cinco incrementos de su contador;
+- el booleano Z/w.h activa un efecto temporal, limpia b0/l.v y desplaza el panel fuera de la zona visible.
+
+El texto recibido en l0 se utiliza para determinar el número/posición de las celdas de caracteres; q0 guarda el estado de selección por índice.
+
+### 209.3. Selección táctil y request outbound
+
+El método b0/l.Q0() procesa la entrada táctil. Cuando:
+- el panel de caracteres tiene un b0/l.v activo;
+- el puntero está dentro de la región calculada a partir de l0.length() y del ancho de celda;
+- las banderas de toque f0/a.B y f0/a.C están activas;
+- el índice calculado coincide con la celda seleccionada;
+
+el cliente actualiza el estado de q0, reorganiza el texto temporal r0 y crea outer -85 (0xAB).
+
+El único campo del payload outbound se escribe con DataOutputStream.writeChar(l0.charAt(index)). Esto representa un **UTF-16 code unit de dos bytes big-endian**, no:
+- un byte del alfabeto;
+- modified UTF;
+- un int32 con el índice;
+- la cadena completa l0.
+
+No hay un byte de modo ni un identificador de celda en el request. El carácter elegido identifica la respuesta que el cliente transmite.
+
+### 209.4. Ciclo request/response reconstruido
+
+| Dirección | Outer | Payload |
+|---|---:|---|
+| Servidor → cliente: nuevo reto | -85 | signed byte 0 + unsigned short imageLength + image bytes + modified UTF text |
+| Cliente → servidor: selección de carácter | -85 | un UTF-16 code unit vía writeChar |
+| Servidor → cliente: transición visual 1 | -85 | signed byte 1 |
+| Servidor → cliente: transición visual 2 | -85 | signed byte 2 |
+
+El cliente demuestra que el servidor puede reemplazar la imagen/texto del reto y que el cliente devuelve caracteres individuales. No se puede afirmar desde este código si mode 1 representa acierto, intento aceptado, animación intermedia u otra transición. Mode 2 lleva al panel de vuelta al control anterior, pero tampoco contiene un campo de éxito.
+
+### 209.5. Límites y compatibilidad
+
+- Mantener imageLength como unsigned short para mode 0.
+- El campo de texto es modified UTF y se conserva tal cual en l0.
+- El request outbound es exactamente dos bytes de writeChar; no enviar el índice.
+- Los modos 1 y 2 no tienen payload adicional.
+- No suponer que la respuesta de modo 1/2 confirma por sí sola validación positiva/negativa.
+- La textura local identifica explícitamente esta UI como captcha, pero el criterio, la generación del reto y la política de intentos son server-side desconocidos.
+
+Fuentes: smali/a0/a.smali (:pswitch_22); smali/b0/l.smali (Q0(), m0(La0/b), campos j3/l0/q0/r0/v); smali/Z/w.smali (textura y estados). Evidencia REA #38; no hay validación real de servidor capturada.
+
+
+## 210. Chat general +44 (0x2C) y mensaje directo -72 (0xB8) desde el widget de texto (REA #38)
+
+### 210.1. Ruta de entrada y callback
+
+b0/l implementa la interfaz b0/m. El widget h0/b, al confirmar la entrada de texto, obtiene:
+- el texto de h0/i.g;
+- el modo/etiqueta de la ventana de entrada h0/b.k;
+
+y llama a b0/m.b(text,label). Antes de entregar el callback, h0/b aplica un intervalo mínimo de 1000 ms desde su último envío. El callback b0/l.b(String,String) desactiva el estado local de edición h0/b.b.
+
+### 210.2. Chat directo: outer -72 (0xB8)
+
+Si label coincide exactamente con Z/Y.G2, cuyo literal observado en esta localización es “Chat dengan pemain” (“Chat con jugador”):
+1. lee el identificador objetivo de b0/l.F2.o;
+2. compara ese ID con el ID de la entidad local b0/e.a0().y;
+3. si son iguales, retorna sin enviar;
+4. si son distintos, llama a a0/b.j(targetId,text).
+
+El serializer a0/b.j(int,String) construye outer -72 (0xB8) y escribe:
+1. signed int32 targetId;
+2. modified UTF text.
+
+No incluye subcomando, count o ID de emisor; el target viaja antes del texto.
+
+### 210.3. Chat no directo: outer +44 (0x2C)
+
+Cuando la etiqueta no es Z/Y.G2:
+- si el texto es la cadena vacía, no envía;
+- en otro caso construye outer +44 (0x2C) y escribe un único modified UTF text;
+- lo envía por el objeto de conexión que el wrapper a0/b.D() tenga seleccionado.
+
+No hay target ID, channel byte, timestamp ni contador adicional en este serializer. Por su callback y por la distinción con “Chat dengan pemain”, esta es la ruta de texto general/no-directo del widget.
+
+### 210.4. Relación con pingABCD
+
+El literal pingABCD se procesa antes de la serialización normal:
+- llama a los probes vacíos -120 y -121;
+- invierte b0/l.c4;
+- **no retorna**; el mismo texto sigue hacia el serializer +44 si la etiqueta de entrada no era la de chat directo.
+
+Esto corrige y amplía la sección 197: el usuario no solo activa el modo de diagnóstico, también manda literalmente pingABCD como mensaje ordinario por +44. Si la etiqueta sí es chat directo, la rama privada retorna antes y no ejecuta este caso de diagnóstico.
+
+Las cadenas icon y big se comparan en la ruta normal y consultan la tabla estática b0/C.a, pero en el bloque observado no cambian el outer ni agregan payload: terminan igualmente en +44 con el texto original.
+
+### 210.5. Recepción y límites
+
+Los dispatchers de entrada inspeccionados M/a.V y a0/a.n no contienen ramas para outer +44 (0x2C) ni -72 (0xB8). Por ello, estas dos rutas están emparejadas en el lado **cliente→servidor**, pero no se ha identificado aquí el paquete que el servidor usa para entregar mensajes de chat entrantes. No significa que el servidor no responda; el mensaje entrante puede usar otro outer ID.
+
+### 210.6. Reglas para un parser compatible
+
+- +44: un modified UTF, sin target.
+- -72: int32 target + modified UTF, en ese orden.
+- Mantener el guard de no enviarse un mensaje directo al ID local.
+- Respetar el throttling de 1000 ms del widget si se replica el comportamiento de UI.
+- No confundir el literal de depuración pingABCD con un opcode ni con un mensaje recibido.
+
+Fuentes: smali/b0/m.smali (interfaz); smali/h0/b.smali (callback y throttle); smali/b0/l.smali (b(String,String)); smali/a0/b.smali (j(int,String)). Evidencia REA #38.
+
+
+## 211. Tres salidas del ciclo de escena/movimiento: outer -39, -114 y -78 (REA #38)
+
+### 211.1. Outer -39 (0xD9): señal vacía al activar el screen de mundo
+
+b0/l.f() es el override de entrada del screen de mundo:
+- recorre m/a.z y, si encuentra registros de efecto con campo q == 0 o q == 12, solicita la parada del reproductor multimedia asociado;
+- limpia los flags h0/d.C y b0/e.c5;
+- si b0/l.U0 == false, construye outer -39 (0xD9) sin payload y lo envía mediante el wrapper actual a0/b.D();
+- configura estados de los objetos de control E2/F2, pone V0=true, restablece U0=false y finalmente llama a h0/k.f() mediante invoke-super, que activa esta pantalla.
+
+El método se invoca después de la carga de mundo/mapa (incluida la ruta outer -28/subcmd10), y desde callbacks de transición de las clases b0/g y b0/v. La señal -39 está por tanto acoplada a la activación/reentrada del screen de mundo, no a un paquete con contenido de mapa.
+
+No aparece parser de entrada para -39 en M/a.V ni a0/a.n. El significado remoto —si sirve como notificación de cambio de pantalla, estado de sesión o alguna otra cosa— no se puede establecer solo desde el cliente.
+
+### 211.2. Outer -114 (0x8E): probe vacío condicionado al estado de escena
+
+b0/l.g() se invoca desde varios ciclos de actualización/render del juego (b0/A, b0/g, b0/v, b0/i). Una de sus ramas envía outer -114 (0x8E) vacío únicamente cuando se cumplen todas estas guardas:
+
+1. b0/l.a3 == true;
+2. el contador global de frame f0/a.M es múltiplo de 20 (la rama temprana de g());
+3. b0/l.b3 == true y b0/l.c3 == false;
+4. el estado b0/e.w de la entidad local no es 14 ni 5;
+5. b0/e.Y0 == false, b0/e.H2 == false y b0/e.X() == false;
+6. existe al menos un objeto de escena en b0/l.G1 cuyo campo b0/u.n no es 0 ni 1;
+7. ningún slot no-null del array de objetos local b0/e.t0 tiene definición Z/q.b == 6;
+8. además, f0/a.M % 150 == 0.
+
+El paquete no incluye entity ID, contador, subcomando, coordenadas ni valor temporal. La única relación demostrada es que se emite desde el update del screen bajo una conjunción estrecha de flags/estado de entidad/escena/inventario.
+
+El flag b3 se puede fijar desde la rama de predespacho inbound -116, que lee un signed byte y lo convierte a booleano (true solo si vale 1). El flag c3 es limpiado por a0/a.f(byte); los significados funcionales completos de ambos siguen abiertos.
+
+No se encontró un receiver de outer -114 en M/a.V ni en el switch principal a0/a.n. Describirlo como probe/control outbound del cliente, sin inventar un keep-alive genérico ni una respuesta server-side.
+
+### 211.3. Outer -78 (0xB2): segundos transcurridos por cada 100 paquetes de movimiento -7
+
+El serializer de movimiento a0/b.i() construye outer -7, guarda la posición enviada y, después de encolar el paquete, incrementa b0/l.M1.
+
+Dentro del update b0/l.g():
+- cuando M1 == 1, guarda System.currentTimeMillis() en b0/l.d3;
+- cuando M1 == 100, reinicia M1=0, calcula currentTimeMillis() - d3, convierte el intervalo a segundos enteros y construye outer -78 (0xB2);
+- el payload de -78 es un único signed int32 con el número de segundos calculado.
+
+Por tanto, -78 reporta un intervalo temporal asociado a un lote de 100 paquetes de movimiento -7 enviados. No transporta la velocidad del jugador, las coordenadas ni los 100 paquetes; el propio contador M1 y el timestamp d3 se mantienen localmente.
+
+No se encontró handler inbound para -78 en M/a.V ni a0/a.n. El objetivo server-side del informe temporal sigue sin estar probado.
+
+### 211.4. Resumen y cautelas
+
+| Outer | Dirección | Payload | Disparador cliente |
+|---:|---|---|---|
+| -39 (0xD9) | Cliente → servidor | vacío | entrada/reentrada del screen de mundo, salvo guard U0 |
+| -114 (0x8E) | Cliente → servidor | vacío | estado de escena condicionado y contador de frame |
+| -78 (0xB2) | Cliente → servidor | signed int32 segundos | al alcanzar 100 paquetes -7 |
+
+Los tres son independientes. No comparten payload, temporizador ni respuesta identificada. No se debe clasificar ninguno como keep-alive global sin evidencia adicional.
+
+Fuentes: smali/b0/l.smali (f(), g()); smali/a0/b.smali (i()); smali/a0/a.smali (f(B), dispatch -85); smali/M/a.smali (handler de flag -116 y tabla de predespacho); smali/b0/A.smali, b0/g.smali, b0/v.smali, b0/i.smali (callers de ciclo). Evidencia REA #38.
