@@ -13547,3 +13547,60 @@ Después de crear los pares, `b0/e.h` prepara arrays byte `v4/w4/x4` cuando `t4`
 **Conclusión:** outer -45 subtype20 no solo actualiza flags de entidad: para baseValue 24–26 también dispara una pareja de efectos compuestos, colocados en capas distintas y ligados a una copia de la entidad. La cadena de evidencia conecta el parser de estado de entidad (sección 250) con el scheduler/render de Z/h (sección 283).
 
 **Pendiente:** identificar qué eventos del juego producen baseValue 24/25/26; mapear las rutinas que consumen `v4/w4/x4`; comprobar si los clones Z/h se eliminan por timeout, por `G` o por transición de escena en cada modo.
+
+
+## 285. b0/e.O0 → b0/e.j: ejecución por ticks de las secuencias v4/w4/x4
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/e.smali` métodos `O0()` y `j()`; campos `q4/s4/u4/r4/t4/x/y4/z4/v4/w4/x4`; método generador `h(SZBBBS)` de la sección 284.
+
+### 285.1. Gate de ejecución en O0
+
+El ciclo de actualización de entidad llama `b0/e.O0()`. Cuando `q4 == true`:
+1. compara el reloj global `Lf0/a.s` con el deadline `s4`;
+2. si el deadline venció, o si el estado de entidad `w` es 3 o 5, pone `s4=0` y `q4=false`;
+3. llama `b0/e.j()` para avanzar un paso de la secuencia;
+4. si `S0` está activo, también llama `d1()`;
+5. retorna de esa ruta de update, evitando continuar el resto de la actualización normal de la entidad en esa iteración.
+
+El deadline de 10 segundos inicializado por `b0/e.h` (sección 284) es una condición de ejecución de esta máquina de estados. No es el mismo valor que el parámetro `Z/h.E` de cada efecto.
+
+### 285.2. Fase z4=0: secuencia primaria v4
+
+- Lee `v4:[B`.
+- Si el array tiene longitud 1, reutiliza siempre su único byte.
+- Si tiene varios elementos, usa `v4[y4]`; cuando `y4` supera el último índice, conserva el último byte del array.
+- El byte elegido se asigna a `g0`, que participa en el estado de animación de la entidad.
+- Si `r4 == true` y `y4 < 20`, asigna `s=-3` y resta 3 a `q` en cada paso.
+
+### 285.3. Fase z4=1: secuencia cíclica w4 y movimiento condicionado
+
+- Selecciona `w4[y4 % w4.length]` y lo asigna a `g0`.
+- Compara `currentTimeMillis - B4`; si es positivo, llama `i(2,0,null,0,0,0,null,0)` para activar la rama secundaria de entidad.
+- Cada cinco ticks (`y4 % 5 == 0`) asigna 5 a `b0/l.m3`.
+- Si `t4 == 1` y `y4 < 10`, calcula un punto de prueba horizontal `p - 12*x`, conserva `q` y llama `b0/J.p(x,y,mask)`. El mask elegido es 8 cuando `x==1`, en otro caso 4. Si la comprobación no bloquea el paso, ajusta `p) en `-x`.
+
+Por tanto, esta fase no es solo un cambio de sprite: puede modificar la posición horizontal de la entidad, pero únicamente después de una comprobación contra el mapa.
+
+### 285.4. Fase z4=2: secuencia terminal x4
+
+- Lee `x4:[B` y usa el mismo patrón que v4: array de longitud 1 constante o índice `y4` limitado al último elemento.
+- Asigna el byte seleccionado a `g0`.
+- Si `r4 == true`, reinicia `s=0`, `r=0` y `w=4`.
+- Desactiva `q4` al completar esta fase.
+
+Al final de cada llamada, incrementa `y4` en uno. El método no lee red; consume exclusivamente los arrays creados previamente por `b0/e.h`.
+
+### 285.5. Relación con el paquete -45/20
+
+La cadena completa confirmada queda así:
+1. outer -45 subtype20 entrega baseValue y parámetros;
+2. `b0/e.h` guarda estado de entidad y, para baseValue 24/25/26, crea pares de efectos Z/h (sección 284);
+3. si `t4` es 1, 2 o 4, `b0/e.h` construye arrays `v4/w4/x4` según el booleano `r4`;
+4. el update normal entra en `O0()` mientras `q4` esté activo y llama `j()` para consumir esos arrays;
+5. las fases pueden cambiar `g0`, mover q/p bajo condiciones, llamar `i()` y terminar por fase o deadline.
+
+Los arrays son un pequeño guion local de estados/animación generado por el cliente a partir de campos del paquete; no son arrays recibidos directamente del servidor.
+
+**Pendiente:** mapear los bytes concretos de cada `v4/w4/x4` branch a sprites/poses; determinar qué representa `B4` y qué hace exactamente la llamada `i(2,...)`; revisar cómo se sincronizan los cambios locales p/q con el servidor y si hay un paquete de corrección posterior.
+
+**Evidencia:** REA workflow #440, APK original, `b0/e.O0()`, `b0/e.j()`, `b0/e.h(SZBBBS)`, `b0/J.p(III)`.
