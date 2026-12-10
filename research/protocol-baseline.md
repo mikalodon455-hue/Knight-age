@@ -965,3 +965,9 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -84 (0xAC), sección 289:** unsigned-byte índice en G1 + int64 totalValue → b0/u.i, denominador de barra h×100/i.
 - **Outer -82 (0xAE), sección 290:** signed-byte groupCount; por grupo signed-byte ruleCount; cada regla int32 flagMask + signed-byte tileCount + bytes tileValues. Recorre b0/J.g y OR-ea flagMask en b0/J.h cuando el valor de tile coincide.
 - **Outer -81 (0xAF), sección 291:** signed-byte mode. 0→dos UTF localizados a c1/d1; 1→signed-byte count + signed-byte slotKeys, selecciona Z/l de t0 con f==key y los agrega a b0/y.u; 2/3 cambian v1 y z0; 4/5 leen short U1 y llaman z0(1/2).
+
+
+- **Outer -80 (0xB0), sección 292:** signed-byte mode. mode0 reemplaza y.c0 con count unsigned-byte registros (int32 entityId + cinco shorts + UTF name + boolean + UTF text) como b0/p; mode3 actualiza boolean por entityId; mode2 elimina por entityId. Diferente de -99/y.g0.
+- **Outer -79 (0xB1), sección 293:** consume int32 no guardado; si y.l0 existe, lee int64→entity.m y UTF→entity.W0.
+- **Outer -86 (0xAA), sección 294:** signed-byte mode0 + int32 entityId abre diálogo entity.X+Z/Y.s4 con callbacks 0x2B6A/0x07D9; mode1 + int32 entityId abre ficha D=13 mediante b0/y.c1(entity).
+- **Outer -85 (0xAB), sección 295:** signed-byte mode0 lee unsigned-short imageLength + bytes (una read no fully), decodifica b0/l.j3, asigna r0="-----", UTF l0, crea q0 y b0/u v, limpia h0/k.c. mode1 Z/w.m=true; mode2 Z/w.h=true y h0/k.c=b0/l.j.
