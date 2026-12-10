@@ -13922,3 +13922,127 @@ Outer -81 combina configuración de dos etiquetas, selección de objetos del inv
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_1e; b0/y.X0(), g1(), n1(), z0(), E0(); h0/j.f(); b0/e.t0.
 
 **Pendiente:** traducir labelA/labelB y resolver los modos 2–5 con los callbacks de navegación de la pantalla.
+
+
+## 292. Outer -80 (0xB0): lista de entradas asociadas a entidades con actualización y eliminación incremental
+
+### 292.1. mode 0: reemplazo completo
+
+El packed-switch de a0/a.n asigna outer -80 a :pswitch_1d. Lee signed byte mode y llama b0/H.a().
+
+Si mode == 0:
+1. limpia b0/y.c0;
+2. lee unsigned byte count;
+3. por cada entrada crea b0/e auxiliar y lee:
+   - int32 → entityId/y;
+   - cinco signed shorts → e2,d2,g2,f2,h2;
+   - modified UTF → nombre X;
+   - boolean → flag;
+   - modified UTF → texto de la entrada.
+4. construye b0/p con el texto prefijado por Z/Y.Q2 + ": ";
+5. guarda b0/e en b0/p.c y boolean en b0/p.e;
+6. agrega b0/p a c0.
+
+Al terminar llama b0/y.a1() y n1().
+
+### 292.2. mode 3: actualizar flag por entityId
+
+Lee int32 entityId, busca en c0 el b0/p cuyo objeto c tenga el mismo entityId y, si lo encuentra, lee un boolean y actualiza p.e.
+
+No reemplaza el registro completo ni vuelve a leer sus textos/shorts.
+
+### 292.3. mode 2: eliminar por entityId
+
+Lee int32 entityId, busca el primer b0/p cuyo objeto c tenga ese ID y lo elimina de c0. Si la vista está visible, llama F0() para refrescarla.
+
+### 292.4. Diferencia frente a outer -99
+
+Outer -99 también reemplaza una colección de entradas b0/p asociadas a entidades, pero usa b0/y.g0 y otro orden de campos. Outer -80 usa c0 y añade operaciones incrementales mode3 (flag) y mode2 (eliminación). Mantener ambas colecciones y parsers separados.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_1d; b0/y.c0, a1(), F0(), n1(); b0/p.smali.
+
+**Pendiente:** traducir Z/Y.Q2, identificar la pantalla c0 y resolver el significado del booleano p.e.
+
+## 293. Outer -79 (0xB1): actualización del valor largo y texto de la entidad seleccionada en el panel
+
+### 293.1. Payload
+
+El packed-switch de a0/a.n asigna outer -79 a :pswitch_1c. Lee:
+1. int32 consumido pero no almacenado;
+2. toma la entidad actualmente seleccionada en b0/y.l0;
+3. si no existe, cierra el mensaje y retorna;
+4. lee int64 → entity.m;
+5. lee modified UTF → entity.W0.
+
+### 293.2. Alcance
+
+La actualización no busca entidad por ID: usa la referencia l0 ya seleccionada en el panel. El int32 inicial se consume pero no se conserva en esta rama.
+
+Los campos m y W0 son parte de la entidad/panel seleccionado; no se debe confundir este mensaje con el outer -97 que actualiza el contador largo global b0/e.S.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_1c; b0/y.l0; b0/e.m y W0.
+
+**Pendiente:** rastrear quién asigna b0/y.l0 y dónde se dibujan m/W0 para identificar el contexto funcional.
+
+## 294. Outer -86 (0xAA): acción contextual o apertura de ficha para una entidad
+
+### 294.1. Payload y mode 0
+
+El packed-switch de a0/a.n asigna outer -86 a :pswitch_23. Lee signed byte mode.
+
+En mode 0:
+1. lee int32 entityId;
+2. llama b0/l.O(entityId).
+
+b0/l.O busca la entidad activa. Si existe, abre un diálogo cuyo texto combina entity.X + Z/Y.s4 y crea dos botones:
+- Z/Y.g1 → callback 0x2B6A;
+- Z/Y.h1 → callback 0x07D9.
+
+Ambos callbacks reciben el objeto b0/e como dato.
+
+### 294.2. mode 1: abrir ficha de entidad
+
+Lee int32 entityId, busca la entidad mediante b0/l.D(entityId) y, si existe, llama b0/y.c1(entity).
+
+c1() configura la vista D=13, limpia colecciones de detalle, conserva la entidad en b0/y.l0 y puede crear una vista secundaria si el espacio de UI lo permite. Por tanto, mode1 abre la ficha de una entidad existente, no crea ni mueve esa entidad.
+
+### 294.3. Límites
+
+Los modos 0 y 1 son instrucciones de UI distintas: diálogo contextual con dos acciones frente a apertura de ficha. Los efectos de los callbacks 0x2B6A/0x07D9 y el significado de Z/Y.s4 permanecen sin resolver.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_23; b0/l.O(I); b0/y.c1(Lb0/e;).
+
+**Pendiente:** rastrear los dos callbacks y las cadenas s4/g1/h1; identificar el evento que selecciona la entidad para el panel D=13.
+
+## 295. Outer -85 (0xAB): actualización de panel con imagen y texto, más flags de estado
+
+### 295.1. mode 0: imagen y texto
+
+El packed-switch de a0/a.n asigna outer -85 a :pswitch_22. Lee signed byte mode.
+
+En mode 0:
+1. unsigned short imageLength;
+2. byte[imageLength], usando una sola llamada DataInputStream.read(bytes,0,length);
+3. decodifica el bloque como imagen y lo guarda en b0/l.j3;
+4. asigna la cadena literal "-----" a b0/l.r0;
+5. lee modified UTF y lo guarda en b0/l.l0;
+6. crea b0/l.q0 como int[] con longitud igual al número de caracteres de l0;
+7. crea un b0/u nuevo y lo guarda en b0/l.v;
+8. limpia h0/k.c.
+
+El bloque de imagen usa unsigned short para la longitud y read() una sola vez; no usa readFully ni verifica el número de bytes realmente recibidos.
+
+### 295.2. mode 1 y 2: flags de estado
+
+- mode 1: establece Z/w.m=true.
+- mode 2: establece Z/w.h=true y copia b0/l.j en h0/k.c.
+
+Otros modos no tienen una rama adicional identificada.
+
+### 295.3. Clasificación
+
+Outer -85 actualiza una estructura visual con imagen + texto y dos flags independientes. El parser no lee ID de entidad ni nombre de producto/objeto; no se asigna a un perfil, evento, tienda o anuncio hasta rastrear la pantalla que dibuja j3/r0/l0 y el consumidor de Z/w.m/h.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_22; b0/l.j3/r0/l0/q0/v; Z/w.m/h; h0/k.c.
+
+**Pendiente:** localizar el renderer de j3/l0 y el origen de la imagen; determinar si mode1/2 son fases del mismo panel o flags de subsistemas distintos.
