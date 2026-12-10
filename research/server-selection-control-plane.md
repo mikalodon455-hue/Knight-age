@@ -12166,3 +12166,39 @@ No confundir esta lista de solicitudes pendientes con La/b.g o con la caché de 
 **Evidencia:** REA #440, APK original, a0/a.smali :pswitch_16; a/b.smali métodos a(La/b;)V, b(S)La/b;, c(I)Z; modelo La/b. Outer -62 request constructor se verifica en a/b.a.
 
 **Pendiente:** localizar el handler de respuesta outer -62 o el canal que completa cada recurso; resolver los significados de La/b.b/d/e; determinar qué hace La/a tras mode4.
+
+
+## 252. Outer -47 (0xD1): colección de objetos La/a usada por la vista B0
+
+### 252.1. Parser de lista
+
+a0/a.n(Y/a) mapea outer -47 al bloque :pswitch_17. Después de llamar b0/H.a(), lee un signed byte count:
+- Si count==0, asigna b0/y.W0 = Z/Y.y3 y limpia b0/y.X (null).
+- Si count!=0, crea b0/y.X como La/a[count] y lee cada registro con este orden:
+  1. int32 → La/a.a
+  2. modified UTF → La/a.c
+  3. modified UTF → La/a.d
+  4. signed short → La/a.b
+  5. modified UTF → La/a.f
+  6. modified UTF → La/a.i
+  7. unsigned byte → La/a.g
+  8. unsigned byte → La/a.h
+  9. int32 → La/a.e
+
+Después activa B0=true, D0=false, C0=false y llama b0/y.Q() para mostrar la colección La/a en la vista correspondiente.
+
+### 252.2. Correlación con callbacks de la sección 241
+
+Los callbacks 0xFA0 y 0xFA1 de b0/y.e reciben objetos La/a y usan su campo a como identificador:
+- 0xFA0 envía outer -51 con byte 2, UTF vacío e int32 La/a.a.
+- 0xFA1 envía outer -50 con int32 La/a.a.
+
+Esto confirma que los mensajes -50/-51 documentados antes son acciones sobre entradas del mismo tipo La/a que carga outer -47, aunque el parser de respuesta -50 produzca objetos La/e y el parser -51 produzca La/c. No asumir que La/a, La/e y La/c son la misma entidad: son tres modelos distintos conectados por la UI.
+
+### 252.3. Límites
+
+El contador count es signed byte. Los dos bytes g/h se leen unsigned; b se lee signed short. No se lee un sentinel por registro: todos los count elementos consumen el formato completo. No se conoce el significado semántico de los strings c/d/f/i ni de los enteros a/e.
+
+**Evidencia:** REA #440, APK original, a0/a.smali :pswitch_17; b0/y.Q()V y b0/y.e(ILjava/lang/Object;)V. La ruta de presentación B0 selecciona La/a[] y no la lista La/e ni la cola La/c.
+
+**Pendiente:** rastrear el origen server-side de La/a, los consumidores de b/c/d/e/f/g/h/i, y las mutaciones posteriores a los callbacks -50/-51.
