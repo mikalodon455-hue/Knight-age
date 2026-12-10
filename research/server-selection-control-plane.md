@@ -9108,3 +9108,178 @@ Fuentes: `smali/a0/b.smali` (`s0()`, `t0()`); `smali/M/a.smali` (`V(LY/a;)`, ram
 - Para un parser compatible, conservar los IDs y sus payloads vacíos; no añadir un byte de estado por analogía con otros serializers.
 
 Fuentes: `smali/a0/b.smali` (`B()`, `M()`, `h0()`, `i()`); `smali/h0/d.smali` (`g()`); `smali/b0/E.smali` (`g()`); `smali/Z/X.smali` (`e(ILjava/lang/Object;)`); `smali/b0/e.smali` (`O0()`, `U0()`, `Q()`); `smali/b0/J.smali` (`e()`). Evidencia REA #38; análisis estático cliente solamente.
+
+
+## 199. Arquitectura de doble TCP, negociación del canal auxiliar y framing XOR (REA #38; código contrastable con #37)
+
+**Alcance:** esta sección reconstruye los dos objetos de conexión, la negociación del segundo socket, el handshake de clave, el framing de paquetes, los dispatchers compartidos y las rutas de salida observadas. Describe el cliente, no la lógica interna del servidor.
+
+### 199.1. Dos conexiones físicas independientes: `g0/b.t` y `g0/b.u`
+
+El inicializador estático de `g0/b` crea dos instancias distintas del mismo tipo:
+- `t`: conexión principal.
+- `u`: conexión auxiliar.
+
+Cada objeto mantiene su propio:
+- `Socket` envuelto en `La0/b`;
+- `DataInputStream` y `DataOutputStream`;
+- cola de salida `LG/m.g` (un `Vector` separado por instancia);
+- hilo de conexión `h`, lector `i` y escritor `j`;
+- clave XOR `n:[B`, cursor de entrada `o`, cursor de salida `p` y flag `m`;
+- flags de conectado/en conexión (`e/f`) y timestamps/contadores.
+
+No son dos referencias al mismo socket: son dos instancias con estado de transporte y cifrado independiente.
+
+### 199.2. Roles: solo el socket principal puede negociar el auxiliar
+
+- El constructor de `g0/b` deja `r=true` por defecto.
+- En `MainActivity.onCreate`, la instancia `t` recibe el callback `La0/a.d()`; la instancia `u` recibe también el resultado de `La0/a.d()`. Este getter devuelve el singleton estático `La0/a.b`, de modo que **ambas conexiones comparten el mismo objeto parser/dispatcher**.
+- En esa misma inicialización se asigna explícitamente `u.r=false`. No se encontró una escritura equivalente para `t.r`; por tanto, `t.r` conserva true.
+- El handler de handshake `G/i.a(LY/a;)` solo inicia `u.f(port,host)` cuando la conexión que recibió el handshake tiene `r=true` y `u.i()==false`.
+
+Consecuencia: el primer handshake recibido por `t` puede abrir `u`; el handshake recibido después por `u` no puede abrir una tercera conexión. La decisión está en el flag de rol local, no en un ID de outer separado.
+
+### 199.3. Dirección/puerto iniciales y negociación del destino auxiliar
+
+**Socket principal**
+- `f0/a.f()` consulta `g0/b.t.i()`; si no está conectado, invoca `t.f(LH/g.c, LH/g.b)`.
+- Los valores estáticos de respaldo son host `112.213.94.23` y puerto `0x386d = 14445`.
+- El flujo de selección de servidores puede sustituir ambos campos con el host/puerto del servidor elegido. Los valores estáticos son defaults del cliente, no prueba de que sean el destino final de una sesión ni de disponibilidad actual.
+
+**Socket auxiliar**
+- El handshake inbound outer **-27 (0xE5)** trae un endpoint adicional: modified UTF `host` y signed int32 `port`.
+- El handler guarda esos campos en `LH/g.d` y `LH/g.e`.
+- Si el origen es `t` (`r=true`) y `u` aún no está conectado, inicia `u.f(port,host)`.
+- El cliente no obtiene el endpoint auxiliar de una segunda entrada de la lista de servidores en el código seguido aquí: lo recibe en el handshake de la conexión principal.
+
+### 199.4. Secuencia de apertura y outer -27 (0xE5)
+
+Para cada conexión, `g0/b.f(port,host)`:
+1. no hace nada si `e) ya indica conectado o `f) indica conexión en curso;
+2. aplica una separación mínima de 50 ms usando `s`;
+3. limpia el estado criptográfico local (`m=false`, clave/cursors mediante `c()`);
+4. inicia un hilo `androidx/activity/a` con host y puerto.
+
+La rutina abre `new Socket(host,port)`, llama a `Socket.setKeepAlive(true)`, obtiene ambos streams, inicia un hilo escritor `LG/m` y un hilo lector `G/i`, guarda timestamp `q` y envía directamente un paquete **outer -27 (0xE5) vacío**. Después limpia el flag `f) y llama al callback compartido `La0/a.l(r)` para la inicialización correspondiente al rol.
+
+El paquete -27 es, por tanto, la primera señal de cliente→servidor de una conexión recién abierta. `setKeepAlive(true)` es la opción nativa TCP del socket y no es el protocolo de diagnóstico de aplicación `0x88/0x87` documentado en sección 197.
+
+### 199.5. Respuesta handshake -27: clave y endpoint
+
+La respuesta server→client outer **-27 (0xE5)** se trata en el lector `G/i` antes del dispatcher normal. Su payload se consume en este orden:
+1. signed byte `keyLength`;
+2. `keyLength` bytes de clave;
+3. modified UTF `secondaryHost`;
+4. signed int32 `secondaryPort`.
+
+Transformación de la clave:
+- Se conserva `key[0]).
+- Para i desde 1 hasta keyLength-1: `key[i] = key[i] XOR key[i-1]`, usando el byte anterior **ya transformado**.
+- La conexión marca `m=true) al terminar esa transformación.
+
+La clave decodificada se guarda en la instancia `g0/b` que recibió la respuesta. Así, t y u pueden tener claves y cursores distintos, a pesar de compartir el callback de parsing.
+
+El handshake no lleva un campo explícito de “rol” en el payload descrito; el rol se decide leyendo `g0/b.r` del objeto local.
+
+### 199.6. Framing de entrada: longitud de 16 bits y ocho excepciones de 24 bits
+
+El lector `G/i.b()` lee primero el outer ID como byte. Si `m=true), decodifica ese byte con XOR usando cursor de entrada `o).
+
+**Ruta ordinaria**
+- Si el outer no está en la lista especial, lee una longitud unsigned short big-endian.
+- Con `m=true), lee dos bytes separados y aplica XOR a cada uno usando `o), componiendo `(high << 8) | low`.
+- Con `m=false), usa directamente `readUnsignedShort()`.
+
+**Ruta especial de longitud de 24 bits**
+Los ocho outer IDs reconocidos por la rama especial son:
+- -32 (0xE0);
+- -66 (0xBE);
+- 11 (0x0B);
+- -67 (0xBD);
+- -74 (0xB6);
+- -87 (0xA9);
+- 66 (0x42);
+- 12 (0x0C).
+
+Para ellos:
+1. lee tres bytes;
+2. aplica el decodificador XOR `g0/b.b(byte)` a cada uno;
+3. suma `0x80` a cada resultado;
+4. combina en este orden: `(byte1+128) << 16 | (byte2+128) << 8 | (byte3+128)`.
+
+**Corrección de endianess:** el orden observado es big-endian (primero byte más significativo), no little-endian. La rutina especial invoca el XOR de entrada directamente en esos tres bytes; a diferencia de la ruta ordinaria, no muestra una guarda `if (m)` alrededor de esas tres llamadas. Estos outer deben interpretarse como una familia que espera esa cabecera especial en el flujo observado; no se debe inventar una cabecera 16-bit alternativa para ellos.
+
+Tras calcular la longitud, el lector acumula bytes en un array hasta completar la cantidad solicitada. Si `m=true), descifra luego cada byte del payload con el mismo cursor de entrada `o`.
+
+### 199.7. Framing de salida: siempre longitud de 16 bits en el escritor observado
+
+`g0/b.a(connection,packet)`, usado por el hilo escritor `LG/m`, escribe:
+1. outer ID, cifrado con cursor de salida `p` si `m=true`;
+2. longitud del payload como **dos bytes big-endian** (o `writeShort` si no hay XOR);
+3. payload, byte a byte con XOR usando cursor `p` si `m=true`;
+4. flush.
+
+No hay rama especial de tres bytes en este escritor. Existe, por tanto, una asimetría cliente observada: la entrada acepta cabecera especial de 24 bits para los ocho IDs anteriores, mientras que la salida de este cliente conserva la cabecera de 16 bits incluso al construir esos mismos outer IDs. No normalizar esta diferencia por intuición.
+
+### 199.8. XOR: estado separado por dirección, no TLS
+
+- Entrada usa cursor `o`; salida usa cursor `p`.
+- Cada cursor avanza byte a byte y vuelve a cero al alcanzar la longitud de la clave.
+- Ambas direcciones aplican XOR con bytes sucesivos de la misma clave ya transformada.
+- `g0/b.c()` descarta la clave y reinicia ambos cursores; `m=false` se fija explícitamente al iniciar una nueva conexión.
+- La ruta usa `java.net.Socket` y streams Java; en este camino no se observa TLS. El XOR es ofuscación/framing propietario del cliente y no debe describirse como cifrado criptográfico seguro.
+
+### 199.9. Un parser compartido, colas independientes
+
+- Para outer -27, el lector de cada socket ejecuta el handler de handshake de su instancia `g0/b`.
+- Para los demás paquetes, ambos lectores invocan `La0/a.n(LY/a;)` mediante el mismo callback singleton.
+- Ese método ejecuta su predespachador `LM/a.V` y después los dispatchers de protocolo ya documentados.
+- La identidad del socket no se entrega como argumento a `La0/a.n`; el parser ordinario no recibe explícitamente “vino de t” o “vino de u”.
+- La cola de salida sí es independiente: cada `g0/b.j(packet)` agrega el paquete a su propio `LG/m). El escritor asociado envía la cola por el socket de esa instancia.
+
+Implicación arquitectónica: la futura réplica debe separar dos contextos de transporte (socket, clave, cursores, cola, rol), pero puede compartir el parser/estado de sesión de protocolo cuando el cliente no distingue la fuente del paquete.
+
+### 199.10. Rutas de salida que prefieren u cuando está disponible
+
+Varios métodos del wrapper `a0/b` escogen `g0/b.u` si `u.i()==true) y `u.f==false); de lo contrario eligen `t`. Tras encolar, restauran el selector global del wrapper a `t`. La condición demuestra fallback al socket principal cuando el auxiliar no está listo.
+
+| Método wrapper | Outer | Payload que escribe | Nota de contexto ya conocida |
+|---|---:|---|---|
+| `F(short)` | -32 (0xE0) | signed short | Solicitud de recurso mapBackGround faltante (sección 42/105). |
+| `G0()` | -87 (0xA9) | vacío | Usado para iniciar/consultar carga del conjunto versionado (secciones 111/188). |
+| `H0()` | 8 (0x08) | vacío | Significado exacto y respuesta siguen abiertos. |
+| `I0()` | 6 (0x06) | vacío | Significado exacto y respuesta siguen abiertos. |
+| `J0()` | 7 (0x07) | vacío | Significado exacto y respuesta siguen abiertos. |
+| `O(byte)` | -74 (0xB6) | signed byte subcomando | Control de lote de recursos (sección 150). |
+| `S(Vector)` | -111 (0x91) | signed short count + modified UTF por entrada | Sincronización ImageSource (sección 171); no escribe el byte type que sí existe en el receptor. |
+| `j0(int)` | -67 (0xBD) | signed int32 | Significado exacto, respuesta y consumidor pendientes. |
+
+Estos son los métodos del wrapper central en los que la selección u/t aparece explícitamente en el código inspeccionado. No significa que todo el tráfico del juego vaya por u: numerosos serializers siguen usando el destino actual/default `t`, y otros callsites crean mensajes fuera de `a0/b`.
+
+### 199.11. Inicialización por rol y mensajes de arranque
+
+Tras enviar el handshake vacío -27, `La0/a.l(r)` separa la inicialización:
+- **r=true (t):** asigna `b0/E.I=2), llama al wrapper compartido `a0/b.D().y0()` para el mensaje de lista/bootstrap outer -29 con subcomando 2 y después llama a `e()` para el outer 0x7E que lleva un modified UTF si el valor local `LM/a.l` no es null.
+- **r=false (u):** ejecuta una rama de preparación de payload con el mismo núcleo de datos de cliente (clienttype/config flags/dimensiones/platform+versión) y contempla enviar el outer -29/subcmd2 por u; el comportamiento de la rama cuando el recurso `res\\info` existe no queda explicado de forma segura por esta lectura estática. También puede enviar el outer 0x7E si `LM/a.l` está disponible, prefiriendo u si está conectado y no está conectando; de lo contrario usa t.
+- El texto/campo llevado por outer 0x7E se transmite como un modified UTF y su semántica no queda identificada aquí. No llamarlo credencial/token sin otra evidencia.
+
+Los dos mensajes de arranque -29/subcmd2 y 0x7E siguen siendo distintos del outer -27 de negociación de clave/segundo endpoint.
+
+### 199.12. Watchdog de conexión y limpieza por socket
+
+- El hilo de apertura marca `f=true) y `e=true) antes de intentar completar el socket.
+- Lanza un watchdog que duerme 20 000 ms. Si al despertar `f) aún sigue true, cierra el socket, marca el estado global de aborto `g0/b.v=true), limpia `e/f) de esa instancia y llama al callback `La0/a.m(r)`.
+- La rutina de conexión, una vez que crea streams y lanza writer/reader, envía outer -27 y baja `f=false); por tanto, el watchdog observa el estado de conexión en curso, no implementa por sí mismo un heartbeat de juego.
+- El hilo de apertura espera 500 ms entre reintentos mientras la bandera global `g0/b.v` no solicite detener el bucle.
+- `g0/b.c()` cierra socket/streams, reinicia clave y cursores, limpia `e/f), interrumpe los hilos asociados y si `r=true) reinicia `b0/E.I). La instancia `u) se limpia por su propio objeto; la función de cierre coordinado de ambos sockets se sigue documentando en los callsites de escena/sesión.
+
+### 199.13. Pendientes abiertos
+
+1. Identificar, outer por outer, qué respuestas entran por t y cuáles por u en sesiones reales o callsites donde haya una ruta inequívoca.
+2. Cerrar significado y lifecycle de outbound 0x08, 0x06, 0x07 y -67.
+3. Seguir el destino y el uso del dato UTF de outer 0x7E.
+4. Determinar qué orden y dependencias exige el servidor entre el handshake -27 del principal y el del auxiliar.
+5. Revisar si los paquetes especiales de 24 bits siempre llegan cifrados y documentar límites/validación de longitud del cliente.
+6. Seguir todos los callsites de cierre que actúan sobre t, u o ambos, y si las colas se vacían antes de reconectar.
+
+Fuentes: `smali/g0/b.smali` (construcción, envío, colas, cifrado y limpieza); `smali/androidx/activity/a.smali` (apertura de Socket, watchdog, handshake saliente); `smali/G/i.smali` (reader, parser de frames, handshake entrante); `smali/G/m.smali` (cola de salida); `smali/a0/a.smali` (`d()`, `l(Z)`, `m(Z)`, `n(LY/a;)`); `smali/a0/b.smali` (rutas de wrapper); `smali/f0/a.smali` (inicio/cierre); `smali/H/g.smali` (defaults de host/puerto); `smali/com/blue/dragonball/MainActivity.smali` (roles y callback compartido). Evidencia REA #38; el proyecto decodificado #37/#38 se documentó idéntico en sección 101. No se ha probado el servidor remoto.
