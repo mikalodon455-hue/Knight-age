@@ -10518,3 +10518,48 @@ Si la entidad corresponde al jugador local, obtiene el objeto mediante `b0/l.I(b
 - Evidencia estática de cliente; no demuestra la implementación server-side ni sustituye una captura de tráfico autorizada.
 
 **Fuentes:** `smali/a0/a.smali` (packed-switch base `-0x63`, `:pswitch_2b`); `smali/b0/l.smali` (`G1`, `I(int)`, ciclo `D()/v()`); `smali/b0/u.smali` (constructor, `h(b0/u)`, `D()`, `E()`); `smali/b0/e.smali` (campos `F0/G0/x/p/q`). REA #37 y #38: `a0/a.smali`, `b0/u.smali`, `b0/l.smali` y `b0/e.smali` coinciden byte a byte en ambos árboles optimizados. El hash del APK original de entrada en ambos artefactos es `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`, igual al APK adjunto en esta conversación. Los hashes `ba8e035a...` (#37) y `02945b5e...` (#38) corresponden a los APK optimizados de salida, no al APK original. Sin tráfico real capturado.
+
+
+## 218. Outer -95 (0xA1), subcomandos 6–7: terminación y eliminación de objetos G1 (REA #37/#38)
+
+**Continuación de la sección 217.** Se inspeccionaron las ramas posteriores del mismo `:pswitch_2b`.
+
+### 218.1. Subcomando 6: transición del objeto asociado
+
+Payload:
+1. signed byte subcomando = 6;
+2. signed int32 clave `w`/entidad.
+
+El cliente compara la clave con el ID de la entidad local. Si coincide, invoca `C()` sobre `b0/e.F0`. Si no coincide, busca la entidad remota con `b0/l.D(int)` y, si existe, invoca `C()` sobre su `F0`.
+
+`b0/u.C()`:
+- establece `l0=true`;
+- pone `h=0`;
+- establece `n=1`;
+- establece `o=-3`;
+- establece `p=-l`;
+- establece `q=0`.
+
+No elimina la entrada de `G1` ni pone directamente `F0=null`. Es una transición/terminación de estado del objeto, distinta de la eliminación del subcomando 7.
+
+### 218.2. Subcomando 7: desvinculación y eliminación de G1
+
+Payload:
+1. signed byte subcomando = 7;
+2. signed int32 clave.
+
+Para la entidad local, el cliente primero asigna `F0=null` y luego recorre `G1`, eliminando las entradas cuyo campo `w` coincide con la clave. Para una entidad remota, busca la entidad por ID, recorre igualmente `G1` y elimina las coincidencias; si la entidad existe, también pone su `F0=null`.
+
+El recorrido elimina todas las coincidencias encontradas, no solo la primera que devolvería `b0/l.I(int)`. La clave usada en la eliminación es el campo `w` del objeto, que en la ruta de creación del subcomando 0 recibe el int32 inicial.
+
+### 218.3. Ciclo de vida demostrado hasta ahora
+
+Con las secciones 217–218, outer -95 permite documentar al menos estos pasos:
+- subcmd0: crear/recuperar y registrar en G1; asociar a F0 de la entidad cuando está disponible;
+- subcmd1: pasar otra entrada G1 a `F0.h()`, que establece `m0` y cambia el estado/seguimiento;
+- subcmd6: invocar `F0.C()`, que reinicia `h` y cambia flags/estado sin eliminar la entrada;
+- subcmd7: limpiar `F0` y retirar de G1 todas las entradas cuya clave `w` coincide.
+
+Los subcomandos 2–5 quedan pendientes de documentación individual. No se asigna significado de dominio a la clave ni al objeto.
+
+**Fuentes:** `smali/a0/a.smali` (outer -95, `:pswitch_2b`, ramas subcmd6/7); `smali/b0/u.smali` (`C()`); `smali/b0/l.smali` (`G1`, `D(int)`). REA #37/#38 optimizados; las clases inspeccionadas coinciden byte a byte entre ambos árboles. APK original de entrada coincide con el adjunto por SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Sin tráfico real capturado.
