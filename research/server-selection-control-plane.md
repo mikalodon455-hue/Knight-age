@@ -11845,3 +11845,44 @@ La respuesta outer -50 entrega registros que el cliente usa para construir una f
 **Evidencia:** REA #440, APK original, b0/y.smali métodos k(La/e;)V y X(La0/b;)V; el método k consume los campos descritos y X dibuja el panel/listado. No se infiere que los valores sean precios, estadísticas, monedas o niveles.
 
 **Pendiente:** recuperar las cadenas localizadas Z/Y.I2/J2/L2/M2/O2/R2 y rastrear b0/y.u0 para interpretar el triple b/d/e.
+
+
+## 246. La/c: renderer de eventos y tres presentaciones tipadas
+
+### 246.1. Estilo visual y posición
+
+La/c.b(x,y,renderer) selecciona el estilo tipográfico según el byte h:
+- h==0 → Lh0/j.l
+- h==1 → Lh0/j.s
+- h==2 → Lh0/j.r
+- otros → estilo por defecto Lh0/j.q
+
+La selección de estilo es independiente del type b del evento.
+
+### 246.2. type 0: texto con cuerpo multilínea y valor auxiliar
+
+- Dibuja d como texto principal.
+- Dibuja la primera línea de f; si f tiene más de una línea, añade “...” en la vista compacta.
+- Dibuja i convertido por LM/a.u(int), seguido de la cadena localizada Z/Y.z3.
+- El layout usa posiciones relativas al panel y a la altura de la pantalla.
+
+### 246.3. type 1: contador j/k
+
+- Dibuja d como texto principal.
+- Dibuja j/k en formato “j/k”.
+- Añade Z/Y.N2, el valor i formateado mediante LM/a.u(int) y Z/Y.z3.
+
+El renderer presenta explícitamente un par de progreso/contador; no se asigna significado de misión, descarga, experiencia o grupo sin localizar las etiquetas.
+
+### 246.4. type 2: texto y etiqueta
+
+- Dibuja d.
+- Añade la cadena localizada Z/Y.q3 en una segunda posición.
+
+No se leen campos adicionales en este renderer para type 2.
+
+### 246.5. Consecuencia
+
+La cola La/c no es una colección homogénea de cadenas. Tiene un type que selecciona plantillas de render, un estilo separado h y campos auxiliares que se consumen de forma condicional. Un cliente compatible debe preservar type, h y el orden exacto del parser, aunque las cadenas localizadas no estén traducidas.
+
+**Evidencia:** REA #440, APK original, a/c.smali método b(IILa0/b;)V y a0/a.q(LY/a;I)V. Es una interpretación de la presentación cliente, no una afirmación sobre el nombre del servicio server-side.
