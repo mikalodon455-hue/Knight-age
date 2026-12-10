@@ -14046,3 +14046,51 @@ Outer -85 actualiza una estructura visual con imagen + texto y dos flags indepen
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_22; b0/l.j3/r0/l0/q0/v; Z/w.m/h; h0/k.c.
 
 **Pendiente:** localizar el renderer de j3/l0 y el origen de la imagen; determinar si mode1/2 son fases del mismo panel o flags de subsistemas distintos.
+
+
+## 296. Outer -83 (0xAD): handshake de transición de región/mapa y efecto local
+
+### 296.1. mode 0: preparar transición
+
+El packed-switch de a0/a.n asigna outer -83 a :pswitch_20. Lee signed byte mode.
+
+En mode 0 consume, en orden:
+1. signed short → targetRegionX;
+2. signed short → campo consumido pero no conservado en esta rama;
+3. unsigned byte → targetRegionY;
+4. int32 → targetEntityId;
+5. modified UTF → texto consumido pero no guardado;
+6. signed short → b0/l.d0;
+7. signed short → b0/l.e0;
+8. signed byte → b0/l.U = (value == 1).
+
+Guarda targetRegionX/targetRegionY en b0/l.f0/g0.
+
+### 296.2. Efecto según entidad y región actual
+
+Compara targetEntityId con el ID del jugador local:
+- si coincide, llama b0/y.N() para cerrar/resetear el panel y b0/l.i(true);
+- i(true) activa flags de transición y crea un efecto m/e ID 20 cerca de las coordenadas del jugador local;
+- si no coincide con el jugador local, compara targetRegionX/Y con b0/J.q/s;
+- si la región coincide, llama b0/l.i(false), que activa los flags de transición sin crear ese efecto local;
+- si no coincide y la escala local es mayor que 1, llama b0/l.C() para actualizar el estado visual/color.
+
+Después conserva targetRegionX/Y en f0/g0.
+
+### 296.3. mode 1: comprobar finalización
+
+No lee campos adicionales. Compara b0/J.q/s con los valores guardados f0/g0:
+- si coinciden, llama b0/l.P(), que limpia flags temporales de transición;
+- si no coinciden, limpia T y, si U estaba activo, también lo desactiva.
+
+Por tanto, mode1 es una señal de control que comprueba si la región actual alcanzó el par de valores guardado por mode0.
+
+### 296.4. Clasificación y límites
+
+Outer -83 es un handshake de transición regional con estado local persistente entre mensajes. El paquete lleva un par región X/Y, un ID de entidad y parámetros auxiliares; no contiene un nuevo mapa ni una posición de spawn. El efecto m/e ID20 solo se crea en la rama del jugador local.
+
+No se asigna significado de teletransporte, portal, cambio de canal o cambio de zona hasta resolver el contexto que origina mode0 y el texto UTF descartado.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_20; b0/l.i(Z), P(), C(); b0/y.N(); m/e constructor; b0/J.q/s.
+
+**Pendiente:** identificar el emisor de mode0/mode1, el significado del UTF descartado y los dos shorts d0/e0.
