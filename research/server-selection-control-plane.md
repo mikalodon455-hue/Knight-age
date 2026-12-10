@@ -10183,3 +10183,97 @@ No se encontró handler inbound para -78 en M/a.V ni a0/a.n. El objetivo server-
 Los tres son independientes. No comparten payload, temporizador ni respuesta identificada. No se debe clasificar ninguno como keep-alive global sin evidencia adicional.
 
 Fuentes: smali/b0/l.smali (f(), g()); smali/a0/b.smali (i()); smali/a0/a.smali (f(B), dispatch -85); smali/M/a.smali (handler de flag -116 y tabla de predespacho); smali/b0/A.smali, b0/g.smali, b0/v.smali, b0/i.smali (callers de ciclo). Evidencia REA #38.
+
+
+## 212. Segundo formato outbound de outer -45: subcomando 20 desde selección de Z/K (11 bytes; REA #38)
+
+**Corrección de alcance:** las secciones 191–192 inventarían exhaustivamente los 19 callsites del serializer a0/b.C0(byte) (outer -45 con un solo byte), pero ese inventario no cubría todos los mensajes que construyen LY/a(-45) directamente. b0/l.y(Z/K) es otro emisor real de outer -45 y produce una estructura completamente distinta.
+
+### 212.1. Guards de entrada y opción seleccionada
+
+Al entrar en b0/l.y(Z/K):
+1. retorna si b0/e.A2 == true;
+2. retorna si b0/l.S() indica que la acción no debe ejecutarse en el estado actual;
+3. lee b0/e.q0.c y requiere que sea mayor que 1;
+4. asigna la opción recibida a b0/e.p0 antes de evaluar las ramas siguientes.
+
+La opción Z/K contiene a:Z/N; su identificador/type byte es Z/K.a.a. El predicado Z/N.a() devuelve true solo cuando Z/N.e == 4. Ese valor de categoría es el que habilita la emisión directa -45/subcmd20 descrita aquí; no se debe generalizar a todas las opciones de la barra.
+
+### 212.2. Rama de cambio entre opciones: outer 0x22 separado
+
+Antes de la rama subcmd20, si b0/l.k0 (opción previamente seleccionada en la interfaz) no es la misma referencia Z/K que p1 y k0 no es null:
+- envía a0/b.r0(typeId), es decir outer +34 decimal (0x22), payload signed short;
+- limpia estado local mediante B0();
+- guarda la nueva opción en k0;
+- reinicia j0=-1 y b0/l.P=0;
+- retorna sin enviar el outer -45 de esta llamada.
+
+Esto separa el anuncio de selección 0x22 de la orden de acción -45/20. No afirmar que los dos mensajes se envían siempre juntos.
+
+### 212.3. Condición exacta para emitir outer -45/subcmd20
+
+Cuando no se toma el retorno anterior, el método comprueba:
+- que b0/e.p0 no sea null;
+- que b0/e.p0.a.a() devuelva true, equivalente a Z/N.e == 4.
+
+Entonces construye LY/a con outer -45 (0xD3) y escribe exactamente estos campos, en orden:
+
+| Offset | Campo | Tipo wire | Fuente |
+|---:|---|---|---|
+| 0 | subcommand = 20 (0x14) | signed byte | literal 0x14 |
+| 1 | selectedType | signed byte | p1.a.a (Z/N.a) |
+| 2–3 | playerX | signed short | b0/e.p |
+| 4–5 | playerY | signed short | b0/e.q |
+| 6 | actorState | signed byte | b0/e.x, convertido a byte |
+| 7–8 | targetX | signed short | objeto/entidad destino si disponible; si no, -1 |
+| 9–10 | targetY | signed short | objeto/entidad destino si disponible; si no, -1 |
+
+**Longitud total del payload: 11 bytes.** No contiene entityId int32, descriptorIndex short ni lista de objetivos.
+
+### 212.4. Resolución de las coordenadas destino
+
+La pareja targetX/targetY comienza en -1/-1.
+
+1. Si el objeto objetivo actual b0/e.E0 existe, usa:
+   - targetX = (short) E0.j;
+   - targetY = (short) E0.k.
+2. Si la entidad objetivo b0/e.I0 también existe y las banderas U2 y V2 de esa entidad son ambas false, sobrescribe la pareja anterior con:
+   - targetX = (short) I0.p;
+   - targetY = (short) I0.q.
+
+Por tanto, la prioridad final es: entidad I0 válida sobre objeto E0; E0 solo si no hay una I0 aceptada; -1/-1 si ninguno puede proporcionar coordenadas.
+
+Los valores de las coordenadas se convierten a signed short en el serializer. Preservar ese truncamiento/casting del cliente.
+
+### 212.5. Callers: entrada táctil, selección periódica y revalidación de estado
+
+Los cuatro callsites directos de b0/l.y(Z/K) están en la propia clase b0/l:
+
+- **Q0() — control táctil:** después de calcular la ranura tocada de W2, obtiene la opción Z/K y llama a y() si la entrada no es null. Es el camino de selección por toque.
+- **g() — ciclo de actualización:** escoge candidatos entre los arrays de opciones W2 o V2, usando campos/costes y el estado del jugador para elegir una entrada; luego llama a y() y actualiza el objetivo mediante w(E0). Es una ruta de selección/revisión automática del estado, no un evento de toque directo.
+- **x(boolean) — revalidación de acción/objetivo:** en la rama donde la opción actualmente almacenada en b0/e.p0 está presente y su tipo satisface el predicado Z/N.e==4, llama de nuevo a y(p0). Este método es llamado por cambios del objetivo y por varios controles/estados del screen.
+- Los callsites de g() pueden converger desde más de una rama de selección interna; siguen siendo el mismo método emisor y no agregan campos wire.
+
+La ejecución de y() no significa automáticamente que se envíe -45: primero se aplican sus guards; además, la rama de cambio de referencia puede emitir 0x22 y retornar antes de la rama -45/20.
+
+### 212.6. Diferencia crítica con los otros dos formatos de outer -45
+
+Outer -45 tiene al menos tres esquemas cliente→servidor probados:
+
+1. **a0/b.C0(byte)** (secciones 191–192): solo un byte de payload; 19 callsites conocidos y códigos {0,1,2,3,4,6,7,8,9,10}.
+2. **b0/l.y(Z/K)** (esta sección): 11 bytes; byte 20, type byte, player coordinates, actor state y target coordinates.
+3. **Handler inbound a0/a.n** (secciones 190/193/195): server→client comienza con byte subcommand + int32 entityId + short descriptorIndex y después lee el tail que corresponda.
+
+No son intercambiables. En particular, el paquete outbound de 11 bytes de esta sección no empieza con entityId int32 ni short descriptorIndex. El handler inbound de subcmd20 tampoco debe reutilizarse como parser simétrico del request que emite b0/l.y().
+
+### 212.7. Estado local tras el envío
+
+Cuando termina el intento de envío (incluido el catch de excepción del serializer):
+- llama B0() para limpiar el estado de selección/control;
+- asigna la opción recibida a b0/l.k0;
+- establece b0/l.j0=-1;
+- reinicia b0/l.P=0.
+
+El método no espera una respuesta explícita ni conserva un ID de solicitud. La respuesta remota, si la hay, tendría que entrar por otra rama/paquete ya existente; no se identifica una correspondencia exclusiva con este emisor.
+
+Fuentes: smali/b0/l.smali (y(Z/K), Q0, g, x); smali/Z/N.smali (a()); smali/b0/e.smali (campos p/q/x, E0/I0, p0); smali/a0/b.smali (r0(I), C0(B)). Evidencia REA #38 optimizado; sin captura de sesión real.
