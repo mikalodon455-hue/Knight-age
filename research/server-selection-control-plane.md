@@ -13766,3 +13766,159 @@ Aunque comparten outer +24, los subcommands no forman una sola estructura:
 **Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_9`; `La0/a.y(LY/a;)`; `m/l.b`; `b0/e.c0`; `b0/J` renderer; `f0/a` update loop; `g0/e` overlay renderer; `b0/l` renderer.
 
 
+
+
+## 287. Outer -87 (0xA9): paquete compuesto de datos base NR_ y versión de esos recursos
+
+### 287.1. Enrutamiento y lectura protegida
+
+El packed-switch de a0/a.n asigna outer -87 a :pswitch_24. El handler:
+1. consulta available() del DataInputStream;
+2. marca el stream con límite 500.000 bytes;
+3. llama a0/a.a(DataInputStream);
+4. restaura el stream con reset();
+5. lee el número de bytes disponibles en un buffer usando readFully(); ese buffer se descarta;
+6. guarda un byte con b0/l.Z1 bajo la clave privada NRdataVersion.
+
+El mark/reset permite que a0/a.a procese el contenido y después el handler vuelva al inicio para consumir el mensaje completo.
+
+### 287.2. Contenido de a0/a.a
+
+El parser lee:
+1. signed byte → b0/l.Z1;
+2. bloque NR_dart;
+3. bloque NR_arrow;
+4. bloque NR_effect;
+5. bloque NR_image;
+6. bloque NR_part;
+7. bloque NR_skill.
+
+Cada bloque usa LM/a.P(DataInputStream):
+- int32 length;
+- byte[length];
+- una sola llamada DataInputStream.read(byte[]), sin comprobar el número de bytes leídos ni usar readFully.
+
+Cada array se guarda mediante LM/a.Y bajo su clave correspondiente, con el sufijo local de versión 2.5.0. Al final intenta borrar el archivo relativo NRdata.
+
+### 287.3. Papel de NRdataVersion
+
+NRdataVersion contiene exactamente un byte: el valor recibido como Z1. No contiene el paquete completo ni un hash de los seis recursos. Los seis bloques quedan guardados en claves separadas; el byte actúa como marcador de versión del conjunto.
+
+### 287.4. Diferencia frente a otras descargas
+
+Esta familia es distinta de:
+- outer -74: archivos individuales con path, longitud y versión ResVersion;
+- outer -66: definición de efecto + imagen;
+- outer -67: miniatura individual;
+- outer -62: lista de IDs de miniaturas.
+
+Outer -87 entrega un conjunto fijo de seis tablas/bloques NR_ en una sola respuesta.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_24 y a0/a.a(DataInputStream); M/a.P(DataInputStream), Y(String,[B); b0/l.Z1.
+
+**Pendiente:** identificar el emisor/request de -87 y los lectores concretos de NR_dart/arrow/effect/image/part/skill después de guardarlos.
+
+## 288. Outer -88 (0xA8): refresco de la pantalla de recursos
+
+Outer -88 cae en :pswitch_25 y no lee campos del payload. Ejecuta:
+1. f0/a.j();
+2. b0/E.f().
+
+La llamada actualiza la pantalla/controlador de recursos y su estado visual. No contiene versión, contador, ID de archivo ni confirmación de descarga. Aunque puede aparecer cerca de actualizaciones de recursos, no se afirma que sea la respuesta obligatoria de outer -87 sin un flujo que los correlacione.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_25; f0/a.j(); b0/E.f().
+
+## 289. Outer -84 (0xAC): actualización del total de una barra de progreso de objeto b0/u
+
+### 289.1. Payload
+
+El packed-switch de a0/a.n asigna outer -84 a :pswitch_21. Lee:
+1. unsigned byte objectIndex;
+2. resuelve b0/u en b0/l.G1[objectIndex];
+3. si el objeto existe, lee int64 totalValue y lo guarda en b0/u.i.
+
+Si el índice no resuelve un objeto, el handler termina esa ruta sin asignación.
+
+### 289.2. Uso de i
+
+El renderer de b0/u calcula el porcentaje a partir de sus campos h e i: h × 100 / i. Por tanto, este paquete actualiza el total/denominador de la barra de progreso del objeto; el numerador h se actualiza por otras rutas.
+
+No hay ID de entidad ni ID de definición en el payload: el byte es un índice de la colección G1 ya cargada.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_21; b0/u renderer que usa h/i; b0/l.G1.
+
+**Pendiente:** identificar qué subtipos b0/u muestran esta barra y qué evento actualiza su numerador h.
+
+## 290. Outer -82 (0xAE): reglas de aplicación de flags de mapa según el valor de cada tile
+
+### 290.1. Payload
+
+El packed-switch de a0/a.n asigna outer -82 a :pswitch_1f. Lee:
+1. signed byte groupCount;
+2. crea b0/J.F:[[[I y b0/J.E:[[I;
+3. por cada grupo:
+   - signed byte ruleCount;
+   - por cada regla:
+     - int32 flagMask → E[group][rule];
+     - signed byte tileCount;
+     - tileCount signed bytes → F[group][rule][tileIndex].
+
+Los contadores son signed byte y los tile values también se leen como signed byte.
+
+### 290.2. Aplicación sobre el mapa
+
+El consumidor recorre cada celda de b0/J.g:
+- obtiene el valor de tile de esa celda;
+- compara ese valor contra los bytes de cada regla F[group][rule];
+- cuando coincide, toma el int32 flagMask de E[group][rule] y ejecuta h[cell] |= flagMask.
+
+Por tanto, el paquete no reemplaza el grid de tiles ni envía una matriz de flags por celda. Envía reglas compactas que derivan flags de h a partir del valor de tile g.
+
+### 290.3. Relación con el sistema de flags
+
+Las flags derivadas se incorporan a b0/J.h, el mismo array de bitfields documentado en las secciones 39–40. Los bits se usan después por el renderer, colisiones y lógica de movimiento. El significado de cada bit sigue siendo independiente de este paquete y no se asignan nombres semánticos a flagMask.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_1f y consumidor de E/F que recorre b0/J.g y OR-ea b0/J.h; b0/J.smali.
+
+**Pendiente:** identificar qué mapa/versión solicita esta tabla, si reemplaza siempre reglas anteriores y el significado de cada máscara de flags.
+
+## 291. Outer -81 (0xAF): estados de pestaña y selección de objetos del inventario local
+
+### 291.1. Cabecera y mode 0: dos textos de pestaña
+
+El packed-switch de a0/a.n asigna outer -81 a :pswitch_1e. Lee signed byte mode.
+
+En mode 0:
+1. lee modified UTF labelA;
+2. lee modified UTF labelB;
+3. llama b0/y.X0() para reiniciar la vista;
+4. localiza labelA mediante h0/j.m y labelB mediante h0/j.v, usando el índice local b0/y.L2;
+5. guarda los arrays resultantes en b0/y.c1 y d1;
+6. llama n1().
+
+### 291.2. mode 1: seleccionar filas del inventario
+
+- limpia b0/y.u;
+- lee signed byte count;
+- por cada entrada lee signed byte slotKey;
+- recorre el array local del jugador t0;
+- si un Z/l tiene f == slotKey, marca Z/l.e=true y agrega ese objeto a b0/y.u.
+
+Si el panel está visible, llama E0() para refrescarlo. El paquete selecciona objetos existentes del inventario local; no transmite definiciones ni cantidades.
+
+### 291.3. modes 2–5: navegación/selección de panel
+
+- mode 2: establece b0/y.v1=0 y llama z0(0);
+- mode 3: establece v1=1 y llama z0(0);
+- mode 4: lee signed short → U1, establece v1=0 y llama z0(1);
+- mode 5: lee signed short → U1, establece v1=0 y llama z0(2).
+
+Otros valores no tienen una rama adicional identificada.
+
+### 291.4. Clasificación
+
+Outer -81 combina configuración de dos etiquetas, selección de objetos del inventario por slot y cambios de modo/selección de panel. No es el mismo protocolo de pestañas outer -91 (arrays K/L) ni la lista agrupada outer +112.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_1e; b0/y.X0(), g1(), n1(), z0(), E0(); h0/j.f(); b0/e.t0.
+
+**Pendiente:** traducir labelA/labelB y resolver los modos 2–5 con los callbacks de navegación de la pantalla.
