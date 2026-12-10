@@ -971,3 +971,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -79 (0xB1), sección 293:** consume int32 no guardado; si y.l0 existe, lee int64→entity.m y UTF→entity.W0.
 - **Outer -86 (0xAA), sección 294:** signed-byte mode0 + int32 entityId abre diálogo entity.X+Z/Y.s4 con callbacks 0x2B6A/0x07D9; mode1 + int32 entityId abre ficha D=13 mediante b0/y.c1(entity).
 - **Outer -85 (0xAB), sección 295:** signed-byte mode0 lee unsigned-short imageLength + bytes (una read no fully), decodifica b0/l.j3, asigna r0="-----", UTF l0, crea q0 y b0/u v, limpia h0/k.c. mode1 Z/w.m=true; mode2 Z/w.h=true y h0/k.c=b0/l.j.
+
+
+- **Outer -83 (0xAD), sección 296, original REA workflow #440:** signed-byte mode0 lee short targetRegionX + short consumido + unsigned-byte targetRegionY + int32 targetEntityId + UTF consumido + dos shorts d0/e0 + signed byte U==(value==1). Guarda f0/g0. Si ID local, cierra panel y llama i(true), que activa flags y crea efecto m/e ID20; si región ya coincide llama i(false), si no y zoom>1 llama C(). mode1 compara J.q/s con f0/g0; si coincide llama P() para limpiar transición, si no limpia T/U. Handshake regional sin mapa/spawn nuevo.
