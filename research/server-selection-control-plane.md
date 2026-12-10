@@ -10277,3 +10277,56 @@ Cuando termina el intento de envío (incluido el catch de excepción del seriali
 El método no espera una respuesta explícita ni conserva un ID de solicitud. La respuesta remota, si la hay, tendría que entrar por otra rama/paquete ya existente; no se identifica una correspondencia exclusiva con este emisor.
 
 Fuentes: smali/b0/l.smali (y(Z/K), Q0, g, x); smali/Z/N.smali (a()); smali/b0/e.smali (campos p/q/x, E0/I0, p0); smali/a0/b.smali (r0(I), C0(B)). Evidencia REA #38 optimizado; sin captura de sesión real.
+
+
+## 213. Outer -7 (0xF9): confirmación bidireccional del movimiento y asimetría de payload (REA #37/#38)
+
+**Objetivo:** contrastar en REA #38 el emisor cliente→servidor que se había descrito en la sección 97 y ponerlo en paralelo con el receptor servidor→cliente de la sección 78. Los archivos relevantes de #37 y #38 (a0/b.smali, a0/a.smali, b0/e.smali, b0/l.smali, b0/J.smali) tienen SHA-256 idéntico entre ambas ejecuciones. Esto confirma la coincidencia del código optimizado; no equivale a contraste contra el APK original.
+
+### 213.1. Cliente → servidor: serializador a0/b.i()
+
+El método crea outer **-7 (0xF9)** y solo intenta enviarlo cuando se cumplen todas estas condiciones:
+
+- b0/e.a5 == false;
+- la posición local actual (p,q) difiere de la última posición transmitida (D1,E1) en al menos un eje;
+- La0/a.d == false;
+- la bandera de estado b0/e.e == false;
+- q > 0;
+- b0/e.M3 == false.
+
+Antes de escribir el payload, copia el p y q actuales a D1 y E1. Luego serializa:
+
+| Orden | Campo | Tipo | Regla |
+|---:|---|---|---|
+| 1 | Indicador de celda | signed byte | 1 si b0/J.o(p/24,q/24) == 0; 0 en otro caso |
+| 2 | X local | signed short | b0/e.p |
+| 3 | Y local | signed short opcional | Solo se escribe si el delta vertical calculado al entrar al método era distinto de cero |
+
+La condición de Y se basa en el delta calculado **antes** de actualizar D1/E1; no se debe recalcular comparándolo contra el valor recién copiado. El primer byte depende de que el valor entero de flags de la celda sea exactamente cero. No se asigna significado de “caminable”, “seguro” o “bloqueado” a ese byte sin más evidencia.
+
+El wrapper a0/b.D() mantiene a0/b.a apuntando a g0/b.t, el canal TCP primario. Por tanto, este emisor concreto de movimiento usa el canal primario; no se debe inferir el canal a partir de otros wrappers de recursos que prefieren u.
+
+Después de encolar el mensaje incrementa b0/l.M1. La captura estática muestra que D1/E1 ya se actualizaron antes del intento de escritura/envío y que el catch no los restaura. Si ocurre una excepción antes de que el mensaje quede encolado, podría quedar suprimido un reintento para la misma posición hasta que cambie p/q; esto es un riesgo estático, no un fallo reproducido.
+
+### 213.2. Servidor → cliente: mismo outer, estructura distinta
+
+El handler entrante de a0/a.n(Y/a) para outer -7 busca primero un entityId signed int32 en b0/l.D1. Si encuentra la entidad, lee dos signed shorts y llama entity.Z(x,y,0). Si no encuentra la entidad, la rama termina sin consumir esos dos shorts.
+
+Así, las dos direcciones usan el mismo outer ID, pero no comparten esquema:
+
+| Dirección | Outer | Payload observado |
+|---|---:|---|
+| Cliente → servidor | -7 | byte indicador + X short + Y short condicional |
+| Servidor → cliente | -7 | entityId int32 + X short + Y short |
+
+No es un eco ni una serialización simétrica. Un parser debe seleccionar el esquema por dirección y conservar la búsqueda previa a la lectura de coordenadas en la ruta entrante.
+
+### 213.3. Relación con el movimiento local y límites
+
+- a0/b.i() transmite la posición del singleton local; la recepción -7 actualiza una entidad del registro remoto b0/l.D1.
+- Ambos caminos convergen en el modelo de coordenadas de entidades, pero no comparten payload ni lookup.
+- El byte de celda se calcula con coordenadas de píxel divididas por 24, usando la tabla b0/J.h; el significado semántico de su valor sigue abierto.
+- Los umbrales de interpolación/salto de entity.Z(x,y,0) pertenecen al cliente. No son límites de mapa ni reglas anti-cheat demostradas.
+- El contador M1 se incrementa tras el envío de movimiento y alimenta el informe temporal outer -78 descrito en la sección 211; no forma parte del payload -7.
+
+**Fuentes:** smali/a0/b.smali (D(), i()); smali/a0/a.smali (dispatcher n(Y/a), rama inbound -7); smali/b0/e.smali (campos p/q/D1/E1, método Z(III)); smali/b0/J.smali (o(II)); smali/b0/l.smali (contador M1 y callsites). Evidencia REA #37 y #38 optimizados; los cinco archivos relevantes coinciden byte por byte entre ambos árboles. Sin tráfico real capturado ni contraste con el APK original.
