@@ -10423,7 +10423,7 @@ La evidencia permite afirmar que el handler actualiza la presentación del objet
 | Servidor → cliente | +45 (0x2D) | unsigned byte índice G1; si resuelve, signed int64 valor |
 
 - El índice referencia la posición actual del vector G1, no un entityId int32.
-- El long se copia a h e i antes de calcular el porcentaje; por tanto, el ratio resultante es 100 para valores válidos no cero, salvo particularidades de overflow/división. Esto sugiere que esta ruta también puede reinicializar/normalizar el indicador, no solo avanzar un numerador. No atribuirle semántica de progreso incremental sin estudiar otros setters.
+- El mismo long se copia a h e i antes de calcular el porcentaje. Para valores no cero cuyo producto por 100 no desborde un signed int64, el cálculo da 100; si el valor es cero, la división provoca ArithmeticException. Para valores grandes, la multiplicación long puede desbordarse antes de dividir. Por tanto, no afirmar que el resultado sea siempre 100 ni que esta ruta avance un numerador: el efecto exacto depende del valor recibido y de la aritmética signed de 64 bits.
 - No se identificó un emisor cliente→servidor emparejado para +45.
 - Mantener +45 separado de -45; la coincidencia del valor absoluto 45 no significa que compartan protocolo.
 
