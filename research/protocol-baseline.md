@@ -869,3 +869,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **La/e detalle, sección 245, REA #440 original:** b0/y.k(La/e) construye una ficha local: muestra f/h, valores l/k/i/j con etiquetas localizadas I2/J2/L2/M2/O2, texto m con R2 y copia b/d/e a b0/y.u0. No transmite datos; no se asigna significado comercial/estadístico a esos campos sin recuperar traducciones y consumidores.
+
+
+- **La/c renderer, sección 246, REA #440 original:** a/c.b dibuja type0 como d + f multilínea compactada + i formateado/Z/Y.z3; type1 como d + j/k + N2 + i/Z/Y.z3; type2 como d + Z/Y.q3. El estilo visual h selecciona fuente por separado del type. Confirma que La/c.m es una cola de eventos tipados con plantillas distintas, no una lista de strings.
