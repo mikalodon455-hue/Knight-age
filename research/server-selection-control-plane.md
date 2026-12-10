@@ -11905,3 +11905,54 @@ Por tanto, los tres campos actualizados por outer +6 no son solo valores de perf
 Al responder outer +6, el servidor debe enviar los tres valores en el orden long,int,int y mantenerlos coherentes con los requisitos j/k que entrega en registros Z/l. Si se envían valores incompatibles, el cliente puede mostrar acciones como no disponibles o cambiar su presentación aun cuando la lista de registros sea correcta.
 
 **Evidencia:** REA #440, APK original, b0/y.smali métodos p0(La0/b;)V y C()V; respuesta outer +6 en a0/a.smali :cond_16e. La interpretación se limita a comparaciones numéricas de disponibilidad y no identifica moneda/XP/estadística concreta.
+
+
+## 248. Outer -43 (0xD5): solicitud condicional de acción y diálogo de confirmación entrante
+
+### 248.1. Serializador cliente → servidor
+
+a0/b.K0(byte,byte,byte,short) crea outer -43 (0xD5). Su cuerpo exacto:
+1. signed byte p1
+2. signed byte p2
+3. signed byte p3
+4. solo si p3 == -1, signed short p4
+
+El serializador no escribe el short cuando p3 tiene cualquier otro valor. Además, si la entidad local tiene w == 14, retorna sin enviar nada.
+
+### 248.2. Llamadas locales observadas
+
+- b0/l.Q0() envía variantes de tres bytes cuando selecciona o restablece determinados slots de la interfaz. En las ramas observadas pasa (0,0,0) o (0,1,slotIndex); como el tercer byte no es -1, no se escribe el short.
+- b0/l.z() recorre b0/e.t0, busca la primera entrada cuyo Z/q.b == 6 y, si supera los guards locales, envía (0,1,-1,definitionId) incluyendo el short final. Los guards incluyen O3=false, L3=false, z3<=0 y un intervalo local de 10 segundos desde el último envío. Después invoca dos rutinas locales m/o.d(11,player,5) y m/o.d(104,player,4), y actualiza la marca de tiempo.
+- Estos caminos demuestran dos formas del mismo protocolo: selección por índice sin short y acción asociada a una definición con short. No se asigna todavía significado funcional a los códigos ni a la categoría Z/q.b==6.
+
+### 248.3. Respuesta servidor → cliente
+
+a0/a.n(Y/a) mapea outer -43 al bloque :pswitch_13. Lee exactamente:
+1. signed byte actionType
+2. signed byte valueB
+3. signed byte valueA
+4. modified UTF message
+
+Llama b0/y.S(actionType,message,valueB,valueA). Ese método crea Z/n con c=actionType, b=valueB y a=valueA, y abre un diálogo con dos acciones localizadas:
+- Z/Y.g1 → callback 0x7D4
+- Z/Y.h1 → callback 0xFA5
+
+El callback 0x7D4 transforma Z/n en otra solicitud outer -43:
+- primer byte = 3 si Z/n.c == 0; en otro caso 1;
+- segundo byte = Z/n.b;
+- tercer byte = Z/n.a;
+- no escribe short final porque el tercer byte no es -1.
+
+El callback 0xFA5 solo refresca la UI mediante f0/a.j(); no envía un paquete.
+
+### 248.4. Dirección y compatibilidad
+
+Outer -43 es bidireccional, pero los cuerpos no son simétricos:
+- cliente → servidor: tres signed bytes y un short condicional según el tercer byte;
+- servidor → cliente: tres signed bytes y modified UTF; provoca un diálogo que puede generar una segunda solicitud de tres bytes.
+
+El texto del servidor se presenta en el diálogo, por lo que un servidor compatible debe preservar el modified UTF y los bytes de control aunque el cliente no exponga sus etiquetas semánticas.
+
+**Evidencia:** REA #440, APK original, a0/b.K0(BBBS)V; b0/l.Q0()V y z()V; a0/a.n(LY/a;)V :pswitch_13; b0/y.S(BLjava/lang/String;BB)V y b0/y.e(ILjava/lang/Object;)V callbacks 0x7D4/0xFA5. El parser entrante se registra como observado en el APK original.
+
+**Pendiente:** identificar la traducción de Z/Y.g1/h1, el significado de Z/q.b==6 y las consecuencias de actionType 0/1/3 en el servidor.
