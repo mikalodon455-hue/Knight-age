@@ -7774,3 +7774,142 @@ El mismo método outer 0x18 tiene otras subramas para ajustar selección, tempor
 No se ha demostrado que cada uno de los veinte nombres sea un frame individual de animación temporal; cada nombre puede resolver a una imagen vertical que contiene varios frames internos. Mantener separadas la posición de nombre (0..19) y la secuencia de frames verticales indicada por `type`.
 
 Fuentes: `smali/m/l.smali` (`b)); `smali/M/a.smali` (`q(String)`); `smali/d0/a.smali` (`c()`, `e()`); `smali/g0/a.smali` (constructor y renderer `a`); `smali/a0/a.smali` (`y(LY/a;)`, dispatcher outer 0x18); `smali/Z/h.smali` (`c()`). Evidencia REA #38 optimizado.
+
+
+## 179. Ciclo de vida de m/e: definiciones, instancias globales, efectos ligados a entidad y capas de dibujo (REA #37/#38 optimizados)
+
+**Alcance y procedencia:** la clase `m/e.smali` extraída del informe REA #37 y la clase decodificada en REA #38 tienen el mismo SHA-256 de texto Smali: `dc3149688165d727480ede54a96e527aeb63be4541e54251d91704a70fadcaf5`. Esto confirma que el código de esta clase coincide exactamente en ambos builds optimizados. No equivale a comparación con el APK original.
+
+### 179.1. Cuatro estructuras distintas que no deben mezclarse
+
+- **`m/e.z`:** caché de definiciones `m/f`, consultada linealmente por el ID original mediante `m/e.b(id)`. Contiene la tabla de sprites, frames y referencia al atlas.
+- **`m/c.a`:** lista global de instancias activas `m/e`. `m/c.a(instance)` simplemente agrega una instancia. Esta lista es actualizada por el ciclo del mundo y dibujada en varias pasadas de la escena.
+- **`b0/e.V3`:** lista por entidad de instancias `m/e` ligadas a un actor concreto. Su actualización se ejecuta desde `b0/e.N0()`, y su dibujo desde el renderer de entidad `b0/e.c0(renderer)`.
+- **Campos individuales `b0/e.P1` y `b0/e.Q1`:** dos referencias de efecto separadas, también actualizadas desde `b0/e.O0()` y dibujadas individualmente en `b0/e.c0()`. No pertenecen a `V3` ni a la lista global `m/c.a`.
+
+La existencia de una definición en `m/e.z` no significa que el efecto esté actualmente visible. Una o más instancias `m/e` pueden compartir esa definición; cada instancia mantiene su propia posición, frame, temporizador, modo y referencia opcional a entidad.
+
+### 179.2. Caché de definiciones y política de seguimiento
+
+En el constructor global `m/e(id,x,y,layer,repeat,delay)`:
+- Si la definición `m/f` ya está en `z`, se reutiliza.
+- Si falta, se intenta cargar `/x{clientType}/effectdata/{pathId}/data` y `img.png`. IDs originales 42–46 se remapean a ruta local 106; IDs originales 101–199 usan el parser local alternativo.
+- Si falta `data`, se solicita mediante outer -66 con signed short `pathId`, y se inserta una definición vacía para que la respuesta pueda completarla.
+- La instancia se añade al registro global `m/c.a` por su creador, no automáticamente por este constructor.
+
+La lista `m/e.A` registra IDs de definiciones nuevas para controlar la retención. La comprobación se hace antes de agregar: si ya tiene más de 20 elementos, elimina la entrada más antigua y quita del vector `z` la definición correspondiente; luego agrega el ID nuevo. El tamaño posterior a una inserción se mantiene en torno a 21 (no es un límite estricto de 20). `m/e.B` registra cadenas de ID sin duplicados en el constructor, pero en el Smali inspeccionado no tiene un consumidor externo visible; se limpia durante preparación/reset de escena. `m/e.C` solo aparece consultada por tamaño en un punto de UI y no se encontró una ruta de inserción/consumo que permita asignarle función.
+
+### 179.3. Creación de efectos globales configurados por escena
+
+El helper `a0/a.e(key,value)` recibe pares UTF desde el bloque de configuración de escena procesado por `a0/a.g(LY/a;)`. Para la clave literal `eff`:
+- si `b0/y.v2 > 0`, omite la creación;
+- divide `value` por puntos y convierte los campos a enteros;
+- requiere al menos cuatro campos y crea una instancia global `m/e`;
+- la correspondencia hacia el constructor es: campo 0 = ID effectdata; campo 1 = layer `o`; campos 2 y 3 = coordenadas `i/j`; campo 4 opcional = contador/repetición `k` (por defecto -1); campo 5 opcional = intervalo `l` (por defecto 1);
+- si hay campo 6, sustituye el modo `b`; si hay campo 7, establece `c`; si hay campo 8, establece `d`;
+- agrega la instancia a `m/c.a`.
+
+En este contexto, `o` actúa como selector de pasada/capa de dibujo; `i/j` son coordenadas de la instancia en la escena. No se asignan nombres semánticos a los IDs ni a los modos numéricos.
+
+### 179.4. Actualización y dibujo de la lista global
+
+- El ciclo principal de `b0/l.g()` recorre `m/c.a` y llama `m/e.e()` a cada instancia después de actualizar entidades y antes de completar otras tareas de objetos de escena.
+- El renderer `b0/l.d(renderer)` recorre la misma lista en varios puntos de la composición y filtra por `m/e.o`. Se observan pasadas para `o=5`, `o=2` y `o=3`, intercaladas con render de mapa, entidades y objetos. No deben colapsarse en una única capa.
+- El helper `m/c.b(renderer,offsetX,offsetY,layer)` ofrece otra ruta de dibujo: solo renderiza instancias cuyo `o=-layer`, desplaza `i/j` por el offset de cámara y dibuja `h` mediante `m/f.a`. Se invoca desde `f0/a.t(...)` durante el render de capas.
+- `m/e.d(renderer)` no dibuja si `n=false), si no se encuentra definición `m/f` o si la imagen del atlas es null. De otro modo delega en `m/f.a(frame=h,x=i,y=j,q,o,renderer)`.
+
+Por tanto, la definición binaria y atlas son datos compartidos; posición, frame, delay y repetición pertenecen a cada instancia.
+
+### 179.5. Máquina de actualización de instancia
+
+Los campos de control se usan así en `m/e.e()`:
+- `b`: modo de reproducción/seguimiento.
+- `g`: índice actual dentro del array de frames `y`.
+- `h`: valor de frame que se entrega al renderer.
+- `k`: contador de repeticiones/restantes en las ramas que lo usan.
+- `l`: intervalo de ticks/actualizaciones para avanzar en determinados modos.
+- `m`: contador de espera entre avances.
+- `c/d`: límites de frame opcionales.
+- `n`: permiso de dibujo; al terminar algunas secuencias se establece en false.
+- `f`: entidad asociada cuando la instancia fue construida con el constructor entity-bound.
+
+Para modos de instancia que requieren entidad:
+- modo 4 sigue `f.p/f.q` y avanza los frames de `m/f.d`;
+- modo 5 selecciona una secuencia desde `m/f.e[entity.w]` (si el índice excede el arreglo, vuelve a 0), sigue la posición de entidad y coloca el efecto con offset según dirección `entity.x` y estado `entity.v3`;
+- otros modos pueden seleccionar/repetir rangos, iniciar con frame aleatorio, esperar proximidad del jugador o detenerse al acabar el array.
+
+Los IDs 42–46 tienen una ruta especial: usan cinco arrays fijos de diez pasos (42: 0→1; 43: 2→3; 44: 4→5; 45: 6→7; 46: 8→9), cinco valores iniciales repetidos y cinco finales repetidos, sin depender del array lineal `m/f.d`.
+
+Al alcanzar el final del array, algunas ramas apagan `n`; otras reinician `g`, decrementan `k` o esperan `l`. Si `l=-1`, el método intenta retirar la instancia de `m/c.a`; una excepción de actualización también registra el error y la retira de esa lista. En instancias ligadas a entidad que viven en `V3`, la retirada explícita puede llegar por el método `b0/e.p0` y los mensajes de red descritos en sección 180. No se debe asumir que toda instancia finalizada se elimina automáticamente de todas las listas.
+
+### 179.6. Reinicio de escena
+
+Durante preparación/reset de escena:
+- `a0/a.g` elimina todas las instancias de `m/c.a` y limpia `m/e.B` antes de leer la lista de pares clave/valor, que puede crear nuevos `eff`.
+- `f0/a.g` también limpia `m/c.a` y `m/e.B` durante otra ruta de reinicialización de escena/UI.
+- El vector `m/e.z` (definiciones cacheadas) no se borra en estos mismos bloques; tiene su propia política de retención/evicción.
+
+Fuentes: `smali/m/e.smali` (ambos constructores, `a`, `b`, `c`, `d`, `e`); `smali/m/c.smali` (`a`, `b`); `smali/b0/l.smali` (`g`, `d`); `smali/b0/e.smali` (`O0`, `N0`, `c0`, `p0`); `smali/f0/a.smali` (`t`, reset); `smali/a0/a.smali` (`g`, `e`). Evidencia optimizada #37/#38, clase `m/e` idéntica entre ambos.
+
+
+## 180. Outer -128 (0x80): alta, reemplazo y retirada de efectos m/e ligados a una entidad (REA #38 optimizado)
+
+**Alcance:** dispatcher `M/a.V(LY/a;)` mapea outer -128 (0x80) a `M/a.R(LY/a;)`. El comportamiento de la lista `V3` y del objeto `m/e` está directamente probado en cliente.
+
+### 180.1. Subtipo 0: reemplazar/añadir efecto en entidad
+
+Payload:
+1. signed byte `subtype=0`;
+2. int32 `entityId`;
+3. signed short `effectId`;
+4. signed byte `layer`;
+5. signed byte `repeat`;
+6. signed short `delay`;
+7. signed byte `variant/mode`.
+
+Resuelve el actor como singleton local si `entityId == b0/e.a0().y`, de otro modo busca en el registro `b0/l.D(entityId)`. Si no hay entidad, no crea nada.
+
+Si existe:
+- crea `m/e(effectId, entity, layer, repeat, delay, variant/mode)`;
+- elimina primero de `entity.V3` una instancia previa cuyo `m/e.a` coincida con `effectId`, mediante `entity.p0(0,effectId)`;
+- agrega la instancia nueva a `entity.V3`.
+
+El constructor entity-bound guarda la referencia `f=entity`, pone `b=4` por defecto, y usa `b=5` para el ID especial 0x4E. El efecto normal de modo 4 sigue la posición `p/q` de la entidad; la variante 5 usa una secuencia `m/f.e[entity.w]` y offsets dependientes de la dirección/estado del actor.
+
+### 180.2. Subtipo 1: retirar una instancia por ID
+
+Payload: signed byte `subtype=1`, int32 `entityId`, signed short `effectId`.
+
+Resuelve la entidad de la misma forma y llama `entity.p0(0,effectId)`. El método busca en `V3` una instancia cuyo campo `a` coincide con `effectId` y elimina una coincidencia de la lista.
+
+### 180.3. Subtipo 2: limpiar la lista de efectos de la entidad
+
+Payload: signed byte `subtype=2`, int32 `entityId`.
+
+Resuelve la entidad y llama `entity.p0(-1,0)`. Cuando el primer argumento es -1, `p0` ejecuta `V3.removeAllElements()`: limpia todos los efectos ligados a ese actor.
+
+### 180.4. Diferencia con la ruta de h2 y los efectos globales
+
+Hay tres vías que pueden producir instancias `m/e`, pero sus listas y parámetros no son intercambiables:
+1. `eff` de escena → constructor global → `m/c.a`.
+2. Outer -128/subtipo 0 → constructor entity-bound → `entity.V3`; subtipo 1 elimina por ID y subtipo 2 limpia toda la lista.
+3. `m/e.a(entity)`, llamado después de ciertas actualizaciones de estado del actor, limpia IDs 201..1999 de `V3`; si `entity.h2` está en ese intervalo crea una instancia nueva en modo 5 y la agrega a `V3`.
+
+La tercera vía no demuestra que `h2` sea idéntico al identificador de cada recurso `-63`; solo se constata que este método usa `h2` como ID para el constructor effectdata en ese rango. No fusionar los dos espacios de recursos sin localizar una conversión explícita.
+
+### 180.5. Ciclo por entidad y condiciones de dibujo
+
+- `b0/e.O0()` ejecuta la actualización normal de la entidad; en su rutina `N0()` recorre `V3` y llama a `m/e.e()` para cada instancia.
+- `b0/e.c0(renderer)` es el renderer del actor y recorre `V3` en más de una pasada: hay un grupo que prueba `o=0` y el estado de la entidad, otro que dibuja IDs `a>=201`, y otras ramas que vuelven a filtrar por capa/estado. El efecto se dibuja con `m/e.d(renderer)`, que exige `n=true`, definición presente e imagen de atlas válida.
+- La finalización visual (por ejemplo, `n=false`) no equivale necesariamente a retirar el objeto de `V3`; los subtipos 1 y 2 del paquete son las rutas de retirada/limpieza explícitas observadas.
+
+### 180.6. Precauciones de implementación
+
+- Leer los campos exactamente en este orden y con signedness indicada.
+- El índice de entidad es int32 y no puede sustituirse por el índice del vector.
+- El ID de efecto es signed short.
+- Reemplazar primero una coincidencia de ID y luego agregar la nueva.
+- Mantener los efectos entity-bound fuera de `m/c.a` salvo que aparezca otra ruta explícita.
+- Mantener la limpieza total de subtype 2 separada de la retirada individual subtype 1.
+
+Fuentes: `smali/M/a.smali` (`V`, dispatch 0x80 y `R`); `smali/m/e.smali` (constructor entity-bound, `a`, `e`, `d`); `smali/b0/e.smali` (`N0`, `O0`, `c0`, `p0`); `smali/b0/l.smali` (`D`, `g`). Evidencia optimizada #38; clase `m/e` comparada con #37.
