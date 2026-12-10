@@ -10702,3 +10702,22 @@ La terminación de `m/n` que llama `target.z(longA,longB,false,true)` aplica el 
 **Límite importante:** el cliente aplica los deltas recibidos/calculados y representa el cambio; no contiene aquí una fórmula demostrada de daño base, defensa, crítico, multiplicadores, nivel, buffs ni mitigación. Esos cálculos siguen sin poder reconstruirse sin seguir el protocolo de combate completo y, para la fórmula autoritativa, lógica del servidor.
 
 **Fuentes:** `smali/b0/e.smali` (`z(JJZZ)`, ciclo de actualización de recursos, `k0(IILa0/b)`); `smali/m/n.smali` (llamada terminal a `b0/e.z`). REA #37/#38 optimizados. Los nombres semánticos se limitan a lo que demuestra el renderer y el flujo de estado.
+
+
+## 222. Transición local cuando L llega a cero: estado de entidad 5 y limpieza de acciones (REA #37/#38 optimizados)
+
+Se siguió la llamada `b0/e.J0(x,y)` que el ciclo de actualización invoca cuando `L<=0`, bajo las guardas ya descritas en 221.
+
+Comportamiento comprobado de `J0`:
+1. limpia el byte `v3` y el flag `x3`;
+2. para una entidad que representa al jugador local (`f0=true)) y que además tiene `W=true`, retorna antes de cambiar el estado;
+3. en la rama restante, si es jugador local, activa `G1`, recorre el registro de entidades `b0/l.D1` y coloca `P0=-10000` en cada una; además elimina referencias `s0` de dos controladores UI si existían;
+4. asigna `w=5`, copia los shorts recibidos a `u/v`, pone `t=0`, fuerza `L=0`, y coloca `O0/P0=-10000`;
+5. si es jugador local y su descriptor `p0.a.a` no es 14, llama a `L0()`;
+6. termina poniendo `B0=0`.
+
+`L0()` limpia flags de acción/ataque (`H2/I2/G2/A2`), ajusta `G1` según estado local y reinicia `b0/l.P`. No se observa en estos dos métodos una construcción de paquete de red: la transición descrita es local en el cliente.
+
+**Interpretación acotada:** el cliente trata `L=0` como una transición de estado especial (estado 5), con limpieza de acciones y marcadores de entidades. Esto respalda que `L` es el recurso de vida/vitalidad primario, pero no identifica por sí solo el nombre visible de ese estado ni la lógica server-side de muerte, resurrección o reaparición. El caso `W=true` del jugador local es una excepción temprana que debe conservarse en cualquier reproducción.
+
+**Fuentes:** `smali/b0/e.smali` (`J0(SS)`, `L0()`, ciclo de actualización que invoca `J0`). REA #37/#38 optimizados.
