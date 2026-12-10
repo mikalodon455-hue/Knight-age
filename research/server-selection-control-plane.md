@@ -10465,3 +10465,56 @@ La ruta -84 no recalcula inmediatamente f0/h0 mediante E() en el código observa
 - El handler solo demuestra la escritura del denominador y su separación respecto del numerador; no demuestra la lógica del servidor que genera los valores.
 
 **Fuentes:** smali/a0/a.smali (:pswitch_21, packed-switch base -0x58); smali/b0/u.smali (constructor, campos h/i, E()); smali/b0/l.smali (vector G1). El hash SHA-256 del APK original registrado por REA #37 y #38 coincide: 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448. Los árboles Smali inspeccionados son derivados optimizados; esta comparación todavía no es inspección directa del APK original. Sin tráfico real capturado.
+
+
+## 217. Outer -95 (0xA1), subcomandos 0–1: creación y asociación de objetos G1 a entidades (REA #37/#38)
+
+**Objetivo:** seguir el ciclo de vida de los objetos `b0/u` que forman el vector `b0/l.G1`, y relacionarlo con las actualizaciones de sus campos `h/i` descritas en las secciones 215–216.
+
+### 217.1. Identificación del paquete
+
+El packed-switch de `a0/a.n(Y/a)` usa base `-0x63`; la entrada `-0x5f` conduce a `:pswitch_2b`, correspondiente a outer **-95 (0xA1)**. El handler comienza leyendo un signed byte de subcomando.
+
+### 217.2. Subcomando 0: alta o recuperación de una entrada G1
+
+Prefijo leído:
+1. signed byte subcomando = 0;
+2. signed int32, usado como clave de entidad/propietario;
+3. signed short, pasado al constructor como parámetro de definición/tipo;
+4. signed int64, pasado al constructor como uno de los valores iniciales del objeto.
+
+Ramas observadas:
+
+- **Clave igual al ID de la entidad local:** crea un `b0/u` usando las coordenadas de la entidad local. La coordenada X se desplaza +40 o -40 según `b0/e.x`; Y conserva la coordenada local. El objeto se asigna a `b0/e.F0`, recibe `J=true`, genera un `m/e` local con ID `0x12` en su posición, establece `b0/e.G0=30` y se añade a `G1`.
+- **Entidad remota encontrada por ID:** crea `b0/u` en las coordenadas `p/q` de esa entidad, asigna `J=true`, lo guarda en `entity.F0` y lo añade a `G1`.
+- **Entidad remota no encontrada:** busca en `G1` mediante `b0/l.I(int)`. Si no hay coincidencia, crea una entrada con coordenadas iniciales `-100/-100`, marca `J=true` y la añade a `G1`. Es compatible con una entrada diferida/placeholder, pero su finalidad exacta no está demostrada.
+
+El constructor `b0/u.<init>(IZZZIIJJSSBB)` inicializa, entre otros campos, `w`, `h`, `i`, `j/k` y estado de movimiento. La llamada de constructor no permite asignar significado de dominio a los longs iniciales.
+
+### 217.3. Clave de búsqueda y asociación
+
+`b0/l.I(int)` recorre `G1` y devuelve la primera entrada cuyo campo `b0/u.w` coincide con el argumento. En las creaciones anteriores, `w` recibe el int32 leído en el subcomando 0. Por tanto, esta búsqueda usa esa clave almacenada en el objeto; no usa el índice de posición del vector que emplean los paquetes +45 y -84.
+
+El subcomando 1 de outer -95 lee:
+1. signed int32 de entidad;
+2. signed byte de clave de búsqueda.
+
+Si la entidad corresponde al jugador local, obtiene el objeto mediante `b0/l.I(byte)` y llama `b0/e.F0.h(objeto)`. Si corresponde a una entidad remota existente, llama de forma equivalente sobre `entity.F0`. El método `b0/u.h(b0/u)` guarda la referencia recibida en `m0`, activa `Y`, limpia `D`, reinicia `o/p/S`, establece `n=3` y ajusta dirección/posición relativa según la distancia entre ambos objetos. Esto confirma una relación/seguimiento entre objetos, pero no identifica por sí solo su nombre de gameplay.
+
+### 217.4. Relación con el ciclo G1 y con h/i
+
+- `b0/l.G1` contiene objetos `b0/u`; el ciclo de actualización llama `D()` sobre cada entrada y el ciclo de dibujo llama `v(La0/b)`.
+- Outer +45 actualiza `h` y llama `E()`; outer -84 actualiza `i` sin llamar directamente a `E()` (secciones 215–216).
+- La creación del objeto inicializa `h/i` mediante el constructor y llama `E()`. Por tanto, +45/-84 modifican estado de objetos que ya forman parte del sistema G1; no son paquetes de entidad con ID int32 ni deben parsearse como si el índice fuera una clave estable.
+- El vector G1 es independiente del registro de entidades `D1` y de las instancias de fondo `h0/a`, aunque sus objetos pueden estar asociados a una entidad a través de `F0`.
+
+### 217.5. Límites
+
+- Solo quedan caracterizados aquí los subcomandos 0 y 1 de outer -95; los demás subcomandos requieren análisis individual.
+- No se asigna nombre como “NPC”, “misión”, “construcción”, “barra de vida” ni “progreso” a `b0/u`. Los campos `h/i` producen una presentación porcentual, pero su dominio sigue desconocido.
+- El int32 del subcomando 0 se usa como clave `w`; no se ha probado que sea un entityId de red global en todos los contextos.
+- El signed byte del subcomando 1 se pasa a la misma búsqueda `I(int)`; preservar su signedness y no asumir que es un índice de vector.
+- La rama de placeholder demuestra coordenadas iniciales -100/-100, no que el servidor necesariamente vaya a completar después esa entrada.
+- Evidencia estática de cliente; no demuestra la implementación server-side ni sustituye una captura de tráfico autorizada.
+
+**Fuentes:** `smali/a0/a.smali` (packed-switch base `-0x63`, `:pswitch_2b`); `smali/b0/l.smali` (`G1`, `I(int)`, ciclo `D()/v()`); `smali/b0/u.smali` (constructor, `h(b0/u)`, `D()`, `E()`); `smali/b0/e.smali` (campos `F0/G0/x/p/q`). REA #37 y #38: `a0/a.smali`, `b0/u.smali`, `b0/l.smali` y `b0/e.smali` coinciden byte a byte en ambos árboles optimizados. El hash del APK original de entrada en ambos artefactos es `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`, igual al APK adjunto en esta conversación. Los hashes `ba8e035a...` (#37) y `02945b5e...` (#38) corresponden a los APK optimizados de salida, no al APK original. Sin tráfico real capturado.
