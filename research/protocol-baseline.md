@@ -974,3 +974,9 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -83 (0xAD), sección 296, original REA workflow #440:** signed-byte mode0 lee short targetRegionX + short consumido + unsigned-byte targetRegionY + int32 targetEntityId + UTF consumido + dos shorts d0/e0 + signed byte U==(value==1). Guarda f0/g0. Si ID local, cierra panel y llama i(true), que activa flags y crea efecto m/e ID20; si región ya coincide llama i(false), si no y zoom>1 llama C(). mode1 compara J.q/s con f0/g0; si coincide llama P() para limpiar transición, si no limpia T/U. Handshake regional sin mapa/spawn nuevo.
+
+
+- **Outer -37 (0xDB), sección 297:** signed-byte mode0; player.e2 short, recalcula x0/y0; unsigned-byte count reemplaza v0. Cada slot short definitionId (-1 null), Z/q, int32 quantity, dos UTF consumidos, unsigned-byte Z/o count + atributos, slot f; categorías q.b 0/2 actualizan g2/f2. Lista separada de t0.
+- **Outer -36 (0xDC), sección 298:** signed-byte mode0 reemplaza t0 con unsigned-byte count y registros Z/l (short defId, int32 quantity, dos UTF consumidos, slot f, unsigned-byte Z/o count/atributos); calcula r, t1 y flags A4/B4 para defs 17/193. mode2 lee signed-byte slot + int32 newQuantity, ajusta t1, elimina slot si 0 y recalcula flags.
+- **Outer -35 (0xDD), sección 299:** snapshot de player.h0 int64, i0 int32, L int64, K int64, j0 int32; deriva strings a/b/c desde h0/i0/j0. -34 y -32 actualizan L/K individualmente.
+- **Outer -34 (0xDE), sección 300:** int64 newL; si supera oldL y B0!=6, muestra delta + etiqueta N4 en el mundo. K tiene ruta separada -32 y etiqueta O4.
