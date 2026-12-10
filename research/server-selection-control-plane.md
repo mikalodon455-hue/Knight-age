@@ -13418,3 +13418,132 @@ Outer -95 controla un ciclo de vida de objetos b0/u asociados a entidades: creac
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2b; b0/u constructors/methods E(), h(), C(); b0/e fields F0/E0/G0; b0/l.G1, I(int), D(int), u1; m/e constructor.
 
 **Pendiente:** resolver b0/u fields J/Y/E/h/w y Z/Y.v2; verificar si mode6 y mode7 representan dos etapas distintas de desmontaje o si uno es compatibilidad histórica.
+
+
+## 283. Z/h y Z/f: ciclo de vida, capas de dibujo y actualización de efectos compuestos
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `Z/h.smali`; `Z/f.smali`; `b0/l.smali` métodos `k(Z/h)`, `d(La0/b)`, `g()`; constructores `b0/l.l(...)` y `b0/l.m(...)`.
+
+### 283.1. Cuatro registros estáticos por capa
+
+`Z/f` contiene cuatro vectores estáticos independientes: `a`, `b`, `c` y `d`. `b0/l.k(Z/h)` registra cada objeto según su campo `r`:
+- `r == 0` → `Z/f.d`;
+- `r == 1` → `Z/f.b`;
+- `r == 2` → `Z/f.c`;
+- cualquier otro valor → `Z/f.a`.
+
+El campo `r` decide el bucket/capa de composición; no es el tipo de animación. El campo `f` selecciona la familia de comportamiento interno y `g` funciona como variante adicional en varias ramas.
+
+### 283.2. Integración en el render y update del mundo
+
+El renderer de escena `b0/l.d(La0/b)` dibuja los buckets en pasadas separadas:
+1. `Z/f.a.d(renderer)` en una pasada temprana;
+2. `Z/f.c.d(renderer)` y `Z/f.b.d(renderer)` en una pasada posterior;
+3. `Z/f.d.d(renderer)` en una pasada tardía.
+
+El update `b0/l.g()` avanza los cuatro buckets mediante `Z/f.f()` (orden observado: d, b, c, a). Por tanto, estos objetos participan del ciclo normal de escena y se renderizan en capas distintas; no son una lista exclusiva de la interacción outer +20.
+
+### 283.3. Estado y terminación
+
+`Z/f.f()` recorre cada vector desde el último elemento hacia el primero. Para cada `Z/h`:
+- incrementa `s` (contador de ticks);
+- selecciona la rutina de update según `f` (por ejemplo `r/s/t/v/w/x/y` y ramas auxiliares);
+- actualiza subestructuras `Z/F` cuando corresponde;
+- puede marcar `G=true` por duración temporal, fin de frames, contador `s >= i` o excepción local;
+- elimina el objeto del vector cuando `G` queda true.
+
+En uno de los caminos temporizados, si `E > 0`, compara `Lf0/a.s - F` con `E` y marca finalizado al alcanzar el umbral. Otros modos calculan el final a partir de la longitud de los arrays de frames y del multiplicador `k`. La duración no es uniforme entre todos los valores de `f`.
+
+`Z/f.e()` realiza limpieza completa del bucket: marca `G=true` en los objetos y elimina todas las entradas. Esto es distinto de la finalización natural objeto por objeto.
+
+### 283.4. Estructura interna Z/h
+
+Campos relevantes observados:
+- `f/g`: modo y variante;
+- `r`: bucket/capa;
+- `s`: contador de ticks;
+- `E/F`: parámetro de duración y timestamp de creación en rutas temporizadas;
+- `G`: finalizado;
+- `H`: flag interno adicional;
+- `I`: entidad adjunta opcional;
+- `J/K`: estructuras `Z/F` asociadas;
+- `a`: vector de segmentos `Z/t`;
+- `c/d`: arrays de bytes de estado/frame;
+- `Y`: array de recursos `g0/a` usados por los renderers.
+
+`Z/h.c()` prepara recursos y arrays de dibujo según `f/g`; `Z/h.a()` inicializa el estado de cada modo. `Z/h.d(renderer)` dibuja los elementos `Z/t` del vector `a`: sus cuatro coordenadas se dividen por 1000 antes de pasarse al renderer y, si el flag `Z/t.g` está activo, dibuja además una segunda línea desplazada.
+
+El método `Z/h.b(III)` también puede regenerar el vector geométrico y su array auxiliar `U`, usando la tabla estática `Z/h.a0` y el generador `Lb0/C.d`. Es generación local de geometría, no lectura de un bloque de red.
+
+### 283.5. Dos rutas de creación confirmadas
+
+- `b0/l.l(...)`: crea un `Z/h` sin entidad adjunta obligatoria; inicializa arrays `c/d` de longitud 10, copia parámetros `f/g/e/l/m/r/p`, guarda `E` y timestamp `F`, copia `Z/F[]` si se proporciona, ejecuta `c()` y `a()`, y registra por `k()`. Esta es la ruta usada por outer +20/subtype 2 (sección 269).
+- `b0/l.m(...,entity,Z/F,...)`: crea un `Z/h` con `I` apuntando a una copia/clon de entidad. Conserva su posición y orientación, y puede ajustar la coordenada x del clon antes de inicializar y registrar el objeto. Esta ruta es usada desde `b0/e.h` y otros caminos de animación.
+
+**Conclusión:** `Z/h` es un contenedor de efectos/animaciones compuestas con varias estrategias de update/draw, y `Z/f` es su scheduler y compositor por capas. No se debe interpretar cada instancia como un menú, una entidad del mundo o un paquete independiente.
+
+**Pendiente:** mapear todos los valores admitidos de `f` y `g` a sus recursos; documentar la estructura completa de `Z/F` y `Z/t`; rastrear la ruta de limpieza por transición de escena y por desconexión.
+
+
+## 284. Outer -45 subtype 20 → b0/e.h → pares de efectos Z/h para estados 24–26
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` handler outer -45 sección 250; `b0/e.smali` método `h(SZBBBS)`; `b0/l.smali` método `m(IIILb0/e;LZ/F;ISS)`; `Z/h.smali`; `Z/f.smali`.
+
+### 284.1. Entrada desde el paquete
+
+La sección 250 documenta que outer -45 subtype 20 lee entityId/baseValue y campos adicionales, resuelve la entidad y llama:
+
+`entity.h(baseValue, booleanRaw != 0, rawA, rawD, rawB, rawC)`
+
+Esta sección sigue esa llamada hasta el generador de efectos. En `b0/e.h`:
+- activa `q4=true`;
+- fija `s4 = currentTimeMillis + 10000`;
+- guarda `baseValue` en `u4`;
+- guarda el booleano en `r4`;
+- guarda `rawA` en `t4`;
+- guarda `rawB` en `x`;
+- reinicia `y4/z4` a cero.
+
+Si la entidad cumple el flag local `f0`, también actualiza el estado energético local: ajusta `K`, decrementa `U0) del singleton jugador, activa `b0/l.v0` y reinicia `b0/l.u0`; el valor `K` se limita para no quedar negativo.
+
+### 284.2. Tres pares de modos Z/h
+
+Cuando `baseValue` es uno de estos valores, crea dos objetos Z/h mediante `b0/l.m`:
+
+| baseValue | Primer modo `f` | Segundo modo `f` | Buckets `r` |
+|---:|---:|---:|---:|
+| 24 (0x18) | 18 | 21 | 3 y 1 |
+| 25 (0x19) | 19 | 22 | 3 y 1 |
+| 26 (0x1A) | 20 | 23 | 3 y 1 |
+
+Ambas instancias reciben el mismo clon de entidad como referencia de origen y los parámetros derivados de `rawD` y `rawC`. El valor `rawD` se copia al parámetro `e` del Z/h; `rawC` se copia a `E`. La capa de cada instancia es diferente, lo que explica por qué se dibujan en pasadas separadas aunque provengan del mismo evento.
+
+### 284.3. Ajuste de posición del clon y referencia a definición 0x4F1
+
+`b0/l.m` clona la entidad recibida y recorre su array `v0`. Si encuentra una entrada cuyo `Z/q.a == 0x4F1`, ajusta la coordenada x del clon según su orientación y el modo:
+- modos `f=18,19,20`: suma `-15 * entity.x`;
+- modos `f=21,22,23`: suma `+15 * entity.x`.
+
+Después guarda en el objeto Z/h:
+- `I`: entidad clonada;
+- `l/m`: coordenadas p/q resultantes;
+- `p`: orientación x;
+- `K`: estructura Z/F si se entregó;
+- `r/E`: bucket y duración/parámetro.
+
+El chequeo de definición 0x4F1 demuestra que la composición visual puede variar por un elemento presente en la colección local del actor. No se asigna significado funcional a esa definición más allá de que controla este desplazamiento.
+
+### 284.4. Arrays de estado para ramas t4
+
+Después de crear los pares, `b0/e.h` prepara arrays byte `v4/w4/x4` cuando `t4` vale 1, 2 o 4. La forma y los valores cambian según `r4` sea true o false. Esos arrays son consumidos por las rutinas posteriores de render/update de la entidad; no forman parte del payload entrante ni se envían como respuesta en este método.
+
+### 284.5. Límites
+
+- El paquete -45/20 no transporta directamente los sprites ni las coordenadas finales del efecto; activa una transición local que genera dos instancias Z/h.
+- Los modos 18–23 de Z/h no son subcomandos del protocolo: son tipos internos del motor de efectos.
+- La referencia 0x4F1 solo se ha demostrado como condición para ajustar la posición del clon.
+- El timeout de 10.000 ms pertenece a `b0/e.h`; no debe confundirse con `Z/h.E`, que es otro parámetro de duración por instancia.
+
+**Conclusión:** outer -45 subtype20 no solo actualiza flags de entidad: para baseValue 24–26 también dispara una pareja de efectos compuestos, colocados en capas distintas y ligados a una copia de la entidad. La cadena de evidencia conecta el parser de estado de entidad (sección 250) con el scheduler/render de Z/h (sección 283).
+
+**Pendiente:** identificar qué eventos del juego producen baseValue 24/25/26; mapear las rutinas que consumen `v4/w4/x4`; comprobar si los clones Z/h se eliminan por timeout, por `G` o por transición de escena en cada modo.
