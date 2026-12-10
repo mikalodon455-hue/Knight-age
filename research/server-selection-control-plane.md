@@ -14094,3 +14094,156 @@ Aunque comparten outer +24, los subcommands no forman una sola estructura:
 
 
 
+
+
+## 297. Outer -37 (0xDB): reemplazo de la lista v0 de equipo/apariencia del jugador local
+
+### 297.1. mode 0 y preparación
+
+El packed-switch de a0/a.n asigna outer -37 a :pswitch_10. Lee signed byte mode; solo mode 0 continúa.
+
+Lee signed short y lo asigna a player.e2. Si player.z == 0, reinicia player.i2=0. Después llama player.x0() y y0() para recalcular/actualizar el estado de apariencia.
+
+Lee unsigned byte count y reemplaza player.v0 por Z/l[count].
+
+### 297.2. Registro por slot
+
+Por cada slot:
+1. signed short definitionId;
+2. si definitionId == -1, deja el slot null y sigue;
+3. resuelve Z/q mediante Z/r.a(definitionId);
+4. lee int32 quantity → Z/l.g;
+5. lee dos modified UTF que se consumen pero no se almacenan en este parser;
+6. lee unsigned byte partCount;
+7. si partCount > 0, crea Z/l.a y lee cada Z/o mediante a0/a.u;
+8. asigna el índice de slot a Z/l.f.
+
+Después usa la categoría Z/q.b:
+- categoría 0 → copia Z/q.g a player.g2;
+- categoría 2 → copia Z/q.g a player.f2.
+
+### 297.3. Alcance
+
+La lista v0 es distinta de t0 (inventario principal), u0 (otra colección de registros del jugador) y los objetos de escena G1. Su carga invoca las rutinas x0/y0 de actualización de apariencia y puede modificar g2/f2 a partir de las definiciones equipadas.
+
+Se clasifica como lista de slots de equipo/apariencia por su conexión directa con el refresco visual, sin asignar nombres a cada categoría Z/q.b.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_10; b0/e.x0(), y0(); Z/r.a(short); a0/a.u(Y/a;); b0/e.v0.
+
+**Pendiente:** traducir las categorías 0/2 y los dos UTF consumidos; localizar todos los renderers de v0.
+
+## 298. Outer -36 (0xDC): sincronización completa e incremental del inventario t0
+
+### 298.1. mode 0: reemplazo completo
+
+El packed-switch de a0/a.n asigna outer -36 a :pswitch_f. Lee signed byte mode y reinicia los flags globales b0/l.A4/B4=false.
+
+Si mode == 0:
+1. lee unsigned byte count;
+2. reemplaza player.t0 por Z/l[count];
+3. reinicia b0/l.t1=0;
+4. por cada slot:
+   - signed short definitionId;
+   - si == -1, slot null;
+   - resuelve Z/q;
+   - int32 quantity → Z/l.g;
+   - dos modified UTF consumidos pero no guardados;
+   - asigna índice de slot a Z/l.f;
+   - unsigned byte attributeCount;
+   - si >0, crea Z/l.a y lee Z/o con a0/a.u;
+   - calcula Z/l.r mediante b0/y.F(Z/l).
+
+El parser deriva flags agregados:
+- si la categoría Z/q.b coincide con la categoría local especial, suma quantity a b0/l.t1;
+- si la definición Z/q.a == 17, establece A4 según quantity > 0;
+- si la definición Z/q.a == 193 y A4 aún es false, establece B4 según quantity > 0.
+
+Los IDs 17/193 son identificadores de definición observados; no se les asigna nombre de objeto.
+
+### 298.2. mode 2: cambio de cantidad en un slot
+
+Lee:
+1. signed byte slotIndex;
+2. int32 newQuantity.
+
+Actualiza Z/l.g del slot t0[slotIndex]. Si la cantidad disminuye y el objeto pertenece a la categoría que alimenta t1, resta la diferencia al agregado.
+
+Si newQuantity == 0, pone el slot a null. Después actualiza A4 o B4 si la definición del objeto es 17 o 193, respectivamente, según newQuantity > 0.
+
+### 298.3. Otros modos y límites
+
+No se identifica una rama de lectura para mode 1 en este handler. El modo 0 usa unsigned byte para count y el modo 2 usa signed byte para slotIndex. El sentinel definitionId=-1 solo aplica al reemplazo completo; mode2 asume que el slot existe.
+
+### 298.4. Relación con otros paquetes
+
+- Outer -36 es la carga completa de t0 y la actualización incremental de cantidad.
+- Outer -90 consulta t0 para reconstruir flags A4/B4 después de un cambio de estado de entidad.
+- Outer -81 mode1 selecciona slots de t0 para una vista.
+- Outer -37 actualiza v0, la colección de equipo/apariencia, no t0.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_f; b0/e.t0; Z/l/Z/q; a0/a.u; b0/y.F; b0/l.t1/A4/B4.
+
+**Pendiente:** resolver la categoría que alimenta t1, identificar los nombres de las definiciones 17/193 y determinar si hay una operación incremental de inserción/eliminación distinta de mode2.
+
+## 299. Outer -35 (0xDD): snapshot de cinco valores numéricos del jugador y sus representaciones de UI
+
+### 299.1. Orden exacto
+
+El packed-switch de a0/a.n asigna outer -35 a :pswitch_e. Lee y asigna:
+1. int64 → player.h0;
+2. int32 → player.i0;
+3. int64 → player.L;
+4. int64 → player.K;
+5. int32 → player.j0.
+
+No hay contador de registros ni subcomando dentro de este bloque.
+
+### 299.2. Valores derivados
+
+Después calcula y almacena:
+- player.a = b0/C.g(player.h0);
+- player.b = LM/a.G((long)player.i0);
+- player.c = LM/a.G((long)player.j0).
+
+Los dos formatter generan representaciones textuales; el parser no convierte estos valores en etiquetas semánticas.
+
+### 299.3. Conexión con actualizaciones escalares
+
+- Outer -34 actualiza player.L y muestra una notificación de diferencia positiva con etiqueta Z/Y.N4.
+- Outer -32 actualiza player.K y muestra una notificación de diferencia positiva con etiqueta Z/Y.O4.
+
+Por tanto, el snapshot -35 contiene ambos contadores largos que tienen actualizaciones incrementales separadas. h0/i0/j0 son otros tres valores de perfil, con representaciones derivadas.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_e; b0/e.h0/i0/L/K/j0/a/b/c; b0/C.g(long); M/a.G(long).
+
+**Pendiente:** recuperar las etiquetas localizadas para h0/i0/j0/L/K y confirmar si h0 representa duración, puntos u otro valor.
+
+## 300. Outer -34 (0xDE): actualización incremental del contador largo L
+
+### 300.1. Payload
+
+El packed-switch de a0/a.n asigna outer -34 a :pswitch_d. Lee un único int64 newL:
+- conserva oldL = player.L;
+- asigna newL a player.L.
+
+### 300.2. Notificación de incremento
+
+Si newL > oldL y player.B0 != 6:
+1. calcula delta = newL - oldL;
+2. construye texto con delta y la etiqueta localizada Z/Y.N4;
+3. muestra el texto mediante b0/l.J0 en una posición calculada desde las coordenadas del jugador local;
+4. actualiza el estado temporal de notificación.
+
+Si newL <= oldL, o B0 == 6, no muestra esa notificación positiva.
+
+### 300.3. Relación con outer -32 y -35
+
+- -35 entrega el snapshot completo que contiene L y K.
+- -34 actualiza solo L y muestra delta + N4.
+- -32 actualiza solo K y muestra delta + O4.
+
+Los dos contadores se mantienen separados; no se infiere que sean monedas, experiencia, puntos o tiempo hasta traducir N4/O4 y rastrear los renderers de L/K.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_d; b0/e.L/B0; b0/l.J0(...); Z/Y.N4.
+
+**Pendiente:** resolver la etiqueta N4 y las unidades del delta; rastrear si L también se usa en condiciones de combate/progresión.
