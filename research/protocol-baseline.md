@@ -958,3 +958,10 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -91 (0xA5), sección 284:** signed-byte count + pares UTF/UTF; reemplaza b0/y.K y L, refresca g1/n1.
 - **Outer -90 (0xA6), sección 285:** signed byte mode + int32 entityId; mode -1 limpia d/v3, otro mode lee tres shorts e2/g2/f2 + byte v3 y activa d. Llama m/e.a; si f0 true reconcilia flags A4/B4 con slots locales de definiciones 17/193.
 - **Outer -32 (0xE0), sección 286:** inbound lee int64 newValue y actualiza b0/e.K, mostrando delta positivo + etiqueta O4. Outbound a0/b.F(short) envía resourceId para cargar ciertos recursos. Formatos direccionales distintos; no se empareja respuesta de recurso.
+
+
+- **Outer -87 (0xA9), sección 287:** signed byte Z1 + seis bloques int32 length + bytes: NR_dart, NR_arrow, NR_effect, NR_image, NR_part, NR_skill; cada bloque LM/a.P usa una sola read() (no readFully). Guarda NRdataVersion como byte Z1 y elimina NRdata.
+- **Outer -88 (0xA8), sección 288:** sin payload; llama f0/a.j y b0/E.f para refrescar pantalla de recursos.
+- **Outer -84 (0xAC), sección 289:** unsigned-byte índice en G1 + int64 totalValue → b0/u.i, denominador de barra h×100/i.
+- **Outer -82 (0xAE), sección 290:** signed-byte groupCount; por grupo signed-byte ruleCount; cada regla int32 flagMask + signed-byte tileCount + bytes tileValues. Recorre b0/J.g y OR-ea flagMask en b0/J.h cuando el valor de tile coincide.
+- **Outer -81 (0xAF), sección 291:** signed-byte mode. 0→dos UTF localizados a c1/d1; 1→signed-byte count + signed-byte slotKeys, selecciona Z/l de t0 con f==key y los agrega a b0/y.u; 2/3 cambian v1 y z0; 4/5 leen short U1 y llaman z0(1/2).
