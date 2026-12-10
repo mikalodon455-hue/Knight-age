@@ -11212,3 +11212,67 @@ Así, outer -30 agrupa varios subcomandos de inicialización/estado/recursos; no
 Esta separación evita el error de modelar todas las variantes recibidas como asignables a las listas rápidas.
 
 **Fuentes:** `a0/a.smali` (`B(Z/K)` y parser `n(LY/a)`); `b0/e.smali` (`F(Z/N)` y campos `m0/n0/p0/D0`); `b0/l.smali` (`a0/b0/Z)); `a0/b.smali` (`r0(I)`). Comparación REA #37/#38: archivos relevantes coinciden byte a byte. El significado de los códigos de categoría sigue pendiente.
+
+
+## 231. NR_skill: secuencias visuales por etapa, tres capas de sprites y efectos orientados a objetivo (REA #37/#38)
+
+**Objetivo:** seguir los registros `Z/L` de `NR_skill` más allá de su lectura binaria y determinar qué consume realmente el motor de entidad. Se inspeccionaron `b0/e.e1()`, `b0/e.f0(La0/b;)`, `b0/e.H0()`, `b0/l.x0()`, `Z/L`, `Z/b` y `Z/E`.
+
+### 231.1. Qué representa una entrada Z/L dentro de la ejecución
+
+Cada `Z/M` seleccionado contiene dos arrays alternativos de `Z/L` (`c` y `d`). `b0/e.H0()` devuelve uno u otro según `E2 == 0`. La rutina `b0/e.e1()` usa `l2` como índice de etapa actual; cuando el índice está dentro del array, lee el registro actual y prepara recursos/efectos para esa etapa. Al terminar el ciclo de dibujo `b0/e.f0()`, incrementa `l2` en uno.
+
+Esto confirma que los registros `Z/L` no son solo estadísticas: el cliente los consume como una secuencia ordenada de instrucciones visuales/temporales asociadas a la ejecución de una definición `Z/M`. No demuestra que cada registro equivalga a un golpe, ni que cada etapa cause daño.
+
+### 231.2. Recursos de animación: NR_effect y las tres capas
+
+La rutina `b0/l.x0()` carga el archivo local `NR_effect` y crea `b0/l.y1: La0/b[]`.
+
+Formato observado:
+1. signed short: cantidad de definiciones.
+2. Por definición:
+   - signed short consumido y no retenido en el objeto `La0/b`;
+   - signed byte: cantidad de frames/entradas `Z/e`;
+   - por cada entrada: signed short `Z/e.c` (ID de recurso) y dos signed bytes `Z/e.a` / `Z/e.b` (offsets X/Y).
+
+En cada etapa `Z/L`, el cliente puede seleccionar hasta tres definiciones de `NR_effect`:
+- `Z/L.b` selecciona `y1[b-1]` y usa `Z/L.c,d` como offsets X/Y.
+- `Z/L.e` selecciona `y1[e-1]` y usa `Z/L.f,g`.
+- `Z/L.h` selecciona `y1[h-1]` y usa `Z/L.i,j`.
+
+Los índices cero significan que esa capa no se activa. Las tres capas tienen cursores independientes (`m2`, `n2`, `o2`) y se dibujan mediante `h0/h.b(...)`; al agotar los frames de una capa, el cliente la limpia y reinicia sus offsets/índice. El render invierte el desplazamiento horizontal según la dirección de la entidad.
+
+Por tanto, el descriptor `Z/L` puede coordinar tres secuencias de sprites distintas en una misma etapa. No asignamos nombres como aura, arma o impacto a cada capa porque el código solo prueba su papel como capas de imagen independientes.
+
+### 231.3. Campo k: efecto local o secuencia orientada a un objetivo
+
+Cuando `Z/L.k` es distinto de cero, `b0/e.e1()` toma dos rutas:
+
+- **1–99:** selecciona `b0/l.v1[k-1]`, crea un objeto `Z/b` y lo posiciona inicialmente en `(entidad.p + Z/L.l, entidad.q + Z/L.m)`. `Z/b.b()` actualiza su posición siguiendo la posición del objetivo vinculado (`E0` o `I0`) o del actor, con interpolación y límites de proximidad; al finalizar limpia la referencia `y2` de la entidad. Es una entidad visual móvil asociada al evento, pero no se etiqueta como proyectil de daño sin correlación adicional.
+- **100 o superior:** si existe objetivo vinculado, crea `Z/E`. El índice de definición es `k - 100` dentro de `b0/l.u1`/la tabla de descriptores `Z/d`; el objeto conserva la definición `Z/M`, la entidad emisora y el punto inicial. Calcula dirección/distancia respecto al objetivo y `Z/E.b()` actualiza la trayectoria y la secuencia temporal. Si no hay objetivo y no se cumplen las guardas auxiliares, no se crea ese objeto.
+
+En la ruta `Z/E`, la posición inicial usa `Z/L.l` y `Z/L.m` con ajuste horizontal por escala/dirección. El objeto mantiene estado y una colección de eventos/efectos auxiliares, y puede finalizar limpiando la ejecución de la habilidad. Esto demuestra una ruta visual orientada a objetivo, no una fórmula de daño ni un paquete de impacto específico.
+
+### 231.4. Campo a y límites de interpretación
+
+`Z/L.a` se copia al estado local `b0/e.g0` al comenzar el dibujo de la etapa. El código consulta ese valor en varias guardas de actualización y render, pero todavía no tenemos una tabla semántica que permita traducir cada valor a un nombre de animación/acción.
+
+Los doce shorts de `Z/L` quedan así parcialmente caracterizados por uso directo:
+- `a`: valor de estado/modo copiado a `g0`; semántica nominal pendiente.
+- `b,c,d`: selector y offsets de la primera capa.
+- `e,f,g`: selector y offsets de la segunda capa.
+- `h,i,j`: selector y offsets de la tercera capa.
+- `k`: selector de ruta de efecto móvil; 1–99 usa `v1`, 100+ usa la ruta `Z/E`.
+- `l,m`: offsets de posición inicial del efecto móvil.
+
+### 231.5. Consecuencias para una implementación compatible
+
+- Cargar `NR_skill` y `NR_effect` como tablas diferentes; no mezclar sus índices.
+- Preservar el orden de las etapas `Z/L` y la selección del array `Z/M.c` o `Z/M.d`.
+- Los índices de `Z/L.b/e/h` son referencias 1-based a `NR_effect`; cero desactiva la capa.
+- Cada frame `Z/e` conserva un ID de recurso y offsets X/Y con signedness de byte.
+- Las tres capas visuales avanzan de forma independiente.
+- Mantener separada la ruta móvil `Z/b` (k=1..99) de la ruta orientada a objetivo `Z/E` (k>=100).
+- No convertir una etapa visual en un impacto, daño o consumo de recurso sin evidencia de la ruta server-side.
+
+**Fuentes:** REA #37/#38, archivos `b0/e.smali` (métodos `e1()`, `f0(La0/b;)`, `H0()`), `b0/l.smali` (método `x0()`), `Z/L.smali`, `Z/b.smali`, `Z/E.smali`, `Z/e.smali`, `Z/d.smali`. SHA-256 comparados entre #37 y #38: `b0/e.smali` = `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`; `b0/l.smali` = `aa6840500ca34b1874ea14fcc4c2c4ab277917871030b32f0326a0fe5a48d01d`; `Z/L.smali` = `df5cfe13cc60613c38aad6d2dcc98fabc1bc9236d2a7510f9190decffe5d979b`. Los tres coinciden byte a byte entre ambos artefactos. Evidencia del cliente optimizado; no prueba la lógica server-side ni la semántica de cada ID.
