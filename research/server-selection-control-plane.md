@@ -9731,3 +9731,153 @@ Esto estrecha la interpretación del paquete vacío: es el comportamiento real d
 **Regla de implementación:** no llenar el vector outbound con `b0/o.d` por inferencia; el cliente actual envía cero entradas. Mantener asimetría: inbound acepta name+type, outbound serializa solo name y en los callsites observados no serializa ninguna entrada.
 
 Fuentes: `smali/b0/o.smali` (`a()`, `b()`); `smali/a0/b.smali` (`S(Vector)`). Evidencia REA #38.
+
+
+## 206. Tres rutas binarias de recursos especiales: outer -66, -32 y 11 (REA #38 optimizado)
+
+**Punto común de framing:** los tres outer están en la familia de entrada con longitud exterior de 24 bits sesgada por +128 (sección 199). Sus longitudes internas no son equivalentes: cada paquete tiene su propio contenido y sus propios consumidores.
+
+### 206.1. Outer -66 (0xBE): definición de efecto + imagen
+
+**Petición cliente**
+- Serializer: `a0/b.H(short)`.
+- Payload: un único signed short con el ID de efecto.
+- Callsite principal: constructor de `m/e`, que crea o recupera un `m/f` y lo registra en la colección global `m/e.z`.
+- La ruta local comprueba `/x{clientType}/effectdata/{id}/data` y la imagen `/effectdata/{id}/img.png`. Para IDs 42–46 (0x2A–0x2E), la variable local de ruta se remapea a 106 (0x6A).
+- Si el bloque local no existe, el constructor envía `H(short)`. Este método usa el `g0/b` actualmente seleccionado en el wrapper `a0/b`; a diferencia de `F(short)` del outer -32, no realiza por sí mismo una selección explícita u/t. El singleton wrapper se inicializa en el canal principal, aunque sus callers pueden seleccionar/alterar el objeto actual.
+- Si el recurso local existe, `m/f` lo parsea por `c(path)` o `d(path)` según el rango del ID y carga la imagen. Las dos rutas de parser local no deben fusionarse sin conservar sus diferencias de layout.
+
+**Respuesta servidor**
+El dispatcher `a0/a.n` resuelve outer -66 en `:pswitch_4b`. El payload se lee así:
+1. signed short `effectId`;
+2. blob binario 1: signed int32 length + bytes, mediante `LM/a.O`;
+3. signed byte `mode`;
+4. blob binario 2: signed int32 length + bytes, mediante `LM/a.O`.
+
+El blob 1 actualiza el parser de definición:
+- si mode == 0, se envuelve en `ByteArrayInputStream/DataInputStream` y se pasa a `m/f.b(...)`;
+- si mode != 0, se pasa a `m/f.e(mode,bytes)`.
+
+El segundo blob se decodifica como imagen mediante `Ld0/a.a(bytes)` y se asigna a `m/f.a`. `m/f` conserva, entre otros campos, el atlas bitmap `a`, las regiones de sprite `b`, grupos/frames `c` y dimensiones `h/i`. Esta es una definición de efecto con su textura/atlas, no una SmallImage.
+
+**Precaución de alias 42–46 → 106**
+- El constructor asigna `m/f.f = originalEffectId` antes de remapear el ID local a 106.
+- El request saliente usa el valor ya remapeado (106).
+- El handler inbound llama `m/e.b(responseEffectId)`, que busca coincidencia exacta contra `m/f.f`.
+- Por tanto, la ruta estática muestra una posible discordancia si el servidor responde con 106 y no existe un objeto registrado con `m/f.f == 106`. No afirmar que sea un bug reproducido: puede haber una respuesta con ID original u otra instancia registrada con 106. Falta verificar el ID devuelto en una sesión autorizada o en otra versión del cliente.
+
+**Fragilidad de lectura:** `LM/a.O` lee int32 length y ejecuta una sola llamada `read(bytes)`; no garantiza llenar todo el buffer. Esto es un defecto/riesgo del lector cliente. Una implementación nueva debe leer el número exacto anunciado, no imitar esa lectura parcial.
+
+### 206.2. Outer -32 (0xE0): imagen de fondo/recurso indexada por short
+
+**Petición**
+- Serializer: `a0/b.F(short)`.
+- Payload: un único signed short con ID de recurso.
+- Selección de canal: usa `g0/b.u` si `u.i()==true` y `u.f==false`; de lo contrario elige `g0/b.t`. Por tanto, este request prefiere explícitamente el canal auxiliar disponible.
+- Callsite confirmado en el fondo del mapa: `h0/a` resuelve la definición `b0/J.a(short)`, busca `/mapBackGround/{resourceId}.png` o el asset alternativo `{mode}bgItem{resourceId}`; al faltar el recurso solicita `F(short)`.
+- También hay callsites desde `a0/a`, `b0/D` y `b0/j` que usan el ID `h0/a.c` y la misma caché `h0/a.m`. Esto indica que -32 abastece la familia de imágenes indexadas por IDs de fondo/elemento compartida por varias rutas visuales; no limitarlo exclusivamente a un único renderer.
+
+**Respuesta**
+El dispatcher asigna outer -32 a `:pswitch_c`. El payload es:
+1. signed short `resourceId`;
+2. signed int32 `length`;
+3. `length` bytes de imagen.
+
+El cliente:
+- intenta decodificar los bytes con `Ld0/a.a(bytes)`;
+- almacena el bitmap en `h0/a.m`, usando la cadena decimal del ID como clave;
+- si falla la decodificación, instala un bitmap placeholder para esa clave;
+- si la decodificación tiene éxito y `clientType > 1`, persiste los bytes originales con clave privada `{clientType}bgItem{resourceId}`;
+- llama `LM/a.d(shortId,bitmap)` para actualizar el registro/recurso correspondiente.
+
+El handler usa una sola llamada `DataInputStream.read(bytes,0,length)`, no `readFully`. El servidor compatible debe enviar el bloque completo y no depender de ese comportamiento parcial del cliente.
+
+### 206.3. Outer 11 (0x0B): actualización visual de definiciones compartidas por ID
+
+**Petición cliente**
+- Serializer: `a0/b.l0(int)`.
+- Payload: el argumento convertido a signed short.
+- Callers observados: `b0/a`, `b0/c`, `b0/d`, `b0/x`, `b0/u` y `b0/e`. En esos callsites el ID procede de `b0/u.C` o del índice de definición que usa el objeto visual.
+- Los subtipos concretos de objeto establecen IDs 0x46 (70), 0x47 (71) y 0x48 (72); sus métodos cargan localmente `/effectdata/100/101/108/109` u otros assets asociados. Cuando falta el bloque visual, emiten `l0(C)`.
+- `l0` escribe el short y usa el objeto de conexión actualmente almacenado en `a0/b.a`; no fuerza explícitamente el auxiliar como sí lo hace -32. En los callsites revisados, el wrapper se obtiene de `a0/b.D()`.
+
+**Respuesta**
+La recepción se maneja en el pre-switch de `a0/a.n`, en `:cond_161`. El payload es:
+1. signed short `definitionId`;
+2. signed byte `mode`;
+3. blob de definición: int32 length + bytes, vía `LM/a.O`;
+4. blob de imagen/atlas: int32 length + bytes, también vía `LM/a.O`.
+
+El primer blob actualiza `b0/u.r0[definitionId].f`:
+- mode == 0: parsea con `m/f.b(DataInputStream)`;
+- mode != 0: parsea con `m/f.e(mode,bytes)`.
+
+Después propaga las dimensiones de ese `m/f` (`h/i`) a los objetos activos cuyo `b0/u.C` coincide con `definitionId`:
+- elementos de escena en `b0/l.G1`;
+- entidades registradas en `b0/l.D1`, mediante `entity.F0`;
+- entidad local controlada, mediante su `F0`.
+
+El segundo blob se decodifica como bitmap y se almacena en `b0/u.r0[definitionId].f.a`. Así, el paquete actualiza el modelo visual compartido (estructura + atlas) y después refresca las dimensiones de todas las instancias activas de ese tipo.
+
+**Diferencia con -66:** los dos handlers comparten el parser `m/f` y el patrón de dos blobs, pero la clave y el consumidor son distintos: -66 busca el `m/f` de la colección `m/e.z` por ID de efecto; 11 usa el índice `b0/u.r0[definitionId]` y propaga dimensiones a objetos/entidades activas. No mezclar sus IDs, tablas ni estados.
+
+### 206.4. Límites comunes y compatibilidad
+
+- Outer -66, -32 y 11 usan entrada de longitud exterior 24-bit especial; sus payloads internos empiezan con short ID o campos propios.
+- -66 y 11 contienen dos blobs internos; -32 contiene un solo blob de imagen.
+- Cada blob interno usa signed int32 length en los helpers observados.
+- El cliente utiliza `LM/a.O` en estas rutas, que hace una sola lectura; un parser/servidor nuevo debe cumplir exactamente el length y evitar truncar datos.
+- No asignar semánticas de gameplay al ID sin seguir su consumidor local.
+- La selección de canal no es igual: -32 prefiere u con fallback a t; -66 y 11 usan el wrapper actual recibido por los serializers.
+
+Fuentes: `smali/a0/a.smali` (`:pswitch_c`, `:pswitch_4b`, `:cond_161`); `smali/a0/b.smali` (`F(S)`, `H(S)`, `l0(I)`); `smali/m/e.smali` (creación/cache de efectos y alias 42–46); `smali/m/f.smali` (parsers `b`/`e`); `smali/h0/a.smali` (caché y renderer de fondos); `smali/b0/u.smali`, `smali/b0/a.smali`, `smali/b0/c.smali`, `smali/b0/d.smali`, `smali/b0/x.smali` (índices visuales y request 11). Evidencia REA #38 optimizado; cliente solamente.
+
+
+## 207. Outer +12 (0x0C): actualización entrante del catálogo de objetos; outer +66 (0x42): frame sin handler funcional observado (REA #38)
+
+### 207.1. Outer +12 (0x0C): push de definiciones de objetos
+
+En el dispatcher central `a0/a.n`, outer **+12 (0x0C)** entra en `:cond_160` y delega en `a0/a.z(packet)`. El método:
+1. lee un signed byte `subcommand`;
+2. si subcommand == 0, llama a `a0/a.h(DataInputStream,true)`;
+3. captura excepciones sin emitir una petición de red desde este método.
+
+El parser reutilizado `a0/a.h(...,true)` es el mismo parser de catálogo tipado usado por outer -28/subcmd 8:
+- signed byte de versión;
+- byte de tipo de contenido;
+- ramas específicas que leen/crean las definiciones y persisten raw data según formato en `NRitem0`, `NRitem1`, `NRitem100` y `NRitem101` cuando corresponda.
+- el tipo intermedio 2 sigue siendo una variante cuyo tratamiento completo no está semánticamente explicado.
+
+Tras ejecutar `z(packet)`, el dispatcher:
+- limpia `h0/d.H`;
+- llama a `b0/l.y0()` para reevaluar estado/carga de recursos;
+- llama a `f0/a.j()` para refrescar UI/escena.
+
+**Relación con outer -28/8:** ambos terminan llamando al mismo parser de catálogo de objetos, pero no son el mismo mensaje. -28/8 forma parte de la negociación de versiones y se solicita con outer 8 cuando el marcador local no coincide; +12 tiene su propio outer, un subcomando 0 y se aplica como actualización entrante con refresco posterior. No se identificó un serializer outbound del cliente para outer +12 ni un disparador de solicitud; describirlo como push observado, sin asegurar que el servidor sea el único emisor posible.
+
+### 207.2. Outer +66 (0x42): ID con framing especial pero sin consumo de payload en el dispatcher
+
+Outer **+66 (0x42)** aparece en la lista de IDs cuya longitud exterior entrante se codifica en 24 bits sesgados por +128 (sección 199). Sin embargo:
+- no aparece como condición explícita ni como entrada de las packed-switch/sparse-switch de `M/a.V` (predespacho);
+- tras el switch principal de `a0/a.n`, se comprueba `packet.a == 0x42` y se entra en `:cond_1bc`;
+- esa rama solo obtiene la referencia estática `b0/C.a:[S` y continúa hacia la salida común;
+- no lee bytes del payload, no llama a un parser, no modifica estado ni emite respuesta.
+
+En la cobertura del cliente examinada, +66 es por tanto un outer reconocido por el framing, pero funcionalmente sin handler útil. No se ha encontrado serializer outbound +66. Esto no demuestra que el servidor nunca lo envíe ni que el payload carezca de significado en otra versión o en otra capa no inspeccionada; el cliente 2.5.0 aquí estudiado lo deja sin consumir.
+
+### 207.3. Tabla de distinción de los ocho outer especiales de 24 bits
+
+| Outer | Comportamiento cliente confirmado |
+|---:|---|
+| -32 (0xE0) | Request por short ID; respuesta short ID + int32 length + image bytes; caché h0/a. |
+| -66 (0xBE) | Request por short ID; respuesta definición + mode + imagen; caché m/e → m/f. |
+| 11 (0x0B) | Request por short ID de tipo; respuesta definición + mode + atlas; actualiza b0/u.r0 y sus instancias activas. |
+| -67 (0xBD) | Request por int32 SmallImage ID; respuesta ID + int32 length + image bytes. |
+| -74 (0xB6) | Subprotocolo de descarga por ruta con versionado ResVersion. |
+| -87 (0xA9) | Bundle versionado NRdata, seis blobs. |
+| +66 (0x42) | Sin handler útil identificado en el dispatcher 2.5.0. |
+| +12 (0x0C) | Push con subcmd 0 que reutiliza parser de definiciones NRitem. |
+
+La cabecera especial es únicamente una regla de framing. No implica que estos ocho mensajes compartan tipo de contenido, canal de salida o secuencia de respuesta.
+
+Fuentes: `smali/a0/a.smali` (`z(LY/a;)`, `:cond_160`, `:cond_1bc`, dispatcher); `smali/M/a.smali` (`V(LY/a;)`); `smali/a0/a.smali` (`h(DataInputStream,true)`); `smali/b0/l.smali` (`y0()`); `smali/f0/a.smali` (`j()`). Evidencia REA #38 optimizado; conclusión acotada al cliente.
