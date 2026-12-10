@@ -9016,3 +9016,60 @@ No aparece una rama receptora para outer **0x22** en ninguno de esos dos dispatc
 - No confundir 0x22 con el paquete de solicitud de acción ni asignarle un significado de gameplay más amplio que “comunicar el tipo de la selección activa” demostrado por el callsite.
 
 Fuentes: `smali/a0/b.smali` (`h([B)`, `r0(I)`); `smali/M/a.smali` (`V(LY/a;)`, rama `-0x71`); `smali/a0/a.smali` (`n(LY/a;)`, orden de predespacho); `smali/b0/l.smali` (`D0()`, `E0()`, `a0([B)`, `b0([B)`, `Z([B)`, callsites de edición de ranura). Evidencia REA #38; árboles Smali #37/#38 idénticos según sección 101. El comportamiento remoto del servidor no se deduce de este análisis.
+
+
+## 197. Dos sondas temporales independientes: outer -120 (0x88) y -121 (0x87) (REA #38)
+
+**Clasificación demostrada:** ambos mensajes son paquetes vacíos que el cliente emite y vuelve a emitir al recibir el mismo outer ID. El cliente mide dos intervalos separados y los muestra con las etiquetas de depuración “check Controller” y “check Map”. No se infiere que sean el keep-alive general de la conexión ni se mezclan con el ping de otros subsistemas.
+
+### 197.1. Los dos serializadores outbound son vacíos
+
+- `a0/b.s0()` construye outer **-120 (0x88)**, escribe cero bytes de payload, lo envía por el wrapper de conexión guardado en `a0/b.a` y actualiza `a0/b.c` con `System.currentTimeMillis()`.
+- `a0/b.t0()` hace lo mismo con outer **-121 (0x87)** y actualiza `a0/b.d`.
+- No se serializa ID, secuencia, timestamp ni subcomando. Cada mensaje consta únicamente del byte outer que ya incorpora `LY/a`.
+
+### 197.2. El inicio local observado: comando de texto `pingABCD`
+
+El widget `h0/b` recibe el texto escrito y, al procesar su evento de envío (`0x1F40)), aplica un intervalo mínimo local de 1000 ms antes de pasar el texto a su listener `b0/m`. La implementación usada por `b0/l` compara el texto con el literal `pingABCD`.
+
+Cuando coincide:
+1. llama a `a0/b.s0()` (outer -120);
+2. llama a `a0/b.t0()` (outer -121);
+3. invierte el booleano `b0/l.c4`.
+
+Por tanto, hay un disparador de diagnóstico originado en la ruta de entrada de texto/chat del cliente. No es un opcode ni un paquete de red entrante llamado pingABCD.
+
+### 197.3. Repetición programada: condición literal y cautela
+
+El ciclo `f0/a.a()` consulta `b0/l.c4`. Cuando está activo:
+- obtiene `now = System.currentTimeMillis()`;
+- calcula `a0/b.c - now` y, si el resultado es mayor que 5000, llama a `s0()`;
+- calcula `a0/b.d - now` y, si también es mayor que 5000, llama a `t0()`.
+
+Los serializadores anteriores asignan c/d al tiempo actual al enviar. Por ello, con un reloj que avanza normalmente, la diferencia literal `timestamp - now` es cero o negativa después de un envío reciente; no es la forma usual `now - timestamp` de medir tiempo transcurrido. Se conserva esta observación tal cual y se marca como posible condición invertida o temporizador dependiente de algún ajuste externo no identificado; no se “corrige” en una especificación compatible.
+
+### 197.4. Respuesta entrante: medición y nueva emisión del mismo outer
+
+El predespachador `M/a.V(LY/a;)`, llamado antes del switch principal `a0/a.n`, incluye ambos IDs en la tabla packed-switch que empieza en -0x80:
+- **-120 / 0x88:** ejecuta `now = M/a.i()` (que devuelve `System.currentTimeMillis()`), calcula `e = now - a0/b.c` y luego llama a `a0/b.s0()`. Así registra el intervalo asociado a Controller y vuelve a enviar el mismo outer vacío.
+- **-121 / 0x87:** calcula `f = now - a0/b.d` y luego llama a `a0/b.t0()`. Registra el intervalo asociado a Map y vuelve a enviar el mismo outer vacío.
+
+Las dos respuestas son independientes; recibir una no ejecuta el handler de la otra. Como el paquete entrante no contiene payload, la medición se basa exclusivamente en el timestamp local del último envío.
+
+### 197.5. Uso visible de las métricas
+
+`b0/C.i(La0/b)` construye dos textos de diagnóstico:
+- `check Controller= ` + `a0/b.e`;
+- `check Map= ` + `a0/b.f`.
+
+Los dibuja a través del panel `h0/j`. Esto confirma que e/f son los dos intervalos medidos por los handlers -120 y -121; no son datos de daño, reloj de juego ni coordenadas.
+
+### 197.6. Límites y reglas de compatibilidad
+
+- Mantener dos IDs distintos: -120 (0x88) Controller y -121 (0x87) Map, ambos sin payload.
+- Cada handler entrante calcula su propia diferencia, actualiza su propio timestamp y emite de nuevo el mismo outer.
+- No fusionarlos con outer -38 (0xDA), -33 (0xDF), el canal de recursos ni con el mensaje 0x42 de imágenes.
+- El nombre `pingABCD` es una cadena de disparo en la ruta local de texto; no se transmite como valor dentro de los paquetes 0x88/0x87.
+- El cliente demuestra esta secuencia, no el comportamiento exacto del servidor ni la frecuencia efectiva de los mensajes en una sesión real.
+
+Fuentes: `smali/a0/b.smali` (`s0()`, `t0()`); `smali/M/a.smali` (`V(LY/a;)`, ramas -0x78/-0x79, `i()`); `smali/h0/b.smali` (evento de envío de texto y throttling); `smali/b0/l.smali` (`b(String,String)`, literal `pingABCD`); `smali/f0/a.smali` (chequeo temporal); `smali/b0/C.smali` (renderizado de e/f). Evidencia REA #38.
