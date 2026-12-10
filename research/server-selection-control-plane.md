@@ -14247,3 +14247,39 @@ Los dos contadores se mantienen separados; no se infiere que sean monedas, exper
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_d; b0/e.L/B0; b0/l.J0(...); Z/Y.N4.
 
 **Pendiente:** resolver la etiqueta N4 y las unidades del delta; rastrear si L también se usa en condiciones de combate/progresión.
+
+
+## 301. Outer -31 (0xE1): reemplazo del cuerpo completo de una entidad ya registrada
+
+### 301.1. Payload y búsqueda
+
+El packed-switch de a0/a.n asigna outer -31 a :pswitch_b. Lee:
+1. int32 entityId;
+2. busca la entidad mediante b0/l.D(entityId).
+
+Si no existe en el registro activo, la rama termina sin crear una entidad nueva ni procesar el resto del payload.
+
+### 301.2. Actualización del cuerpo
+
+Si la entidad existe:
+1. lee int32 entityClass y lo asigna a entity.Y;
+2. si entityClass == -100, activa entity.w3=true;
+3. llama La0/a.p(entity,message), el mismo parser de cuerpo compartido documentado para el registro inicial outer -5;
+4. intenta leer el triple final:
+   - signed short → entity.d4;
+   - signed byte → entity.h4 (ampliado a short);
+   - signed short → entity.p4;
+5. llama m/e.a(entity) para reconstruir/limpiar el estado de efectos asociado.
+
+El parser compartido actualiza los campos de identidad/estado, apariencia, tiempos y coordenadas del cuerpo de entidad. Este paquete no incluye un ID de entidad nuevo: identifica un objeto que ya debe existir en D1.
+
+### 301.3. Diferencia frente a outer -5
+
+- Outer -5 crea/instancia la entidad y la agrega al registro activo si el parseo tiene éxito.
+- Outer -31 busca primero una entidad existente; si no está, abandona la rama. Si está, reemplaza su class/type y vuelve a parsear el cuerpo completo sobre el objeto existente.
+
+No es un paquete de movimiento incremental como outer -3, ni un simple cambio de efecto como outer -64.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_b; b0/l.D(int); a0/a.p(Lb0/e;LY/a;); m/e.a(Lb0/e;); entity fields d4/h4/p4.
+
+**Pendiente:** identificar qué eventos generan un refresh completo en lugar de la secuencia de movimiento/estado incremental y si el servidor garantiza que el ID ya está registrado.
