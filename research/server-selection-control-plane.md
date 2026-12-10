@@ -7398,3 +7398,185 @@ No se debe asumir que el paquete -111 entrega imágenes, que el -110 alimenta au
 - Comprobar si otros clientes/versiones del APK usan una variante de estos formatos.
 
 Fuentes: `smali/G/i.smali` (reader → `a0/a.n`); `smali/a0/a.smali` (`n` predespacho); `smali/LM/a.smali` (`V,C,Y`); `smali/b0/o.smali` (`a,b`); `smali/a0/b.smali` (`S,v0`); `smali/m/l.smali` (`b`); `smali/h0/c.smali` (`d`). Evidencia REA #38 solamente para esta sección.
+
+
+## 172. Tres vías independientes de transferencia de recursos gráficos: nombre, effectdata e ID numérico (REA #38)
+
+**Alcance:** Smali decodificado de REA #38. Esta sección diferencia tres mecanismos de recursos que coexisten en el cliente. No se ha demostrado que compartan el mismo catálogo o almacenamiento.
+
+### 172.1. Outer 0x42: solicitud y respuesta de imagen por nombre
+
+**Solicitud saliente**
+- `m/l.b(name, cache)` busca primero el nombre en el diccionario en memoria `m/l.a`.
+- Si no existe, consulta el almacenamiento privado mediante `LM/a.C` con la clave `{clientType}ImgByName_Erree{name}`.
+- Si tampoco existe una imagen decodificable, crea outer `0x42` (66 decimal), escribe únicamente `writeUTF(name)` y lo envía por la conexión primaria `g0/b.j(...)`.
+- La entrada `h0/e` conserva un contador de reintento. Al agotarse, vuelve a emitir la solicitud y restablece el contador a 200 llamadas/actualizaciones de consulta. No envía un segundo byte de tipo en la solicitud.
+
+**Respuesta entrante**
+- El dispatcher de `a0/a.n` tiene una rama para outer `0x42`, que ejecuta `a0/a.t(...)`.
+- El parser lee: modified UTF `name`, signed byte `type`, y un bloque binario mediante `LM/a.O(...)`.
+- Intenta decodificar el bloque con `Ld0/a.a(bytes)`. Si la decodificación falla, conserva bitmap null; luego llama `m/l.a(name, bitmap, type)`.
+- `m/l.a` inserta/reemplaza una entrada `h0/e` en el Hashtable en memoria `m/l.a`; almacena el bitmap, el byte `type` y marcas temporales. Esta ruta no llama a `LM/a.Y`: el handler de respuesta por sí solo no persiste el bloque recibido en disco.
+- El byte `type` se almacena en `h0/e.d`; su semántica exacta no se asigna aquí.
+
+**Particularidad de reintento:** si la respuesta llega sin bitmap decodificable, la entrada puede permanecer sin imagen y volver a solicitarse después del periodo de enfriamiento. No asumir que la recepción de un paquete 0x42 garantiza que el bitmap quedó válido.
+
+### 172.2. Outer -66 (0xBE): definición effectdata por ID short más imagen
+
+**Consumidor que origina la solicitud**
+- `m/e.<init>(...)` crea/consulta una definición `m/f` identificada por un ID entero.
+- Busca en el vector `m/e.z` una instancia `m/f` cuyo campo `f` coincide con el ID.
+- Si no existe, intenta abrir `/x{clientType}/effectdata/{id}/data` mediante `LM/a.Q`.
+- Si el archivo está disponible, lo parsea con `m/f.c(path)` o, para IDs/rutas entre 101 y 199, con `m/f.d(path)`. También intenta cargar la imagen local `/x{clientType}/effectdata/{id}/img.png`.
+- Si falta el archivo `data`, llama `a0/b.H((short)id)`. El emisor construye outer `-66` (0xBE) y escribe exclusivamente un signed short con el ID.
+
+**Respuesta entrante**
+El handler de outer -66:
+1. lee signed short `id`;
+2. lee bloque de datos `dataBlock` mediante `LM/a.O`;
+3. obtiene signed byte `mode`;
+4. busca el objeto existente con `m/e.b(id)`;
+5. si `mode==0`, parsea `dataBlock` mediante `m/f.b(DataInputStream)`; en caso contrario usa `m/f.e(mode, dataBlock)`;
+6. lee un segundo bloque mediante `LM/a.O`, lo decodifica como bitmap con `Ld0/a.a` y lo guarda en `m/f.a`;
+7. llama a `LM/a.i()` para actualizar la referencia de tiempo del subsistema.
+
+El parser `m/f.b` demuestra que el primer bloque es una estructura variable, no un archivo PNG simple: empieza con un signed-byte count de registros `m/k`, continúa con un signed-short count de subestructuras `H/b` que contienen arrays de shorts/bytes y sigue con arrays adicionales. `m/f.e` ofrece una variante: cuando `mode==1`, algunos campos de cada `m/k` se leen como unsigned bytes; en los demás modos observados se leen como signed shorts. Los nombres semánticos de los campos siguen pendientes.
+
+**Alias local importante:** el constructor de `m/e` guarda primero el ID original en `m/f.f`; para IDs originales 42–46 (0x2A–0x2E), el path local de recurso se remapea a `effectdata/106/...`. Por tanto, la clave del objeto solicitado y la ruta de disco no siempre usan el mismo número. Al estar remapeado a 106, usa además la variante de parser para IDs 101–199. Mantener este alias explícito.
+
+**Límite:** el handler presupone que el objeto `m/f` correspondiente ya existe en `m/e.z`; si falta, la ruta puede fallar y caer en la captura de excepción general. No se inventa una respuesta sustitutiva.
+
+### 172.3. Outer -110 (0x92): blob numérico, sin vínculo probado con los anteriores
+
+La ruta documentada en sección 171 permanece separada:
+- modo 1: consulta almacenamiento local por ID int32 convertido a cadena y devuelve bloque disponible o el sentinel -1;
+- modo 0: recibe ID, longitud short y bytes, y los persiste.
+
+No se encontró llamada en estas rutas que convierta el catálogo `ImageSource` (-111), los nombres `Skills_...`/imágenes por nombre (0x42) y los blobs -110 en un único gestor de recursos. Deben seguir siendo parsers y caches distintos hasta que aparezca un puente explícito.
+
+### 172.4. Fragilidad compartida del lector binario LM/a.O
+
+`LM/a.O` lee un signed int32 de longitud. Si es mayor que 1, reserva un array de ese tamaño y ejecuta una sola llamada `DataInputStream.read(array)`; ignora el número de bytes devueltos y no llama a `readFully`. Si la longitud es 1 o menor, o si ocurre una excepción, devuelve null. Se utiliza al menos en las respuestas 0x42 y -66, y en el parser -66 para ambos bloques.
+
+Esto es una propiedad/fragilidad del cliente original, no una regla que deba copiarse en un servidor nuevo. Un servidor compatible puede emitir el mismo formato de bytes y usar lecturas completas y límites de tamaño seguros en su propia implementación.
+
+Fuentes inspeccionadas: `smali/m/l.smali` (`a,b`); `smali/a0/a.smali` (`t`, dispatch 0x42 y -66); `smali/a0/b.smali` (`H(S)`); `smali/m/e.smali` (constructores y `b(I)`); `smali/m/f.smali` (`b(DataInputStream)`, `c(path)`, `d(path)`, `e(mode,bytes)`); `smali/M/a.smali` (`O(LY/a)`). Evidencia REA #38.
+
+
+## 173. Outer -95 (0xA1): mapa completo de subcomandos de efecto, impacto, progreso y limpieza (REA #38)
+
+**Alcance:** contraste directo del handler `:pswitch_2b` de `a0/a.n(Y/a)` en REA #38 con la descripción previa de sección 74 (REA #37). Outer -95 sí aparece en REA #38 y conserva el núcleo de la ruta de impacto. El handler lee primero un signed byte de subcomando. Las ramas reconocidas aquí son 0, 1, 2, 3, 5, 6 y 7; no hay una rama 4 en este handler.
+
+### 173.1. Subcomando 0: crear objeto b0/u asociado a una entidad
+
+Payload: int32 entity ID, signed short y int64.
+
+- Si el ID corresponde al jugador local, construye un `b0/u` asociado a su campo `F0`; calcula la posición horizontal inicial con un offset de ±40 según la dirección de la entidad, conserva la posición vertical, crea además un `m/e` con selector 0x12 en la posición del objeto y registra el objeto en `b0/l.G1`. Marca `J=true` y establece `G0=30` en la entidad.
+- Si el ID corresponde a una entidad remota existente, crea un `b0/u` asociado a ella con su posición inicial, lo asigna a `F0`, marca `J=true` y agrega el objeto a `G1`.
+- Si no se resuelve una entidad remota y no existe ya el objeto asociado en la búsqueda correspondiente, la rama puede crear un objeto genérico en posición inicial centinela (-100,-100) y registrarlo en `G1`.
+
+No se identifica el nombre del sistema que representa este objeto. La evidencia demuestra creación/registro y asociación con el campo `F0`.
+
+### 173.2. Subcomando 1: enlazar objeto de G1 con la entidad
+
+Payload: int32 entity ID + signed byte índice de objeto en `b0/l.G1`.
+
+Resuelve entidad local/remota, obtiene el objeto indexado y ejecuta `entity.F0.h(object)`. En la rama de entidad remota requiere que la entidad y el objeto existan. Es una operación de enlace entre objetos `b0/u`, no un cambio directo de HP/KI.
+
+### 173.3. Subcomando 2: impacto enlazado a origen y destino
+
+Payload:
+1. int32 source entity ID;
+2. int32 target entity ID;
+3. int64 `amountA`;
+4. int64 `amountB`.
+
+El parser consume ambos longs, pero la rama de impacto usa `amountA` y no utiliza `amountB` en el cálculo inspeccionado. Resuelve entidades locales/remotas y toma el objeto `F0` del origen:
+- si el efecto ya está en estado activo/listo (`b0/u.Y=true`), aplica inmediatamente `target.z(amountA,0,false,true)`;
+- si no está listo, guarda `amountA` en `F0.E` y enlaza el objetivo mediante `F0.z(target)`. Cuando el ciclo de animación del objeto llega a su estado terminal, `b0/u.F()` ejecuta `target.z(E,F,false,true)`.
+
+En `b0/e.z(JJZZ)`, el primer long se resta de `entity.L` y el segundo de `entity.K`; ambos campos se limitan a cero si quedan negativos. Para este subcomando, el segundo argumento que efectivamente llega a `z` es cero. Por eso la operación observable del cliente es un decremento de `L` asociado al impacto del origen sobre el destino. Las reglas autoritativas de servidor, defensa, crítico, multiplicadores y redondeo no se deducen de esta rutina.
+
+**Confirmación REA #38:** el mismo outer -95/subcomando 2 y el mismo patrón de aplicar inmediatamente o diferir el valor a través de `F0.E` están presentes en el artefacto #38. La lectura del segundo long permanece separada del cálculo utilizado.
+
+### 173.4. Subcomando 3: progreso y feedback numérico de objeto enlazado
+
+Payload: int32 entity ID, int32 índice de objeto G1, int64 progreso/valor `h`, int64 valor auxiliar.
+
+- Resuelve la entidad y el objeto de `G1`; enlaza el objeto al `F0` de la entidad mediante `F0.h(object)` cuando esa referencia está disponible.
+- Escribe el primer long en `object.h` y llama `object.E()`, que calcula el porcentaje `(h*100)/i` documentado en sección 75/87.
+- Si el valor auxiliar es cero, restablece la posición `j/k` del objeto a los valores guardados `r/s` y emite el texto localizado `Z/Y.v2`.
+- Si no es cero, muestra una cadena con prefijo `-` y ese valor en la posición del objeto.
+
+Es una actualización de progreso/feedback y posición, no la rama de impacto HP del subcomando 2.
+
+### 173.5. Subcomando 5: aplicar definición Z/M y enlazar objeto de escena
+
+Payload: int32 entity ID, signed byte índice de definición, int32 índice de objeto G1, int64 valor auxiliar A, int64 valor de progreso B.
+
+- Resuelve entidad y objeto. Consulta flags del mapa en la posición de la entidad; si el bit 0x02 está activo, toma la definición de `b0/l.u1[index]` y llama `entity.G0(definition,0)`; de otro modo usa modo 1.
+- Establece `entity.E0=object` y determina el signo/dirección `entity.x` comparando la posición horizontal de la entidad y la del objeto.
+- Guarda B en `object.h` y llama `object.E()`.
+- A controla la presentación auxiliar: con cero restaura `j/k) desde `r/s` y muestra `Z/Y.v2`; con valor distinto de cero muestra una cadena con prefijo `-` en el objeto.
+
+Esta rama integra definición, estado relacional y progreso de `b0/u`. No se asigna semántica a Z/M ni se le llama montura, transformación, equipo u otra mecánica concreta.
+
+### 173.6. Subcomandos 6 y 7: transición y limpieza
+
+- **6:** payload int32 entity ID. Resuelve la entidad y llama `entity.F0.C()`. `b0/u.C()` marca el objeto en una fase de terminación/transición (`l0=true`), reinicia `h=0`, ajusta `n=1`, `o=-3`, `p=-l` y `q=0`. No elimina directamente el objeto de `G1`.
+- **7:** payload int32 entity ID. Si es el jugador local, limpia `F0); en cualquier caso elimina de `G1` los objetos cuyo campo `w` coincide con ese ID y, si la entidad remota existe, limpia también su `F0`. Es la ruta de retirada explícita de los objetos asociados a ese ID.
+
+### 173.7. Ausencia de subcomando 4 y límites
+
+- El handler prueba ramas para 0, 1, 2, 3, 5, 6 y 7. El valor 4 no tiene una rama dedicada en este método.
+- El campo `w` de `b0/u` se usa para la limpieza por ID; no se le asigna un significado más específico.
+- La familia mezcla creación/enlace de efectos, impacto, progreso, aplicación de definición y limpieza. No se puede modelar como un único paquete de ataque.
+- La coincidencia estructural con REA #37 en subcomando 2 fortalece el análisis, pero la descripción ampliada de subcomandos 3/5/6/7 de esta sección se basa en la lectura detallada de REA #38.
+
+Fuentes: `smali/a0/a.smali` (handler outer -95 `:pswitch_2b`); `smali/b0/e.smali` (`z(JJZZ)`, `G0`); `smali/b0/u.smali` (`h`, `E`, `F`, `z`, `C`); `smali/b0/l.smali` (colecciones `G1`, resolución D/I); `smali/b0/J.smali` (flags de celda); `smali/m/e.smali` (instancia de efecto 0x12). Evidencia REA #38.
+
+
+## 174. Diferenciar outer -9, -10 y -11: progreso, sincronización HP y decrementos HP/KI (REA #38)
+
+**Alcance:** contraste de los handlers `:pswitch_57`, `:pswitch_58` y `:pswitch_59` de `a0/a.n(Y/a)` en REA #38. La tabla packed-switch correspondiente cubre outer -9, -10 y -11, respectivamente; no son subcomandos de outer -95.
+
+### 174.1. Outer -9 (0xF7): progreso de objeto y feedback
+
+- Lee unsigned byte como índice en `b0/l.G1`.
+- Lee int64 y lo asigna a `b0/u.h`; llama `b0/u.E()`, que calcula porcentaje truncado `(h*100)/i` y elige recursos de UI según umbrales 30 y 60.
+- Lee un segundo int64 de control. Si vale exactamente 1, cierra el mensaje y retorna sin leer los dos campos siguientes. Si es mayor que 1, llama `b0/u.B()`.
+- Solo después lee boolean y signed byte. El boolean gobierna la ruta de texto/feedback; el byte -1 suprime la creación del registro visual adicional, y otros valores se pasan al constructor `m/e`.
+
+Este paquete actualiza progreso/estado de un objeto `b0/u`; no escribe directamente los campos de recurso `L/K` de una entidad. Mantener el retorno temprano y el tail condicional.
+
+### 174.2. Outer -10 (0xF6): valor HP derivado y aplicación inmediata o diferida
+
+Payload: unsigned byte índice G1, int32 entity ID, int64 valor objetivo. El handler:
+1. resuelve el objeto `b0/u` y la entidad;
+2. calcula `delta = entity.L - receivedValue` y guarda `delta` en `object.E`;
+3. intenta leer un int64 adicional; si existe, lo asigna directamente a `entity.K`;
+4. si `object.Y=true`, aplica `entity.z(delta,0,false,true)`; si no, enlaza la entidad al objeto mediante `object.z(entity)`, que terminará aplicando E al finalizar la animación.
+
+Como `b0/e.z` calcula `L = max(0, L - delta)`, con el L inicial sin cambios entre cálculo y aplicación el resultado equivale a `receivedValue`. Si la aplicación se difiere y L cambia antes de que finalice la animación, el resultado puede diferir de ese valor objetivo; por eso se describe como una sincronización basada en delta derivado, no como una asignación incondicional directa. El long opcional actualiza K directamente y no se resta en esta rama.
+
+### 174.3. Outer -11 (0xF5): decremento de recursos del jugador local
+
+- Lee unsigned byte índice de `b0/l.G1`; si no resuelve un objeto, la rama no continúa.
+- Limpia dos flags transitorios del jugador local.
+- Lee un int64 obligatorio y trata de leer un segundo int64 opcional; si falta, el valor auxiliar conserva el cero inicial.
+- Si `object.Y=true`, aplica inmediatamente al singleton local `b0/e.a0()` la llamada `z(first, second, false, true)`.
+- Si no está listo, guarda ambos longs en `object.E/F` y enlaza el objeto al jugador local con `object.z(localPlayer)`; el ciclo `b0/u.F()` aplica ambos al terminar la animación.
+
+Dado que `z(JJZZ)` resta el primer long de `L` y el segundo de `K`, esta rama es un decremento de ambos recursos del jugador local, con posible aplazamiento hasta el cierre de la animación. No es la misma semántica que -10.
+
+### 174.4. Tabla de lectura segura
+
+| Outer | Registro principal | Datos de recursos | Momento de aplicación | Interpretación demostrable del cliente |
+|---:|---|---|---|---|
+| -9 | índice unsigned de G1 | long a `h`, long de control, boolean y byte condicionales | actualización de progreso | porcentaje/estado/feedback de `b0/u` |
+| -10 | índice G1 + entity ID | long convertido a delta desde `entity.L`; long opcional se asigna a `entity.K` | inmediata o al completar efecto | sincronización de `L` hacia el valor recibido, con deriva potencial si se aplaza; `K` opcional directo |
+| -11 | índice G1 | dos longs, segundo opcional | inmediata o al completar efecto | decremento de `L/K` del jugador local |
+
+No derivar todavía fórmulas de daño, mitigación, críticos o coste de habilidad a partir de estas ramas. Son rutas de entrega/sincronización de valores al cliente. Separar el cálculo autoritativo del servidor de la presentación/temporización local.
+
+Fuentes: `smali/a0/a.smali` (dispatch -9/-10/-11); `smali/b0/u.smali` (`E`, `B`, `z`, `F`); `smali/b0/e.smali` (`z(JJZZ)`). Evidencia REA #38.
