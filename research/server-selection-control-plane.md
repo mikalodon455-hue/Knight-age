@@ -7730,3 +7730,47 @@ El propio Smali contiene comentario de la caché directa. Por lo tanto, esta est
 - No se inicia otra optimización ni se usa esta caché como requisito de un servidor compatible.
 
 Fuentes: `report/original-sha256.txt` y `report/optimized-sha256.txt` de REA #37/#38; `smali/m/f.smali` de `Chú-Be-Rong-2.5.0-optimized.apk` en REA #38. Evidencia de hashes #37/#38; detalle del parche #38.
+
+
+## 178. Semántica del byte type de imágenes 0x42 y reutilización para banners (REA #38 optimizado)
+
+**Alcance:** REA #38 optimizado; la relación de carga se observa en los métodos `m/l.b`, `M/a.q`, `g0/a` y el handler outer 0x18/subtipo 2 de `a0/a.y`. La comparación con el APK original continúa pendiente.
+
+### 178.1. El byte type es el número de frames verticales
+
+La entrada `h0/e` guarda la imagen decodificada y el byte `d` recibido en la respuesta 0x42. El wrapper `M/a.q(name)` hace:
+1. consulta `m/l.b(name, m/l.a)`;
+2. si el bitmap existe, calcula `frameCount = imageHeightScaled / type`;
+3. construye `g0/a(bitmap, imageWidthScaled, frameCount)`.
+
+`d0/a.c()` devuelve la altura del bitmap dividida por el factor global de escala `La0/b.h`; `d0/a.e()` devuelve el ancho dividido por el mismo factor. El constructor `g0/a(Ld0/a;II)` conserva el ancho, el número de frames y calcula la altura por frame como `scaledHeight / frameCount`.
+
+El renderer `g0/a.a(frame,x,y,...)` limita el índice al máximo, calcula `sourceY = frameIndex * frameHeight` y dibuja la franja correspondiente del bitmap. Por tanto, el byte `type` de 0x42 actúa como **cantidad de franjas/frames apilados verticalmente**, no como un tipo arbitrario ni como el ancho de frame.
+
+Consecuencia: un servidor compatible debe entregar la misma imagen y el byte de cantidad de frames en concordancia. Si el byte no coincide con el número de filas reales, el cliente calculará una altura por frame incorrecta y recortará regiones equivocadas. El cliente no valida explícitamente que el alto sea divisible exactamente por ese byte.
+
+### 178.2. 0x42 es un cargador genérico de imágenes con consumidores distintos
+
+Además de las claves `Skills_{skillType}_{resourceGroup}_{index}` de sección 175, `a0/a.y` crea claves `banner_{id}` y llama al mismo `m/l.b(name,m/l.a)`. Esta rama se encuentra en el handler de outer **0x18**, subtipo 2:
+- lee int32 de entidad/propietario;
+- lee signed byte de categoría;
+- lee signed short `bannerId`;
+- forma la cadena `banner_{bannerId}`;
+- invoca el loader común por nombre;
+- guarda metadatos de selección/propietario en `Lf0/a.q0`.
+
+El mismo método outer 0x18 tiene otras subramas para ajustar selección, temporizador o lista de opciones; no se confunden con la petición de bytes 0x42. El cargador por nombre, por tanto, es compartido por imágenes de habilidades y de banners, y potencialmente por otros nombres.
+
+### 178.3. Flujo efectivo de una imagen de habilidad
+
+1. Outer -30/subcmd 1/mode 1 construye el nombre `Skills_{type}_{group}_{0..19}`.
+2. `m/l.b` consulta la caché y el archivo privado `{clientType}ImgByName_Erree{name}`.
+3. Si falta, solicita outer 0x42 con UTF name.
+4. La respuesta 0x42 trae UTF name + signed byte `type` (cantidad de frames verticales) + longitud int32 + bytes.
+5. El handler decodifica el bitmap y conserva `type` en `h0/e.d`.
+6. `M/a.q(name)` transforma la entrada en un `g0/a` capaz de dibujar una franja vertical por índice de frame.
+7. `Z/h.c()` incorpora ese `g0/a` en el array `Y` del efecto.
+
+No se ha demostrado que cada uno de los veinte nombres sea un frame individual de animación temporal; cada nombre puede resolver a una imagen vertical que contiene varios frames internos. Mantener separadas la posición de nombre (0..19) y la secuencia de frames verticales indicada por `type`.
+
+Fuentes: `smali/m/l.smali` (`b)); `smali/M/a.smali` (`q(String)`); `smali/d0/a.smali` (`c()`, `e()`); `smali/g0/a.smali` (constructor y renderer `a`); `smali/a0/a.smali` (`y(LY/a;)`, dispatcher outer 0x18); `smali/Z/h.smali` (`c()`). Evidencia REA #38 optimizado.
