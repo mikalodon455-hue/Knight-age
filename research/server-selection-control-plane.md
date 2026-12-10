@@ -9833,7 +9833,8 @@ El segundo blob se decodifica como bitmap y se almacena en `b0/u.r0[definitionId
 Fuentes: `smali/a0/a.smali` (`:pswitch_c`, `:pswitch_4b`, `:cond_161`); `smali/a0/b.smali` (`F(S)`, `H(S)`, `l0(I)`); `smali/m/e.smali` (creación/cache de efectos y alias 42–46); `smali/m/f.smali` (parsers `b`/`e`); `smali/h0/a.smali` (caché y renderer de fondos); `smali/b0/u.smali`, `smali/b0/a.smali`, `smali/b0/c.smali`, `smali/b0/d.smali`, `smali/b0/x.smali` (índices visuales y request 11). Evidencia REA #38 optimizado; cliente solamente.
 
 
-## 207. Outer +12 (0x0C): actualización entrante del catálogo de objetos; outer +66 (0x42): frame sin handler funcional observado (REA #38)
+
+## 207. Outer +12 (0x0C) y +66 (0x42): catálogo de objetos y solicitud de imagen por nombre (REA #38)
 
 ### 207.1. Outer +12 (0x0C): push de definiciones de objetos
 
@@ -9845,39 +9846,68 @@ En el dispatcher central `a0/a.n`, outer **+12 (0x0C)** entra en `:cond_160` y d
 El parser reutilizado `a0/a.h(...,true)` es el mismo parser de catálogo tipado usado por outer -28/subcmd 8:
 - signed byte de versión;
 - byte de tipo de contenido;
-- ramas específicas que leen/crean las definiciones y persisten raw data según formato en `NRitem0`, `NRitem1`, `NRitem100` y `NRitem101` cuando corresponda.
+- ramas específicas que leen/crean definiciones y persisten raw data según formato en `NRitem0`, `NRitem1`, `NRitem100` y `NRitem101`, cuando corresponde;
 - el tipo intermedio 2 sigue siendo una variante cuyo tratamiento completo no está semánticamente explicado.
 
-Tras ejecutar `z(packet)`, el dispatcher:
-- limpia `h0/d.H`;
-- llama a `b0/l.y0()` para reevaluar estado/carga de recursos;
-- llama a `f0/a.j()` para refrescar UI/escena.
+Tras ejecutar `z(packet)`, el dispatcher limpia `h0/d.H`, llama a `b0/l.y0()` para reevaluar estado/carga de recursos y llama a `f0/a.j()` para refrescar UI/escena.
 
-**Relación con outer -28/8:** ambos terminan llamando al mismo parser de catálogo de objetos, pero no son el mismo mensaje. -28/8 forma parte de la negociación de versiones y se solicita con outer 8 cuando el marcador local no coincide; +12 tiene su propio outer, un subcomando 0 y se aplica como actualización entrante con refresco posterior. No se identificó un serializer outbound del cliente para outer +12 ni un disparador de solicitud; describirlo como push observado, sin asegurar que el servidor sea el único emisor posible.
+**Relación con outer -28/8:** ambos terminan llamando al mismo parser de catálogo de objetos, pero no son el mismo mensaje. -28/8 forma parte de la negociación de versiones y se solicita con outer 8 cuando el marcador local no coincide; +12 tiene su propio outer, subcomando 0 y refresco posterior. No se identificó un serializer outbound del cliente para outer +12 ni un disparador de solicitud; describirlo como actualización entrante observada, sin asegurar que el servidor sea el único emisor posible.
 
-### 207.2. Outer +66 (0x42): ID con framing especial pero sin consumo de payload en el dispatcher
+### 207.2. Outer +66 (0x42): solicitud y respuesta de imagen por nombre
 
-Outer **+66 (0x42)** aparece en la lista de IDs cuya longitud exterior entrante se codifica en 24 bits sesgados por +128 (sección 199). Sin embargo:
-- no aparece como condición explícita ni como entrada de las packed-switch/sparse-switch de `M/a.V` (predespacho);
-- tras el switch principal de `a0/a.n`, se comprueba `packet.a == 0x42` y se entra en `:cond_1bc`;
-- esa rama solo obtiene la referencia estática `b0/C.a:[S` y continúa hacia la salida común;
-- no lee bytes del payload, no llama a un parser, no modifica estado ni emite respuesta.
+**Corrección expresa de la versión anterior de esta sección:** +66 sí tiene emisor cliente y parser inbound. La rama `:cond_1bc` citada anteriormente no corresponde al outer 0x42; este paquete se enruta mediante el packed-switch que comienza en 0x3E y su índice 0x42 cae en `:pswitch_38`.
 
-En la cobertura del cliente examinada, +66 es por tanto un outer reconocido por el framing, pero funcionalmente sin handler útil. No se ha encontrado serializer outbound +66. Esto no demuestra que el servidor nunca lo envíe ni que el payload carezca de significado en otra versión o en otra capa no inspeccionada; el cliente 2.5.0 aquí estudiado lo deja sin consumir.
+**Solicitud outbound**
+- El emisor está en `m/l.b(String name, Lh0/f cache)`.
+- Busca primero `name` en el diccionario de caché que recibe como segundo argumento.
+- Si no existe, crea un `h0/e` nuevo y consulta el blob privado `{clientType}ImgByName_Erree{name}` mediante `LM/a.C`.
+- Si el blob privado existe, el primer byte se copia a `h0/e.d` y el bloque completo se intenta decodificar con `Ld0/a.a(bytes)`.
+- Si no hay bitmap válido, decrementa `h0/e.c`. Cuando el valor es <= 0 construye outer **+66 (0x42)** y escribe un único modified UTF `name`. Lo envía por el wrapper devuelto por `a0/b.D()`; esta ruta no selecciona explícitamente u.
+- El objeto `h0/e` se conserva en caché incluso cuando la imagen falta. Como su contador queda en 0 o negativo, cada llamada posterior que siga encontrando `bitmap == null` vuelve a cumplir `c <= 0` y puede reemitir el request. No se observa un temporizador de backoff dentro de este método.
 
-### 207.3. Tabla de distinción de los ocho outer especiales de 24 bits
+**Respuesta inbound**
+- El packed-switch principal `a0/a.n` empieza en outer 0x3E; sus entradas 0x3E–0x42 se asignan a `:pswitch_3c` … `:pswitch_38`.
+- La entrada 0x42 llama explícitamente a `a0/a.t(LY/a;)`.
+- El payload se lee en este orden:
+  1. modified UTF `name`;
+  2. signed byte `type`;
+  3. bloque binario `LM/a.O(packet)`, es decir signed int32 length + bytes;
+- El handler decodifica el bloque con `Ld0/a.a(bytes)`; si falla, usa bitmap null.
+- Finalmente llama `m/l.a(name, bitmap, type)`, que crea/reemplaza la entrada `h0/e` en la Hashtable estática `m/l.a`, fija el timestamp `b=0`, el byte `d=type` y el bitmap decodificado.
 
-| Outer | Comportamiento cliente confirmado |
-|---:|---|
-| -32 (0xE0) | Request por short ID; respuesta short ID + int32 length + image bytes; caché h0/a. |
-| -66 (0xBE) | Request por short ID; respuesta definición + mode + imagen; caché m/e → m/f. |
-| 11 (0x0B) | Request por short ID de tipo; respuesta definición + mode + atlas; actualiza b0/u.r0 y sus instancias activas. |
-| -67 (0xBD) | Request por int32 SmallImage ID; respuesta ID + int32 length + image bytes. |
-| -74 (0xB6) | Subprotocolo de descarga por ruta con versionado ResVersion. |
-| -87 (0xA9) | Bundle versionado NRdata, seis blobs. |
-| +66 (0x42) | Sin handler útil identificado en el dispatcher 2.5.0. |
-| +12 (0x0C) | Push con subcmd 0 que reutiliza parser de definiciones NRitem. |
+La respuesta se asocia por igualdad del nombre UTF, no por ID numérico. El handler de recepción actualiza la caché en memoria; no llama directamente a `LM/a.Y` para persistir el bloque recibido. La lectura posterior de la clave privada `{clientType}ImgByName_Erree{name}` existe, pero no prueba que esta respuesta concreta la escriba otro subsistema.
 
-La cabecera especial es únicamente una regla de framing. No implica que estos ocho mensajes compartan tipo de contenido, canal de salida o secuencia de respuesta.
+**Doble longitud:** el outer 0x42 está en la familia cuya longitud exterior entrante es de 24 bits sesgados por +128 (sección 199); dentro de ese payload, `LM/a.O` lee otra longitud signed int32 para los bytes de imagen. La salida cliente→servidor usa el framing exterior habitual de 16 bits en el writer observado.
 
-Fuentes: `smali/a0/a.smali` (`z(LY/a;)`, `:cond_160`, `:cond_1bc`, dispatcher); `smali/M/a.smali` (`V(LY/a;)`); `smali/a0/a.smali` (`h(DataInputStream,true)`); `smali/b0/l.smali` (`y0()`); `smali/f0/a.smali` (`j()`). Evidencia REA #38 optimizado; conclusión acotada al cliente.
+### 207.3. Tabla de distinción de outer +12 y +66
+
+| Outer | Dirección/formato | Efecto cliente demostrado |
+|---:|---|---|
+| +12 (0x0C) | Server→client: subcmd byte 0 + catálogo typed NRitem | Reutiliza `a0/a.h(...,true)`, persiste las variantes NRitem pertinentes y refresca recursos/UI. |
+| +66 (0x42) | Client→server: modified UTF name | Solicita una imagen que falta en caché por su nombre lógico. |
+| +66 (0x42) | Server→client: modified UTF name + signed byte type + int32 blob length + bytes | Decodifica la imagen y actualiza la entrada `h0/e` correspondiente en `m/l.a`. |
+
+### 207.4. Límites y reglas de compatibilidad
+
+- Para +12, el subcommand observado es 0; conservar la distinción con -28/subcmd8 aunque ambos llamen al mismo parser.
+- Para +66 outbound, no añadir ID, byte de tipo ni longitud interna: el payload del request es solo un modified UTF name.
+- Para +66 inbound, la respuesta debe repetir el mismo nombre, añadir el signed byte de tipo y después el bloque con length int32.
+- No asumir que el byte `type` sea número de frames sin más prueba. El renderer divide ancho de bitmap por `h0/e.d` y usa ese resultado como cantidad de frames al construir `g0/a`; puede describirse como divisor/cantidad de subframes observada.
+- La entrada recibida se guarda en el Hashtable del proceso; no está demostrado que la respuesta 0x42 se persista automáticamente a disco.
+- El uso de `LM/a.O` tiene el riesgo de lectura parcial ya descrito; el servidor debe entregar el blob completo.
+- El hecho de que el outer 0x42 use framing largo de entrada no cambia el esquema de contenido UTF+byte+blob ni el framing de salida.
+
+Fuentes: `smali/m/l.smali` (`b(String,Lh0/f;)`, `a(String,Ld0/a;B)`); `smali/a0/a.smali` (`t(LY/a;)`, dispatcher `:pswitch_38`, tabla `:pswitch_data_3`, `x(LY/a;)`, `y(LY/a;)`); `smali/h0/e.smali`; `smali/M/a.smali` (`q(String)`); `smali/LM/a.smali` (`O`). Evidencia REA #38 optimizado; sin tráfico remoto capturado.
+
+### 207.5. Callers que solicitan nombres de imagen conocidos
+
+Se encontraron tres callsites directos del método `m/l.b(name,cache)`:
+1. **Outer -30/subcommand 1, mode 1 — familia Skills:** para la entrada de habilidad que coincide por `Z/K.b`, toma el tipo local `Z/K.a.a` y el byte `resourceGroup` recibido, y solicita 20 nombres:
+   `Skills_{skillType}_{resourceGroup}_{frame}`, con `frame=0..19`.
+   Estos requests son lazy: cada nombre consulta primero el caché y solo emite 0x42 si no tiene bitmap local válido.
+2. **Outer 24 (0x18), subcommand 2 — banners:** lee signed int32 `bannerKey`, signed byte `variant` y signed short `bannerIndex`; usa el nombre `banner_{bannerIndex}` con la misma caché y guarda además el string compuesto `{bannerIndex},{variant}` asociado a `bannerKey` en `f0/a.q0`. Así la UI puede resolver el dato de banner a su imagen nombrada.
+3. **`M/a.q(String)` — lookup genérico de renderer:** delega también en `m/l.b(name,m/l.a)`; si ya existe bitmap, crea un `g0/a` usando ancho de imagen dividido por `h0/e.d` como número de frames (mínimo 1). Si falta bitmap, retorna null mientras la solicitud puede quedar emitida/pendiente.
+
+Además del callsite genérico, se localizaron numerosos consumidores de `M/a.q` dentro de `Z/h` y `b0/e`, por lo que la ruta 0x42 no se limita a las imágenes de habilidades ni banners. No se asigna una categoría de juego a los nombres dinámicos construidos por esos consumidores hasta seguir cada uno de sus formatos.
+
+Fuentes: `smali/a0/a.smali` (`x`, `y`); `smali/M/a.smali` (`q`); `smali/m/l.smali`; `smali/h0/e.smali`. Evidencia REA #38.
