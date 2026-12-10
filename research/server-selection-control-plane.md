@@ -11561,3 +11561,35 @@ El mismo identificador exterior se utiliza en ambos sentidos, pero los cuerpos n
 **Comparación original/optimizado en REA #440:** los métodos a0/b.U, M/a.V y b0/y.e son idénticos byte a byte entre ambos proyectos decodificados. La comparación de archivos completos muestra que algunas otras clases sí difieren por las optimizaciones, por lo que esta afirmación se limita a esos métodos concretos.
 
 **Pendiente:** rastrear todos los consumidores de b0/e.x0[][] y Z/l para determinar qué pantalla/servicio representan; rastrear respuestas posteriores a subcomandos 0–5 y el significado de cada campo.
+
+
+## 239. Outer -100: el conjunto recibido alimenta un menú contextual condicionado por los campos del registro
+
+### 239.1. Selección de la entrada activa
+
+El método b0/y.A() obtiene la entrada activa desde b0/e.x0[ E ][ x0 ] y la conserva en b0/y.T. Si el índice activo es negativo, no construye acciones. La entrada seleccionada es un objeto Z/l, no un ID de entidad del mundo.
+
+El método prepara una colección temporal de acciones Z/c. Las acciones se condicionan por los campos del propio Z/l, por el modo local n0 y por el estado de la interfaz. Esto demuestra que los registros recibidos por outer -100 no son solo filas de presentación: alimentan un menú de operaciones asociado al registro seleccionado.
+
+### 239.2. Ramas observadas en la construcción del menú
+
+- Si Z/l.p es true, la rama exige además Z/l.l > 0 y construye una acción cuyo texto combina la cadena localizada Z/Y.m4 con el valor Z/l.l formateado mediante b0/C.g(long). La acción recibe el objeto Z/l seleccionado.
+- Si no se cumple esa rama y el modo local n0 == 4, construye tres acciones separadas con textos Z/Y.e2, Z/Y.d1 y Z/Y.f2.
+- En la rama general, si Z/l.j == 0 y Z/l.k == 0, consulta Z/l.i. Cuando i != 0, genera una acción con texto compuesto por Z/Y.l4, el valor i formateado y Z/Y.Y4. Cuando i == 0, genera otra acción con las cadenas Z/Y.e2 y Z/Y.e4.
+- En otra rama, cuando el campo de tipo/estado Z/l.j == 8, las opciones dependen de si Z/l.j y Z/l.k son positivos; los valores se presentan con Z/Y.m4 y cadenas localizadas distintas (Z/Y.u1 y Z/Y.v1).
+- Las ramas restantes también usan j/k y el estado n0 para decidir qué acciones agregar. No se asigna significado de dominio a esos campos únicamente por su uso en las condiciones.
+
+Los identificadores de callback de estas acciones son constantes locales de la interfaz. No se deben confundir con identificadores de paquete. El mapeo completo de cada callback a su handler y, desde allí, a los subcomandos salientes de outer -100 requiere una correlación adicional; no se presume que todos los callbacks construidos por A() terminen en el mismo método de envío.
+
+### 239.3. Implicaciones para el modelo de datos
+
+La respuesta outer -100 tiene tres niveles distintos:
+1. Slot de colección y metadatos N/O.
+2. Registro Z/l con referencia a una definición Z/q y campos numéricos/flags propios.
+3. Menú contextual calculado localmente a partir de la entrada activa y del modo de interfaz.
+
+Por tanto, el servidor entrega datos que condicionan las operaciones disponibles, pero el cliente construye localmente la presentación y las acciones. Un servidor compatible tendrá que preservar los campos que el cliente consulta, aunque su semántica comercial exacta siga sin estar establecida.
+
+**Evidencia:** REA #440, APK original, b0/y.smali método A()V y M/a.smali método V(LY/a;)V. El método A()V de b0/y es idéntico byte a byte entre original y optimizado. No se infiere que la pantalla sea tienda, mercado, inventario ni sistema de intercambio.
+
+**Pendiente:** correlacionar cada callback Z/c con su handler efectivo; resolver las cadenas localizadas Z/Y y los consumidores de Z/l.j/k/i/l/p; determinar cuáles de las acciones generan outer -100 y qué respuestas reciben.
