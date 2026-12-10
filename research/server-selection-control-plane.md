@@ -11412,3 +11412,25 @@ El punto de llegada puede aplicar `I0.T` mediante `I0.z(T,0,V,U)`. La rutina `b0
 **Resultado:** se confirma el enlace entre activación de habilidad, selección de objetivo, efecto móvil que sigue al objetivo y una posible aplicación de recurso en la llegada. El cliente no permite concluir que todos los efectos visuales sean daño ni que `T` sea la fórmula de daño; es un delta de recurso recibido del servidor.
 
 **Fuentes:** REA #37/#38 optimizados, `a0/a.smali` método `n(LY/a;)` outer -60, `b0/e.smali` métodos `G0`, `e1`, `c0`, `z`, `Z/E.smali`, `Z/d.smali`, `m/p.smali`. La comparación con el APK original se está ejecutando en GitHub Actions; no declarar aún estos hallazgos como validados en el binario original.
+
+
+## 235. Integridad de los artefactos REA #37 y #38: el código y los recursos son idénticos
+
+Se compararon directamente los APK contenidos en los dos artefactos descargados y los dos árboles Smali completos extraídos de `decoded-project-optimized.zip`.
+
+### Resultados verificables
+
+- SHA-256 del APK original descargado en ambos workflows: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+- SHA-256 del APK optimizado #37: `ba8e035a9b95c9efd66c39f0f8f491ed124eb6a0b4eadc4b53587d2071a7206d`.
+- SHA-256 del APK optimizado #38: `02945b5e8041903f56e960bdc73ccc2a374d91780dedb4f726d0725cae4db71d`.
+- Ambos APK optimizados contienen 3.015 entradas de archivo; se compararon los SHA-256 de cada entrada.
+- **3.014 de las 3.015 entradas son idénticas.** La única entrada distinta es `META-INF/ANDROIDD.RSA`, la firma RSA.
+- Los dos proyectos decodificados tienen exactamente 580 archivos Smali cada uno; no hay archivos añadidos/eliminados y **los 580 son idénticos byte a byte**.
+
+### Interpretación
+
+La diferencia de SHA-256 del contenedor APK no representa una diferencia del código Smali ni de los recursos empaquetados: en estos dos artefactos se limita al bloque de firma RSA. Por ello, #37 y #38 no deben tratarse como dos revisiones de código independientes. Son dos builds con el mismo contenido de programa/recursos y firmas distintas.
+
+El hash del APK original es idéntico en ambos informes, lo que confirma que los dos workflows partieron de la misma descarga original. Esto no sustituye la comparación de contenido original vs optimizado; esa comparación directa ya se añadió al workflow y está en ejecución.
+
+**Método:** descarga de los dos artefactos, extracción del APK interno y de ambos `decoded-project-optimized.zip`, comparación de entradas ZIP por SHA-256 y comparación recursiva de todos los archivos `.smali`. Evidencia reproducible en el entorno de análisis de esta sesión.
