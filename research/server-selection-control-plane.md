@@ -8705,3 +8705,80 @@ La cadena observada queda:
 No está demostrado que el servidor use exactamente el mismo `Z/M` o repita las mismas fórmulas. El parser inbound -45/subcmd0 también indexa `u1`, pero tiene un payload diferente y un flujo de dirección distinto.
 
 Fuentes: `smali/b0/l.smali` (`B(Z/K)`); `smali/b0/e.smali` (`i1()`, `G0`); `smali/a0/b.smali` (`r0(I)`, `C0(B)`); `smali/b0/J.smali` (`p(III)`, flags de tile); `smali/Z/K.smali`, `smali/Z/N.smali`, `smali/Z/M.smali`. Evidencia REA #38 optimizado.
+
+
+## 193. Cobertura completa del parser inbound outer -45 (0xD3): subcomandos 0–8, 20 y 21 (REA #38 optimizado)
+
+**Corrección sustancial a la sección 132:** la lectura completa de `a0/a.n(LY/a)` muestra que la rama de outer -45 no se limita a subcomandos 0, 20 y 21. También procesa 1, 3, 4, 5, 6, 7 y 8. El valor 2 no tiene rama dedicada. Esta sección prevalece sobre el resumen incompleto de sección 132 en cuanto a cobertura del parser.
+
+### 193.1. Prefijo común
+
+Para los subcomandos de la rama `:pswitch_15`:
+1. signed byte `subcommand`;
+2. signed int32 `entityId`;
+3. signed short `descriptorIndex`.
+
+El handler resuelve el singleton local si `entityId == b0/e.a0().y`; en caso contrario busca la entidad remota mediante `b0/l.D(entityId)`. No confundir el short `descriptorIndex` con el type ID `Z/K.a.a` que se comunica por outer 0x22.
+
+### 193.2. Matriz de subcomandos recibidos
+
+| Subcomando | Tail adicional | Efecto client-side |
+|---:|---|---|
+| 0 | Dos listas contadas después de la cabecera; ver 132.2 | Ejecuta descriptor G0 para entidad remota según bit de mapa, actualiza objetos G1 y feedback/estados locales/remotos para tipos 42–48. |
+| 1 | Ninguno | Para una entidad remota encontrada, establece `Y0=true`; la rama del singleton local no establece ese flag en este bloque. |
+| 2 | Sin rama reconocida | No tiene handler dedicado en este método. |
+| 3 | Ninguno | Limpia `Y0` del destinatario; en el jugador local también cierra/reset el panel correspondiente. |
+| 4 | signed short | Actualiza `Z0` y timestamp `b1`; la ruta local guarda `receivedShort-1000`, la ruta remota guarda el short recibido y además recalcula flags de acción mediante `h1(boolean)` según `entity.z`, mapa y rangos del descriptor. |
+| 5 | Ninguno | Ejecuta `entity.L0()` para limpiar/terminar el estado temporal de acción del destinatario. |
+| 6 | Ninguno | Asigna descriptor `b0/l.u1[descriptorIndex]` llamando a `entity.v0(descriptor,0)`; para entidad remota también refresca `h0/c.h()`. |
+| 7 | signed short | Actualiza `Z0` y timestamp `b1`; el objetivo remoto llama primero a `h1(true)` y refresca `h0/c.h()`. La ruta local no hace la misma llamada `h1`. |
+| 8 | Ninguno | En entidad remota encontrada, asigna `b0/l.u1[descriptorIndex]` mediante `v0(descriptor,0)`; no hay la misma rama para el singleton local. |
+| 20 | byte, byte, short, byte booleano, byte, byte opcional/tolerante | Actualiza parámetros de estado/acción mediante `entity.h(shortIndex, boolean, byteA, byteB, byteC, shortValue)`; el último byte leído después del parámetro usado se consume sin almacenarse. |
+| 21 | dos shorts de Z/F, dos shorts adicionales, byte, count + lista targets, byte opcional | Construye un descriptor de destino y llama a `entity.i(...)`; la lista puede referirse a objetos G1 por byte o entidades por int32. Ver sección 170 para los códigos de efectos. |
+
+### 193.3. Subcomando 4: detalle de la actualización temporizada
+
+Para entidades remotas, después de resolver el actor:
+- examina `entity.z`;
+- examina el modo de mapa `b0/J.q`, con tratamiento especial cuando es `0xAA`;
+- usa los rangos del índice recibido `0x46..0x4C` y `0x4D..0x53` para elegir si llama a `h1(false)` o `h1(true)` en varias combinaciones de `z` y modo de mapa;
+- guarda el short de cabecera `descriptorIndex` en `entity.D0`;
+- si el índice cae en `0x46..0x4C`, establece `entity.G2=true`;
+- lee un signed short de cola en `entity.Z0` y guarda `System.currentTimeMillis()` en `entity.b1`.
+
+Para el singleton local, este subcomando lee el signed short de cola y guarda `Z0=short-1000`, junto al timestamp `b1`. Esta asimetría debe preservarse.
+
+No se asigna semántica a `D0`, `G2` o `Z0` más allá de sus usos observables en la secuencia de acción.
+
+### 193.4. Subcomandos 6 y 8: descriptor y secuenciador Z/M–Z/L
+
+`b0/e.v0(Z/M,int)`:
+- conserva el descriptor recibido en `B2`;
+- calcula y guarda un descriptor derivado `C2`;
+- reinicia `E2`, índice de paso `l2`, índices auxiliares `m2..u2`, los offsets/estados `s2`, y los tres handles de sprite `v2/w2/x2`;
+- el descriptor derivado aplica remapeos de rangos:
+  - 0..6 → tabla `u1[0..6]`;
+  - 14..20 → tabla `u1[14..20]`;
+  - 28..34 → rango dependiente de `v3` (incluye base 0x1C o 0x69);
+  - 63..69 → tabla `u1[63..69]`;
+  - 107..109 → tabla `u1[107..109]`;
+  - el resto conserva el descriptor original.
+
+El secuenciador de la entidad `e1()` se ejecuta más adelante desde `O0()`: lee la fase actual de `B2/C2`, recorre sus entradas `Z/L`, toma hasta tres capas `Z/L.b/e/h`, carga referencias de recursos `NR_effect` y, según `Z/L.k`, crea `Z/b` (1..99) o `Z/E` (>=100). Ver secciones 188–190.
+
+Así, subcomando 6/8 no crea necesariamente el proyectil en el instante de lectura; configura el descriptor/estado que las siguientes actualizaciones de la entidad ejecutarán.
+
+### 193.5. Subcomandos 1/3/5/7 como transiciones de estado
+
+- 1 y 3 son operaciones de bandera `Y0` (encender/apagar); el subcomando 3 también limpia el panel local.
+- 5 llama a `L0()`, que limpia `H2/I2/G2/A2`, puede limpiar `G1` bajo condiciones de jugador local y resetear `b0/l.P`.
+- 7 actualiza una marca temporal de duración `Z0/b1` y, en la rama remota, ejecuta `h1(true)` y refresca la UI/estado.
+- 4 también actualiza la pareja `Z0/b1`, pero usa una regla de valor distinta para el singleton local y condiciones adicionales por mapa/índice para entidades remotas.
+
+No deben reducirse a una familia “ACK de habilidad”: cada uno modifica un estado distinto.
+
+### 193.6. Dirección y no equivalencia con C0 outbound
+
+El emisor `C0(byte)` (secciones 191–192) usa el mismo outer -45, pero envía solo un byte. Este parser inbound primero espera byte + int32 + short y luego un tail dependiente de subcomando. En este parser, los subcomandos 0,1,3,4,5,6,7,8,20,21 no son una repetición de los bytes C0 0..10 en el sentido de ACK. La coincidencia de outer opcode no hace simétricos los dos formatos.
+
+Fuentes: `smali/a0/a.smali` (handler outer -45, `:pswitch_15`); `smali/b0/e.smali` (`v0`, `e1`, `L0`, `h1`, `G0`, `h`, `i`); `smali/b0/l.smali` (`u1`); `smali/Z/L.smali`, `smali/Z/M.smali`. Evidencia REA #38 optimizado.
