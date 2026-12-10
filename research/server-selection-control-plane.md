@@ -10563,3 +10563,108 @@ Con las secciones 217–218, outer -95 permite documentar al menos estos pasos:
 Los subcomandos 2–5 quedan pendientes de documentación individual. No se asigna significado de dominio a la clave ni al objeto.
 
 **Fuentes:** `smali/a0/a.smali` (outer -95, `:pswitch_2b`, ramas subcmd6/7); `smali/b0/u.smali` (`C()`); `smali/b0/l.smali` (`G1`, `D(int)`). REA #37/#38 optimizados; las clases inspeccionadas coinciden byte a byte entre ambos árboles. APK original de entrada coincide con el adjunto por SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Sin tráfico real capturado.
+
+
+
+## 219. Outer -95 (0xA1), subcomandos 2–3: transición entre entidades y actualización de objeto G1 (REA #37/#38)
+
+**Alcance:** continuación del handler `a0/a.n(Y/a)`, rama `:pswitch_2b`. Se mantiene la distinción entre clave `b0/u.w` y posición de índice dentro de `G1`.
+
+### 219.1. Subcomando 2: operación temporal entre dos entidades
+
+Payload leído en orden:
+1. signed int32 `actorId`;
+2. signed int32 `otherEntityId`;
+3. signed int64 `durationValue`;
+4. signed int64 adicional, consumido pero no conservado en la rama inspeccionada.
+
+Resolución:
+- `actorId` se compara con el ID del singleton local; si coincide, el actor es la entidad local.
+- En otro caso, se busca la entidad remota con `b0/l.D(actorId)`.
+- `otherEntityId` se resuelve también mediante `b0/l.D(otherEntityId)` en la rama donde el actor es local; para actor remoto se usa la entidad resuelta por el primer ID y se consulta el segundo ID según la rama correspondiente.
+
+Efecto cuando ambas entidades necesarias existen:
+- Si el objeto G1 asociado al actor tiene `Y=true`, se llama `b0/e.z(durationValue,0,true,false)`.
+- En caso contrario, se guarda `durationValue` en `b0/u.E` y se llama `b0/u.z(otherEntity)`.
+- En el camino inverso, cuando el objeto G1 de la entidad objetivo tiene `Y=true`, se aplica la misma operación temporal a la entidad; si no, se guarda el long en `E` y se enlaza el objeto mediante `z(entity)`.
+
+El método `b0/e.z(JJZZ)` resta sus dos argumentos long de los contadores `L/K`, activa flags de actualización globales y aplica límites inferiores de cero a esos contadores. El handler pasa el long recibido como primer argumento y cero como segundo; los dos booleanos son `true,false`. El significado de dominio de `durationValue` y del segundo long descartado no está demostrado.
+
+### 219.2. Subcomando 3: actualizar h de una entrada G1 y mostrar texto flotante
+
+Payload:
+1. signed int32 actorId;
+2. signed int32 clave de objeto G1;
+3. signed int64 nuevo valor;
+4. signed int64 valor auxiliar.
+
+El cliente resuelve el actor local o remoto. Si no encuentra la entidad, no realiza la actualización. Si la encuentra:
+- obtiene el objeto mediante `b0/l.I(clave)` (búsqueda por `b0/u.w`);
+- si el objeto existe, lo asocia al actor mediante `actor.F0.h(objeto)`;
+- escribe el primer long en `b0/u.h`;
+- llama `b0/u.E()`, que recalcula la relación porcentual `h/i`;
+- si el long auxiliar es cero, coloca el texto localizado `Z/Y.v2` (documentado como “Meleset” en sección 215); si no es cero, construye un texto decimal con ese valor y lo muestra en la posición derivada del objeto.
+
+La rama no lee el long auxiliar como índice ni lo asigna a `h/i`; su uso observado es seleccionar el texto flotante. El texto exacto concatenado depende de la conversión decimal del long.
+
+### 219.3. Límites
+
+- Ambos subcomandos usan IDs de entidad int32 y clave G1 int32, pero los roles no son intercambiables.
+- El subcomando 2 consume dos longs; solo el primero llega a las operaciones de tiempo/estado descritas. No atribuir significado al segundo.
+- El subcomando 3 actualiza `h`, no `i`; `i` sigue siendo el denominador de sección 216.
+- No se asigna un nombre de gameplay al objeto ni a la transición.
+- Evidencia estática de cliente; no demuestra la implementación del servidor.
+
+**Fuentes:** `smali/a0/a.smali` (outer -95, `:pswitch_2b`, bloques subcmd2/3); `smali/b0/e.smali` (`z(JJZZ)`); `smali/b0/u.smali` (`h(b0/u)`, `z(b0/e)`, `E()`); `smali/b0/l.smali` (`D(int)`, `I(int)`, `J0(...)`). REA #37/#38 optimizados; las clases inspeccionadas coinciden byte a byte entre ambos árboles. APK original adjunto coincide por SHA-256 con la entrada REA: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Aún no es contraste directo Smali original-vs-optimizado. Sin tráfico real capturado.
+
+
+## 220. Outer -95 (0xA1), subcomandos 4–5: asociación activa, descriptor visual y progreso G1 (REA #37/#38)
+
+### 220.1. Subcomando 4: asociar un objeto G1 como E0 de una entidad
+
+Payload leído:
+1. signed int32 actorId;
+2. signed int32 clave de objeto G1;
+3. signed int64 valor de progreso;
+4. signed int64 valor auxiliar.
+
+El cliente resuelve `actorId` como entidad local o remota. Si no encuentra la entidad, no aplica la operación. Si la encuentra:
+- obtiene el objeto con `b0/l.I(clave)`;
+- lee el bitfield de celda de la entidad mediante `b0/J.q(entity.p,entity.q)` y comprueba el bit `0x02`;
+- selecciona un elemento de `b0/l.u1` usando el signed byte asociado al objeto, y llama `entity.G0(descriptor,0)` cuando el bit está presente o `entity.G0(descriptor,1)` cuando no lo está;
+- compara la coordenada X de la entidad con `object.j` y establece `entity.x` con el valor de rama correspondiente;
+- asigna el objeto a `entity.E0`;
+- asigna el primer long a `object.h` y llama `object.E()`;
+- el segundo long selecciona el texto flotante: cero usa `Z/Y.v2`; distinto de cero genera texto decimal.
+
+La rutina `G0(Z/M,int)` altera el estado de animación/acción de la entidad a partir del descriptor y del modo recibido. En el código inspeccionado también tiene guards de estado; por ello, la llamada no garantiza que todas las entidades ejecuten un cambio visible en cualquier momento.
+
+### 220.2. Subcomando 5: variante de asociación con descriptor explícito
+
+Payload leído:
+1. signed int32 actorId;
+2. signed byte descriptorIndex;
+3. signed int32 clave de objeto G1;
+4. signed int64 valor de progreso;
+5. signed int64 valor auxiliar;
+6. signed int64 valor de texto.
+
+El actor se resuelve local/remoto. Si no existe, el handler termina esa rama. Si existe:
+- consulta el bit `0x02` del mapa en las coordenadas del actor;
+- obtiene `b0/l.u1[descriptorIndex]` y llama `entity.G0(descriptor,0)` si el bit está presente, o `entity.G0(descriptor,1)` si no;
+- obtiene el objeto G1 mediante `b0/l.I(clave)`;
+- si el objeto existe, lo asigna a `entity.E0`, escribe el primer long en `object.h` y llama `object.E()`;
+- compara el segundo long con cero: cero coloca el texto localizado `Z/Y.v2`; distinto de cero crea texto decimal a partir de ese segundo long. El tercer long también se consume; en esta rama se usa para formar el texto decimal en la ruta no-cero.
+
+**Diferencia estructural respecto del subcomando 4:** el subcomando 5 trae explícitamente un signed byte para indexar `u1`; el subcomando 4 obtiene el byte descriptor desde el estado del objeto G1. No normalizar ambos formatos a un único payload.
+
+### 220.3. Precauciones de parser y significado
+
+- Los subcomandos 4 y 5 usan signed int32 para actor/clave G1, pero el descriptor del subcmd5 es signed byte. Preservar el signedness.
+- La indexación `u1[descriptorIndex]` puede fallar si el valor está fuera del rango; el handler está bajo su guard de excepción general. No añadir una validación inventada al protocolo.
+- El bit `0x02` es un test del bitfield de celda; su significado semántico no se identifica aquí.
+- `E0` es un campo de entidad distinto de `F0`; no confundir esta asociación con las operaciones subcmd0/1/6/7.
+- Los longs actualizan `h` y/o texto flotante; el dominio real del valor sigue sin conocerse.
+- Evidencia estática del cliente, no lógica server-side.
+
+**Fuentes:** `smali/a0/a.smali` (outer -95, `:pswitch_2b`, bloques subcmd4/5); `smali/b0/e.smali` (`G0(Z/M,int)`, campos `E0/x/p/q`); `smali/b0/u.smali` (campos `h/j`, `E()`); `smali/b0/J.smali` (`q(pixelX,pixelY)`); `smali/b0/l.smali` (`u1`, `I(int)`, `J0(...)`). REA #37/#38 optimizados; clases inspeccionadas coinciden byte a byte. APK original adjunto coincide con entrada REA por SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Pendiente comparación directa del Smali del APK original. Sin tráfico real capturado.
