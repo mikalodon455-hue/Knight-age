@@ -10780,3 +10780,50 @@ Se recuperó el Smali decodificado del artefacto #38 y se compararon byte a byte
 - `a0/a.smali`: SHA-256 `ca9b9816f90d964d914a7b834871005f51cda2cc0f39a34d254f9acea9ad970a` en ambos.
 
 Los tres archivos son idénticos byte a byte entre REA #37 y #38. Por tanto, la construcción de la subclase, la rama de alta tipo -100 y el parser outer +127 descritos aquí quedan contrastados en los dos artefactos optimizados. Esto no sustituye la comparación con el APK original ni demuestra la lógica del servidor.
+
+
+## 224. Outer -45 (0xD3): notificaciones de estado durante la activación de habilidades
+
+**Objetivo:** enlazar los envíos compactos outer -45/byte con el flujo de activación de una habilidad en la entidad local. Este apartado describe el cliente; no asigna nombres de dominio a los códigos internos ni infiere la lógica del servidor.
+
+### 224.1. Serializador
+
+En `a0/b.C0(byte)` el cliente construye outer **-45 (0xD3)** y escribe exactamente un único signed byte antes de encolarlo mediante `g0/b.j(...)`. No escribe ID de entidad, coordenadas, longitudes ni datos adicionales en esta variante.
+
+Este formato debe mantenerse separado del emisor directo documentado en la sección 212, que usa el mismo outer -45 pero un payload de 11 bytes con subcomando 20 y datos de posición/estado/objetivo. La coexistencia de ambas formas demuestra que el primer byte funciona como selector de subcomando o variante, no que todos los outer -45 tengan el mismo esquema.
+
+### 224.2. Relación con la activación local de habilidad
+
+La rutina `b0/e.G0(Z/M, int)` procesa una definición `Z/M` asociada a la selección actual `Z/K`. Para la entidad local (`f0=true`), y después de varias guardas de estado, objetivo, cooldown y disponibilidad, puede invocar `a0/b.C0(byte)`.
+
+En esa ruta se observaron estas asociaciones entre el campo byte `Z/N.a` de la habilidad seleccionada y el byte enviado:
+
+| `Z/N.a` | Byte outer -45 | Observación de flujo |
+|---:|---:|---|
+| 6 | 0 | Se envía en la rama de activación correspondiente; también activa un flag local de `b0/l`. |
+| 8 | 1 o 3 | Alterna según el flag local `Y0`: primera rama envía 1 y marca el estado; la siguiente envía 3 y limpia ese flag. |
+| 10 | 4 | Envío asociado al procesamiento de esta clase de habilidad. |
+| 11 | 4 | Comparte el mismo byte de salida que el tipo 10. |
+| 12 | 5 | Se envía en la rama de transición que también limpia estado de la UI de habilidad. |
+| 13 | 6 | Se envía después de las guardas locales; ciertas condiciones retornan antes de emitirlo. |
+| 14 | 8 | Se envía junto con la transición local `h1(true)`. |
+| 19 | 9 | Se envía en la rama correspondiente a este tipo. |
+| 21 | 10 | Se envía en la rama correspondiente a este tipo. |
+
+Los números de la primera columna son valores del byte de tipo de `Z/N`; los de la segunda son bytes literales escritos por `C0`. No se ha demostrado que esos valores sean IDs de habilidad ni nombres de acción del servidor.
+
+### 224.3. Guardas y efectos locales relevantes
+
+Antes de emitir, `G0` puede abortar por estado de la entidad/objetivo, cooldown, estados especiales, restricciones de mapa o flags de acción. También actualiza estado local de selección/animación y, en rutas concretas, el recurso secundario `K`. Por ello, no debe modelarse cada llamada a `G0` como un paquete garantizado: el envío depende de la rama y de sus guardas.
+
+La secuencia tipo 8 es especialmente importante: no es un solo código fijo. El flag `Y0` gobierna el par 1 → 3 en llamadas sucesivas. El parser o una implementación compatible no debe fusionar esas dos notificaciones.
+
+### 224.4. Límites de la conclusión
+
+- Se confirma el formato outbound outer -45 con un byte y su uso desde la rutina local de activación de habilidades.
+- Se confirma la relación entre los tipos `Z/N.a` 6, 8, 10, 11, 12, 13, 14, 19 y 21 y los bytes emitidos en las ramas inspeccionadas.
+- No se asigna significado semántico a los bytes 0–10; para ello falta identificar con certeza sus ramas receptoras del servidor y contrastarlas con tráfico autorizado.
+- La rama inbound outer -45/subcmd20 ya documentada en la sección 212 es un formato distinto. No se ha probado que sea la respuesta directa de ninguno de estos subcomandos de un byte.
+- No se deriva fórmula de daño, consumo autoritativo ni validación server-side a partir de este código.
+
+**Fuentes:** REA #37 y #38, Smali decodificado idéntico byte a byte: `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0(Z/M,int)` y callsites); `smali/Z/K.smali`, `Z/N.smali`, `Z/M.smali` (estructura de selección/definición). SHA-256 `a0/b.smali`: `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`; SHA-256 `b0/e.smali`: `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`. Los dos archivos coinciden byte a byte entre REA #37 y #38. No es evidencia de lógica server-side ni contraste directo con el APK original.
