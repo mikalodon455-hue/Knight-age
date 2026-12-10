@@ -11638,7 +11638,7 @@ Outer +6 es bidireccional, con formatos independientes:
 - cliente → servidor: byte de acción + short de selección/definición;
 - servidor → cliente: long + int + int, que actualizan tres campos locales y refrescan UI.
 
-**Evidencia:** REA #440, APK original, a0/b.smali método g(BI)V; b0/y.smali métodos A()V y e(ILjava/lang/Object;)V; a0/a.smali método n(LY/a;)V rama :cond_16e. Los métodos g(BI), b0/y.A(), b0/y.e() y la rama correspondiente de a0/a.n se contrastaron entre los árboles decodificados original/optimizado; la rama del parser pertenece al dispatcher que presenta diferencias en otras zonas, por lo que la afirmación se limita al bloque de lectura descrito.
+**Evidencia:** REA #440, APK original, a0/b.smali método g(BI)V; b0/y.smali métodos A()V y e(ILjava/lang/Object;)V; a0/a.smali método n(LY/a;)V rama :cond_16e. Los métodos g(BI), b0/y.A() y b0/y.e() se compararon byte a byte entre ambos árboles. La rama de lectura de a0/a.n se inspeccionó en el APK original; como el método completo contiene diferencias en el proyecto optimizado, no se afirma aquí identidad byte a byte de ese bloque.
 
 **Pendiente:** resolver las etiquetas localizadas e2/d1/f2 y a/b/c; rastrear todos los consumidores de h0/i0/j0; correlacionar el resto de callbacks del mismo menú con sus paquetes.
 
