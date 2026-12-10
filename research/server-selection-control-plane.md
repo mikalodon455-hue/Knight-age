@@ -13185,3 +13185,150 @@ Aunque comparten outer +24, los subcommands no forman una sola estructura:
 
 **Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_9`; `La0/a.y(LY/a;)`; `m/l.b`; `b0/e.c0`; `b0/J` renderer; `f0/a` update loop; `g0/e` overlay renderer; `b0/l` renderer.
 
+
+
+## 276. Outer -94 (0xA2): sincronización del tiempo restante de una habilidad/acción local
+
+### 276.1. Payload opcional
+
+El packed-switch de a0/a.n asigna outer -94 a :pswitch_2a. Si DataInputStream.available() no es mayor que cero, la rama termina sin cambios. Si hay datos, lee:
+1. signed short skillKey;
+2. int32 remainingTime.
+
+### 276.2. Búsqueda y actualización
+
+Busca en b0/e.a0().m0 los objetos Z/K cuyo campo b coincide con skillKey. Para cada coincidencia:
+- lee Z/K.e como duración total configurada;
+- si remainingTime < duración total, fija Z/K.f = currentTimeMillis() - (duraciónTotal - remainingTime).
+
+No cambia la duración total e ni agrega una habilidad nueva. Ajusta el timestamp de inicio local para que el renderer calcule el tiempo restante indicado por el servidor.
+
+La colección m0 contiene los objetos Z/K usados por los slots de acción/habilidad de la entidad local. El par (skillKey, remainingTime) sincroniza el temporizador de una entrada existente.
+
+### 276.3. Efectos auxiliares y límites
+
+Antes de buscar la entrada, la rama invoca LM/a.L(17,0.5f) e incrementa h0/c.a. Es una operación auxiliar local; no forma parte del payload.
+
+No hay contador de registros ni ID de entidad en el paquete. Solo puede actualizar el estado de la entidad local y de una entrada Z/K ya cargada.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2a; b0/e.a0().m0; Z/K fields b/e/f; renderer de slots Z/K.
+
+**Pendiente:** traducir skillKey a la definición Z/N y comprobar si remainingTime usa milisegundos en todos los tipos de acción.
+
+## 277. Outer -99 (0x9D): reemplazo de lista de entradas asociadas a entidades
+
+### 277.1. Modo y cabecera
+
+El packed-switch de a0/a.n asigna outer -99 a :pswitch_2f. Lee signed byte mode:
+- solo mode == 0 continúa;
+- otros valores terminan sin reemplazar la lista.
+
+En mode 0 limpia b0/y.g0 y lee unsigned byte count.
+
+### 277.2. Registro por entrada
+
+Para cada entrada:
+1. crea un b0/e auxiliar;
+2. int32 → entityId / b0/e.y;
+3. cinco signed shorts → e2, d2, g2, f2, h2;
+4. modified UTF → nombre b0/e.X;
+5. modified UTF → texto de la entrada;
+6. DataInputStream.readBoolean() → flag.
+
+Crea un b0/p con el texto, adjunta el b0/e auxiliar en b0/p.c y guarda el booleano en b0/p.e. Agrega el b0/p a b0/y.g0.
+
+Después llama b0/y.Y0() y n1() para reconstruir/refrescar la vista.
+
+### 277.3. Interpretación
+
+La lista contiene una referencia de entidad y metadatos de apariencia/nombre más un texto y un booleano por entrada. El objeto b0/e es auxiliar y se adjunta al registro de UI; este handler no inserta las entidades en b0/l.D1.
+
+Por eso se clasifica como lista de entradas asociadas a entidades para una pantalla, no como paquete de spawn ni como una lista confirmada de amigos/miembros de grupo.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2f; b0/y.g0, Y0(), n1(); b0/p.smali.
+
+**Pendiente:** identificar la etiqueta de pantalla, el significado del booleano y si las entradas son participantes, mensajes, contactos u otra colección.
+
+## 278. Outer -98 (0x9E): diálogo de dos botones con texto y dato de acción
+
+### 278.1. Payload
+
+El packed-switch de a0/a.n asigna outer -98 a :pswitch_2e. Lee signed byte mode y pone b0/t.a=false.
+
+Si mode == 0, lee:
+1. modified UTF bodyText;
+2. modified UTF actionData.
+
+Crea dos botones:
+- Z/Y.g1 con callback 0xD8E4D y actionData como dato;
+- Z/Y.h1 con callback 0xD8E4C y dato null.
+
+Pasa ambos botones y bodyText a f0/a.D(...) para mostrar el diálogo.
+
+Para otros valores de mode no se observa lectura adicional ni creación de botones en esta rama.
+
+### 278.2. Diferencia frente a otros diálogos
+
+No es outer -70: no contiene dialogId ni un segundo modo de botón con URI explícito. Tampoco es outer -57, que adjunta dos coordenadas int32 y callbacks 0x2EE2/0x2EE3. Aquí hay solo texto + dato opaco + dos acciones localizadas.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2e; f0/a.D(String,Z/c,Z/c).
+
+**Pendiente:** localizar el dispatcher de callbacks 0xD8E4D/0xD8E4C y determinar si actionData es URI, código de invitación, identificador u otro dato.
+
+## 279. Outer -97 (0x9F): actualización de un valor numérico largo del perfil
+
+### 279.1. Payload
+
+El packed-switch de a0/a.n asigna outer -97 a :pswitch_2d. Lee un único int32 y lo convierte a long, guardándolo en b0/e.S.
+
+El campo no se recibe como int64; la conversión a long ocurre dentro del cliente.
+
+### 279.2. Presentación
+
+El renderer de b0/y construye un texto con la etiqueta localizada Z/Y.D1 y el valor b0/e.S formateado por LM/a.r(long). Ese formatter inserta separadores de miles con puntos y no convierte el valor a fecha/hora.
+
+Por tanto, el paquete actualiza un contador/valor numérico de perfil presentado en pantalla. No se asigna moneda, experiencia, reputación o puntuación sin recuperar la etiqueta D1 y el contexto de la vista.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2d; b0/y.smali renderer; M/a.r(long).
+
+**Pendiente:** recuperar Z/Y.D1 y rastrear otros escritores/consumidores de b0/e.S.
+
+## 280. Outer -96 (0xA0): carga completa de una lista tipada Z/W
+
+### 280.1. Cabecera y reemplazo
+
+El packed-switch de a0/a.n asigna outer -96 a :pswitch_2c. Lee:
+1. signed byte mode;
+2. limpia b0/y.f0;
+3. modified UTF title;
+4. signed byte count.
+
+Crea una lista nueva y lee count registros Z/W.
+
+### 280.2. Formato de cada Z/W
+
+Cada registro consume, en orden:
+1. int32 → h;
+2. int32 → g;
+3. signed short → a;
+4. signed short → b;
+5. signed short → c;
+6. signed short → d;
+7. modified UTF → e;
+8. modified UTF → f;
+9. modified UTF → i.
+
+Agrega cada Z/W a b0/y.f0.
+
+### 280.3. Presentación
+
+Al terminar:
+- guarda title en b0/y.A;
+- llama b0/y.m1(mode) para configurar la vista según el modo recibido;
+- llama b0/y.n1() para refrescarla.
+
+El count es signed byte. No existe un ID por fila ni un mecanismo de merge: el vector f0 se limpia y reemplaza en cada mensaje.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_2c; Z/W.smali; b0/y.m1(B) y n1().
+
+**Pendiente:** identificar los títulos y el significado de los campos Z/W a–i mediante sus consumidores y etiquetas localizadas.
