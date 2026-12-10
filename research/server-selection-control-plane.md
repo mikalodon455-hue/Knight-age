@@ -11476,3 +11476,88 @@ El movimiento ajusta `b/c` hacia `d/e`, mantiene residuos `f/g` y aplica pasos p
 Ambas rutas se actualizan desde el ciclo de entidad `b0/e.O0()` y se dibujan desde `b0/e.c0()`, pero mantienen objetos, catálogos y mecánicas separados. No mezclar sus índices.
 
 **Fuentes:** REA #37/#38 optimizados, `b0/l.smali` (`v0()`, `y0()`), `b0/e.smali` (`e1()`, `O0()`, `c0()`), `Z/b.smali`, `Z/E.smali`, `Z/d.smali`, `h0/h.smali`. Los 580 Smali coinciden entre #37/#38 (sección 235). Comparación del original contra optimizado generada por el workflow, todavía pendiente de recuperar el informe completo. 
+
+
+## 237. Outer -100 (0x9C): respuesta paginada de registros basados en definiciones de objeto (REA #440, APK original)
+
+### 237.1. Enrutamiento y alcance
+
+El dispatcher de gameplay M/a.V(Y/a) contiene el rango packed-switch que comienza en -0x67. Dentro de ese rango, outer -100 (0x9C) llega a :pswitch_8. El método lee el cuerpo como una actualización de datos de lista/colección y escribe en b0/e.x0[][], indexado por un byte recibido. Esta rama existe en el Smali del APK original; no depende de una modificación del optimizado.
+
+### 237.2. Cabecera y selección del slot
+
+Orden exacto de lectura:
+1. Llama a b0/H.a() antes de leer el cuerpo.
+2. Lee un signed byte slot. Si es negativo, abandona esta rama sin procesar registros.
+3. Lee un signed byte y lo guarda en b0/y.N[slot].
+4. Lee otro signed byte y lo guarda en b0/y.O[slot].
+5. Asigna Z/Y.i4 a b0/y.N2 como cadena de presentación.
+6. Lee un unsigned byte recordCount y reemplaza b0/e.x0[slot] por un array de esa longitud.
+
+Los bytes N[slot] y O[slot] se conservan como metadatos separados del conjunto de registros. El código también obtiene ambos valores para uso local; no se les asigna aquí semántica de página actual, página máxima, precio ni estado sin evidencia adicional.
+
+### 237.3. Formato de cada registro
+
+Para cada elemento i de recordCount:
+1. Lee un signed short definitionId.
+2. Si definitionId == -1, deja el slot correspondiente sin objeto y continúa con el siguiente registro; no consume el resto de campos de ese registro.
+3. En otro caso crea Z/l, resuelve definitionId mediante Z/r.a(short) y lo guarda en Z/l.b.
+4. Lee, en orden: signed short → Z/l.d; int32 → Z/l.j; int32 → Z/l.k; signed byte → Z/l.o; int32 → Z/l.g; signed byte → Z/l.s.
+5. Lee signed byte partCount. Si es exactamente -1, no crea el array de partes. Para cualquier otro valor, crea Z/l.a de ese tamaño y procesa cada elemento mediante a0/a.u(Y/a), que devuelve un Z/o o null.
+6. Lee un signed byte extraFlag. Solo si vale exactamente 1 consume cuatro signed shorts y los asigna, en orden, a Z/l.u, v, w y x.
+7. Lee un modified UTF y lo guarda en Z/l.y.
+
+El registro referencia definiciones locales Z/q mediante Z/r, igual que otros formatos de objetos ya documentados. Por eso se describe como una colección de registros respaldados por definiciones; no se etiqueta automáticamente como tienda, mercado, inventario o subasta.
+
+### 237.4. Cierre y refresco de interfaz
+
+Después de procesar el array:
+- Si el flag local calculado al comienzo de la rama está activo, llama b0/y.I0() sobre Lf0/a.d0.
+- Siempre llama b0/y.M0() sobre Lf0/a.c0.
+- Reinicia b0/y.h e b0/y.i a cero.
+
+El flag mencionado se calcula a partir de estado local de pantalla (f0/a.T y b0/y.L2), no es un campo del paquete. No debe incorporarse al formato de red.
+
+### 237.5. Límites del parser
+
+- slot y los contadores iniciales son bytes con signedness diferente: slot se lee signed; recordCount se lee unsigned.
+- El sentinel definitionId == -1 omite el resto del registro.
+- El sentinel partCount == -1 es distinto del sentinel de definición.
+- Los cuatro shorts opcionales solo existen cuando extraFlag == 1.
+- No reinterpretar los int32/shorts como cantidad, precio, nivel o coordenadas sin rastrear sus consumidores.
+
+**Evidencia:** REA #440, Smali del APK original M/a.smali, método V(LY/a;), rama :pswitch_8; resolución local Z/r.a(S) y estructuras Z/l/Z/q. SHA-256 del APK original: 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448.
+
+## 238. Outer -100: solicitudes salientes y acciones de la interfaz de listas
+
+### 238.1. Serializador común
+
+a0/b.U(byte,int,byte,int,int) crea un mensaje outer -100 (0x9C). El primer campo del payload es siempre un signed byte subcommand. El resto depende de ese byte:
+
+| Subcommand | Campos posteriores, en orden |
+|---:|---|
+| 0 | signed short (p2), signed byte (p3), int32 (p4), int32 (p5) |
+| 1 | signed short (p2) |
+| 2 | signed short (p2) |
+| 3 | signed short (p2), signed byte (p3), int32 (p4) |
+| 4 | signed byte (p3), signed byte (p4) |
+| 5 | signed short (p2) |
+| otros | solo el byte de subcomando |
+
+La serialización es condicional y no rellena los campos ausentes. Un parser debe conservar exactamente esta estructura; no puede leer siempre los cinco argumentos.
+
+### 238.2. Llamadas confirmadas desde b0/y
+
+- El manejador b0/y.b(String,String) contiene llamadas al subcomando 0 después de convertir texto a entero. La primera ruta observada transmite p2=0, p3=0, el entero convertido como p4 y p5=1. La segunda ruta usa también subcomando 0; sus argumentos deben mantenerse según el bloque de Smali, sin asignarles un significado de negocio aún.
+- El callback b0/y.e(int,Object) emite subcomandos 1, 2, 3 y 5 tomando el identificador/campo Z/l.d del registro seleccionado. Para subcomando 3 también aporta un byte e int32 adicionales según la rama.
+- Los métodos b0/y.o1() y b0/y.t1() emiten subcomando 4 para cambiar el valor de selección dentro de los arrays N[] y O[]. Los valores enviados se derivan de esos arrays y del índice activo E; el serializador transmite dos bytes.
+
+Esto enlaza el paquete de respuesta de la sección 237 con acciones de una interfaz que mantiene colecciones Z/l y navegación por slots. La función comercial exacta de cada subcomando sigue abierta: el código del cliente permite describir las operaciones y sus argumentos, pero no demuestra cómo las valida o ejecuta el servidor.
+
+### 238.3. Dirección y compatibilidad
+
+El mismo identificador exterior se utiliza en ambos sentidos, pero los cuerpos no comparten una cabecera universal: el cliente antepone un subcomando en sus mensajes salientes; la rama entrante comienza con un slot signed y después sus metadatos/contador. No reutilizar el parser de salida para respuestas ni asumir que el primer byte entrante es un subcomando.
+
+**Comparación original/optimizado en REA #440:** los métodos a0/b.U, M/a.V y b0/y.e son idénticos byte a byte entre ambos proyectos decodificados. La comparación de archivos completos muestra que algunas otras clases sí difieren por las optimizaciones, por lo que esta afirmación se limita a esos métodos concretos.
+
+**Pendiente:** rastrear todos los consumidores de b0/e.x0[][] y Z/l para determinar qué pantalla/servicio representan; rastrear respuestas posteriores a subcomandos 0–5 y el significado de cada campo.
