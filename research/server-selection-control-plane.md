@@ -8555,3 +8555,153 @@ No fusionar:
 - El helper `Z/E` puede aplicar al objetivo valores `T/V/U` mantenidos por el actor, pero eso no demuestra el cálculo autoritativo de HP/KI del servidor.
 
 Fuentes: `smali/a0/a.smali` (`n`, handler `:pswitch_15`); `smali/b0/e.smali` (`v0`, `e1`, `H0`, `O0`, `h`, `i`); `smali/b0/l.smali` (`u1`, `v1`, `w1`, `y1`); `smali/Z/b.smali`; `smali/Z/E.smali`. Evidencia REA #38 optimizado.
+
+
+## 191. Auditoría global de outer -45 outbound C0(byte): conjunto completo de emisores REA #38 (optimizado)
+
+**Cobertura:** búsqueda literal de todas las invocaciones `->C0(B)V` en los 580 archivos Smali recuperados del artefacto REA #38. El resultado es exactamente **19 callsites**, todos dentro de `b0/e.smali`, sin invocaciones de ese método en las otras clases examinadas. Esto cierra el pendiente de cobertura de sección 135 para el árbol #38. No descarta otros serializadores que construyan outer -45 sin usar C0.
+
+### 191.1. Formato wire definitivo de este emisor
+
+`a0/b.C0(byte)`:
+1. crea `LY/a` con opcode signed byte -45 (hex `0xD3`);
+2. escribe exactamente un byte mediante `DataOutputStream.writeByte(argument)`;
+3. entrega el mensaje a `g0/b.j(LY/a;)`;
+4. cierra/libera el contenedor del mensaje.
+
+No incluye en ese método entity ID, skillIndex, timestamp ni longitud. Los códigos positivos se envían como un único byte de valor 0..10.
+
+### 191.2. Inventario exhaustivo de callsites
+
+| Método emisor | Veces | Byte(s) | Contexto observado |
+|---|---:|---:|---|
+| `b0/e.G0(Z/M,int)` | 10 | 0, 1, 3, 4, 6, 7, 8, 9, 10 | Acciones del descriptor seleccionado; códigos 1/3 alternan el flag Y0; otros tipos seleccionados toman sus ramas específicas. |
+| `b0/e.O0()` | 2 | 2, 4 | 2 aparece tras una rama de estado/recurso con texto local; 4 cuando el tipo seleccionado del jugador cae en 0x4D..0x53. |
+| `b0/e.P0()` | 1 | 3 | Envía 3 solo cuando Y0 estaba activo; limpia Y0 y reinicia un panel/estado local. |
+| `b0/e.Q0()` | 1 | 3 | Igual guarda Y0; reinicia estado y contador local de esta ruta. |
+| `b0/e.U0()` | 1 | 3 | Llama primero a B0(), reinicia Y1; si Y0 está activo, limpia y envía 3. |
+| `b0/e.V0()` | 1 | 3 | Rama de estado/posición; si Y0 estaba activo y pasa sus guards, limpia Y0 y envía 3. |
+| `b0/e.h1(boolean)` | 3 | 4 | Las tres referencias usan el mismo registro constante 4; se alcanzan solo en ramas específicas del helper de estado. |
+
+Suma: 10 + 2 + 1 + 1 + 1 + 1 + 3 = **19**.
+
+### 191.3. Conjunto exacto de valores emitidos
+
+Los valores distintos de byte C0 observados en REA #38 son:
+
+`{0, 1, 2, 3, 4, 6, 7, 8, 9, 10}`.
+
+No se encontraron emisiones C0 con los bytes 5, 11 ni valores fuera de ese conjunto en la búsqueda completa del árbol. Esto no demuestra que el servidor no pueda enviar esos valores como otros subcomandos, ni que no exista un serializador distinto para outer -45.
+
+### 191.4. Tabla corregida de G0
+
+Esta tabla prevalece sobre cualquier resumen anterior que asigne otra correspondencia:
+
+| `Z/N.a` | Byte outbound | Condición/acción local |
+|---:|---:|---|
+| 6 | 0 | activa `b0/l.S` y el contador local de recurso asociado; se reproduce sonido local ID 21 (0x15). |
+| 8 | 1 o 3 | si `Y0=false`, inicia estado y guarda timestamp (`1`); si `Y0=true`, cierra/reset (`3`). |
+| 10, 11 | 4 | comando emitido para ambos tipos. |
+| 13 | 6 | requiere las guards de estado; limpia UI, reinicia K2 y activa x3. |
+| 14 | 7 | cierra UI y después llama a `h1(true)`. |
+| 12 | 8 | emite el byte 8. |
+| 19 | 9 | emite y retorna. |
+| 21 | 10 | emite y retorna. |
+
+No se observó envío C0 en la rama `Z/N.a==7`; esa rama solo actualiza contador de sonido local. El tipo 15 tampoco tiene un envío directo propio en el bloque inspeccionado.
+
+### 191.5. Relación direccional con los handlers inbound
+
+El handler central de `a0/a.n` para outer -45 tiene ramas inbound 0, 20 y 21, descritas en sección 132/190. No tiene branches inbound 1..10 en ese mismo método. Por tanto:
+- el byte 0 outbound no debe confundirse automáticamente con el subtipo 0 inbound;
+- los bytes 1..10 no tienen correspondencia directa identificada con subcomandos de respuesta en este parser;
+- no hay base para llamar ACK a los valores outbound;
+- el emparejamiento con efectos/respuestas debe encontrarse por comportamiento y por otras familias, no por igualdad numérica.
+
+### 191.6. Corrección de trazabilidad
+
+La sección 135 ya registraba el valor 9 y la tabla corregida 14→7, 12→8 y 21→10. La revisión actual no añade un nuevo valor wire; añade cobertura global demostrada y cierra el inventario de los 19 callsites en #38. La afirmación previa en el diálogo de que el byte 9 “no figuraba” fue incorrecta: sí figuraba en la sección 135.
+
+Fuentes: búsqueda global literal `->C0(B)V` en los 580 Smali de REA #38; `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0,O0,P0,Q0,U0,V0,h1`). Evidencia REA #38 optimizado.
+
+
+## 192. Cadena local de selección y ejecución de una acción Z/K → Z/M → G0 → outer -45 (REA #38 optimizado)
+
+### 192.1. Selección de una opción Z/K
+
+`b0/l.B(Z/K)` recibe la opción seleccionada:
+- limpia el estado de UI `j0` mediante su helper `B0()`;
+- emite `a0/b.r0(type)`, donde `type=Z/K.a.a`, outer **0x22** con un solo signed short;
+- guarda la referencia seleccionada en `b0/e.p0`;
+- llama a `b0/e.i1()`;
+- reinicia el control local `b0/l.P`.
+
+Esto separa la comunicación de habilidad activa (0x22/type short) de la acción concreta posterior (outer -45/byte).
+
+### 192.2. Resolución del descriptor y modo del mapa
+
+`b0/e.i1()`:
+1. pone `b0/l.P=0`;
+2. obtiene `index = localPlayer.p0.b` (signed short de `Z/K`);
+3. resuelve `descriptor = b0/l.u1[index]` (tabla `NR_skill` de `Z/M`);
+4. lee la posición actual `localPlayer.p/q`;
+5. consulta `b0/J.p(p,q,2)`, que comprueba el bit 0x02 de las flags de la celda;
+6. invierte el booleano y llama `localPlayer.G0(descriptor,mode)`.
+
+Por tanto, el short que se envía en 0x22 (`Z/K.a.a`) y el short usado como índice de descriptor (`Z/K.b`) no son el mismo dato. Un servidor compatible no debe sustituir el type ID por el índice del catálogo `Z/M`.
+
+El mismo `G0` recibe invocaciones desde lógica interna de entidad, ciertos controles de `b0/i` y el parser inbound outer -45/subtipo 0. Por eso G0 no es exclusivamente un botón manual; distingue la rama local mediante el flag `f0`.
+
+### 192.3. Guardas locales antes de emitir
+
+En la rama local (`f0=true`), `G0` no envía inmediatamente:
+- retorna si `O3=true`;
+- para el tipo `Z/N.a==9`, aplica una guarda adicional comparando los valores largos locales `L` y `M/10`;
+- valida la relación con `E0` (objeto `b0/u`) e `I0` (entidad objetivo) y puede llamar `L0()` para reajustar/limpiar relaciones;
+- para el tipo 23 inspecciona flags/estado del objetivo y del dueño;
+- comprueba flags `N3/L3`, el helper `z2`, la condición `b0/J.d()` y el estado temporal/cooldown de `Z/K`;
+- si la diferencia `now - Z/K.f` no satisface el intervalo `Z/K.e`, establece `Z/K.j=true` y retorna; al superar la guarda, actualiza `Z/K.f=now`.
+
+Estas condiciones se preservan como ramas client-side; no se declara que sean validaciones autoritativas del servidor.
+
+### 192.4. Coste local usando Z/K.i y Z/N.d
+
+Tras pasar las guardas temporales, el campo `Z/N.d` decide cómo modificar el campo `b0/e.K`:
+- `d==2`: establece `K=1`;
+- `d==1`: resta `(Z/K.i * b0/e.N) / 100` usando aritmética long entera;
+- cualquier otro valor: resta `Z/K.i` como cantidad fija.
+
+Luego:
+- decrementa `localPlayer.U0` en 1;
+- establece `b0/l.v0=true`;
+- restablece `b0/l.u0=0`;
+- limita `K) a cero cuando queda negativo.
+
+En este punto el cliente ha actualizado su estado local de recurso/acción; la autoridad y reconciliación remota no se deducen de este método. Los campos se conservan con sus nombres ofuscados para no inventar si K es KI, energía u otro recurso.
+
+### 192.5. Emisión del comando
+
+Después del coste y únicamente para la rama local, `G0` compara `Z/N.a` con los códigos de sección 191 y puede llamar a `C0(byte)`. Por ejemplo:
+- tipo 6 → byte 0;
+- tipo 8 → byte 1/3;
+- tipos 10/11 → byte 4;
+- tipo 13 → byte 6;
+- tipo 14 → byte 7;
+- tipo 12 → byte 8;
+- tipo 19 → byte 9;
+- tipo 21 → byte 10.
+
+No todas las ramas tienen un comando: tipo 7 reproduce sonido local, pero no tiene C0 en ese bloque. Los métodos O0/P0/Q0/U0/V0/h1 también envían bytes 2/3/4 al salir de otros estados. Mantenerlos en el inventario general de emisores, no atribuirlos todos a selección de habilidad.
+
+### 192.6. Implicación de protocolo
+
+La cadena observada queda:
+1. selección de `Z/K` y mensaje 0x22 con type ID;
+2. resolución local de `Z/M` por `Z/K.b`;
+3. guards de estado/objetivo/cooldown;
+4. modificación local del recurso K;
+5. posible outer -45 con un byte de comando.
+
+No está demostrado que el servidor use exactamente el mismo `Z/M` o repita las mismas fórmulas. El parser inbound -45/subcmd0 también indexa `u1`, pero tiene un payload diferente y un flujo de dirección distinto.
+
+Fuentes: `smali/b0/l.smali` (`B(Z/K)`); `smali/b0/e.smali` (`i1()`, `G0`); `smali/a0/b.smali` (`r0(I)`, `C0(B)`); `smali/b0/J.smali` (`p(III)`, flags de tile); `smali/Z/K.smali`, `smali/Z/N.smali`, `smali/Z/M.smali`. Evidencia REA #38 optimizado.
