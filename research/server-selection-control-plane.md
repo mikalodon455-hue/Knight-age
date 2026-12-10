@@ -12838,6 +12838,94 @@ Outer +50 entrega una lista de notificaciones con ID, título y cuerpo. La clave
 
 **Pendiente:** localizar el evento que provoca la carga de la lista +50; identificar qué servicio produce cada notificación y si el servidor recibe alguna confirmación de lectura por otra familia de paquetes.
 
+
+## 268. Outer +27 (0x1B): menú de opciones proporcionado por el servidor y selección de un short
+
+### 268.1. Payload entrante
+
+El sparse-switch de `a0/a.n` asigna outer +27 a `:sswitch_8`. El handler crea un vector de opciones, lee un modified UTF inicial consumido pero no conservado, lee signed byte `optionCount` y por cada opción lee modified UTF `label` + signed short `optionValue`. Crea `Z/c` con label, callback `0x15AF3` y optionValue encapsulado como `Short`, y entrega el vector a `b0/t.e(...)` para mostrar el menú.
+
+El contador es signed byte. Cada opción conserva el short firmado; no es un índice de lista implícito.
+
+### 268.2. Selección cliente → servidor
+
+El callback `0x15AF3` está en `f0/a.e(int,Object)`. Recibe el `Short`, crea outer +27 y escribe únicamente ese signed short. No vuelve a enviar el título ni el texto de la opción.
+
+Por tanto, el protocolo es servidor → cliente: UTF inicial + byte count + pares (UTF label, signed short optionValue); cliente → servidor: signed short optionValue. El servidor define las etiquetas y valores disponibles; el cliente devuelve el valor de la opción elegida.
+
+### 268.3. Límites
+
+El callback confirma que el valor enviado no es el índice visual del menú, sino el short almacenado como objeto de cada opción. No se asigna significado de negocio a `optionValue` sin rastrear las respuestas posteriores y las etiquetas localizadas.
+
+**Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_8`; `b0/t.e(Lh0/g;)`; `f0/a.smali` callback `e(ILjava/lang/Object;)V` rama `:sswitch_1d`.
+
+**Pendiente:** identificar el significado del UTF inicial, el destino de `optionValue` en el servidor y la respuesta que sigue a la selección.
+
+
+## 269. Outer +20 (0x14): máquina de estados de una interacción LZ/k y creación de panel Z/h
+
+### 269.1. Enrutamiento y primer byte
+
+El sparse-switch de `a0/a.n` asigna outer +20 a `:sswitch_a`, que llama `a0/a.o(message)`. El método lee signed byte `mode`; solo `mode == 0` continúa y delega en `a0/a.w(message,0)`. Otros valores terminan sin procesar más campos en esta ruta.
+
+`a0/a.w` lee un segundo signed byte `subtype`:
+
+### 269.2. subtype 0: creación de contexto LZ/k
+
+Lee signed short → `LZ/k.b`; modified UTF → `j`; modified UTF → `k`; int32 → `e`; signed short → `f`; signed byte → `g`. Crea `LZ/k` con `a=0`, `h=0`, `i=0`, lo guarda en `b0/l.i4`. Los campos mutables `c,d,m` y timestamp `n` se completan en actualizaciones posteriores.
+
+### 269.3. subtype 1: actualización de dos int32
+
+Lee dos int32 y, si `b0/l.i4` existe, los asigna a `c` y `d`. Si no hay contexto previo, los valores se consumen sin crear uno.
+
+### 269.4. subtype 2: cierre y creación de panel Z/h
+
+Lee signed byte `status`: 1 → mode interno 1; 2 → mode interno 2; cualquier otro valor → mode interno 0. Después limpia `b0/l.i4` y llama `b0/l.l(...)` para crear `Z/h`: inicializa colección de opciones, crea dos arrays de bytes de longitud 10, copia parámetros numéricos, conserva un short y un array opcional `Z/F[]`, ejecuta `Z/h.c()`, `Z/h.a()` y lo registra mediante `b0/l.k(Z/h)`.
+
+Esta ruta reemplaza el contexto `LZ/k` por un panel/objeto de interacción `Z/h`; no se puede asumir que sea compra o intercambio sin resolver etiquetas y origen.
+
+### 269.5. subtype 4 y 5: actualización parcial
+
+- subtype 4: lee dos signed bytes y, si `LZ/k` existe, actualiza `h` e `i`.
+- subtype 5: lee signed short y, si `LZ/k` existe, actualiza `m` y guarda timestamp local actual en `n`.
+- subtype 3 y otros valores: no tienen una rama de lectura adicional identificada aquí.
+
+### 269.6. Límites
+
+El paquete es una máquina de estados dirigida por dos bytes de modo/subtipo. Los campos UTF, int32, shorts y bytes tienen anchuras distintas y deben preservarse exactamente. No se identificó todavía el paquete saliente que inicia la interacción ni el nombre funcional de `LZ/k`/`Z/h`.
+
+**Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_a`; `a0/a.o(LY/a;)`, `a0/a.w(LY/a;,I)`; `b0/l.l(IIIIIIIS[LZ/F;)`; `Z/k.smali`; `Z/h.smali`.
+
+**Pendiente:** localizar callbacks que crean el modo 0, traducir `j/k` y los textos de `Z/h`, y seguir subtype 2 hasta el siguiente estado de servidor.
+
+
+## 270. Outer +29 (0x1D): reemplazo de tabla de filas con campos opcionales
+
+### 270.1. Enrutamiento
+
+El sparse-switch de `a0/a.n` asigna outer +29 a `:sswitch_7`, que delega en `b0/l.c0(message)`. El handler llama primero `b0/H.a()` y luego lee signed byte `count`.
+
+### 270.2. Estructura por registro
+
+Crea arrays de longitud `count`: `n:[I`, `o:[I`, `p:[I`, `q:[I`, `r:[I`, `s:[I`, `t:[String]` y `u:[String]`. Por cada registro lee cuatro signed bytes y los guarda en `n/o/p/q`. Después lee signed byte `hasExtra`:
+- si `hasExtra == 1`, lee modified UTF → `t`; int32 → `r`; modified UTF → `u`; int32 → `s`;
+- cualquier otro valor no consume esos cuatro campos y deja los valores por defecto.
+
+Los arrays se reemplazan por completo en cada paquete. No hay ID por registro ni merge.
+
+### 270.3. Efecto en la interfaz
+
+Después de parsear, establece `b0/y.D=3`, llama `S0(0)` y `Q0()`, reinicia índices locales `m/n`, y llama `n1()` para configurar/refrescar la vista. La pantalla consume la tabla, pero el parser no asigna nombres de dominio a `n–u`.
+
+### 270.4. Compatibilidad
+
+`count`, `hasExtra` y los cuatro campos base son signed byte. Los dos textos son modified UTF y los dos valores asociados son int32. El bloque extra solo existe cuando `hasExtra == 1`.
+
+**Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_7`; `b0/l.c0(LY/a;)`; `b0/y.S0(I)`, `Q0()`, `n1()`.
+
+**Pendiente:** identificar la pantalla D=3, las etiquetas de sus ocho arrays y el evento que solicita esta tabla.
+
+
 ## 271. Outer +43 (0x2B): actualización de contador Z/T y dos parámetros espaciales del jugador local
 
 ### 271.1. Payload y destino
@@ -12865,74 +12953,6 @@ El paquete contiene tres signed shorts, pero sus campos no tienen la misma funci
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_6; b0/y.smali renderer de q0.h; b0/e.smali update loop; Z/z.k1().
 
 **Pendiente:** identificar la etiqueta q0 asociada al modo 10 y el propósito espacial de A1/B1; averiguar qué evento del servidor envía outer +43.
-
-
-## 272. Outer +24 (0x18): subcomandos de banner de entidad, imagen de mapa, anuncios y estado de panel temporizado
-
-**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `n(LY/a;)V`, rama `:sswitch_9`; `La0/a.y(LY/a;)`; `m/l.smali`; `b0/e.smali`; `b0/J.smali`; `f0/a.smali`; `b0/l.smali`.
-
-### 272.1. Enrutamiento y estructura general
-
-El sparse-switch asigna outer +24 (0x18) a `:sswitch_9`, que delega en `La0/a.y(message)`. El primer campo del payload es un signed byte `subcommand`. Las ramas implementadas de forma directa son 0, 2, 3, 4 y 5; los demás valores pasan a `La0/a.r(subcommand,message)`, cuyo fallback de esta ruta solo reconoce el valor 0x7F documentado en el flujo de lista de servidores.
-
-No hay un único formato común después del subcommand: cada rama tiene su propio payload y muta subsistemas diferentes.
-
-### 272.2. Subcommand 0: actualización de un short del jugador y refresco de overlay
-
-Lee un signed short y lo asigna a `b0/e.a0().p4` (campo del singleton local). Después llama `h0/c.e()` y `h0/c.g()` para actualizar el subsistema de overlay correspondiente. No consume más campos en esta rama.
-
-### 272.3. Subcommand 2: banner/efecto temporal adjunto a una entidad
-
-Lee:
-1. int32 → `entityId`;
-2. signed byte → `lifetimeSeconds`;
-3. signed short → `bannerId`.
-
-Construye la clave visual `banner_{bannerId}` y consulta/carga `h0/e` mediante `m/l.b(key,m/l.a)`. La caché `m/l.a` está indexada por nombre; al no existir una entrada en memoria, `m/l.b` intenta recuperar bytes locales con la clave `{scale}ImgByName_Erree{key}`, lee el primer byte como parámetro del recurso y decodifica el resto como `Ld0/a`. Si no hay bytes utilizables, conserva un objeto vacío/placeholder; este método no crea una solicitud de red.
-
-Después guarda en `Lf0/a.q0` una entrada:
-- clave: `String(entityId)`;
-- valor: `bannerId + "," + lifetimeSeconds`.
-
-El renderer de entidad `b0/e` consulta esa tabla cuando `C3` está activo. Si encuentra la entrada y todavía no existe `Q1`, parsea ambos shorts, crea `Lm/e` con el recurso `bannerId` en la posición del actor (x = `p`, y = `c3 + 73`), y fija vencimiento `now + lifetimeSeconds * 1000`. En cada render actualiza la posición del efecto; al expirar, limpia `Q1` y elimina la clave de `Lf0/a.q0`.
-
-Esto confirma un banner/efecto gráfico temporal ligado a un entityId, no una modificación del sprite base de la entidad. El byte se usa como duración en segundos en el cálculo de expiración.
-
-### 272.4. Subcommand 3: selección de una miniatura para el renderer del mapa
-
-Lee un signed short `imageId`, llama `h0/h.a(imageId)` y guarda el mismo valor en `m/a.O`.
-
-El renderer de mapa `b0/J` consulta `m/a.O`; si es distinto de cero y `m/a.P` aún es null, toma `h0/h.c[imageId].a` y lo guarda en `m/a.P` para el dibujo del mapa. Por tanto esta rama conecta outer +24 con el subsistema de miniaturas de las secciones 256–257: si la imagen no está en caché, `h0/h.a` puede iniciar la solicitud outer -67. El paquete +24 no contiene bytes de imagen, solo selecciona el ID.
-
-### 272.5. Subcommand 4: cola de anuncios de texto
-
-Lee un modified UTF y lo agrega a `Lf0/a.r0`. El loop de `f0/a` toma el primer texto cuando no hay uno activo, lo copia a `Lf0/a.c1`, inicializa `d1` desde el contador global `T - 60` y reinicia `y0`. El renderer `g0/e` consume `c1` y `d1` para dibujar el texto superpuesto; la cola se procesa de a una entrada. No es el feed E2 de chat ni el diálogo modal outer -70.
-
-### 272.6. Subcommand 5: estado temporizado, lista de registros y respuesta de cierre
-
-Después del subcommand 5, lee un signed byte `mode`:
-
-- **mode 0:** lee un modified UTF que se consume sin guardarse y un signed byte `value`; asigna `b0/l.q4 = value`, `b0/l.p4 = value`, `b0/l.s4 = value * 2` y `b0/l.t4 = false`.
-- **mode 1:** lee int32 `seconds` y signed byte `u4`; fija `b0/l.r4 = currentTimeMillis + seconds * 1000` y `b0/l.t4 = true`.
-- **mode 2:** lee signed bytes `q4` y `p4`, limpia `b0/l.v4`, lee signed-byte `count` y por cada entrada consume signed byte, modified UTF, signed short e int32. Cada entrada se serializa localmente como cadena `byte|utf|short|int32` y se agrega a `v4`.
-- **mode 3:** construye y envía outer +24 con payload de dos bytes `[5,3]`; después reinicia `u4=0`, `r4=0` y `t4=false`.
-- **mode 4:** lee dos signed bytes y los asigna a `b0/l.y4` y `b0/l.z4`.
-- otros modos: no se observa lectura adicional específica.
-
-El renderer de `b0/l` consume `p4/q4/s4` para calcular proporciones y segmentos gráficos, `r4/t4/u4` para el estado temporizado, y `v4/y4/z4` para contenido/variantes de la vista. No se asigna un nombre funcional (ruleta, evento, carrera, tienda, etc.) porque las etiquetas y el origen de la pantalla no están todavía correlacionados.
-
-### 272.7. Separación de los subprotocolos y pendientes
-
-Aunque comparten outer +24, los subcommands no forman una sola estructura:
-- subcommand 2: efecto visual temporal indexado por entityId y bannerId;
-- subcommand 3: ID de miniatura usado por el renderer del mapa;
-- subcommand 4: anuncio textual de una cola global;
-- subcommand 5: estado temporizado y datos de un panel de progreso/lista;
-- subcommand 0: short local más refresco de overlay.
-
-**Pendiente:** localizar quién guarda/descarga los bytes `ImgByName_Erreebanner_*`; identificar la fuente y significado de los anuncios; rastrear la pantalla y callbacks del subcommand 5; resolver el significado de `p4/q4/s4` y de los cuatro campos serializados en `v4`; identificar el evento que asigna `m/a.O` y la política para limpiar `m/a.P`.
-
-**Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_9`; `La0/a.y(LY/a;)`; `m/l.b`; `b0/e.c0`; `b0/J` renderer; `f0/a` update loop; `g0/e` overlay renderer; `b0/l` renderer.
 
 
 ## 272. Outer -74 (0xB6): negociación de versión y transferencia de archivos de recursos
@@ -13096,3 +13116,72 @@ Outer -112 cambia un flag y, opcionalmente, un short de un objeto de escena exis
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_10; b0/l.H(byte); b0/u.j() y b0/u.A(short).
 
 **Pendiente:** rastrear el uso de b0/u.a/b por subtype y los eventos de interacción que provocan mode0/mode1.
+
+
+## 272. Outer +24 (0x18): subcomandos de banner de entidad, imagen de mapa, anuncios y estado de panel temporizado
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `n(LY/a;)V`, rama `:sswitch_9`; `La0/a.y(LY/a;)`; `m/l.smali`; `b0/e.smali`; `b0/J.smali`; `f0/a.smali`; `b0/l.smali`.
+
+### 272.1. Enrutamiento y estructura general
+
+El sparse-switch asigna outer +24 (0x18) a `:sswitch_9`, que delega en `La0/a.y(message)`. El primer campo del payload es un signed byte `subcommand`. Las ramas implementadas de forma directa son 0, 2, 3, 4 y 5; los demás valores pasan a `La0/a.r(subcommand,message)`, cuyo fallback de esta ruta solo reconoce el valor 0x7F documentado en el flujo de lista de servidores.
+
+No hay un único formato común después del subcommand: cada rama tiene su propio payload y muta subsistemas diferentes.
+
+### 272.2. Subcommand 0: actualización de un short del jugador y refresco de overlay
+
+Lee un signed short y lo asigna a `b0/e.a0().p4` (campo del singleton local). Después llama `h0/c.e()` y `h0/c.g()` para actualizar el subsistema de overlay correspondiente. No consume más campos en esta rama.
+
+### 272.3. Subcommand 2: banner/efecto temporal adjunto a una entidad
+
+Lee:
+1. int32 → `entityId`;
+2. signed byte → `lifetimeSeconds`;
+3. signed short → `bannerId`.
+
+Construye la clave visual `banner_{bannerId}` y consulta/carga `h0/e` mediante `m/l.b(key,m/l.a)`. La caché `m/l.a` está indexada por nombre; al no existir una entrada en memoria, `m/l.b` intenta recuperar bytes locales con la clave `{scale}ImgByName_Erree{key}`, lee el primer byte como parámetro del recurso y decodifica el resto como `Ld0/a`. Si no hay bytes utilizables, conserva un objeto vacío/placeholder; este método no crea una solicitud de red.
+
+Después guarda en `Lf0/a.q0` una entrada:
+- clave: `String(entityId)`;
+- valor: `bannerId + "," + lifetimeSeconds`.
+
+El renderer de entidad `b0/e` consulta esa tabla cuando `C3` está activo. Si encuentra la entrada y todavía no existe `Q1`, parsea ambos shorts, crea `Lm/e` con el recurso `bannerId` en la posición del actor (x = `p`, y = `c3 + 73`), y fija vencimiento `now + lifetimeSeconds * 1000`. En cada render actualiza la posición del efecto; al expirar, limpia `Q1` y elimina la clave de `Lf0/a.q0`.
+
+Esto confirma un banner/efecto gráfico temporal ligado a un entityId, no una modificación del sprite base de la entidad. El byte se usa como duración en segundos en el cálculo de expiración.
+
+### 272.4. Subcommand 3: selección de una miniatura para el renderer del mapa
+
+Lee un signed short `imageId`, llama `h0/h.a(imageId)` y guarda el mismo valor en `m/a.O`.
+
+El renderer de mapa `b0/J` consulta `m/a.O`; si es distinto de cero y `m/a.P` aún es null, toma `h0/h.c[imageId].a` y lo guarda en `m/a.P` para el dibujo del mapa. Por tanto esta rama conecta outer +24 con el subsistema de miniaturas de las secciones 256–257: si la imagen no está en caché, `h0/h.a` puede iniciar la solicitud outer -67. El paquete +24 no contiene bytes de imagen, solo selecciona el ID.
+
+### 272.5. Subcommand 4: cola de anuncios de texto
+
+Lee un modified UTF y lo agrega a `Lf0/a.r0`. El loop de `f0/a` toma el primer texto cuando no hay uno activo, lo copia a `Lf0/a.c1`, inicializa `d1` desde el contador global `T - 60` y reinicia `y0`. El renderer `g0/e` consume `c1` y `d1` para dibujar el texto superpuesto; la cola se procesa de a una entrada. No es el feed E2 de chat ni el diálogo modal outer -70.
+
+### 272.6. Subcommand 5: estado temporizado, lista de registros y respuesta de cierre
+
+Después del subcommand 5, lee un signed byte `mode`:
+
+- **mode 0:** lee un modified UTF que se consume sin guardarse y un signed byte `value`; asigna `b0/l.q4 = value`, `b0/l.p4 = value`, `b0/l.s4 = value * 2` y `b0/l.t4 = false`.
+- **mode 1:** lee int32 `seconds` y signed byte `u4`; fija `b0/l.r4 = currentTimeMillis + seconds * 1000` y `b0/l.t4 = true`.
+- **mode 2:** lee signed bytes `q4` y `p4`, limpia `b0/l.v4`, lee signed-byte `count` y por cada entrada consume signed byte, modified UTF, signed short e int32. Cada entrada se serializa localmente como cadena `byte|utf|short|int32` y se agrega a `v4`.
+- **mode 3:** construye y envía outer +24 con payload de dos bytes `[5,3]`; después reinicia `u4=0`, `r4=0` y `t4=false`.
+- **mode 4:** lee dos signed bytes y los asigna a `b0/l.y4` y `b0/l.z4`.
+- otros modos: no se observa lectura adicional específica.
+
+El renderer de `b0/l` consume `p4/q4/s4` para calcular proporciones y segmentos gráficos, `r4/t4/u4` para el estado temporizado, y `v4/y4/z4` para contenido/variantes de la vista. No se asigna un nombre funcional (ruleta, evento, carrera, tienda, etc.) porque las etiquetas y el origen de la pantalla no están todavía correlacionados.
+
+### 272.7. Separación de los subprotocolos y pendientes
+
+Aunque comparten outer +24, los subcommands no forman una sola estructura:
+- subcommand 2: efecto visual temporal indexado por entityId y bannerId;
+- subcommand 3: ID de miniatura usado por el renderer del mapa;
+- subcommand 4: anuncio textual de una cola global;
+- subcommand 5: estado temporizado y datos de un panel de progreso/lista;
+- subcommand 0: short local más refresco de overlay.
+
+**Pendiente:** localizar quién guarda/descarga los bytes `ImgByName_Erreebanner_*`; identificar la fuente y significado de los anuncios; rastrear la pantalla y callbacks del subcommand 5; resolver el significado de `p4/q4/s4` y de los cuatro campos serializados en `v4`; identificar el evento que asigna `m/a.O` y la política para limpiar `m/a.P`.
+
+**Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_9`; `La0/a.y(LY/a;)`; `m/l.b`; `b0/e.c0`; `b0/J` renderer; `f0/a` update loop; `g0/e` overlay renderer; `b0/l` renderer.
+
