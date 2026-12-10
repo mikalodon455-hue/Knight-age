@@ -12803,3 +12803,71 @@ La acción G0 puede consumir el valor U0 descrito en la sección 261, por lo que
 
 **Pendiente:** decodificar la tabla Z/M, explicar el propósito de entity.L0 y b0/u.j, y rastrear el origen de actionIndex.
 
+
+
+## 267. Outer +50 (0x32): lista de entradas con metadatos y comprobación de archivo local
+
+### 267.1. Payload
+
+El sparse-switch de a0/a.n asigna outer +50 a :sswitch_5. El handler:
+1. lee signed byte count;
+2. limpia b0/y.P2;
+3. por cada entrada crea b0/k y lee:
+   - signed short → b0/k.c;
+   - modified UTF → b0/k.a;
+   - modified UTF → b0/k.b;
+4. agrega el objeto a P2.
+
+Después forma una clave local con el ID c y el sufijo de versión del cliente, y llama LM/a.D(clave). Si el archivo existe, marca b0/k.d=true; si no existe, d=false.
+
+### 267.2. Presentación
+
+b0/y.b1() configura la lista P2 como una vista de filas con separación vertical 24 y estado de pantalla D=23. El renderer dibuja:
+- b0/k.a como texto principal;
+- b0/k.b como texto secundario;
+- b0/k.c como ID/valor numérico;
+- b0/k.d como estado de disponibilidad local, que cambia la presentación/animación de la fila.
+
+El parser reemplaza la colección completa en cada mensaje; no es una actualización incremental por ID.
+
+### 267.3. Alcance
+
+Outer +50 entrega una lista de entradas que el cliente asocia con archivos locales versionados. El handler comprueba presencia local, pero no descarga el archivo ni genera una solicitud de red en esta rama. El propósito funcional de la lista y los textos a/b siguen sin resolverse.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_5; b0/k.smali; b0/y.smali métodos b1() y renderer de P2; LM/a.D(String).
+
+**Pendiente:** identificar el consumidor de selección de P2 y qué flujo crea/descarga el archivo cuya clave es ID + versión.
+
+## 268. Outer +27 (0x1B): menú de opciones proporcionado por el servidor y selección de un short
+
+### 268.1. Payload entrante
+
+El sparse-switch de a0/a.n asigna outer +27 a :sswitch_8. El handler:
+1. crea un vector de opciones;
+2. lee un modified UTF inicial, consumido pero no conservado en este método;
+3. lee signed byte optionCount;
+4. por cada opción lee:
+   - modified UTF label;
+   - signed short optionValue;
+5. crea Z/c con label, callback 0x15AF3 y optionValue encapsulado como Short;
+6. entrega el vector a b0/t.e(...) para mostrar el menú.
+
+El contador es signed byte. Cada opción conserva el short firmado; no es un índice de lista implícito.
+
+### 268.2. Selección cliente → servidor
+
+El callback 0x15AF3 está en f0/a.e(int,Object). Recibe el Short, crea outer +27 y escribe únicamente ese signed short. No vuelve a enviar el título ni el texto de la opción.
+
+Por tanto, el protocolo es:
+- servidor → cliente: UTF inicial + byte count + pares (UTF label, signed short optionValue);
+- cliente → servidor: signed short optionValue.
+
+El servidor puede definir el texto visible y los valores disponibles, mientras que el cliente devuelve el valor de la opción elegida.
+
+### 268.3. Límites
+
+El callback confirma que el valor enviado no es el índice visual del menú, sino el short almacenado como objeto de cada opción. No se asigna significado de negocio a optionValue sin rastrear las respuestas posteriores y las etiquetas localizadas.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_8; b0/t.e(Lh0/g;); f0/a.smali callback e(ILjava/lang/Object;)V rama :sswitch_1d.
+
+**Pendiente:** identificar el significado del UTF inicial, el destino de optionValue en el servidor y la respuesta que sigue a la selección.
