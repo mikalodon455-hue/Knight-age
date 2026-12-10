@@ -10908,7 +10908,7 @@ Finalmente llama a `entity.i(true,k,Z/F,A,B,C,array,finalByte)`. El array es het
 
 ### 226.1. Actualización del catálogo de habilidades
 
-El handler de actualización de recursos `a0/a.k(LY/a;)` lee primero un signed byte de subtipo. En la rama de subtipo **7**, llama a `a0/a.c(DataInputStream)`, guarda el contenido recibido y actualiza la versión local `NRskillVersion`. El parser empieza guardando un byte de versión en `b0/l.b2`.
+El dispatcher central `a0/a.n(LY/a;)` enruta outer **-30 (0xE2)** a `a0/a.k(LY/a;)`. Ese handler lee un signed byte de subtipo. En la rama de subtipo **7**, llama a `a0/a.c(DataInputStream)`, guarda el contenido recibido y actualiza la versión local `NRskillVersion`. Es el mismo outer -30 que usa subcmd0 para la inicialización de sesión local documentada en sección 37; por tanto, debe parsearse por subcomando, no como un único payload fijo. El parser empieza guardando un byte de versión en `b0/l.b2`.
 
 `a0/a.c` construye la estructura `b0/l.J1`, que es una matriz de grupos y entradas `Z/N`:
 
@@ -11194,12 +11194,12 @@ Además, si la variante pasa la guarda de elegibilidad, su tipo `Z/N.a` se compa
 
 ### 230.3. Integración con los paquetes de lista
 
-En el dispatcher de `a0/a.n(LY/a)` se observan rutas que:
-- leen un único signed short, lo resuelven mediante `Z/O.a(short)` y lo pasan a `a0/a.B`;
-- limpian `m0` y `n0`, leen un signed-byte count y luego ese número de signed shorts, resolviendo cada uno por `Z/O.a(short)` y llamando a `B`;
-- al finalizar la ruta de lista, llaman a `b0/l.I0()`.
+El dispatcher central `a0/a.n(LY/a)` enruta outer **-30 (0xE2)** a `a0/a.k(LY/a)`. Dentro de ese handler:
+- **Subcmd 1:** lee un signed byte que indexa `b0/l.J1` y lo asigna a `b0/e.k0`; después lee un signed int64 en `b0/e.R`, limpia `m0` y `n0` y pone `p0` a null. No se asigna semántica al long `R`.
+- **Subcmd 2:** bajo las guardas de estado de entidad existentes, limpia `m0` y `n0`, lee un signed-byte count N y luego N signed shorts. Cada short se resuelve mediante `Z/O.a(short)` y se pasa a `a0/a.B(Z/K)`. Al terminar llama a `b0/l.I0()`.
+- **Subcmd 7:** procesa el catálogo de habilidades mediante `a0/a.c(DataInputStream)` y actualiza `NRskillVersion` (sección 226).
 
-La asociación exacta de cada una de esas ramas con el opcode outer todavía debe anotarse desde la tabla de dispatch; aquí no se inventa el número de paquete.
+Así, outer -30 agrupa varios subcomandos de inicialización/estado/recursos; no debe modelarse como un mensaje de forma única.
 
 ### 230.4. Consecuencia para el modelo de datos
 
