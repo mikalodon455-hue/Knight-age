@@ -12541,3 +12541,65 @@ El cliente demuestra tres transitionType no nulos con rutas distintas (1, 2 y 3)
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_4a; Z/V.smali métodos a(La0/b;) y b(); b0/l.smali update/render loops; b0/e.smali método I()V.
 
 **Pendiente:** resolver las etiquetas/recursos de Z/V.v y el efecto de entity.I(); determinar si transitionType 1/2/3 se usa en más de un contexto de gameplay.
+
+
+## 260. Outer -70 (0xBA): diálogo del servidor con botones y acción externa opcional
+
+### 260.1. Payload entrante
+
+La rama :pswitch_4f de a0/a.n procesa outer -70 y lee:
+1. signed short dialogId → b0/e.C0;
+2. modified UTF bodyText;
+3. signed byte buttonMode.
+
+Crea un objeto Z/z con los valores iniciales usados por el constructor y pasa bodyText + Z/z a m/b.c(...). Ese método crea el diálogo global m/b.I, marca b0/e.b5=true y prepara su panel de texto.
+
+### 260.2. buttonMode 0: un botón
+
+Si buttonMode == 0, crea un botón con la etiqueta localizada Z/Y.c1 y callback 0x3E9 (1001). El callback limpia el diálogo global y restablece los flags de la interfaz.
+
+### 260.3. buttonMode 1: acción URI y botón de cierre
+
+Si buttonMode == 1, lee dos modified UTF adicionales:
+1. actionUri;
+2. actionLabel.
+
+Crea un botón con actionLabel y callback 0x3E8 (1000), guardando actionUri como dato del callback. Añade además el botón estándar Z/Y.c1 con callback 0x3E9 (1001).
+
+El callback 0x3E8 llama LH/g.d(actionUri), que construye un Intent ACTION_VIEW, parsea el URI y ejecuta startActivity; después finaliza MainActivity y refresca la interfaz. Por tanto, este mensaje puede abrir un URI externo desde un diálogo del juego. El callback 0x3E9 solo cierra/restablece el diálogo.
+
+Para otros valores de buttonMode no se observa una rama que cree esos botones adicionales.
+
+### 260.4. Consecuencia de seguridad/protocolo
+
+Outer -70 no es solo texto: el servidor controla el texto visible y, en mode 1, el destino URI asociado al botón de acción. Un servidor compatible debe preservar el orden exacto de ambos UTF y el byte de modo. El cliente no valida aquí que actionUri pertenezca a un dominio concreto antes de pasarlo a Android ACTION_VIEW.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_4f; m/b.c(String,Z/z), m/b.e(int,Object); H/g.d(String).
+
+**Pendiente:** localizar los contextos que originan buttonMode 0/1 y las etiquetas localizadas; no asumir que el URI es siempre una página web, porque el cliente usa Uri.parse + ACTION_VIEW genéricos.
+
+## 261. Outer -68/-69 (0xBC/0xBB): actualización de los dos valores de una barra de progreso
+
+### 261.1. Parsers
+
+La tabla packed-switch de a0/a.n asigna:
+- outer -68 (0xBC) → :pswitch_4d: lee un signed short y lo asigna a b0/e.U0 (campo int);
+- outer -69 (0xBB) → :pswitch_4e: lee un signed short y lo asigna a b0/e.t3 (campo short).
+
+Cada paquete contiene un único short. No comparten un encabezado ni un subcomando.
+
+### 261.2. Uso en la interfaz
+
+El renderer de b0/y comprueba t3:
+- si t3 <= 0, no dibuja esta barra;
+- si t3 > 0, dibuja el texto localizado Z/Y.R4, un recurso gráfico M2 y una barra cuyo ancho se calcula como width(J2) × U0 / t3.
+
+Por tanto, el cliente usa U0 como valor actual/numerador y t3 como total/denominador de un indicador de progreso. La etiqueta R4 no se traduce aquí y no se atribuye el indicador a experiencia, energía, carga, habilidad o cualquier recurso específico.
+
+### 261.3. Actualizaciones locales y límites
+
+U0 también se modifica mediante operaciones locales de resta en b0/e, por lo que el valor visible no es necesariamente una copia inmutable del último short recibido. t3 se usa como divisor y como condición de visibilidad; un valor cero evita la división en el renderer.
+
+**Evidencia:** REA workflow #440, APK original, a0/a.smali ramas :pswitch_4d/:pswitch_4e; b0/y.smali renderers que consumen b0/e.U0 y b0/e.t3; b0/e.smali operaciones locales sobre U0.
+
+**Pendiente:** recuperar la traducción de Z/Y.R4 y rastrear el origen de los valores para identificar a qué barra/acción corresponde.
