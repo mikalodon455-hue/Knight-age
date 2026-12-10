@@ -7913,3 +7913,65 @@ La tercera vía no demuestra que `h2` sea idéntico al identificador de cada rec
 - Mantener la limpieza total de subtype 2 separada de la retirada individual subtype 1.
 
 Fuentes: `smali/M/a.smali` (`V`, dispatch 0x80 y `R`); `smali/m/e.smali` (constructor entity-bound, `a`, `e`, `d`); `smali/b0/e.smali` (`N0`, `O0`, `c0`, `p0`); `smali/b0/l.smali` (`D`, `g`). Evidencia optimizada #38; clase `m/e` comparada con #37.
+
+
+## 181. Máquina de reproducción m/e: modos 0–5, repetición, proximidad y anclaje a entidad (REA #38 optimizado)
+
+**Alcance:** lectura directa de `m/e.<init>`, constructor entity-bound, `m/e.e()` y `m/e.d()`. La clase `m/e` coincide byte-for-byte entre REA #37/#38, pero ambos artefactos contienen un APK optimizado y aún falta la comparación con el APK original.
+
+### 181.1. Valores iniciales y selección automática de modo
+
+**Constructor global** `m/e(id,x,y,layer,repeat,delay)`:
+- guarda `a=id`, `i=x`, `j=y`, `o=layer`, `k=repeat`, `l=delay`;
+- `c=d=-1`, `n=true`, `m=0`, `q=0`;
+- establece `b=1` por defecto;
+- si `id==0x4E` (=78), establece `b=4`.
+
+**Constructor entity-bound** `m/e(id,entity,layer,repeat,delay,variant)`:
+- guarda `f=entity`, `a=id`, `o=layer`, `k=repeat`, `l=delay`, `p=variant`;
+- establece `c=d=q=-1`, `n=true`;
+- establece `b=4` normalmente y `b=5` cuando `id==0x4E`.
+
+En instancias creadas desde configuración `eff`, los campos opcionales de la cadena pueden sobrescribir `b,c,d`. No asumir que todos los objetos globales permanecen en modo 1.
+
+### 181.2. Resolución de la secuencia de frames
+
+En cada `e()`, el motor obtiene la definición `m/f` por ID y detiene la actualización si falta definición o atlas.
+- Para `b==5`, el array de frames `y` se selecciona de `m/f.e[entity.w]`; si el índice de estado excede el número de filas, usa la fila 0. Si la fila es null, usa un array fallback de un solo elemento con valor 0.
+- Para los demás modos, `y=m/f.d`, la secuencia lineal de frames de la definición.
+- En la primera actualización, `x=false` se vuelve true. Para secuencias de más de un frame y modos distintos de 1, el índice inicial `g` puede elegirse aleatoriamente dentro del intervalo válido. Para modo 0, además se elige entre los límites configurados `c/d`.
+- `h` recibe el valor del array `y[g]` y es el frame que se entrega al renderer.
+
+### 181.3. Tabla operacional de los modos
+
+| `b` | Comportamiento demostrado | Posición/selección |
+|---:|---|---|
+| 0 | Reproducción condicionada por proximidad local. Comprueba si el jugador local está dentro de una región rectangular de 100×100 centrada en `i/j`. La transición `e` cambia el tratamiento del rango `c..d`; si no se activa esa condición, la secuencia avanza y puede volver al primer límite. | Posición fija `i/j`; frame inicial/rango puede ser aleatorio. |
+| 1 | Reproducción lineal de la secuencia `m/f.d`, sin selección aleatoria inicial. En el fin de secuencia aplica la política de repetición `k` y puede ocultar la instancia cuando `k==1`. | Posición fija `i/j`. |
+| 2 | Avanza frames y aumenta un contador `m`; cuando alcanza el intervalo `l`, reinicia el contador y elige un retardo auxiliar aleatorio `q` entre 0 y 1. Al alcanzar el final reinicia `g=0` y retorna, por lo que funciona como una secuencia repetitiva. | Posición fija `i/j`; retardo variable. |
+| 3 | Avanza linealmente como los modos 1/3 agrupados en el switch; al terminar, pone `n=false`. | Posición fija `i/j`. |
+| 4 | Usa `m/f.d` y sigue en cada actualización las coordenadas `entity.p/entity.q`. Al alcanzar el final aplica la política `k`; con `k=-1` puede reiniciar el frame, y con repeticiones finitas termina y llama a `entity.p0(0,id)` al agotarse. | Anclado a entidad, posición exacta del actor. |
+| 5 | Usa secuencia dependiente de estado `m/f.e[entity.w]`; sigue al actor con offsets según dirección `entity.x` y byte de estado `entity.v3`. Actualiza el frame y repeticiones de forma parecida al modo 4. | Anclado a entidad con offsets. |
+
+**Precisión sobre modo 0:** el método prueba proximidad usando un rectángulo con esquinas `(i-50,j-50)` y `(i+50,j+50)` contra las coordenadas del jugador local. El código también compara `g` con `c/d` para activar el estado `e`. No se asigna un nombre de juego a este disparador de proximidad.
+
+### 181.4. Retardo y repetición: diferencias importantes
+
+- `k` es el número de repeticiones restante en las ramas que lo consumen; `-1` representa la rama sin decremento finito observada.
+- `l` no tiene un único significado global: en modo 2 es el intervalo que alimenta el contador `m`; con `l=-1` la instancia se elimina de la lista global `m/c.a` al llegar al terminal de secuencia.
+- En algunos modos `n=false` solo oculta el efecto; no garantiza la retirada de `V3`.
+- Para instancias globales, la retirada se realiza explícitamente desde `m/c.a` en ramas concretas (por ejemplo, `l=-1`, repetición finita agotada o excepción).
+- Para instancias entity-bound, el agotamiento de repetición puede delegar en `entity.p0(0,id)`; la retirada externa por paquetes -128/subtipo 1 o 2 sigue siendo una ruta separada.
+
+### 181.5. Dibujo y separación entre definición e instancia
+
+`m/e.d(renderer)` consulta otra vez la definición `m/f` por `a`, toma `h` como frame, `i/j` como posición, `q` como ajuste/estado de dibujo y `o` como capa/modo, y delega en `m/f.a(...)`. Si `n=false`, la definición no está disponible o el atlas es null, no dibuja. La instancia mantiene su propio frame/posición/repetición aunque varias instancias compartan la misma definición cacheada.
+
+**No confundir**:
+- `m/f.d`: secuencia lineal de frames de una definición;
+- `m/f.e[state]`: secuencia específica por estado, usada por modo 5;
+- `m/e.g/h`: posición/frame actual de una instancia;
+- `m/e.o`: selector que el renderer usa para ordenar/filtrar capas;
+- `m/e.k/l`: contadores de repetición y temporización usados por los modos.
+
+Fuentes: `smali/m/e.smali` (`<init>(IIIIII)`, `<init>(ILb0/e;IIIB)`, `e()`, `d()`); `smali/m/f.smali` (campos `d/e` y parsers); `smali/b0/e.smali` (`p0`); `smali/b0/l.smali` (ciclo global); `smali/m/c.smali` (lista global). Evidencia REA #38 optimizado; clase m/e idéntica al Smali reportado en #37.
