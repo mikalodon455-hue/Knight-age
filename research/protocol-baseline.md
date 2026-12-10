@@ -884,3 +884,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -45 (0xD3), sección 250, REA #440 original:** prefijo signed byte subtype + int32 entityId + signed short baseValue. subtype20 lee byte,byte,short,byte→bool,byte y consume byte opcional; llama entity.h(base,bool,rawA,rawD,rawB,rawC). subtype21 crea Z/F principal y lista Z/F secundaria con byte type y valor byte o int32; llama entity.i(...). subtype0 lee dos listas (pares de bytes y pares int32+byte) y actualiza b0/u de escena y flags/timestamps de entidades para baseValue 0x2A–0x30. Subtypes1–8 cambian flags/estados, timestamps, L0 o v0 según entidad. No se asignan semánticas como stun/invisibilidad/cooldown sin rastrear consumidores.
+
+
+- **Outer -46 (0xD2), sección 251, REA #440 original:** mode1/3 limpia La/b.f, lee signed short count y registros (short resourceId, UTF, int32, int32). Por cada ID no pendiente, La/b.a envía outer -62 (0xC2) con un único byte ID y añade La/b a la lista pending; duplicados actualizan b/d/e del objeto pendiente. La/b.c/b consultan solo pending, no caché completada. mode4 lee short + UTF en b0/e.Z.b/d. El handler de contenido/respuesta -62 sigue pendiente.
