@@ -922,3 +922,8 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - **Outer +50 (0x32), sección 267, original REA workflow #440:** signed-byte count; reemplaza b0/y.P2 con b0/k records (signed short c, UTF a, UTF b). Comprueba archivo local por clave c+versión y guarda d=disponible. Vista D=23 dibuja título, texto secundario, ID y estado de caché. No descarga el archivo en este handler.
 - **Outer +27 (0x1B), sección 268, original REA workflow #440:** UTF inicial descartado + signed-byte optionCount + pares (UTF label, signed short optionValue); presenta menú b0/t.e. Callback 0x15AF3 devuelve outer +27 con solo el signed short optionValue, no el índice visual.
+
+
+- **Outer +20 (0x14), sección 269, original REA workflow #440:** signed-byte mode (solo 0 continúa) + subtype. subtype0 lee short, UTF, UTF, int32, short, byte y crea LZ/k en b0/l.i4; subtype1 lee dos int32 y actualiza c/d; subtype2 lee byte status, limpia LZ/k y crea panel Z/h vía b0/l.l; subtype4 actualiza dos bytes; subtype5 short + timestamp. Contexto de interacción sin nombre de dominio resuelto.
+- **Outer +29 (0x1D), sección 270, original REA workflow #440:** signed-byte count; reemplaza arrays n/o/p/q/r/s/t/u. Cada fila lee cuatro signed bytes y un signed-byte hasExtra; si ==1 lee UTF t + int32 r + UTF u + int32 s. Refresca pantalla local D=3.
+- **Outer +43 (0x2B), sección 271, original REA workflow #440:** actualiza q0.h con signed short, limpia referencias k2/j2 de Z/z en H1 si H0 existe, y lee dos shorts A1/B1. q0.h se muestra como current/total cuando q0.a==10; A1/B1 intervienen en una rutina espacial local.
