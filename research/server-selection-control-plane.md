@@ -9368,3 +9368,163 @@ La rutina de conexión espera 500 ms entre intentos mientras la bandera global n
 - No reenviar automáticamente mensajes antiguos sin validar primero su vigencia de sesión. El comportamiento original necesita confirmación dinámica.
 
 Fuentes: `smali/g0/b.smali` (`i()`, `c()`, `d()`, `e()`); `smali/G/m.smali` (writer y Vector); `smali/G/i.smali` (reader, caída y watchdog); `smali/a0/a.smali` (`m(Z)`); `smali/M/a.smali` (`H(Z)`, `I(Z)`); `smali/f0/a.smali` (cierre coordinado); `smali/h0/c.smali`, `smali/b0/y.smali`, `smali/b0/E.smali`, `smali/b0/j.smali`, `smali/b0/F.smali` (rutas de cierre primario). Evidencia REA #38; comportamiento en servidor no inferido.
+
+
+## 201. Outer 0x7E: identificador de paquete Android en el arranque de cada canal (REA #38)
+
+### 201.1. Fuente del valor UTF
+
+En `MainActivity.onCreate`, el cliente llama `Context.getPackageName()` y guarda el resultado en `LM/a.l`. Por tanto, el campo no es una credencial, token, clave de sesión ni nombre de cuenta: es el **identificador de paquete Android** de la aplicación que ejecuta el código.
+
+### 201.2. Serialización y callsites
+
+El método `a0/b.e()` construye outer **126 (0x7E)** y escribe un único modified UTF tomado de `LM/a.l`. Lo envía mediante el wrapper de conexión que ese objeto tenga seleccionado.
+
+También `La0/a.l(boolean role)` crea outer 0x7E y escribe el mismo valor UTF:
+- En inicialización de rol principal, se llama después del bootstrap -29/subcmd2.
+- En la rama auxiliar, el código elige `g0/b.u` cuando está conectado y no está en fase de conexión; si no, conserva la ruta por t.
+- Si `LM/a.l` es null, ambos callsites omiten el mensaje.
+
+Así, el paquete forma parte del arranque de conexión y puede emitirse tanto en el flujo primario como en el flujo auxiliar, pero no contiene datos variables de usuario.
+
+### 201.3. Comprobación de recepción
+
+Se revisaron los dos puntos centrales de recepción:
+- `LM/a.V(LY/a;)`, el predespachador;
+- `a0/a.n(LY/a;)`, el dispatcher principal, incluyendo sus sparse-switch y packed-switch.
+
+No aparece una rama para outer **0x7E** en ninguno. Esta es evidencia negativa acotada a esos dispatchers; no permite afirmar que el servidor no lo procese ni que no pueda enviar alguna señal posterior por otro ID.
+
+### 201.4. Distinciones importantes
+
+- **0x7E:** modified UTF con el package name de Android.
+- **-27 (0xE5):** handshake de transporte; petición vacía outbound y respuesta con clave + endpoint auxiliar.
+- **-29 (0xE3)/subcmd2:** registro/bootstrap del cliente con clienttype, flags, dimensiones y plataforma/versión.
+- No etiquetar 0x7E como token o autenticación. El motivo server-side exacto por el que solicita el package name sigue sin demostrarse.
+
+Fuentes: `smali/com/blue/dragonball/MainActivity.smali` (assignment de `LM/a.l`); `smali/a0/b.smali` (`e()`); `smali/a0/a.smali` (`l(Z)`, dispatch `n()`); `smali/M/a.smali` (`V()`). Evidencia REA #38; sin tráfico remoto observado.
+
+
+## 202. Outer -28 (0xE4): manifiesto de versiones y cuatro rutas de recursos/cache (REA #38)
+
+**Alcance:** reconstrucción del handler inbound `a0/a.j(LY/a;)`, invocado por el dispatcher central para outer -28. Esta sección vincula el manifiesto de versión con los emisores de control  -87, 6, 7 y 8 y con los archivos locales que el cliente lee/escribe. No atribuye al servidor una implementación interna más allá de los bytes que el cliente espera.
+
+### 202.1. Subcomando 4: manifiesto compacto de cuatro versiones
+
+El handler lee signed bytes, en este orden:
+1. `d2`;
+2. `e2`;
+3. `f2`;
+4. `g2);
+5. un quinto signed byte que consume y no conserva.
+
+Los cuatro primeros se comparan con versiones locales:
+- `d2` ↔ `Z1`, almacenada como `NRdataVersion`;
+- `e2` ↔ `a2`, almacenada como `NRmapVersion`;
+- `f2` ↔ `b2`, almacenada como `NRskillVersion`;
+- `g2` ↔ `c2`, almacenada como `NRitemVersion`.
+
+El código marca los indicadores locales de disponibilidad/carga y trata cada familia por separado. Cuando un byte coincide, intenta abrir el archivo local correspondiente y ejecutar su parser; si no coincide, emite una solicitud vacía específica.
+
+### 202.2. Cuatro comparaciones y solicitudes resultantes
+
+| Comparación | Cache que usa si coincide | Si no coincide, request saliente |
+|---|---|---|
+| `d2 == Z1` | Paquete `NRdata` ya cargado/cacheado en sus componentes | outer **-87 (0xA9)**, vacío, mediante `G0()` |
+| `e2 == a2` | `NRmap`, abierto y parseado mediante `a0/a.b(DataInputStream)` | outer **6 (0x06)**, vacío, mediante `I0()` |
+| `f2 == b2` | `NRskill`, abierto y parseado mediante `a0/a.c(DataInputStream)` | outer **7 (0x07)**, vacío, mediante `J0()` |
+| `g2 == c2` | `NRitem0`, `NRitem1`, `NRitem100` y, si existe, `NRitem101`, con `a0/a.h(DataInputStream,false)` | outer **8 (0x08)**, vacío, mediante `H0()` |
+
+Los campos locales `Z1/a2/b2/c2` se hidratan desde archivos de versión privados durante la carga de recursos. Los emisores 6/7/8/-87 tienen sus rutas de selección de canal en el wrapper y prefieren u cuando está listo, con fallback a t (sección 199).
+
+### 202.3. Respuestas de NRdata: outer -87 (0xA9)
+
+El dispatcher principal asigna outer -87 al handler que:
+1. conserva el flujo y marca el límite;
+2. llama `a0/a.a(DataInputStream)` para parsear el bloque;
+3. vuelve al inicio del payload;
+4. consume el payload completo;
+5. escribe `NRdataVersion` a partir de `Z1`;
+6. limpia el flag `h0/d.E` y llama a `b0/l.y0()` para reevaluar las versiones.
+
+El parser `a0/a.a` lee:
+- signed byte de versión → `Z1`;
+- seis bloques binarios length-prefixed mediante `LM/a.P`, almacenados por `LM/a.Y` bajo:
+  1. `NR_dart`;
+  2. `NR_arrow`;
+  3. `NR_effect`;
+  4. `NR_image`;
+  5. `NR_part`;
+  6. `NR_skill`.
+
+El método también intenta borrar una ruta local literal `NRdata`; la caché real que queda es el conjunto de componentes anteriores más su marcador `NRdataVersion`. No confundir este bundle con los ficheros `NRmap`, `NRskill` o `NRitem*` transferidos por las otras ramas.
+
+### 202.4. Respuesta de NRmap: outer -28/subcmd 6
+
+La rama para subcmd 6:
+- marca y analiza el payload con `a0/a.b(DataInputStream)`;
+- ese parser lee un signed-byte version → `a2`, seguido de una tabla short-counted de UTFs y registros de definiciones;
+- restaura el comienzo del stream y lee el bloque completo;
+- persiste todos los bytes bajo `NRmap`;
+- guarda el byte `a2` en `NRmapVersion`;
+- limpia el indicador `h0/d.F` y llama a `b0/l.y0()`.
+
+El cache-hit posterior usa `LM/a.C("NRmap")` y el mismo parser `a0/a.b`. Se conserva el bloque original, no solo la tabla ya interpretada.
+
+### 202.5. Respuesta de NRskill: outer -28/subcmd 7
+
+La rama para subcmd 7:
+- marca el stream, lo pasa por `a0/a.c(DataInputStream)`, restaura el inicio y obtiene el bloque íntegro;
+- el parser lee la versión signed-byte → `b2` y construye la colección de datos de habilidad del cliente;
+- persiste el payload en `NRskill`;
+- guarda `b2` en `NRskillVersion`;
+- limpia `h0/d.G` y llama a `b0/l.y0()`.
+
+El cache-hit lee `NRskill` y reutiliza `a0/a.c`. Este paquete de catálogo es distinto de la lista de habilidades activas/skillbars y de los mensajes 0x22/-113 descritos en secciones 175 y 196.
+
+### 202.6. Respuesta de objetos: outer -28/subcmd 8
+
+La rama para subcmd 8 llama `a0/a.h(DataInputStream,true)`. El parser:
+- lee un signed-byte versión → `c2`;
+- lee un byte de tipo de contenido;
+- según esa clase de contenido, construye estructuras locales de definiciones y, cuando el argumento de persistencia es true, guarda el bloque raw en uno de varios archivos:
+  - `NRitem0`;
+  - `NRitem1` (junto con `NRitemVersion` usando `c2`);
+  - `NRitem100`;
+  - `NRitem101`.
+- El tipo intermedio 2 contiene una rama que no persiste un bloque en los fragmentos inspeccionados; no asignarle un significado adicional sin rastrear esa variante.
+
+En cache-hit, el manifiesto vuelve a abrir esos archivos individualmente y llama `a0/a.h(...,false)`, para evitar reescribirlos al disco. Esto prueba que la respuesta 8 es un conjunto de variantes de catálogo de objetos, no un único archivo uniforme con un único esquema. Los detalles semánticos de cada subformato aún requieren mapear sus consumidores.
+
+### 202.7. Corrección explícita a la sección 39: el mapa vivo entra por subcmd 10, no 15
+
+La sección 39.2 ya describía correctamente la rama como outer -28/subcmd 10; las menciones posteriores a subcmd **15** en 39.4 y 39.5 y en el resumen 39.6 eran errores de rotulación. La comprobación directa del switch de `a0/a.j` confirma:
+- el dispatcher central mapea outer -28 a `a0/a.j`;
+- `a0/a.j` consume un signed-byte subcommand;
+- la tabla packed cubre 6–10, de modo que el valor 10 cae en `:pswitch_3`;
+- esa rama lee width/height, el grid row-major, llama `a0/a.g(Y/a)`, consume el flag de mapa y finalmente realiza `b0/l.J().f()`;
+- **no existe una rama de subcmd 15 en ese handler**.
+
+Por tanto, las referencias a “outer -28/subcmd15” deben leerse como “outer -28/subcmd10”. La estructura de cuadrícula, los dos shorts de coordenadas, los metadatos de escena y el switch de pantalla documentados en la sección 39 no cambian; se corrige solo el identificador del subcomando. Esta confirmación procede de REA #38; el árbol Smali de REA #37/#38 se registró idéntico en sección 101.
+
+### 202.8. Secuencia de negociación reconstruida (orden lógico, no orden absoluto de llegada)
+
+1. Outer -28/subcmd4 anuncia cuatro versiones remotas.
+2. El cliente compara cada una con su marcador local.
+3. Por cada diferencia, emite el request vacío de su familia (-87, 6, 7 u 8) a través de la ruta de canal que corresponda.
+4. Las respuestas llegan por sus respectivos handlers: -87 o -28/subcmd6/7/8.
+5. El cliente guarda los bytes versionados y después reevalúa las banderas con `b0/l.y0()`.
+6. Cuando el paquete coincide con la versión local, el cliente parsea los ficheros de caché en vez de pedirlos otra vez.
+
+No se asume que las cuatro respuestas lleguen en un orden fijo ni que el servidor complete todas las familias si sus versiones ya coinciden.
+
+### 202.9. Límites y precauciones para un servidor compatible
+
+- Mantener byte signed/version tal cual; no convertirlo a int de otro ancho sin evidencia.
+- El quinto byte del manifiesto subcmd4 se consume pero el código inspeccionado no lo almacena ni le asigna un uso.
+- Mantener outer -87 separado de outer -28/subcmd6/7/8: son paquetes y esquemas distintos.
+- NRdata se divide en seis blobs con longitudes propias; NRmap y NRskill conservan payloads completos; los datos de objetos se dividen en variantes según su segundo byte.
+- El manejador de recursos llama a `b0/l.y0()` al terminar cada bloque; no colapsar todas las respuestas en una carga monolítica.
+- No inferir que el cliente hace checksum o validación criptográfica de versiones: la comparación observada es igualdad de bytes.
+
+Fuentes: `smali/a0/a.smali` (`n()`, `j()`, `a(DataInputStream)`, `b(DataInputStream)`, `c(DataInputStream)`, `h(DataInputStream,boolean)`); `smali/b0/l.smali` (carga de marcadores locales, `y0()`); `smali/a0/b.smali` (`G0/I0/J0/H0`); `smali/M/a.smali` (predespacho no maneja 0x7E y predespacho/dispatcher relacionados). Evidencia REA #38 y comparación estática #37/#38; no se ha probado el servidor remoto.
