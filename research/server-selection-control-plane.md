@@ -10391,7 +10391,7 @@ El sparse-switch de a0/a.n(Y/a) contiene una rama explícita para +45 (0x2D). El
 2. intenta resolver b0/l.G1.elementAt(index) como b0/u;
 3. si la búsqueda falla (por ejemplo, índice fuera de rango), convierte el resultado en null;
 4. solo si obtuvo un objeto válido, lee un signed int64;
-5. asigna ese long a b0/u.h y también a b0/u.i;
+5. asigna ese long únicamente a b0/u.h; b0/u.i permanece como denominador/valor base independiente;
 6. llama b0/u.E();
 7. crea un texto flotante con b0/l.J0(Z/Y.v2, object.j, object.k-object.u, -2, 4).
 
@@ -10423,8 +10423,45 @@ La evidencia permite afirmar que el handler actualiza la presentación del objet
 | Servidor → cliente | +45 (0x2D) | unsigned byte índice G1; si resuelve, signed int64 valor |
 
 - El índice referencia la posición actual del vector G1, no un entityId int32.
-- El mismo long se copia a h e i antes de calcular el porcentaje. Para valores no cero cuyo producto por 100 no desborde un signed int64, el cálculo da 100; si el valor es cero, la división provoca ArithmeticException. Para valores grandes, la multiplicación long puede desbordarse antes de dividir. Por tanto, no afirmar que el resultado sea siempre 100 ni que esta ruta avance un numerador: el efecto exacto depende del valor recibido y de la aritmética signed de 64 bits.
+- La ruta +45 modifica únicamente h. El denominador i ya procede de la definición/constructor del objeto o de actualizaciones separadas (ver sección 216). E() calcula (h * 100) / i con aritmética signed long antes de convertir a int; puede haber overflow en la multiplicación, y i==0 provoca ArithmeticException. Por tanto, esta ruta sí se comporta estructuralmente como una actualización del numerador h respecto de un denominador i preexistente, aunque el significado de dominio de ambos valores sigue sin identificarse.
 - No se identificó un emisor cliente→servidor emparejado para +45.
 - Mantener +45 separado de -45; la coincidencia del valor absoluto 45 no significa que compartan protocolo.
 
 **Fuentes:** smali/a0/a.smali (sparse-switch 0x2D, rama :cond_1a8); smali/b0/u.smali (campos h/i y método E()); smali/b0/l.smali (G1 y J0()); smali/Z/Y.smali (literal v2); smali/b0/l.smali (ciclo/render de mensajes flotantes). Evidencia REA #37/#38 optimizados; a0/a, b0/u, b0/l y Z/j coinciden byte por byte entre ambos árboles para las clases comprobadas. Sin tráfico real capturado ni contraste con APK original.
+
+
+## 216. Outer -84 (0xAC): actualización independiente del denominador de progreso de G1 (REA #37/#38)
+
+El packed-switch de a0/a.n(Y/a) mapea outer **-84 (0xAC)** a la rama :pswitch_21.
+
+### 216.1. Payload y lookup
+
+1. Lee un unsigned byte index.
+2. Intenta resolver b0/l.G1.elementAt(index) como b0/u.
+3. Si la resolución falla, captura la excepción, deja el objeto en null y no consume el long.
+4. Si encuentra el objeto, lee un signed int64 y lo asigna únicamente a b0/u.i.
+5. La rama termina sin llamar directamente a b0/u.E().
+
+Formato condicional: unsigned byte index + signed int64 si el índice es válido. No es un entityId.
+
+### 216.2. Relación con outer +45 (0x2D)
+
+La sección 215 documenta outer +45: mismo lookup por índice G1, pero lee un signed int64 y lo asigna a b0/u.h; después llama E(), que calcula el porcentaje usando h/i y actualiza la presentación por tramos.
+
+Por tanto, el cliente mantiene dos campos long independientes:
+- h: numerador/valor actual que outer +45 modifica;
+- i: denominador/base que outer -84 modifica.
+
+El constructor b0/u.<init>(IZZZIIJJSSBB) también inicializa h e i con dos argumentos long independientes leídos en la construcción del objeto de escena. Además, otras rutas de estado pueden reiniciar ambos a partir de un solo long (ver handlers cercanos al final del dispatcher); no deben confundirse con la actualización específica -84.
+
+La ruta -84 no recalcula inmediatamente f0/h0 mediante E() en el código observado. No asumir que la interfaz cambia en el mismo instante: el recálculo puede depender de una actualización posterior.
+
+### 216.3. Límites
+
+- El índice es posición actual en G1, no ID estable del objeto.
+- El long modifica i sin validar cero ni rango en este handler.
+- Si i queda en cero, una llamada posterior a E() puede lanzar ArithmeticException.
+- No se ha identificado el significado de dominio (tiempo, cantidad, energía, salud, progreso de fabricación, etc.) de h/i.
+- El handler solo demuestra la escritura del denominador y su separación respecto del numerador; no demuestra la lógica del servidor que genera los valores.
+
+**Fuentes:** smali/a0/a.smali (:pswitch_21, packed-switch base -0x58); smali/b0/u.smali (constructor, campos h/i, E()); smali/b0/l.smali (vector G1). El hash SHA-256 del APK original registrado por REA #37 y #38 coincide: 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448. Los árboles Smali inspeccionados son derivados optimizados; esta comparación todavía no es inspección directa del APK original. Sin tráfico real capturado.
