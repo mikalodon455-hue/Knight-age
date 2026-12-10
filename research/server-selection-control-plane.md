@@ -11149,9 +11149,9 @@ No hay un count porque la longitud está fijada en diez. El byte `-1` no coincid
 
 Después de reconstruir las dos listas, `b0/l.Z(byte[])` usa el primer byte recibido para buscar una variante en `b0/e.n0` comparando con `Z/N.a`.
 
-- Si encuentra coincidencia, asigna esa variante a `b0/e.p0`.
-- Si no encuentra coincidencia (o el array no contiene datos), si existe al menos una variante disponible, usa la primera de `n0`.
-- Si queda una variante activa, llama a `a0/b.r0(int)`.
+- Si el array es no nulo y tiene datos, busca coincidencia con el primer byte. Si la encuentra, asigna esa variante a `b0/e.p0`; si no la encuentra, conserva la selección activa que ya tuviera (no fuerza la primera).
+- Si el array es nulo o está vacío, y existe al menos una variante disponible, usa la primera de `n0`.
+- Si después de esa lógica `p0` no es null, llama a `a0/b.r0(int)` con el tipo de la selección que quedó activa.
 
 `a0/b.r0` construye un mensaje outer **+34 (0x22)** con un único signed short: el valor `Z/N.a` de la variante activa. Por tanto, la recepción de outer -113 puede ir seguida de una notificación outbound independiente outer +34.
 
