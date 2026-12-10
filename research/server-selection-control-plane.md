@@ -8782,3 +8782,160 @@ No deben reducirse a una familia “ACK de habilidad”: cada uno modifica un es
 El emisor `C0(byte)` (secciones 191–192) usa el mismo outer -45, pero envía solo un byte. Este parser inbound primero espera byte + int32 + short y luego un tail dependiente de subcomando. En este parser, los subcomandos 0,1,3,4,5,6,7,8,20,21 no son una repetición de los bytes C0 0..10 en el sentido de ACK. La coincidencia de outer opcode no hace simétricos los dos formatos.
 
 Fuentes: `smali/a0/a.smali` (handler outer -45, `:pswitch_15`); `smali/b0/e.smali` (`v0`, `e1`, `L0`, `h1`, `G0`, `h`, `i`); `smali/b0/l.smali` (`u1`); `smali/Z/L.smali`, `smali/Z/M.smali`. Evidencia REA #38 optimizado.
+
+
+## 194. Outer -45/subcomando 0: expansión de las dos listas y efectos temporales en G1/entidades (REA #38 optimizado)
+
+Esta sección amplía la sección 193.2 para documentar el consumo posterior de los dos bloques contados del subcomando 0.
+
+### 194.1. Primer bloque: referencias indexadas a objetos G1
+
+Después de la cabecera común `subcommand=0, entityId, descriptorIndex` y del posible `G0(descriptor,mode)` sobre una entidad remota, el parser lee:
+- signed byte `countA`;
+- por cada entrada: signed byte `objectIndex`, signed byte `counter`.
+
+Para `0x2A <= descriptorIndex <= 0x30` (42..48):
+1. toma `b0/l.G1.elementAt(objectIndex)` y lo convierte a `b0/u`;
+2. pone `object.d=true`;
+3. guarda `counter` en `object.e`;
+4. guarda `System.currentTimeMillis()` en `object.f`.
+
+Para descriptorIndex fuera del rango 42..48, el parser sigue consumiendo los pares pero no aplica esta mutación en este bloque. No hay validación local explícita de rango de `objectIndex` antes de `Vector.elementAt`; una referencia inválida puede caer en el catch general del handler.
+
+**Consumidor:** `b0/u.D()`:
+- mientras `d=true`, crea un efecto visual de `m/o` ID 11 en la posición `(j,k)` cada cinco ticks globales (`f0/a.M % 5 == 0`);
+- cuando transcurre al menos un segundo desde `f`, decrementa `e` en 1 y actualiza `f`;
+- cuando el nuevo `e` queda por debajo de cero, limpia `d=false` y pone `e=0`;
+- la llamada `t()` y otras ramas del update siguen operando con el objeto mientras la condición temporal esté activa.
+
+Es, por tanto, una activación temporal sobre un objeto ya existente en `G1`, con índice de vector y contador en segundos. No se renombra como recolección, reparación, construcción ni otra acción concreta.
+
+### 194.2. Segundo bloque: referencias a entidades y contador de estado
+
+Después del primer bloque, el parser lee:
+- signed byte `countB`;
+- por cada entrada: signed int32 `targetEntityId`, signed byte `counter`.
+
+Para `0x2A <= descriptorIndex <= 0x30`:
+- si `targetEntityId) coincide con el ID del jugador local:
+  - solo continúa si `H2=false` e `I2=false);
+  - pone `b0/l.R=true);
+  - pone `localPlayer.X0=true);
+  - guarda el byte en `localPlayer.a1);
+  - guarda el timestamp en `localPlayer.c1);
+  - pone `localPlayer.G1=true).
+- si el ID no es el local, busca `b0/l.D(targetEntityId)`; si existe y tiene `H2=false), `I2=false):
+  - pone `target.X0=true);
+  - pone `target.Z0=counter);
+  - pone `target.a1=counter);
+  - guarda timestamp en `target.c1).
+
+Para otros índices de descriptor, o cuando las guardas H2/I2 no se cumplen, las entradas se consumen sin esta actualización. Si una entidad remota no existe, la entrada también se ignora.
+
+**Consumidor:** `b0/e.O0()`, rama `X0=true`:
+- genera el efecto visual `m/o` ID 11 en la posición de la entidad cada cinco ticks globales;
+- fija `g0=0x17`;
+- una vez por segundo decrementa `a1) y refresca `c1);
+- si `a1) cae por debajo de cero, limpia `X0=false) y pone `Z0=0);
+- para el singleton local, además limpia `G1=false`, reinicia `b0/l.Q=0` y `b0/l.R=false);
+- las ramas de animación/estado que dependen del tile actual continúan durante la ventana temporal.
+
+En la ruta local, el parser no copia el byte a `Z0`; guarda `a1` y los flags globales/locales. En la ruta remota, guarda el mismo byte en ambos `Z0` y `a1`. Preservar esta asimetría.
+
+### 194.3. Modelo de subcomando 0 después de parsear ambos tails
+
+El subcomando 0 no es una sola orden indivisible:
+1. resuelve descriptor/entidad y puede iniciar `G0` para actor remoto;
+2. aplica un bloque de temporización sobre objetos `G1` (índice byte → b0/u.d/e/f);
+3. aplica un segundo bloque de temporización sobre entidades (ID int32 → X0/a1/c1 y otros flags);
+4. los dos tipos de estado producen efectos visuales locales ID 11 mediante `m/o`, pero tienen propietarios y ciclos de actualización diferentes.
+
+Los counts son signed byte; el parser no los convierte a unsigned. El índice de G1 es signed byte también. Los IDs de entidad son int32. No intercambiar los dos esquemas.
+
+Fuentes: `smali/a0/a.smali` (handler outer -45/subcmd0); `smali/b0/u.smali` (`D()`); `smali/b0/e.smali` (`O0()`); `smali/b0/l.smali` (G1). Evidencia REA #38 optimizado.
+
+
+## 195. Outer -45/subcomando 20: estado temporal de animación, parámetros de secuencia y posible doble aplicación de coste (REA #38 optimizado)
+
+### 195.1. Payload y asignación exacta de argumentos
+
+Después de la cabecera común:
+1. signed byte `wireA`;
+2. signed byte `wireB`;
+3. signed short `wireShort`;
+4. signed byte `wireBool`, convertido a boolean (`!=0`);
+5. signed byte `wireC`;
+6. intenta leer un byte adicional; si falla, se ignora.
+
+Llama:
+`entity.h(descriptorIndex, wireBool, wireA, wireC, wireB, wireShort)`.
+
+El último byte adicional no se pasa al método; el parser lo consume de forma tolerante a error. Si no hay entidad local/remota que resolver, no se llama a `h`.
+
+### 195.2. Campos y temporizador de la rutina h()
+
+`b0/e.h(S,Z,B,B,B,S)`:
+- activa `q4=true`;
+- establece `s4 = f0/a.s + 10,000` (deadline del reloj de juego utilizado por esta rutina);
+- guarda `u4=descriptorIndex`;
+- guarda `r4=wireBool`;
+- guarda `t4=wireA`;
+- guarda `x=wireB` (quinto parámetro de h);
+- reinicia `y4=0) y `z4=0`;
+- toma `wireShort` para los efectos secundarios que crea según `u4`.
+
+En cada `b0/e.O0()`, si `q4=true`:
+- compara el reloj global `f0/a.s` con `s4`;
+- si venció el deadline, o si `entity.w` es 14 o 5, pone `s4=0` y `q4=false`;
+- llama a `j()` para actualizar el frame/estado de la secuencia y, si `S0=true`, llama a `d1()`;
+- retorna de `O0()` sin ejecutar las ramas normales posteriores de actualización.
+
+### 195.3. Secuencias locales v4/w4/x4 seleccionadas por wireA y wireBool
+
+La rutina construye tres arrays de bytes; el renderer/actualizador `j()` usa el array correspondiente a `z4`. En esta ruta h() lo deja en 0, por lo que la secuencia principal seleccionada es `v4`. Los arrays quedan registrados completos:
+
+| wireA = t4 | wireBool = r4 | `v4` | `w4` | `x4` |
+|---:|---|---|---|---|
+| 1 | false | [20,20,20,20,20,20,19] | [20] | [0] |
+| 1 | true | [31,31,31,31,31,31,30] | [31] | [12] |
+| 2 | false | [20] | [13,13,13,14,14,14] | [0] |
+| 2 | true | [31] | [26,26,26,27,27,27] | [12] |
+| 4 | false | [17,17,17,18,18,18] | [18] | [0] |
+| 4 | true | [7,7,7,12,12,12,12] | [12] | [12] |
+| 3 | false | [24,24,24,17,17,17,18,18,18] | [20] | [0] |
+| 3 | true | [23,23,23,7,7,7,12,12,12,12] | [31] | [12] |
+
+Para `wireA` fuera de 1,2,3,4, este método no reemplaza estos arrays; pueden conservar los valores que ya hubiera en la entidad. No normaliza wireA.
+
+El método `j()` copia el byte seleccionado de `v4` (porque z4=0 en h()) a `g0`. Además, si `wireBool=true` y `y4<20`, establece `s=-3` y desplaza temporalmente `q) tres unidades hacia arriba. `y4` avanza en cada llamada a `j()`; el resto de secuencias `w4/x4` se mantiene para otros estados de `z4`.
+
+### 195.4. Efectos secundarios de acción por u4
+
+Según `u4` (short de la cabecera común):
+- `0x18`: crea instancias effectdata `m/e` ID `0x12` y `0x15`;
+- `0x19`: crea IDs `0x13` y `0x16`;
+- `0x1A`: crea IDs `0x14) y `0x17`.
+
+Las llamadas pasan `wireC` como parámetro numérico adicional y `wireShort` como parámetro short del constructor/instancia; los nombres semánticos exactos de esos argumentos no están demostrados. Esta es la pareja de efectos de la rutina h() para subcomando20; no debe confundirse con la rutina i() del subcomando21, que usa su propia correspondencia 18/24, 19/25 y 20/26.
+
+### 195.5. Coste local aplicado por h()
+
+Si la entidad resuelta es el jugador local (`f0=true`):
+- guarda timestamp en `p0.f) de la opción actualmente seleccionada;
+- usa `p0.a.d` para calcular el ajuste de `K`:
+  - d=2 → establece `K=1`;
+  - d=1 → resta `(p0.i * N)/100`;
+  - otro valor → resta `p0.i`;
+- decrementa `U0) en 1;
+- pone `b0/l.v0=true), `b0/l.u0=0);
+- limita K a cero si queda negativo.
+
+Esto coincide en forma con el cálculo local de coste de `G0()` documentado en sección192. Por ello existe una **posible doble aplicación** si el servidor devuelve subcomando20 al mismo cliente que ya aplicó el coste local al iniciar la acción. El código estático no establece si el servidor excluye al emisor, si el paquete se usa solo para otros actores, o si la reconciliación posterior compensa el valor. No se afirma que el juego realmente descuente dos veces; se marca como punto que requiere una traza autorizada o prueba en cliente.
+
+### 195.6. Diferencia respecto del subcomando 21
+
+- 20 llama a `h()`, activa `q4), configura la secuencia byte `v4/w4/x4`, crea IDs effectdata 0x12–0x17 según `u4` y puede aplicar coste local.
+- 21 llama a `i()`, establece `z4=1`, mantiene un objeto `Z/F` principal más lista de objetivos, y sus códigos 0x18/0x19/0x1A activan parejas Z/h 18/24, 19/25 y 20/26.
+- Ambos comparten el short de la cabecera como parámetro de acción, pero tienen estructuras wire posteriores, efectos y ciclo de vida diferentes.
+
+Fuentes: `smali/a0/a.smali` (outer -45/subcmd20/21); `smali/b0/e.smali` (`h(SZBBBS)`, `j()`, `O0()`, `i(...)`); `smali/b0/u.smali` (`D()`). Evidencia REA #38 optimizado.
