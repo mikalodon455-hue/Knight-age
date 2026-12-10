@@ -11087,3 +11087,82 @@ Para cualquier ID que no caiga en los intervalos anteriores, `C2` recibe directa
 - La selección de un registro auxiliar no equivale a calcular daño ni a confirmar que el servidor aceptó la habilidad.
 
 **Fuentes:** `b0/e.smali` método `v0(LZ/M;I)`; `b0/C.smali` método `j(II)`; `b0/l.smali` método `z0()`; clases `Z/M` y `Z/L`. REA #37/#38: archivos relevantes coinciden byte a byte. Evidencia cliente-side.
+
+
+## 229. Outer -113 (0x8F): sincronización de dos listas de diez posiciones de habilidades
+
+**Evidencia:** REA #37/#38, clases `b0/y`, `Z/c`, `b0/l`, `a0/b` y `M/a`, comparadas byte a byte entre ambos artefactos.
+
+### 229.1. Estructuras locales
+
+El cliente mantiene dos arrays estáticos de diez elementos cada uno:
+
+- `b0/l.V2: Z/K[10]`
+- `b0/l.W2: Z/K[10]`
+
+Cada posición contiene una referencia a una variante `Z/K` disponible o `null`. No se ha demostrado el nombre visible de cada lista; se documentan como dos conjuntos de diez posiciones.
+
+### 229.2. Selección de una variante en una posición
+
+La UI construye callbacks:
+- `0x2B71`: recibe `[Z/K, índiceComoString]`, modifica `V2` y llama a `b0/l.D0()`.
+- `0x2B70`: recibe `[Z/K, índiceComoString]`, modifica `W2` y llama a `b0/l.E0()`.
+
+Ambos handlers:
+1. recuperan el objeto `Z/K` y convierten el índice de texto a int;
+2. recorren su array de destino y quitan la misma referencia si ya estaba asignada a otra posición;
+3. asignan el objeto a la posición elegida;
+4. serializan/sincronizan el array.
+
+Esto evita que la misma referencia `Z/K` ocupe dos posiciones dentro del mismo array. No demuestra que una misma variante no pueda aparecer en ambos arrays.
+
+### 229.3. Payload outbound exacto
+
+`b0/l.D0()` y `b0/l.E0()` convierten sus diez posiciones a diez bytes:
+
+- si la posición está vacía: `-1`;
+- si contiene `Z/K`: el byte `Z/K.a.a`, es decir, `Z/N.a` de la categoría asociada.
+
+Después llaman a `a0/b.h(byte[])`. Este método construye outer **-113 (0x8F)** y escribe exactamente diez signed bytes, sin count ni campos adicionales.
+
+El helper `a0/b.h` itera la longitud de `W2`, que es diez. Los arrays `V2` y `W2` tienen ambos longitud diez; por eso las dos rutas producen un payload de diez bytes.
+
+### 229.4. Respuesta inbound outer -113
+
+El dispatcher de gameplay `M/a.V(Y/a)` reconoce outer **-113** y lee exactamente diez signed bytes en un array.
+
+Luego llama, en orden, a:
+1. `b0/l.a0(byte[])`: reconstruye `V2[10]`;
+2. `b0/l.b0(byte[])`: reconstruye `W2[10]`;
+3. `b0/l.Z(byte[])`: actualiza la selección activa de habilidad.
+
+Para cada una de las dos listas, el reconstruidor:
+- crea un array nuevo de diez referencias;
+- para cada byte recibido, recorre `b0/e.n0`, la lista local de variantes disponibles;
+- compara el byte recibido con `Z/K.a.a` (`Z/N.a`);
+- si encuentra coincidencia, guarda esa referencia `Z/K` en la posición correspondiente;
+- si no encuentra coincidencia, la posición queda `null`.
+
+No hay un count porque la longitud está fijada en diez. El byte `-1` no coincide con los tipos de categoría y por tanto deja la posición vacía.
+
+### 229.5. Selección activa y mensaje adicional
+
+Después de reconstruir las dos listas, `b0/l.Z(byte[])` usa el primer byte recibido para buscar una variante en `b0/e.n0` comparando con `Z/N.a`.
+
+- Si encuentra coincidencia, asigna esa variante a `b0/e.p0`.
+- Si no encuentra coincidencia (o el array no contiene datos), si existe al menos una variante disponible, usa la primera de `n0`.
+- Si queda una variante activa, llama a `a0/b.r0(int)`.
+
+`a0/b.r0` construye un mensaje outer **+34 (0x22)** con un único signed short: el valor `Z/N.a` de la variante activa. Por tanto, la recepción de outer -113 puede ir seguida de una notificación outbound independiente outer +34.
+
+### 229.6. Límites y reglas para un parser compatible
+
+- Outer -113 tiene payload fijo de diez signed bytes; no añadir un byte de longitud.
+- Los bytes representan el tipo `Z/N.a`, no el índice `Z/K.b` del diccionario.
+- `-1` representa una posición vacía.
+- El servidor devuelve el mismo esquema de diez bytes que el cliente usa para reconstruir ambos arrays.
+- El primer byte también participa en la selección activa; la actualización no se limita a guardar dos listas.
+- Outer +34 es un mensaje aparte, con un signed short, y no debe fusionarse con el payload -113.
+- No se asigna un nombre funcional (barra rápida, preset, página, etc.) a `V2/W2` hasta confirmar la UI exacta.
+
+**Fuentes:** `b0/y.smali` callbacks 0x2B70/0x2B71; `Z/c.smali` método `d()`; `b0/l.smali` métodos `D0()`, `E0()`, `a0([B)`, `b0([B)`, `Z([B)`; `a0/b.smali` métodos `h([B)`, `r0(I)`; `M/a.smali` método `V(Y/a)`. Comparación REA #37/#38: todos los archivos relevantes coinciden byte a byte. Evidencia del cliente; no demuestra la implementación server-side.
