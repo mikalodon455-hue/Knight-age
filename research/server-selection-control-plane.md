@@ -9073,3 +9073,38 @@ Los dibuja a través del panel `h0/j`. Esto confirma que e/f son los dos interva
 - El cliente demuestra esta secuencia, no el comportamiento exacto del servidor ni la frecuencia efectiva de los mensajes en una sesión real.
 
 Fuentes: `smali/a0/b.smali` (`s0()`, `t0()`); `smali/M/a.smali` (`V(LY/a;)`, ramas -0x78/-0x79, `i()`); `smali/h0/b.smali` (evento de envío de texto y throttling); `smali/b0/l.smali` (`b(String,String)`, literal `pingABCD`); `smali/f0/a.smali` (chequeo temporal); `smali/b0/C.smali` (renderizado de e/f). Evidencia REA #38.
+
+
+## 198. Tres mensajes de control vacíos sin receptor identificado en los dispatchers principales: outer -38, -33 y -23 (REA #38)
+
+**Alcance:** los tres serializers están confirmados y sus callsites cliente están trazados. Ninguno contiene payload. En la cobertura de recepción documentada (`M/a.V` y `a0/a.n`) no se encontró un handler inbound con esos IDs. No se asigna significado server-side a los mensajes.
+
+### 198.1. Outer -38 (0xDA): `a0/b.B()`
+
+- Construye outer **-38 (0xDA)**, envía inmediatamente mediante el wrapper primario `Lg0/b` y no escribe payload.
+- Callsite A: `h0/d.g()`. Cuando la secuencia de flags `D=true`, `E=false`, `H=false`, `F=false`, `G=false` se cumple, pone `D=true`, solicita `System.gc()` y envía `B()`. La asignación de D antes del envío evita repetir esa misma rama en el siguiente ciclo salvo que otra ruta restablezca el flag.
+- Callsite B: `b0/E.g()`. En la fase controlada por `b0/E.y`, incrementa el contador `z`; al alcanzar 100, crea `h0/d` si falta, llama a `h0/d.j()`, envía `B()` y desactiva `y`.
+- Estas llamadas prueban que el paquete está acoplado a transiciones/temporización de UI/estado local. No prueban que sea un keep-alive, un acuse de recibo ni una petición de descarga.
+
+### 198.2. Outer -33 (0xDF): `a0/b.M()`
+
+- Construye outer **-33 (0xDF)**, sin payload, y lo envía por el wrapper primario.
+- Callsite de UI: `Z/X.e(callback,object)`, rama callback **2**. Si `b0/e.O()` devuelve un objeto, el cliente manda primero `a0/b.i()` (paquete de movimiento `-7` si sus guardas internas se cumplen), llama a `b0/H.c()`, luego manda `M()` y activa la bandera `b0/e.a5`.
+- Callsite de actualización de entidad: `b0/e.O0()` y `b0/e.U0()`. En las ramas de movimiento/interacción con `f0=true`, `a5=false` y `Q()=true`, el cliente consulta `b0/J.e()`. Si devuelve true, manda `M()`; después activa las banderas de control y ejecuta las actualizaciones locales asociadas.
+- `b0/J.e()` devuelve true únicamente cuando el selector global `b0/J.q` vale **0x27, 0x28 o 0x29**. La condición local queda confirmada; el nombre o la función real de esos modos no se deduce de este método.
+
+### 198.3. Outer -23 (0xE9): `a0/b.h0()`
+
+- Construye outer **-23 (0xE9)**, sin payload, y lo envía por el wrapper primario.
+- Comparte el flujo de `b0/e.O0()` / `U0()` anterior, pero en la rama donde `Q()=true` y `b0/J.e()` devuelve false, el cliente envía `h0()` en lugar de `M()`.
+- En `Z/X.e(callback 2)`, si no se toma la rama con `b0/e.O()` pero `b0/e.P()` devuelve un objeto, el cliente envía primero `a0/b.i()` y luego `h0()`, antes de actualizar las banderas locales.
+- Por tanto, -33 y -23 son salidas alternativas asociadas a condiciones locales distintas; no se deben fusionar como un único “cerrar” o “confirmar”.
+
+### 198.4. Comprobación inbound y límites
+
+- Los IDs -38, -33 y -23 no aparecen como ramas de recepción en los dos dispatchers centrales inventariados: predespachador `M/a.V` y dispatcher principal `a0/a.n`.
+- Se trata de evidencia negativa acotada a esos caminos de recepción del cliente. No demuestra que el servidor no responda por otro canal, que ignore estos mensajes o que tengan idéntica semántica.
+- Los tres paquetes son de una sola dirección en el código cliente observado y no llevan datos que permitan inferir destino, entidad, razón o estado remoto.
+- Para un parser compatible, conservar los IDs y sus payloads vacíos; no añadir un byte de estado por analogía con otros serializers.
+
+Fuentes: `smali/a0/b.smali` (`B()`, `M()`, `h0()`, `i()`); `smali/h0/d.smali` (`g()`); `smali/b0/E.smali` (`g()`); `smali/Z/X.smali` (`e(ILjava/lang/Object;)`); `smali/b0/e.smali` (`O0()`, `U0()`, `Q()`); `smali/b0/J.smali` (`e()`). Evidencia REA #38; análisis estático cliente solamente.
