@@ -12787,3 +12787,98 @@ La acción G0 puede consumir el valor U0 descrito en la sección 261, por lo que
 **Evidencia:** REA workflow #440, APK original, a0/a.smali :sswitch_4; b0/e.G0(LZ/M;I); b0/l.D(I), b0/l.G1, b0/l.u1; modelo b0/u.
 
 **Pendiente:** decodificar la tabla Z/M, explicar el propósito de entity.L0 y b0/u.j, y rastrear el origen de actionIndex.
+
+
+## 264. Outer +92 (0x5C): mensaje entrante con emisor opcional y dos destinos de feed
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `n(LY/a;)V`, rama `:sswitch_2`; `b0/q.smali` métodos `a(ILjava/lang/String;)` y `b(Ljava/lang/String;Lb0/e;Z)`; `Z/j.smali` método `a(Ljava/lang/String;ILb0/e;Z)`; `b0/p.smali`.
+
+### 264.1. Prefijo común y rama sin emisor
+
+El sparse-switch asigna outer +92 (0x5C) a `:sswitch_2`. El paquete comienza con dos modified UTF:
+1. `senderName`;
+2. `messageText`, que pasa por `b0/C.c` antes de presentarse.
+
+Si `senderName` es la cadena vacía, el handler no consume bloque de entidad. Envía el texto decodificado a `b0/l.E2.a(0,text)` y termina. Este es el mismo objeto `Lb0/q` usado por outer +94 (sección 263), por lo que ambos paquetes convergen en el mismo feed general E2. Se mantiene la deduplicación del último texto idéntico y el recorte de la lista documentados en la sección 263.
+
+### 264.2. Rama con emisor: estructura de entidad adjunta
+
+Si `senderName` no está vacío, el parser crea un `b0/e` temporal y lee:
+1. int32 → `entity.y` (ID);
+2. signed short → `entity.e2`;
+3. signed short → `entity.d2`;
+4. signed short → `entity.g2`;
+5. signed short → `entity.h2`;
+6. signed short → `entity.f2`;
+7. signed byte final, guardado temporalmente para derivar un booleano.
+
+Asigna `senderName` a `entity.X`. No llama al registro de entidades activas `b0/l.D1`, no inserta este objeto mediante el parser de spawn outer -5 y no le asigna coordenadas nuevas. En esta ruta `b0/e` funciona como datos adjuntos del mensaje, no como prueba de que el emisor haya sido creado/actualizado en el mundo.
+
+El booleano pasado a la capa de feed es `true` cuando el último signed byte vale exactamente cero; cualquier otro valor produce `false`. El handler no conserva ese byte como campo del modelo de entidad.
+
+### 264.3. Destino F2 y presentación de mensaje con emisor
+
+Después de construir el emisor, el handler llama `b0/H.a()` y luego `b0/l.F2.b(decodedText, entity, boolean)`.
+
+`b0/q.b`:
+- copia `entity.y` a su campo local `o`;
+- agrega un registro de tipo 3 mediante `Z/j.a(text,3,entity,boolean)`;
+- limpia su flag local `l`.
+
+`Z/j.a` crea un `b0/p` de tipo 3, fija su marca temporal, calcula una anchura derivada de la longitud del texto (limitada entre 15 y 100 caracteres para ese layout), conserva la entidad emisora y el booleano, y puede insertar el registro en la colección de mensajes flotantes `Lf0/a.c0.a0`. Esa colección se limita a 20 entradas. También agrega el mensaje a la lista visible de `F2` según los flags de la UI y puede preparar una acción contextual cuando el panel de chat está abierto.
+
+El renderer de `b0/q` dibuja el panel `F2` con `Z/j.c`; cuando el registro tiene entidad adjunta, utiliza los datos de esa entidad para el componente visual asociado al mensaje. Esto distingue la rama F2 de la rama E2, que es texto general sin emisor adjunto.
+
+### 264.4. Relación con outer +94 y límites semánticos
+
+Quedan confirmadas dos rutas entrantes que comparten un destino:
+- outer +94: un modified UTF, siempre agregado a E2 con tipo local 0;
+- outer +92 con senderName vacío: dos UTF, pero el segundo también termina en E2;
+- outer +92 con senderName no vacío: dos UTF más el bloque de entidad, agregado a F2 como registro tipo 3 y con entidad adjunta.
+
+No se nombra el canal F2 como mensaje privado/whisper porque el cliente solo demuestra una lista separada y una presentación con emisor; la semántica social exacta depende de navegación y acciones que aún no se han rastreado.
+
+**Pendiente:** localizar los emisores cliente de mensajes salientes; recuperar los callbacks/contextos que abren F2; determinar el significado del booleano final; rastrear si la entidad adjunta se usa para avatar, ficha o acción de respuesta en todos los modos.
+
+
+## 265. Outer +90 (0x5A): subregistros adicionales asociados a una entrada del inventario local
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `n(LY/a;)V`, rama `:sswitch_3`; `a0/a.smali` método `u(LY/a;)LZ/o;`; `Z/l.smali` métodos `a()` y `b()`; estructura local `b0/l.O1`.
+
+### 265.1. Selección de la entrada
+
+El sparse-switch asigna outer +90 (0x5A) a `:sswitch_3`, que delega el mensaje en `La0/a.A(LY/a;)`.
+
+El parser lee un unsigned byte `slotIndex` y lo usa para seleccionar:
+
+`b0/l.O1.v0[slotIndex]`
+
+`b0/l.O1` es el alias de la entidad local controlada y `v0` es su array de registros `Z/l` documentado en la inicialización de sesión. El paquete modifica el registro de esa posición; no recibe un entityId global ni un definitionId independiente.
+
+### 265.2. Cabecera consumida y lista delimitada por sentinel
+
+Después del índice, el parser consume:
+1. int32, sin asignación a campo visible;
+2. signed byte, también sin asignación a campo visible.
+
+Crea un vector nuevo `Z/l.c` para el registro seleccionado. A continuación llama repetidamente a `a0/a.u(message)` y agrega cada `Z/o` no nulo al vector.
+
+El parser `a0/a.u` consume un signed short de tipo/índice y un int32 de valor. Cuando el short vale -1, consume el int32 correspondiente y retorna null; el bucle de outer +90 termina. No hay contador explícito para esta lista. La rama exterior también protege el recorrido con catch de excepción, por lo que una lectura fallida termina el bucle.
+
+La transformación especial de tipos 22 y 23 de `a0/a.u` (escalado del valor y remapeo a tipos 6/7) se conserva aquí: los subregistros no son una lista de pares short/int completamente opacos en todos los casos.
+
+### 265.3. Persistencia local y significado todavía abierto
+
+`Z/l.a()` clona el registro y, cuando `c` existe, crea otro vector y copia cada `Z/o` (referencia `Z/p` y valor entero). Por tanto, `Z/l.c` es parte del estado persistente/copiable del registro, no una variable temporal del parser.
+
+En el árbol Smali inspeccionado, las lecturas directas de `Z/l.c` se concentran en el propio modelo `Z/l` y en este handler; no se ha encontrado aún un renderer o consumidor de gameplay externo que permita nombrar estos subregistros como encantamientos, atributos, sockets, modificadores o mejoras. Tampoco se observa una llamada explícita a refrescar la UI al terminar el paquete.
+
+### 265.4. Límites
+
+- `slotIndex` es unsigned byte.
+- Los dos campos de cabecera posteriores se consumen pero no se conservan en este método.
+- La lista termina por short sentinel -1 o por excepción, no por count.
+- Cada entrada ordinaria de `Z/o` consume signed short + int32, con tratamiento especial para tipos 22/23.
+- No se ha identificado un emisor cliente para outer +90 ni una solicitud correlacionada.
+
+**Pendiente:** rastrear quién envía +90; localizar un consumidor indirecto de `Z/l.c`; comparar registros antes/después de clonado y operaciones de inventario para identificar los subtipos; averiguar si los dos campos de cabecera tienen significado en otra ruta del servidor.
