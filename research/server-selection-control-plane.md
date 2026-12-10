@@ -8939,3 +8939,80 @@ Esto coincide en forma con el cálculo local de coste de `G0()` documentado en s
 - Ambos comparten el short de la cabecera como parámetro de acción, pero tienen estructuras wire posteriores, efectos y ciclo de vida diferentes.
 
 Fuentes: `smali/a0/a.smali` (outer -45/subcmd20/21); `smali/b0/e.smali` (`h(SZBBBS)`, `j()`, `O0()`, `i(...)`); `smali/b0/u.smali` (`D()`). Evidencia REA #38 optimizado.
+
+
+## 196. Outer -113 (0x8F): sincronización entrante de diez ranuras y eco de selección por outer 0x22 (REA #38; código de dispatch contrastado con #37)
+
+**Corrección a la cobertura anterior:** la sección 175 decía correctamente que `a0/a.n` no tenía una rama principal para outer -113, pero eso no significaba que el mensaje careciera de receptor. `a0/a.n` invoca `LM/a.V(LY/a;)` **antes** de leer/ejecutar su propio switch. El predespachador reconoce -113 y consume el paquete allí.
+
+### 196.1. Emisión cliente: outer -113 contiene diez bytes sin contador
+
+El método `a0/b.h(byte[])` construye outer **-113 (0x8F)** y recorre `b0/l.W2.length`, escribiendo cada elemento del array como un byte mediante `DataOutputStream.writeByte`. No escribe count, longitud ni subcomando.
+
+Los preparadores locales son:
+- `b0/l.D0()`: convierte `V2:[Z/K]` en un array byte; cada ranura contiene `Z/K.a.a` (campo `Z/N.a`) o `-1` si está vacía; después llama a `a0/b.h`.
+- `b0/l.E0()`: hace lo mismo con `W2:[Z/K]`.
+- `V2` y `W2` se inicializan con diez elementos; `a0([B)` y `b0([B)` también recrean arrays de longitud 10. En esta ruta concreta, por tanto, el payload emitido es exactamente **10 bytes**.
+
+Las funciones de UI que reordenan/insertan o eliminan duplicados en las barras llaman a `D0()` o `E0()`. El método de serialización usa `W2.length` como límite del bucle, aunque el array pasado se genere desde V2 en el caso de D0; las dos barras tienen longitud 10 en el estado normal documentado.
+
+### 196.2. Receptor real: predespacho `LM/a.V` antes del dispatcher principal
+
+El orden de `a0/a.n(LY/a;)` es:
+1. ejecutar `LM/a.x()` (preparación local);
+2. entrar al bloque de recepción;
+3. llamar `LM/a.V(p1)`;
+4. solo después leer `p1.a` y ejecutar el dispatcher principal `a0/a.n`.
+
+En `LM/a.V`, la comparación inicial detecta el outer byte `-0x71` (= -113). La rama:
+1. crea un array de diez bytes;
+2. realiza diez lecturas `DataInputStream.readByte()`, en orden;
+3. pasa **el mismo array**, en este orden, a:
+   - `b0/l.a0(byte[])`;
+   - `b0/l.b0(byte[])`;
+   - `b0/l.Z(byte[])`.
+
+Esto es un receptor server→client efectivo para outer -113. La precisión importante es que pertenece al predespacho `LM/a.V`, no al switch principal enumerado en la sección 126.
+
+### 196.3. Mutación de las dos barras al recibir los diez bytes
+
+Cada uno de los dos primeros consumidores recrea su array de diez referencias:
+- `a0(byte[])` reemplaza `V2`;
+- `b0(byte[])` reemplaza `W2`.
+
+Para cada posición recibida, recorre `b0/e.n0` (catálogo local de entradas `Z/K`) y compara el byte recibido con `Z/K.a.a` / `Z/N.a`. Si encuentra coincidencia, asigna esa referencia a la ranura correspondiente. Si no encuentra coincidencia —incluido el sentinel `-1`— la ranura queda `null`.
+
+**Consecuencia observable:** el mismo vector de diez bytes se aplica primero a V2 y después a W2. Tras una respuesta -113 normal, ambas barras quedan reconstruidas a partir de la misma secuencia de códigos; no son dos bloques separados dentro de este paquete. No se infiere por qué el servidor elige sincronizarlas así.
+
+### 196.4. Tercer consumidor: la primera ranura también determina p0
+
+`b0/l.Z(byte[])` no vuelve a reconstruir una barra. Si el array recibido existe y no está vacío, toma exclusivamente `array[0]`, busca el `Z/K` correspondiente en `b0/e.n0` y, si lo encuentra, asigna esa entrada a `b0/e.p0` (selección activa).
+
+Si el array es null o vacío, el método elige la primera entrada de `n0` cuando existe. Si el array no está vacío pero su primer byte no coincide con ninguna entrada, este método no reemplaza `p0` por una coincidencia nueva; el estado previo puede permanecer.
+
+### 196.5. Efecto derivado: outer 0x22 comunica la selección activa
+
+Al terminar `Z(byte[])`, si `b0/e.p0` no es null, el cliente llama a `a0/b.r0(int)`. Este serializer construye outer **34 decimal (0x22)** y escribe un único `writeShort`:
+- valor de origen: `p0.a.a`, campo `Z/N.a` de la habilidad seleccionada;
+- codificación wire: un signed short, sin byte de subcomando, count ni payload adicional.
+
+Así, la respuesta recibida por -113 puede producir como efecto local otro mensaje cliente→servidor, outer 0x22, que informa la selección activa. La emisión depende de que exista `p0` después de procesar la primera entrada o conservar la selección previa.
+
+### 196.6. Cobertura inbound de outer 0x22 y límite de la conclusión
+
+Se revisaron los dominios de recepción ya inventariados:
+- el predespachador `LM/a.V`;
+- el dispatcher principal `a0/a.n`.
+
+No aparece una rama receptora para outer **0x22** en ninguno de esos dos dispatchers. Por tanto, dentro de las rutas de recepción inspeccionadas, 0x22 es una salida observada y no tiene parser de respuesta identificado. Esto **no** demuestra que el servidor no envíe mensajes posteriores relacionados: solo limita la afirmación al código de dispatch del cliente inspeccionado.
+
+### 196.7. Reglas de compatibilidad y distinciones
+
+- Outer -113 es una secuencia fija de diez signed bytes leídos con `readByte`; no añadir longitud/count.
+- El sentinel de ranura vacía es byte `-1`; los demás valores son códigos de `Z/N.a`, no índices de array.
+- En inbound se actualizan V2 y W2 con el mismo bloque; no inventar dos arrays de diez bytes dentro del mismo paquete.
+- La primera ranura alimenta la selección p0; el resto alimenta las ranuras, pero no la selección activa.
+- Outer 0x22 contiene un short, aunque el valor fuente `Z/N.a` sea un byte en el catálogo local.
+- No confundir 0x22 con el paquete de solicitud de acción ni asignarle un significado de gameplay más amplio que “comunicar el tipo de la selección activa” demostrado por el callsite.
+
+Fuentes: `smali/a0/b.smali` (`h([B)`, `r0(I)`); `smali/M/a.smali` (`V(LY/a;)`, rama `-0x71`); `smali/a0/a.smali` (`n(LY/a;)`, orden de predespacho); `smali/b0/l.smali` (`D0()`, `E0()`, `a0([B)`, `b0([B)`, `Z([B)`, callsites de edición de ranura). Evidencia REA #38; árboles Smali #37/#38 idénticos según sección 101. El comportamiento remoto del servidor no se deduce de este análisis.
