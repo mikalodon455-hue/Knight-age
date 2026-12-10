@@ -12024,3 +12024,80 @@ No reutilizar el parser de -100 para -44 ni asumir que ambos mensajes describen 
 **Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_14; Z/r.a(S), a0/a.u(Y/a), b0/y.k1(I) y b0/y.n1(). La rama se registra como observada en el APK original.
 
 **Pendiente:** identificar el emisor/request que dispara -44; traducir las cadenas de pestañas por mode; rastrear los campos q/n/l/i y el uso de N/O en las vistas posteriores.
+
+
+## 250. Outer -45 (0xD3): actualización tipada de estado por entidad
+
+### 250.1. Enrutamiento y prefijo común
+
+a0/a.n(Y/a) mapea outer -45 al bloque :pswitch_15. El prefijo común es:
+1. signed byte subtype
+2. int32 entityId
+3. signed short baseValue
+
+Resuelve entityId contra el singleton local b0/e.a0() o el registro de entidades b0/l.D(entityId), según corresponda. Los subtipos especiales 20 y 21 consumen extensiones propias antes de continuar con el resto del flujo.
+
+### 250.2. subtype 20: llamada a b0/e.h
+
+Después del prefijo lee, en orden:
+1. signed byte rawA
+2. signed byte rawB
+3. signed short rawC
+4. signed byte booleanRaw, convertido a boolean (cero=false, distinto de cero=true)
+5. signed byte rawD
+6. intenta leer un signed byte adicional dentro de un try/catch local; el valor se consume pero no se pasa al método.
+
+Llama entity.h(baseValue, booleanRaw!=0, rawA, rawD, rawB, rawC), es decir, el orden de argumentos del método no coincide exactamente con el orden de lectura de todos los bytes. La llamada se realiza sobre la entidad local si el ID coincide o sobre la entidad encontrada por D(id).
+
+### 250.3. subtype 21: estructura Z/F y lista de estructuras secundarias
+
+Lee:
+1. signed short → Z/F.b
+2. signed short → Z/F.c
+3. signed short extra1
+4. signed short extra2
+5. signed byte headerByte (si falla la lectura, se usa 0)
+6. signed byte count
+
+Si count > 0, crea Z/F[count]. Para cada elemento:
+- signed byte → Z/F.a
+- si a==0, lee signed byte → Z/F.l
+- si a!=0, lee int32 → Z/F.l
+
+Después intenta leer un signed byte final; si falla, usa -1. Llama entity.i(true, baseValue, Z/F principal, extra1, extra2, headerByte, Z/F[], trailingByte). La lista secundaria puede ser null si count no es positivo o si la lectura falla en el bloque protegido.
+
+### 250.4. subtype 0: dos listas de cambios para entidades/objetos de escena
+
+Después del prefijo, subtype 0 ejecuta una ruta adicional:
+- Resuelve la entidad destino. Si es remota, consulta sus coordenadas p/q y el grid de flags de mapa para actualizar el estado de presentación asociado.
+- Lee signed byte countA. Cada registro contiene dos signed bytes (index,value). Cuando baseValue está entre 0x2A y 0x30 inclusive, usa index para acceder a b0/l.G1 y marca el objeto b0/u correspondiente con d=true, e=value y f=System.currentTimeMillis().
+- Lee signed byte countB. Cada registro contiene int32 targetEntityId + signed byte stateValue. Para tipos baseValue 0x2A–0x30, si targetEntityId coincide con la entidad local o con una entidad remota existente, actualiza flags/timestamps de esa entidad (incluyendo X0, a1 y c1); en la ruta local también activa flags del controlador b0/l y G1.
+
+Los contadores de ambos bloques son signed byte y los registros se leen secuencialmente. Los índices/IDs no se normalizan ni se convierten en unsigned.
+
+### 250.5. Subtipos 1–8: transiciones adicionales
+
+Después de los bloques especiales, el handler evalúa subtype:
+- 1: activa Y0 en la entidad remota encontrada; la ruta del jugador local no realiza esa misma asignación.
+- 2: desactiva Y0; para el jugador local llama además h0/c.k().
+- 3: para el jugador local lee un short adicional, guarda Z0 = short - 1000 y registra timestamp b1.
+- 4: actualiza D0 y Z0 de la entidad, aplica h1 según clase/estado y rango de mapa, y registra timestamp.
+- 5: llama entity.L0() para la entidad local o remota.
+- 6: llama entity.v0(b0/l.u1[baseValue],0) para la entidad local o remota.
+- 7: actualiza Z0 y timestamp; en la ruta remota también puede activar h1.
+- 8: en la ruta remota aplica entity.v0(b0/l.u1[baseValue],0).
+
+Para los subtipos que leen un short adicional, ese campo no forma parte del prefijo común: se consume únicamente en la rama indicada. Los flags Y0/D0/h1 y los métodos L0/v0 son estado interno de entidad; no se asigna significado de gameplay (stun, invisibilidad, cooldown, etc.) sin rastrear sus consumidores.
+
+### 250.6. Clasificación y límites
+
+Outer -45 es una familia de actualizaciones de estado asociadas a una entidad concreta, con subtipos que:
+- actualizan una estructura de estado compleja (20/21);
+- aplican cambios de estado a objetos de escena y entidades (0);
+- activan/desactivan flags o rutinas de entidad (1–8).
+
+No es un paquete de movimiento ni el spawn inicial ya documentado. El paquete tiene un ID de entidad y varios caminos de mutación; conservar subtype, signedness, extensiones y lectura tolerante de bytes opcionales.
+
+**Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_15; b0/e.h(SZBBBS), b0/e.i(ISLZ/F;SSB[LZ/F;B), b0/e.L0(), b0/e.v0(LZ/M;I), b0/l.D(I), b0/l.G1.
+
+**Pendiente:** identificar los consumidores de Y0/D0/h1/X0/a1, traducir los estados de entidad, y rastrear qué eventos del servidor generan subtype 0/20/21.
