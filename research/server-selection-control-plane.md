@@ -8361,3 +8361,197 @@ La búsqueda exhaustiva del call signature `m/n.c(IIJJLb0/e;I)` encontró:
 Los números 24, 25 y 29 son índices directos en `NR_dart`, no IDs de sprite ni índices de `NR_effect`. El uso de -100 y -1 es un sentinel de la rutina m/n, no un valor de daño. No se han asignado nombres de ataque o proyectil a estas clases de origen.
 
 Fuentes: `smali/m/n.smali` (`c`, `d`, `a`, `b`); `smali/Z/d.smali`; `smali/b0/l.smali` (`w0`, campo `w1`, update `g`, renderer `d`); callsites en `b0/c`, `b0/d`, `b0/u`, `a0/a`. Evidencia REA #38 optimizado.
+
+
+## 188. NR_arrow y Z/b: recurso direccional corto ligado a la secuencia Z/L (REA #38 optimizado)
+
+### 188.1. Tabla NR_arrow
+
+`b0/l.v0()` carga los bytes versionados `NR_arrow` mediante `LM/a.C("NR_arrow")`:
+1. signed short `recordCount`;
+2. para cada registro, signed short consumido y descartado;
+3. tres signed shorts conservados en un array `La0/b.a:[I`.
+
+La tabla se almacena en `b0/l.v1`. Los tres valores de cada fila son IDs de sprite usados por el renderer, no IDs de definición de habilidad ni IDs de paquete. El consumidor que selecciona una fila es `b0/e.e1()` cuando el campo `Z/L.k` del paso actual está entre 1 y 99: usa `v1[k-1]`.
+
+La tabla llega dentro del paquete de recursos versionado outer **-87 (0xA9)**. El parser común `a0/a.a(DataInputStream)` lee un byte de versión y bloques length-prefixed que persiste bajo claves privadas, entre ellas `NR_dart`, `NR_arrow`, `NR_effect`, `NR_image`, `NR_part` y `NR_skill`. El loader local de NR_arrow no abre directamente assets APK: lee la copia versionada privada creada por esa ruta.
+
+### 188.2. Creación de Z/b desde Z/L.k
+
+Cuando el paso activo de la secuencia `Z/L` tiene `1 <= k <= 99`:
+- se obtiene `NR_arrow[k-1]`;
+- se crea una instancia `Z/b` y se asocia a la entidad propietaria;
+- `a=2` es el contador corto de actualizaciones;
+- la posición inicial es `b=owner.p + Z/L.l`, `c=owner.q + Z/L.m`;
+- se guarda en el slot individual `owner.y2`.
+
+No se agrega a `m/d`, `m/c.a` ni `V3`; es un helper individual asociado al ciclo de la entidad.
+
+### 188.3. Destino y movimiento
+
+En cada `Z/b.b()`:
+1. Si el propietario no tiene ni `E0` (objeto `b0/u`) ni `I0` (entidad), llama `a()` y termina.
+2. Si existe `E0`, el destino es `(E0.j, E0.k - E0.u/4)`; si no, usa `(I0.p, I0.q - I0.b0/4)`.
+3. Calcula `dx=targetX-currentX`, `dy=targetY-currentY`, y `sum=dx+dy`.
+4. El divisor de interpolación es 3 si `sum < 60`; de lo contrario, 4. El bloque posterior que compara `sum < 30` solo se ejecuta después de superar la comprobación `sum < 60`, por lo que es inalcanzable. No se usa `abs(dx)+abs(dy)`.
+5. Cada eje salta directamente al destino cuando su delta está estrictamente entre -5 y 5; en otro caso multiplica el delta por 4, suma el resto fraccional del eje, desplaza a la derecha por el divisor, actualiza la coordenada y conserva los 4 bits bajos como resto.
+6. Construye la caja de llegada:
+   - destino E0: centro `(E0.j,E0.k)` con semiextensiones `E0.t/4` y `E0.u/4`;
+   - destino I0: X entre `targetX-5` y `targetX+5`; Y centrado en `targetY` con semiextensión `I0.b0/4`.
+7. Decrementa `a` si es positivo. Cuando `a==0` o la posición actual está dentro de la caja, llama a `a()`.
+
+La comparación usa la suma firmada de dx+dy; por ello no se debe simplificar esta fórmula como distancia Manhattan. La instancia se crea con a=2, por lo que dispone como máximo de dos llamadas de update antes de terminar, salvo llegada más temprana.
+
+### 188.4. Orientación y dibujo
+
+`b0/e.c0(renderer)` dibuja `y2`:
+- calcula el ángulo hacia el destino mediante `b0/C.b(dx,-dy)`;
+- encuentra un sector en la tabla `Z/b.k[18]`, con límites [0,15,37,52,75,105,127,142,165,195,217,232,255,285,307,322,345,370];
+- selecciona uno de tres IDs de sprite de la fila `NR_arrow` mediante `Z/b.j[25]`, que repite 0,1,2,1;
+- usa `Z/b.l[16]` para traducir el sector a la orientación/índice de la tabla de sprites;
+- dibuja con `h0/h.b(...,mode=3)` en la posición actual `b/c`.
+
+Así, `NR_arrow` es una definición compacta de tres sprites por variante; el ángulo determina la orientación y el contador global determina cuál de los tres sprites se dibuja. No se asignan nombres de direcciones ni se identifica como una habilidad concreta sin inspeccionar las imágenes y su contexto.
+
+### 188.5. Actualización y retirada
+
+En el ciclo `b0/e.O0()`, se invoca `e1()` para preparar el paso activo y luego, si `y2!=null`, se llama `y2.b()` en cada actualización. El render se ejecuta por separado en `b0/e.c0()`. La limpieza `Z/b.a()`:
+- borra el slot `owner.y2`;
+- pone a cero sus coordenadas, restos y destino;
+- llama `owner.u0()` para recalcular estado.
+
+Fuentes: `smali/b0/l.smali` (`v0()`, `y0()`); `smali/Z/b.smali` (`a`, `b`, tablas estáticas); `smali/b0/e.smali` (`e1`, `O0`, `c0`); `smali/a0/a.smali` (parser de recursos outer -87). Evidencia REA #38 optimizado.
+
+
+## 189. Z/E: trayectoria NR_dart ligada a una entidad y diferencia respecto de m/n (REA #38 optimizado)
+
+### 189.1. Selección desde Z/L.k
+
+Cuando `b0/e.e1()` procesa el paso actual:
+- `k==0`: no crea helper;
+- `1<=k<=99`: usa `Z/b` con `NR_arrow[k-1]`;
+- `k>=100`: selecciona `NR_dart[k-100]` y crea `Z/E`.
+
+Este último índice es directo en la tabla `b0/l.w1` después de restar 100. El objeto resultante se guarda en el slot individual `owner.z2`; no se agrega al bucket global `m/d.b`.
+
+### 189.2. Inicialización
+
+La nueva instancia:
+- conserva la entidad dueña `a`, la definición `Z/d` en `b` y el descriptor `Z/M` actual en `l`;
+- crea un vector de partículas `c`;
+- marca `k=true`;
+- inicializa `g/h` como posición de lanzamiento derivada de `owner.p/q`, de `Z/L.l/m`, de la dirección del dueño y de un ajuste según destino;
+- obtiene rapidez inicial `f=Z/d.i`;
+- calcula el ángulo inicial `d` hacia el destino `E0` si existe; de lo contrario usa `I0`;
+- calcula el componente inicial de velocidad en formato fijo de 10 bits mediante las tablas trigonométricas del cliente.
+
+El destino preferente es `E0` (objeto de escena `b0/u`); si no existe, usa `I0` (entidad). Si no existe ninguno, `b()` llama a la rutina de finalización.
+
+Al crear el helper, el tipo de la habilidad seleccionada `p0.a.a` puede disparar sonidos:
+- type 1 → ID 19, volumen 1.0;
+- type 3 → ID 15, volumen 0.3;
+- type 2 → ID 16, volumen 0.3;
+- type 11 → ID 26, volumen 0.3.
+Los IDs son índices de sonido locales; no se etiquetan como nombres de audio.
+
+### 189.3. Seguimiento, giro y aceleración
+
+Cada `Z/E.b()`:
+1. Requiere que `k=true` y que exista E0 o I0.
+2. Ejecuta `Z/d.h` subpasos por llamada.
+3. Puede agregar muestras `m/p(g,h)` a la cola `c` cuando la definición contiene la secuencia de partículas `Z/d.c`.
+4. Calcula el punto objetivo:
+   - usa `target.c()` como X y desplaza ±10 según la relación horizontal entre propietario y destino;
+   - usa `target.g()-target.f()/2` como Y;
+   - si el propietario está a la derecha del destino, añade +10 al X; en caso contrario, -10.
+5. Si `abs(dx)<20` y `abs(dy)<20`, la trayectoria entra en la rama de llegada. Cuando el destino I0 tiene `f0=true`, llama a `I0.z(I0.T,0,I0.V,I0.U)`; después finaliza `Z/E`.
+6. En otro caso recalcula el ángulo mediante `b0/C.b(dx,dy)`. Modifica `d` gradualmente en incrementos/decrementos máximos de 15 grados, con normalización circular; puede corregir directamente cuando el error angular o la magnitud de desplazamiento supera las guardas del código.
+7. Aumenta la rapidez `f` en 0x400 por subpaso hasta 0x2000.
+8. Calcula las velocidades X/Y mediante seno/coseno en punto fijo 10-bit; conserva los diez bits fraccionarios en `i/j` y suma la parte entera a `g/h`.
+
+No hay un contador de vida 600/60 en esta clase: ese límite pertenece a `m/n` (sección 187). Z/E normalmente termina por ausencia de destino, llegada al rectángulo de proximidad o limpieza de estado.
+
+### 189.4. Llegada y finalización
+
+`Z/E.a()`:
+- si el punto está dentro de la banda horizontal visible y el dueño no tiene `G2=true`, reproduce sonido ID 17 a volumen 0.5;
+- llama `owner.u0()`;
+- si `G2=true`, limpia G2 y, bajo las guardas de G1/f0/estado w, puede limpiar G1. Si el campo `z==2`, obtiene el identificador de habilidad desde el jugador local `p0.b` o el descriptor de la entidad `D0`; si no está en 0x4D..0x53, solicita un efecto `b0/l.j(g,h)`. Para otros valores de z solicita también `b0/l.j(g,h)`;
+- borra `owner.z2`, pone `A2=false`, limpia `B2/C2` y llama a `owner.L0()`.
+
+El impacto sobre recursos se encuentra en la rama de llegada de la sección 189.3, no en el destructor por sí solo. El cálculo autoritativo del impacto no se puede deducir de este helper.
+
+### 189.5. Render
+
+El renderer `b0/e.c0(renderer)`:
+- convierte el ángulo actual `d` a la orientación `360-d`;
+- utiliza `m/n.d()`, `m/n.w` y `m/n.v` para mapear el sector a entradas de las tablas `Z/d.a/b`;
+- dibuja las muestras de cola con `Z/d.c/d`;
+- dibuja el núcleo con `Z/d.a/b`;
+- añade destellos aleatorios sujetos al umbral `Z/d.g`;
+- usa `h0/h.b(...,mode=3)`.
+
+### 189.6. Diferencia exacta respecto de m/n
+
+Ambos consumen registros `Z/d` de `NR_dart`, pero no son la misma instancia:
+- **m/n:** clase `m/d`, bucket global, creada por factories con startX/startY, longA/longB, target y typeIndex; puede aplicar `target.z(longA,longB,false,true)` o crear efectos m/o IDs 0x50/0x51 al terminar; controla el número de subpasos/vida según la definición y el mapa.
+- **Z/E:** helper individual en `owner.z2`, creado por el paso `Z/L.k>=100`; anclado a una entidad dueña y con destino E0/I0; llegada al destino puede aplicar `I0.z(I0.T,0,I0.V,I0.U)`; su cleanup borra la secuencia de acción `B2/C2` y puede crear `b0/l.j(g,h)`.
+
+Compartir NR_dart solo significa que comparten las definiciones de trayectoria/partículas; no significa que compartan protocolo de creación, ownership, impacto o lifecycle.
+
+Fuentes: `smali/Z/E.smali` (`a`, `b`); `smali/b0/e.smali` (`e1`, `O0`, `c0`); `smali/b0/l.smali` (`w0`, `w1`); `smali/Z/d.smali`; `smali/m/n.smali`. Evidencia REA #38 optimizado.
+
+
+## 190. Outer -45 (0xD3), subcomandos 7 y 8: activación de secuencia de acción Z/M y preparación del paso Z/L (REA #38 optimizado)
+
+### 190.1. Selector de dispatch y prefijo wire
+
+El sparse/packed dispatcher de `a0/a.n(LY/a;)` asigna outer -45 (0xD3) a `:pswitch_15`. El handler lee un prefijo común:
+1. signed byte `subcommand`;
+2. signed int32 `entityId`;
+3. signed short `descriptorIndex`.
+
+La tabla `b0/l.u1:[Z/M]` contiene las definiciones `Z/M` que consumen las rutinas de secuencia `H0/e1/v0`. El signed short del paquete actúa como índice directo en esa tabla; no es el ID de imagen ni el valor `Z/L.k`.
+
+### 190.2. Subcomando 7: asignar descriptor a la entidad
+
+- Resuelve `entityId` como singleton local si coincide con `b0/e.a0().y`; en otro caso usa `b0/l.D(entityId)`.
+- Si se encuentra la entidad, llama `entity.v0(b0/l.u1[descriptorIndex],0)`.
+- En la rama de entidad remota, además llama a `h0/c.h()` después de la asignación.
+
+`v0(Z/M,0)`:
+- guarda el descriptor en `B2`;
+- resuelve un descriptor derivado `C2` mediante remapeos de rangos del campo `Z/M.a` y tablas `b0/l.u1`;
+- reinicia `l2` (índice de paso), offsets e índices de frame de hasta tres capas `m2/n2/o2`;
+- limpia handles de las capas `v2/w2/x2`;
+- fija `E2=0`.
+
+La secuencia queda preparada, pero la construcción de los sprites/ayudas se produce después durante `b0/e.e1()`, llamado por el ciclo `O0()` de la entidad. El método e1 consulta `H0()[l2]`, resuelve hasta tres capas de `NR_effect` (`Z/L.b/e/h)), toma sus offsets `c/d,f/g,i/j` y evalúa el campo `Z/L.k` para crear `Z/b` o `Z/E`.
+
+### 190.3. Subcomando 8: estado/timer y rama remota de descriptor
+
+- Para el singleton local, lee un signed short adicional y lo asigna a `Z0`; guarda `System.currentTimeMillis()` en `b1`. No llama a `v0` en esa rama local.
+- Para una entidad remota, llama primero a `h1(true)`, lee el signed short adicional y lo asigna a `Z0`, guarda timestamp `b1`, y llama a `h0/c.h()`.
+- Al final, si se trata de una entidad remota existente, el handler también llama a `entity.v0(b0/l.u1[descriptorIndex],0)`. Para la entidad local no se ejecuta esa asignación de descriptor por subcomando 8.
+
+Por tanto, el subcomando 8 no es simplemente el mismo que 7: combina actualización del valor temporal `Z0` y timestamp, y solo en la rama remota prepara además el descriptor de acción.
+
+### 190.4. Relación con subcomandos 20/21 del mismo outer -45
+
+Outer -45 tiene también ramas 20 y 21:
+- **20:** lee un paquete de datos del actor y llama `b0/e.h(...)`; actualiza el estado/descriptor de acción que alimenta la secuencia visual.
+- **21:** lee un `Z/F` de destino, campos short, lista opcional de objetivos (cada uno puede ser objeto `b0/u` por byte o entidad por int32), y un byte final opcional; llama `b0/e.i(...)`. Sus códigos 0x18/0x19/0x1A activan las parejas Z/h 18/24, 19/25 y 20/26, según sección 170.
+
+No fusionar:
+- subcomandos 7/8: asignan/reasignan descriptor `Z/M` y reinician el secuenciador de pasos `Z/L`;
+- subcomando 20: actualiza estado/acción del actor;
+- subcomando 21: crea un conjunto concreto de efectos Z/h con datos de objetivos.
+
+### 190.5. Límites de interpretación
+
+- No se ha demostrado que cada valor de `Z/M.a` equivalga a un ID permanente de skill del servidor.
+- Los remapeos de `v0()` traducen rangos internos de tipo/estado a otros índices `u1`; no los renombramos como transformación, combo, ataque o movimiento hasta resolver el catálogo `NR_skill`.
+- Los IDs `Z/L.k` seleccionan un helper visual de la secuencia, no el paquete de red directo.
+- El helper `Z/E` puede aplicar al objetivo valores `T/V/U` mantenidos por el actor, pero eso no demuestra el cálculo autoritativo de HP/KI del servidor.
+
+Fuentes: `smali/a0/a.smali` (`n`, handler `:pswitch_15`); `smali/b0/e.smali` (`v0`, `e1`, `H0`, `O0`, `h`, `i`); `smali/b0/l.smali` (`u1`, `v1`, `w1`, `y1`); `smali/Z/b.smali`; `smali/Z/E.smali`. Evidencia REA #38 optimizado.
