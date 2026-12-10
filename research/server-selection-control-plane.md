@@ -9283,3 +9283,88 @@ Los dos mensajes de arranque -29/subcmd2 y 0x7E siguen siendo distintos del oute
 6. Seguir todos los callsites de cierre que actúan sobre t, u o ambos, y si las colas se vacían antes de reconectar.
 
 Fuentes: `smali/g0/b.smali` (construcción, envío, colas, cifrado y limpieza); `smali/androidx/activity/a.smali` (apertura de Socket, watchdog, handshake saliente); `smali/G/i.smali` (reader, parser de frames, handshake entrante); `smali/G/m.smali` (cola de salida); `smali/a0/a.smali` (`d()`, `l(Z)`, `m(Z)`, `n(LY/a;)`); `smali/a0/b.smali` (rutas de wrapper); `smali/f0/a.smali` (inicio/cierre); `smali/H/g.smali` (defaults de host/puerto); `smali/com/blue/dragonball/MainActivity.smali` (roles y callback compartido). Evidencia REA #38; el proyecto decodificado #37/#38 se documentó idéntico en sección 101. No se ha probado el servidor remoto.
+
+
+## 200. Pérdida de conexión, limpieza de cola y cierre selectivo de t/u (REA #38)
+
+**Objetivo:** separar cuatro acciones que en una lectura superficial pueden parecer equivalentes: detectar socket disponible, vaciar mensajes pendientes, cerrar un socket y cerrar ambos canales.
+
+### 200.1. Cuatro métodos con efectos distintos
+
+En `g0/b`:
+
+- `i()`: devuelve true solamente si `e=true), el wrapper `d) existe, el objeto Socket contenido en `d.a) existe y el `DataInputStream b) existe. No prueba que el servidor esté respondiendo ni comprueba la cola.
+- `d()`: entra en el monitor de la conexión y ejecuta `removeAllElements()` en el Vector de salida `g.b`. **Vacía la cola, pero no cierra el socket.**
+- `c()`: cierra el Socket (si existe), pone `e/f=false), descarta `d/a/b), cierra streams, interrumpe los hilos escritor/lector y el hilo de conexión cuando corresponde, descarta la clave `n) y reinicia cursores `o/p). Si `r=true), restablece `b0/E.I=0). También reinicia el flag estático `La0/a.e`.
+- `e()`: simplemente delega en `c()`.
+
+La cola y el transporte, por tanto, tienen limpieza independiente.
+
+### 200.2. La ruta de escritor confirma la vida de la cola
+
+Cada conexión posee un único objeto `LG/m` creado en el constructor de `g0/b`; este objeto conserva un Vector final. El writer:
+- solo extrae y envía mensajes cuando `e=true) y `m=true);
+- toma siempre el primer elemento y lo elimina antes de invocar el serializador de socket;
+- duerme 10 ms cuando no tiene trabajo o no se encuentra en el estado de envío;
+- continúa mientras la conexión siga marcada `e=true).
+
+La cola pertenece a la instancia `g0/b`, no al hilo writer concreto. Cuando un cierre interrumpe el hilo, el Vector no desaparece por ello.
+
+### 200.3. Excepciones/EOF en el lector: decisión dependiente de rol y tiempo
+
+Cuando el loop de lectura de `G/i.run()` termina por excepción/fin de flujo:
+1. si la instancia sigue `e=true) y tiene callback, calcula `currentTimeMillis() - q), donde `q) se estableció al crear los streams;
+2. si han pasado más de 500 ms, usa el flag `r) para escoger la rama de recuperación:
+   - `r=false) (auxiliar): hay rutas que actualizan el panel de descarga/estado; en el estado de conexión/error correspondiente llama `M/a.I(false)` si el panel de error está habilitado;
+   - `r=true) (principal): si el wrapper del socket principal aún existe, llama `M/a.I(true)`;
+3. si no han pasado más de 500 ms, llama al callback `La0/a.m(r)` para que la clase de protocolo/UI decida qué hacer según el rol;
+4. al final, si el wrapper `d) aún existe, llama a `g0/b.c()` para cerrar esa instancia.
+
+El callback `La0/a.m(false)` tiene un caso particular para el estado de descarga `b0/E); en el resto de la rama aplicable usa `M/a.H(false)`. Para `m(true)`, comprueba que exista el wrapper de t antes de llamar `M/a.H(true)`. No se debe convertir esta bifurcación en un mismo error genérico para ambos canales.
+
+### 200.4. Qué hacen M/a.H e M/a.I realmente
+
+Ambos reciben un booleano de rol:
+- true selecciona `g0/b.t`;
+- false selecciona `g0/b.u`.
+
+En los dos métodos se llama `g0/b.d()` sobre la instancia seleccionada, vaciando su Vector de salida. Después actualizan banderas y paneles locales de conexión/servidor según la pantalla actual.
+
+No serializan un outer, no notifican al servidor y no son por sí solos el cierre del Socket. La operación de cierre final es `g0/b.c()` cuando la ruta la ejecuta.
+
+### 200.5. Cierre de un solo canal frente a reinicio completo
+
+Se encontraron rutas de UI que llaman directamente `g0/b.t.c()` sin ejecutar a la vez `u.c()` (por ejemplo, varios cambios de estado/selección en `h0/c`, `b0/y`, `b0/E`, `b0/j` y `b0/F`). Son cierres dirigidos al principal; no etiquetarlos como “desconectar todo”.
+
+En cambio, `f0/a.g()` limpia estructuras locales de recursos/imagen y ejecuta explícitamente, en orden:
+1. `g0/b.t.c()`;
+2. `g0/b.u.c()`.
+
+Esta ruta sí cierra ambos sockets. También hay otras rutas globales cuyo alcance debe comprobarse en sus callsites antes de afirmar que siempre apagan t y u.
+
+### 200.6. Riesgo de cola residual al reconectar (hallazgo estático, no incidencia reproducida)
+
+- `g0/b.c()` no llama a `g0/b.d()` ni ejecuta `removeAllElements()` sobre `g.b`.
+- `g0/b.d()` sí limpia la cola y se invoca desde `M/a.H/I`, pero los callsites directos que cierran t no pasan necesariamente por esos métodos.
+- La instancia `g0/b` conserva el mismo objeto writer `g) y su Vector final a través de reconexiones; el nuevo writer thread usa ese mismo Vector.
+
+Por estructura, una ruta de cierre que no haya vaciado la cola puede dejar paquetes pendientes para que la siguiente conexión de esa instancia los procese cuando vuelva a estar activa y con `m=true). **Esto es un riesgo posible que se deriva del ciclo de vida estático, no una reproducción observada:** falta comprobar si las guardas y el estado de sesión eliminan o invalidan esos elementos antes de que ocurra.
+
+### 200.7. Watchdog de apertura: no confundirlo con el cierre por socket caído
+
+La tarea watchdog creada al abrir el socket espera 20 s. Solo interviene si el flag `f) todavía indica conexión en curso:
+- cierra el objeto Socket;
+- marca la bandera global `g0/b.v=true` para cortar el bucle de reintentos;
+- baja `e/f) de esa instancia;
+- llama al callback `La0/a.m(r)`.
+
+La rutina de conexión espera 500 ms entre intentos mientras la bandera global no indique detenerse. Si logra abrir streams y enviar el outer -27, cambia `f=false); el watchdog ya no debería tratarlo como intento pendiente. No es un ping ni una supervisión de actividad del mundo.
+
+### 200.8. Consecuencias para la réplica
+
+- Mantener por canal operaciones separadas: `isConnected`, `clearPendingQueue`, `closeSocket`, `resetCipher`.
+- No asumir que cerrar t cierra u ni que cerrar un socket vacía automáticamente su cola.
+- Al implementar reconexión, decidir explícitamente si se descartan los paquetes pendientes; el cliente original no lo hace dentro de `c()` por sí solo.
+- No reenviar automáticamente mensajes antiguos sin validar primero su vigencia de sesión. El comportamiento original necesita confirmación dinámica.
+
+Fuentes: `smali/g0/b.smali` (`i()`, `c()`, `d()`, `e()`); `smali/G/m.smali` (writer y Vector); `smali/G/i.smali` (reader, caída y watchdog); `smali/a0/a.smali` (`m(Z)`); `smali/M/a.smali` (`H(Z)`, `I(Z)`); `smali/f0/a.smali` (cierre coordinado); `smali/h0/c.smali`, `smali/b0/y.smali`, `smali/b0/E.smali`, `smali/b0/j.smali`, `smali/b0/F.smali` (rutas de cierre primario). Evidencia REA #38; comportamiento en servidor no inferido.
