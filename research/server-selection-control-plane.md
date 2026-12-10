@@ -11048,3 +11048,42 @@ Tras las guardas y actualizaciones locales, la rutina consulta `Z/N.a` y puede l
 - El cooldown y el consumo observados son comportamiento cliente-side; la autoridad server-side sigue pendiente.
 
 **Fuentes:** `b0/e.smali` método `G0(LZ/M;I)`; `Z/K.smali`; `Z/N.smali`; `b0/l.smali`. REA #37/#38: archivos comparados byte a byte e idénticos. Sin inferencia server-side.
+
+
+## 228. Selección de registros NR_skill según el ID de habilidad
+
+**Método:** `b0/e.v0(Z/M,int)`. Este método conecta el catálogo/ID de habilidad con la tabla auxiliar `b0/l.u1` documentada en sección 226.
+
+### 228.1. Comportamiento general
+
+- Guarda el registro recibido `Z/M` en `b0/e.B2`.
+- Lee su ID `Z/M.a`.
+- Para ciertos intervalos de IDs, no conserva directamente el mismo registro auxiliar: selecciona un elemento de `b0/l.u1` y lo guarda en `b0/e.C2`.
+- Después guarda el segundo argumento en `E2` y reinicia a cero una serie de contadores/índices de ejecución (`l2`, `u2`, `t2`, `s2`, `r2`, `q2`, `p2`, `o2`, `n2`, `m2`, `s`), además de limpiar referencias auxiliares `v2/w2/x2`.
+
+### 228.2. Intervalos con selección aleatoria
+
+La función `b0/C.j(min,max)` usa `Random.nextInt(max-min)`; el límite superior es exclusivo. El resultado se resta en uno, se limita al intervalo 0..6 y se suma a la base del bloque.
+
+| ID `Z/M.a` | Base en `u1` | Límite superior pasado a Random | Regla especial |
+|---:|---:|---:|---|
+| 0–6 | 0 | ID + 4 | índice = base + clamp(random(0, ID+4)-1, 0, 6) |
+| 14–20 | 14 | ID - 10 | índice = base + clamp(random(0, ID-10)-1, 0, 6) |
+| 28–34 | 28 | ID - 24 | si `v3==1`, fuerza directamente índice 105 |
+| 63–69 | 63 | ID - 59 | índice = base + clamp(random(0, ID-59)-1, 0, 6) |
+| 107–109 | 107 | ID - 103 | índice = base + clamp(random(0, ID-103)-1, 0, 6) |
+
+La fila 28–34 usa la base 28 en modo normal. Si `b0/e.v3 == 1`, el método cambia la base interna a 105 y fuerza el desplazamiento a cero, por lo que siempre elige `u1[105]` en esa rama. No se asigna significado semántico al flag `v3`.
+
+### 228.3. IDs fuera de esos intervalos
+
+Para cualquier ID que no caiga en los intervalos anteriores, `C2` recibe directamente el objeto `Z/M` original. No hay selección aleatoria de `u1` en esa rama.
+
+### 228.4. Importancia para la reconstrucción
+
+- La tabla `NR_skill` no es un simple diccionario de una fila por habilidad: el cliente puede elegir entre varios registros auxiliares para determinados intervalos.
+- La selección es aleatoria local y acotada; un emulador no debe reemplazarla por una asociación fija sin comprobar primero el efecto visual/funcional y la rama `v3`.
+- El mapeo conecta con `B2/C2`, pero el significado de cada uno de los doce shorts de `Z/L` todavía no está demostrado.
+- La selección de un registro auxiliar no equivale a calcular daño ni a confirmar que el servidor aceptó la habilidad.
+
+**Fuentes:** `b0/e.smali` método `v0(LZ/M;I)`; `b0/C.smali` método `j(II)`; `b0/l.smali` método `z0()`; clases `Z/M` y `Z/L`. REA #37/#38: archivos relevantes coinciden byte a byte. Evidencia cliente-side.
