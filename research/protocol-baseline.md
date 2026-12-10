@@ -740,3 +740,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Productores locales adicionales de efectos (sección 182, REA #38 optimizado):** `b0/e.O0()` crea ID 41 bajo `N3` cada 10 ticks, ID 39 bajo `K3` una vez, slot P1 ID 33 bajo `B3`, y slot Q1 desde un par de shorts en `f0/a.q0` bajo `C3`. `b0/u.D()` crea ID 41 cada 10 ticks con `p0`, y el ID dinámico `g` cada 2 ticks; también puede generar un `m/o` ID 0x71 (otro motor). `b0/l.d()` crea IDs 19/18 periódicamente cuando Q0 está activo. `b0/e.I()` crea ID 107 (0x6B) en `p,q+25`. Mantener `m/c.a`, `V3`, `P1/Q1` y `m/o` separados; son productores/clientes distintos y los IDs no reciben nombres de habilidad. REA #38 optimizado.
+
+
+- **Doble uso de h2 (sección 183, REA #38 optimizado):** mismo signed short de entidad alimenta dos rutas: h2>=0 dispara lookup/request -63 (salvo entity.w==14) y recibe array de short sprite IDs; si 201<=h2<2000 y se invoca m/e.a(entity), también se crea efecto entity-bound effectdata con ID h2 en modo 5, posiblemente solicitando -66 con ese ID. Comparten el ID fuente, no el payload ni el cache; para 201..1999 el servidor puede necesitar responder ambos protocolos independientemente.
