@@ -10113,7 +10113,7 @@ Las cadenas icon y big se comparan en la ruta normal y consultan la tabla estát
 
 ### 210.5. Recepción y límites
 
-Los dispatchers de entrada inspeccionados M/a.V y a0/a.n no contienen ramas para outer +44 (0x2C) ni -72 (0xB8). Por ello, estas dos rutas están emparejadas en el lado **cliente→servidor**, pero no se ha identificado aquí el paquete que el servidor usa para entregar mensajes de chat entrantes. No significa que el servidor no responda; el mensaje entrante puede usar otro outer ID.
+**Corrección por auditoría del sparse-switch de a0/a.n:** sí existe una rama inbound para outer +44 (0x2C), descrita con detalle en la sección 214. El cliente recibe int32 entityId + modified UTF text y lo añade al sistema de burbujas de la entidad emisora. No se encontró una rama inbound para outer -72 (0xB8) en los dispatchers revisados; el formato de entrega de mensajes privados sigue sin confirmarse.
 
 ### 210.6. Reglas para un parser compatible
 
@@ -10330,3 +10330,50 @@ No es un eco ni una serialización simétrica. Un parser debe seleccionar el esq
 - El contador M1 se incrementa tras el envío de movimiento y alimenta el informe temporal outer -78 descrito en la sección 211; no forma parte del payload -7.
 
 **Fuentes:** smali/a0/b.smali (D(), i()); smali/a0/a.smali (dispatcher n(Y/a), rama inbound -7); smali/b0/e.smali (campos p/q/D1/E1, método Z(III)); smali/b0/J.smali (o(II)); smali/b0/l.smali (contador M1 y callsites). Evidencia REA #37 y #38 optimizados; los cinco archivos relevantes coinciden byte por byte entre ambos árboles. Sin tráfico real capturado ni contraste con el APK original.
+
+
+## 214. Corrección del chat entrante: outer +44 (0x2C) lleva entityId + texto (REA #37/#38)
+
+**Motivo de la corrección:** una auditoría posterior del sparse-switch al final de a0/a.n detectó una rama explícita para el valor hexadecimal 0x2C. La sección 210 había descrito correctamente el emisor outbound, pero su afirmación de que no había receptor inbound para +44 era incompleta.
+
+### 214.1. Cliente → servidor: envío general
+
+El serializer a0/b.m(String) construye outer +44 (0x2C) y escribe un único modified UTF con el texto. No incluye entityId, canal, timestamp ni subcomando en el payload inspeccionado.
+
+### 214.2. Servidor → cliente: entrega del mensaje
+
+En a0/a.n(Y/a), la rama sparse-switch para +44 lee, en este orden:
+
+1. signed int32 entityId;
+2. modified UTF text.
+
+Después compara entityId con el ID de la entidad local b0/e.a0().y:
+- si coincide, usa la entidad singleton local;
+- si no coincide, busca la entidad en el registro activo mediante b0/l.D(entityId);
+- si no encuentra entidad, cierra/libera el mensaje y retorna sin mostrarlo;
+- si encuentra entidad, llama entity.m(text).
+
+Por tanto, el paquete entrante identifica al **emisor** por entityId; el texto no se asocia a un destinatario en el cliente mediante este payload.
+
+### 214.3. Destino visual: burbuja asociada a la entidad emisora
+
+b0/e.m(String) crea Z/j en entity.n si todavía no existe y llama Z/j.a(text,0,null,false). Z/j mantiene una colección de mensajes B0/p, elimina el más antiguo cuando el tamaño previo supera 10 y agrega el nuevo. Su método de dibujo Z/j.c(...) representa el contenido junto a la entidad, usando además la textura local /mainImage/myTexture2dgocnhon.png.
+
+Esto confirma que +44 inbound alimenta el sistema de texto/burbuja ligado a la entidad que envió el mensaje. No es simplemente el mismo payload que el outbound reflejado: el servidor añade el entityId del emisor.
+
+### 214.4. Qué pasa con el mensaje directo -72 (0xB8)
+
+El emisor outbound -72 sigue confirmado como int32 targetId + modified UTF text. No se encontró un branch de recepción -72 en el sparse-switch a0/a.n ni en el dispatcher M/a.V inspeccionado. No se puede concluir que no exista entrega privada: el servidor podría entregarla por +44 o por otro outer ID, pero el código del cliente inspeccionado no permite decidirlo.
+
+### 214.5. Esquemas por dirección y cautelas
+
+| Dirección | Outer | Payload |
+|---|---:|---|
+| Cliente → servidor, general | +44 | modified UTF text |
+| Servidor → cliente, mensaje asociado a entidad | +44 | signed int32 entityId + modified UTF text |
+| Cliente → servidor, directo | -72 | signed int32 targetId + modified UTF text |
+| Servidor → cliente, directo | no identificado | pendiente |
+
+No asumir simetría por compartir outer +44. Mantener el ID entrante como identidad de emisor, no como target. La entrega privada permanece sin resolver.
+
+**Fuentes:** smali/a0/a.smali (sparse-switch 0x2C y rama :cond_1a9); smali/a0/b.smali (m(String), j(int,String)); smali/b0/e.smali (m(String), entidad local); smali/b0/l.smali (D(int)); smali/Z/j.smali (a(String,int,b0/e,boolean), c(La0/b,III)); smali/b0/p.smali. Evidencia REA #37/#38 optimizados; sin tráfico real capturado ni contraste con APK original.
