@@ -951,3 +951,10 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -45 subtype20 → b0/e.h, sección 284, original REA workflow #440:** guarda estado local q4/s4/u4/r4/t4/x y para baseValue 24/25/26 crea pares Z/h modes 18/21, 19/22, 20/23 en buckets 3/1. b0/l.m clona entidad y ajusta x ±15 según modo si v0 contiene definición Z/q.a=0x4F1. rawD llega a Z/h.e y rawC a Z/h.E; arrays v4/w4/x4 se preparan cuando t4=1/2/4.
 
 - **b0/e.O0 → j, sección 285, original REA workflow #440:** q4 habilita la secuencia y s4 actúa como deadline; O0 desactiva por timeout o estado w=3/5 y llama j(). j() consume v4/w4/x4 según z4=0/1/2, asigna bytes a g0, puede desplazar q=-3, puede probar movimiento horizontal p−x contra b0/J.p, llama i(2,...) al vencer B4, y termina q4 en fase 2. Los arrays son generados por b0/e.h desde outer -45/20, no recibidos directamente por red.
+
+
+- **Outer -93 (0xA3), sección 282:** signed short count + count signed bytes en h0/a.r; tabla de expected byte-residue por resourceId. h0/a valida caché con fileLength %127; si falla intenta asset alternativo y puede enviar -32 con short ID. No es hash criptográfico.
+- **Outer -92 (0xA4), sección 283:** signed byte newClientType; si existe ResVersion, LM/a.e elimina archivos privados excepto 2.5.0, svselect, acc, pass y check; después guarda clienttype y lastZoomlevel. Si no existe ResVersion muestra Z/Y.C2.
+- **Outer -91 (0xA5), sección 284:** signed-byte count + pares UTF/UTF; reemplaza b0/y.K y L, refresca g1/n1.
+- **Outer -90 (0xA6), sección 285:** signed byte mode + int32 entityId; mode -1 limpia d/v3, otro mode lee tres shorts e2/g2/f2 + byte v3 y activa d. Llama m/e.a; si f0 true reconcilia flags A4/B4 con slots locales de definiciones 17/193.
+- **Outer -32 (0xE0), sección 286:** inbound lee int64 newValue y actualiza b0/e.K, mostrando delta positivo + etiqueta O4. Outbound a0/b.F(short) envía resourceId para cargar ciertos recursos. Formatos direccionales distintos; no se empareja respuesta de recurso.
