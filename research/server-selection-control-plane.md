@@ -10827,3 +10827,76 @@ La secuencia tipo 8 es especialmente importante: no es un solo código fijo. El 
 - No se deriva fórmula de daño, consumo autoritativo ni validación server-side a partir de este código.
 
 **Fuentes:** REA #37 y #38, Smali decodificado idéntico byte a byte: `smali/a0/b.smali` (`C0(B)`); `smali/b0/e.smali` (`G0(Z/M,int)` y callsites); `smali/Z/K.smali`, `Z/N.smali`, `Z/M.smali` (estructura de selección/definición). SHA-256 `a0/b.smali`: `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`; SHA-256 `b0/e.smali`: `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`. Los dos archivos coinciden byte a byte entre REA #37 y #38. No es evidencia de lógica server-side ni contraste directo con el APK original.
+
+
+## 225. Outer -45 (0xD3): parser inbound, eventos de habilidad y actualizaciones de estado
+
+**Objetivo:** completar la inspección estática del receptor outer -45 y separar sus variantes inbound de los formatos outbound. El significado de varios estados sigue siendo desconocido; se conservan los nombres de métodos/campos del cliente.
+
+### 225.1. Prefijo común y resolución de entidad
+
+El handler `a0/a.n(Y/a)`, branch `:pswitch_15`, lee siempre este prefijo:
+
+1. signed byte: subcomando `s`;
+2. signed int32: ID de entidad;
+3. signed short: índice/clave de habilidad `k`.
+
+La entidad se resuelve como singleton local si el ID coincide con `b0/e.a0().y`; de lo contrario, se busca en el registro remoto `b0/l.D(id)`. Las variantes 20 y 21 procesan payloads extendidos antes de las ramas 0–8.
+
+### 225.2. Subcomando 0: evento de habilidad y listas asociadas
+
+Después del prefijo, el subcomando 0 puede activar en una entidad remota la definición `b0/l.u1[k]` mediante `b0/e.G0(...)`. El modo enviado a `G0` depende del bit `0x02` de la celda donde está la entidad. Si el bit está presente, usa modo 0; si no, modo 1 y coloca `O1=20`. Esto es una decisión local del cliente, no una confirmación de daño.
+
+A continuación lee dos bloques con conteo signed-byte:
+
+- **Bloque A:** count N; N pares de signed bytes. Si `k` está entre `0x2A` y `0x30`, el primer byte indexa `b0/l.G1`; la entrada se marca `d=true`, guarda el segundo byte en `e` y actualiza su timestamp `f`.
+- **Bloque B:** count M; M pares (signed int32 entity ID, signed byte value). Para `k` entre `0x2A` y `0x30`, el cliente actualiza flags/temporizadores en la entidad local o en la entidad remota encontrada: `R/X0/a1/c1/G1` para la entidad local bajo sus guardas, o `X0/Z0/a1/c1` para la remota.
+
+Los dos bloques no son intercambiables: A usa índices de G1 + byte; B usa ID de entidad + byte. No se asigna significado de gameplay al byte de valor ni a esos flags.
+
+### 225.3. Subcomandos 1–8: transiciones por entidad
+
+Todos usan el mismo prefijo (subcomando, entity ID, skill index), pero sus datos adicionales dependen de la rama:
+
+| Subcmd | Comportamiento confirmado |
+|---:|---|
+| 1 | En entidad no local establece `Y0=true`. |
+| 2 | Limpia `Y0` en la entidad resuelta; para la local también reinicia parte del estado de UI asociado. |
+| 3 | Para la entidad local lee un signed short, guarda `Z0 = valor - 1000` y actualiza `b1` con el reloj actual. La rama remota no consume ese short en este handler. |
+| 4 | Lee un signed short para el temporizador `Z0`; actualiza estado mediante `h1(boolean)` según entidad, estado y rangos de `k`. Si `k` está entre `0x46` y `0x4C`, activa `G2=true` en la rama remota. |
+| 5 | Invoca `L0()` en la entidad local o remota, limpiando flags de acción/ataque ya descritos en sección 222. |
+| 6 | Invoca `v0(b0/l.u1[k],0)` en la entidad local o remota; la rama remota además cierra/actualiza un elemento de UI. |
+| 7 | Lee un signed short y actualiza `Z0/b1`; en la entidad remota llama antes a `h1(true)`. |
+| 8 | En entidad remota invoca `v0(b0/l.u1[2],0)`; la entidad local no ejecuta acción adicional en esta rama. |
+
+El handler no demuestra que esos subcomandos sean ACKs directos de los bytes 0–10 enviados por `C0`. La numeración inbound y los valores outbound deben mantenerse en tablas separadas hasta disponer de una correspondencia probada.
+
+### 225.4. Subcomando 20: variante de estado/posición extendida
+
+Tras el prefijo lee, en orden: signed byte A, signed byte B, signed short C, signed byte D convertido a booleano (`D != 0`), signed byte E y un byte adicional intentado bajo guard de excepción y descartado. Llama a `entity.h(k, boolean, A, B, E, C)`.
+
+El byte adicional descartado no forma parte de los argumentos de `h`; conservar la lectura tolerante como está implementada.
+
+### 225.5. Subcomando 21: variante con descriptor y lista tipada
+
+Tras el prefijo crea un `Z/F` y lee:
+1. signed short → `Z/F.b`;
+2. signed short → `Z/F.c`;
+3. signed short auxiliar A;
+4. signed short auxiliar B;
+5. resuelve la entidad;
+6. intenta leer signed byte C; si falla, usa 0;
+7. intenta leer signed-byte count N y N registros: cada registro contiene signed byte type; si type=0, signed byte value; si type!=0, signed int32 value;
+8. intenta leer signed byte final; si falla, usa -1.
+
+Finalmente llama a `entity.i(true,k,Z/F,A,B,C,array,finalByte)`. El array es heterogéneo por el ancho del campo value; un parser debe conservar el discriminador type y no asumir que todos los valores son int32.
+
+### 225.6. Límites y compatibilidad
+
+- El outer -45 es bidireccional y tiene varias formas: outbound one-byte `C0(byte)`, outbound 11-byte subcmd20 (sección 212), inbound subcmds 0–8, 20 y 21. No unificarlo en un único esquema.
+- El subcmd0 incluye dos listas de formatos distintos y una posible activación local de habilidad en entidades remotas.
+- El subcmd20 y el subcmd21 tienen payloads propios; no son extensiones del bloque de listas del subcmd0.
+- No se infiere que los subcomandos 0–8 correspondan uno a uno con los bytes outbound 0–10.
+- Los nombres “habilidad”, “acción” y “estado” describen el contexto de la ruta cliente/definiciones; no revelan validación, costes o resultados autoritativos del servidor.
+
+**Fuentes:** REA #37/#38, `smali/a0/a.smali` (`n(Y/a)`, `:pswitch_15`); `smali/b0/e.smali` (`G0`, `h`, `i`, `h1`, `L0`, `v0`); `smali/b0/l.smali` (`D(id)`, `G1`, `u1`). `a0/a.smali` coincide byte a byte entre REA #37 y #38 (SHA-256 `ca9b9816f90d964d914a7b834871005f51cda2cc0f39a34d254f9acea9ad970a`); `b0/e.smali` también coincide (SHA-256 `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`). Evidencia del cliente optimizado; no prueba lógica server-side ni reemplaza la comparación directa con el APK original.
