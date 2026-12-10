@@ -12295,3 +12295,109 @@ Outer -53 es un mensaje compuesto de sincronización/actualización de un panel 
 **Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_1b; a0/a.q(LY/a;I)V; modelos La/a, La/e y La/c; b0/y.D0().
 
 **Pendiente:** rastrear el origen de outer -53 y quién solicita este paquete; interpretar La/a.k/j y La/e.k; identificar los flags de visibilidad que provocan D0().
+
+
+## 255. Outer -62 (0xC2): respuesta del manifiesto de recursos y lista de miniaturas por grupo
+
+**Evidencia primaria:** árbol decoded-original del artefacto del workflow #440, APK original, a0/a.smali (n(LY/a;)V, :pswitch_47), a/b.smali (modelo La/b) y b0/I.smali.
+
+### 255.1. Enrutamiento exacto
+
+En a0/a.n(LY/a;)V, la tabla :pswitch_data_0 comienza en -0x46 (-70). El índice correspondiente a outer -62 (0xC2) cae en :pswitch_47. No es el handler :pswitch_48, que corresponde a outer -63 y al protocolo de apariencia ya descrito.
+
+### 255.2. Cuerpo entrante
+
+Outer -62 lee:
+1. readUnsignedByte() → identificador de grupo/recurso groupId, rango 0–255.
+2. readByte() → count, signed byte.
+3. Si count > 0, convierte groupId a short y busca el objeto pendiente con La/b.b(short).
+4. Si encuentra el objeto pendiente, crea short[count] en La/b.c y lee exactamente count valores mediante readShort().
+
+Para cada short leído que sea mayor que cero, agrega su representación decimal como String a h0/h.d. Los valores cero o negativos se conservan en el array La/b.c, pero no se agregan a ese vector auxiliar.
+
+Si no hay objeto pendiente para ese ID, el handler no crea un La/b nuevo ni asigna array; salta al final de esta rama. No existe en esta rama una recuperación automática del registro ausente.
+
+### 255.3. Relación con la solicitud anterior
+
+La/b.a(La/b) es el emisor cliente de outer -62:
+- crea outer -62;
+- convierte La/b.a a byte y lo escribe con writeByte;
+- envía el paquete por el wrapper de recursos;
+- añade el objeto a La/b.f, la lista de solicitudes pendientes.
+
+La respuesta usa readUnsignedByte, por lo que el identificador de grupo se reconstruye como 0–255. El ID de origen procede de un short en el manifiesto outer -46, pero se reduce a byte al solicitarlo. Por tanto, el protocolo de solicitud/respuesta de este grupo tiene un límite efectivo de 8 bits en el cable; si el ID original excediera 255, la entrada pendiente conservaría el valor completo y podría no coincidir con el byte devuelto. No se afirma que existan IDs fuera del rango.
+
+El handler -62 no elimina el objeto de La/b.f: actualiza su array c y deja el objeto pendiente en el vector. El manifiesto siguiente outer -46 mode 1/3 sí ejecuta removeAllElements() sobre esa lista antes de cargar nuevos registros.
+
+### 255.4. Uso visual del resultado
+
+b0/I.a(La0/b) toma el La/b seleccionado desde La/b.f. Si c existe, usa su primer short para llamar a h0/h.b(...), que resuelve y dibuja la miniatura correspondiente. El mismo panel muestra:
+- La/b.b como texto/nombre del grupo;
+- La/b.d si es positivo, junto a la etiqueta localizada Z/Y.u1;
+- en caso contrario, La/b.e si es positivo, junto a Z/Y.v1.
+
+Las etiquetas exactas aún no se traducen; d y e se documentan como dos contadores/metadatos numéricos distintos.
+
+### 255.5. Circuito de petición y respuesta reconstruido
+
+La ruta de UI b0/I.e() puede solicitar outer -46 mediante La0/b.G(byte,int,String):
+- modo 2: byte 2 + short de ID + modified UTF de texto;
+- modo 4: byte 4 + short de ID + modified UTF vacío.
+
+El manifiesto entrante outer -46 mode 1/3 contiene la lista de grupos; por cada ID no pendiente se genera outer -62. El outer -62 entrante aporta la lista de IDs de miniaturas para ese grupo. El contenido binario de cada miniatura usa una solicitud separada outer -67, descrita en la sección 256.
+
+**Flujo confirmado:** acción de UI → solicitud -46 → manifiesto -46 mode 1/3 → solicitudes individuales -62 → respuesta -62 con short[] de miniaturas → resolución/visualización mediante h0/h.
+
+**Pendiente:** significado de las etiquetas u1/v1, semántica exacta de La/b.d/e, y política del servidor cuando recibe un ID truncado o que no está pendiente.
+
+## 256. Outer -67 (0xBD): solicitud de miniatura y entrega de bytes de imagen
+
+**Evidencia primaria:** árbol decoded-original del artefacto del workflow #440, a0/b.smali (j0(int)), a0/a.smali (:pswitch_4c), M/a.smali (O(LY/a;) y Y(String,[B)), h0/h.smali.
+
+### 256.1. Solicitud cliente → servidor
+
+La0/b.j0(int) construye outer -67 (0xBD) con un único campo:
+1. int32 imageId.
+
+El método selecciona el wrapper de conexión de recursos, enviando por g0/b.u si esa conexión está disponible y no está marcada con el flag de estado correspondiente; en caso contrario usa g0/b.t. Después restaura el wrapper principal g0/b.t en el singleton.
+
+La solicitud se origina en h0/h.a(imageId) cuando no se encuentra la miniatura en caché local y la pantalla activa es Lf0/a.m1. Si la pantalla es otra, la ruta crea/añade un placeholder en vez de pedir la imagen inmediatamente.
+
+### 256.2. Resolución local previa
+
+Antes de solicitar la red, h0/h.a(int) intenta:
+- escala La0/b.h == 1: abrir /SmallImage/Small{imageId}.png mediante LM/a.z;
+- otra escala: leer el archivo privado cuya clave es {scale}Small{imageId} mediante LM/a.C.
+
+Si se encuentra una imagen válida, crea LZ/P y la almacena en h0/h.c[imageId]. Si no se encuentra, instala un placeholder y, solo en la pantalla m1, envía outer -67.
+
+### 256.3. Respuesta servidor → cliente
+
+Outer -67 se enruta a :pswitch_4c. El handler lee:
+1. int32 → imageId;
+2. llama LM/a.O(message) para leer el bloque binario;
+3. si existe h0/h.c[], usa imageId como índice y trata de decodificar los bytes con Ld0/a.a(byte[]);
+4. crea/actualiza el objeto LZ/P correspondiente con el bitmap decodificado.
+
+Si falla la decodificación, la rama de excepción sustituye la imagen por un bitmap placeholder de 1×1 con valor de color 0x88000000 (representado en Smali como -0x78000000).
+
+### 256.4. Formato y persistencia del bloque binario
+
+LM/a.O(LY/a;) consume:
+1. int32 length;
+2. si length > 1, asigna byte[length];
+3. ejecuta una única llamada DataInputStream.read(byte[]);
+4. devuelve el array sin comprobar el número de bytes realmente leídos.
+
+No usa readFully() y no valida que read() haya llenado el array. En consecuencia, el parser original puede devolver un buffer parcialmente inicializado si la lectura devuelve menos bytes que el tamaño solicitado. Si length <= 1 o se produce excepción, devuelve null.
+
+Cuando La0/b.h > 1 y los bytes son válidos, el handler también persiste el bloque sin decodificar mediante LM/a.Y("{scale}Small{imageId}", bytes). LM/a.Y escribe en almacenamiento privado de la aplicación bajo el nombre {scale}Small{imageId}2.5.0; LM/a.C lee esa misma clave en ejecuciones posteriores.
+
+### 256.5. Diferencia entre -62 y -67
+
+- -62: identifica un grupo con un byte y devuelve una lista de shorts que identifican miniaturas.
+- -67: identifica una miniatura individual con int32 y devuelve el bloque binario de imagen.
+
+No son dos variantes del mismo paquete: -62 es catálogo/índice; -67 transporta el contenido de una imagen. El uso de h0/h.c[] y el almacenamiento privado por clave Small{id} conectan ambos niveles.
+
+**Pendiente:** límites máximos de length, política de reintento cuando el bloque -67 llega incompleto, y si existe un paquete explícito de error/ausencia de miniatura.
