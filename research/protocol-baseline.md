@@ -853,3 +853,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -100, sección 239, REA #440 original:** b0/y.A() toma el registro activo de b0/e.x0[E][x0] como Z/l y construye localmente acciones Z/c según flags/campos del registro (p, l, j, k, i) y modo n0. Confirma que los registros entrantes alimentan un menú contextual, no solo una lista visual. No se asigna semántica comercial a la pantalla ni a los campos; el callback completo y su enlace a cada subcomando siguen pendientes.
+
+
+- **Outer +6 (0x06), sección 240, REA #440 original:** outbound a0/b.g(byte,int) envía signed byte + signed short. Callbacks 0x7531/7532/7533 del menú n0==4 envían actionCode 0/1/2 y el índice x0 seleccionado; callback 0xBB8 usa actionCode 0 y Z/q.a (ID de definición), caso distinto. Inbound +6 tiene cuerpo independiente: int64→b0/e.h0, int32→i0, int32→j0; genera textos a/b/c y refresca UI con f0/a.j(). No se etiquetan como monedas/XP/saldo sin identificar sus etiquetas y consumidores.
