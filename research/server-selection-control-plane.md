@@ -11817,3 +11817,31 @@ La ruta B0/X usa un array de La/a y un título diferente. No se debe mezclar con
 **Evidencia:** REA #440, APK original, b0/y.smali método Q()V; a0/a.smali ramas outer -50/-51. El método Q()V es lógica local de presentación y no constituye un paquete de red.
 
 **Pendiente:** identificar el propósito de La/e y La/a, localizar los callbacks de navegación entre B0/D0/C0, y rastrear las cadenas Z/Y.g3, V2 y Z.
+
+
+## 245. La/e: consumidor de detalle y campos visibles en la ficha local
+
+### 245.1. Apertura de detalle
+
+b0/y.k(La/e) construye una ficha de detalle local para un registro La/e. No envía directamente un paquete en este método: prepara texto, un objeto m/b de presentación y un array auxiliar u0.
+
+### 245.2. Campos consumidos
+
+El método consume los campos del registro de esta forma:
+- f y h se incorporan como texto de la ficha.
+- l se presenta junto a la etiqueta localizada Z/Y.I2.
+- k se presenta junto a Z/Y.J2.
+- i se presenta junto a Z/Y.L2 y Z/Y.O2.
+- j se presenta junto a Z/Y.M2 y Z/Y.O2.
+- m se presenta junto a Z/Y.R2.
+- b, d y e se copian, en ese orden, a un array int[] guardado en b0/y.u0.
+
+El método usa además g para seleccionar ramas de formato y prefijos. No se asigna significado de negocio a los campos por las etiquetas internas: las cadenas Z/Y requieren recuperar el catálogo de idioma para traducirlas con seguridad.
+
+### 245.3. Resultado para el modelo de protocolo
+
+La respuesta outer -50 entrega registros que el cliente usa para construir una ficha con al menos dos textos libres, cuatro valores etiquetados, un valor textual final y un triple de shorts conservado por separado. El array b0/y.u0 es derivado local, no un bloque adicional de red.
+
+**Evidencia:** REA #440, APK original, b0/y.smali métodos k(La/e;)V y X(La0/b;)V; el método k consume los campos descritos y X dibuja el panel/listado. No se infiere que los valores sean precios, estadísticas, monedas o niveles.
+
+**Pendiente:** recuperar las cadenas localizadas Z/Y.I2/J2/L2/M2/O2/R2 y rastrear b0/y.u0 para interpretar el triple b/d/e.
