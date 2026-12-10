@@ -12101,3 +12101,68 @@ No es un paquete de movimiento ni el spawn inicial ya documentado. El paquete ti
 **Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V rama :pswitch_15; b0/e.h(SZBBBS), b0/e.i(ISLZ/F;SSB[LZ/F;B), b0/e.L0(), b0/e.v0(LZ/M;I), b0/l.D(I), b0/l.G1.
 
 **Pendiente:** identificar los consumidores de Y0/D0/h1/X0/a1, traducir los estados de entidad, y rastrear qué eventos del servidor generan subtype 0/20/21.
+
+
+## 251. Outer -46 (0xD2): manifiesto de recursos y generación automática de solicitudes -62
+
+### 251.1. Enrutamiento y modos
+
+a0/a.n(Y/a) mapea outer -46 al bloque :pswitch_16. El handler llama primero b0/H.a() y lee un signed byte mode.
+
+Se reconocen:
+- mode 1 y mode 3: manifiesto/lista de recursos.
+- mode 4: actualización de dos campos de la estructura La/a asociada a la entidad local.
+- otros modos: salen sin leer un bloque adicional en esta rama.
+
+### 251.2. mode 1/3: lista de recursos
+
+1. Refresca la interfaz con f0/a.j().
+2. Limpia completamente La/b.f.
+3. Lee signed short count.
+4. Por cada registro lee:
+   - signed short → La/b.a (resourceId)
+   - modified UTF → La/b.b
+   - int32 → La/b.d
+   - int32 → La/b.e
+
+Después comprueba si el resourceId ya existe en La/b.f:
+- Si no existe, llama La/b.a(record).
+- Si ya existe, recupera el registro con La/b.b(short) y actualiza sus campos b, d y e.
+
+Como la colección se limpia antes del loop, los duplicados dentro del mismo manifiesto son el caso que provoca la actualización del registro ya agregado.
+
+### 251.3. Solicitud automática outer -62
+
+La/b.a(record) construye outer -62 (0xC2), escribe un único byte: el ID del recurso reducido a byte, envía el mensaje y añade el objeto La/b a la colección estática La/b.f.
+
+La/b.c(id) y La/b.b(id) consultan esa misma colección:
+- c(id) solo indica si el ID ya está pendiente.
+- b(short) devuelve el objeto pendiente o null.
+No son una caché de recursos descargados ni un índice de contenido completado.
+
+Así, outer -46 mode1/3 actúa como manifiesto de metadatos que dispara solicitudes individuales -62 para cada ID no repetido. Los metadatos b/d/e se conservan junto a cada solicitud pendiente.
+
+Al terminar, si b0/e.Z (La/a) existe, llama b0/y.q() para refrescar el panel asociado.
+
+### 251.4. mode 4: actualización de La/a
+
+Lee:
+1. signed short → b0/e.Z.b
+2. modified UTF → b0/e.Z.d
+
+No lee contador ni lista en esta rama. El texto se almacena directamente en la estructura La/a de la entidad local.
+
+### 251.5. Consecuencias para la capa de recursos
+
+La secuencia comprobada es:
+1. servidor envía outer -46 mode1/3 con un conjunto de IDs y metadatos;
+2. cliente vacía la lista de pendientes;
+3. cliente envía outer -62 con un byte de ID por cada recurso no duplicado;
+4. cliente guarda La/b con los metadatos recibidos en la lista pendiente;
+5. la respuesta/entrega del contenido solicitado todavía debe rastrearse por su handler específico.
+
+No confundir esta lista de solicitudes pendientes con La/b.g o con la caché de sprites de otras clases: la clase concreta La/b y sus métodos a/b/c operan sobre La/b.f.
+
+**Evidencia:** REA #440, APK original, a0/a.smali :pswitch_16; a/b.smali métodos a(La/b;)V, b(S)La/b;, c(I)Z; modelo La/b. Outer -62 request constructor se verifica en a/b.a.
+
+**Pendiente:** localizar el handler de respuesta outer -62 o el canal que completa cada recurso; resolver los significados de La/b.b/d/e; determinar qué hace La/a tras mode4.
