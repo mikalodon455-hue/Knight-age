@@ -983,3 +983,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -31 (0xE1), sección 301, original REA workflow #440:** int32 entityId; si existe en D1, lee int32 entityClass→Y, activa w3 si -100, parsea cuerpo completo con a0/a.p y trailing short/byte/short d4/h4/p4, luego m/e.a(entity). Si no existe, no crea objeto ni procesa el resto. Distinto del spawn -5 y del movimiento -3.
+
+
+- **Outer -100 (0x9C), sección 302, original REA workflow #440:** a0/b.U mode0→short+byte+int+int; mode1/2/5→short; mode3→short+byte+int; mode4→byte+byte. Callbacks de Z/l seleccionado: 0x271E→mode1, 0x271F→mode2, 0x2720/2721→mode3 con Z/l.j/k, 0x2722→mode5; 0x2AF8/2AF9→mode0 con Z/l.d/m y valores adicionales. mode4 se usa por navegación o1 con índices locales. Respuesta inbound -100 tiene parser separado.
