@@ -11641,3 +11641,47 @@ Outer +6 es bidireccional, con formatos independientes:
 **Evidencia:** REA #440, APK original, a0/b.smali método g(BI)V; b0/y.smali métodos A()V y e(ILjava/lang/Object;)V; a0/a.smali método n(LY/a;)V rama :cond_16e. Los métodos g(BI), b0/y.A(), b0/y.e() y la rama correspondiente de a0/a.n se contrastaron entre los árboles decodificados original/optimizado; la rama del parser pertenece al dispatcher que presenta diferencias en otras zonas, por lo que la afirmación se limita al bloque de lectura descrito.
 
 **Pendiente:** resolver las etiquetas localizadas e2/d1/f2 y a/b/c; rastrear todos los consumidores de h0/i0/j0; correlacionar el resto de callbacks del mismo menú con sus paquetes.
+
+
+## 241. Menú contextual: callbacks adicionales y separación de las familias outer +6, +7, -50 y -51
+
+### 241.1. Acciones sobre una definición Z/q
+
+El callback 0xBB8 recibe un Z/l y envía a0/b.g(0, Z/q.a): outer +6 con actionCode 0 y el short de la definición local.
+El callback 0xBB9 también toma Z/q.a y envía outer +6 con actionCode 1. Antes de enviarlo configura una confirmación visual usando la cadena localizada Z/Y.v0 y fija un vencimiento local de 5.000 ms en b0/w.h. El temporizador pertenece a la interfaz; no se transmite como campo del paquete.
+Los callbacks 0xBBC y 0xBBD también terminan en a0/b.g(byte, definitionId), pero el valor concreto del byte procede de un registro local reutilizado en el método; no se le asigna semántica sin reconstruir todas las ramas previas.
+
+### 241.2. Outer +7 (0x07): operación con dos bytes y un short
+
+El serializador a0/b.o0(byte,byte,short) construye outer +7 con exactamente tres campos: signed byte, signed byte, signed short.
+
+Callbacks confirmados:
+- 0xBBA: usa el estado calculado por b0/y.i(x0,z0,inventory) y los helpers g/h para determinar un índice. Envía primer byte 0, segundo byte igual a 1 XOR el booleano de disponibilidad y el índice como short. La operación se calcula contra b0/e.v0, por lo que el índice es de esa colección local, no un ID de entidad.
+- 0xBBB: recibe un Z/n y envía primer byte 1, segundo byte Z/n.c convertido a byte y short Z/n.a.
+
+La respuesta entrante outer +7 no queda emparejada aquí con un parser de datos equivalente: la rama inicial del dispatcher a0/a.n salta al flujo común sin un cuerpo de lectura sustantivo en el punto inspeccionado. Esto es evidencia limitada al dispatcher y no prueba que el servidor no envíe otra notificación relacionada por otro outer ID.
+
+### 241.3. Otras acciones del mismo manejador de UI
+
+- Callback 0xFA0 recibe La/a y llama a0/b.m(2, La/a.a, ""). El serializador genera outer -51 (0xCD) con byte 2, modified UTF vacío e int32 con el campo a.
+- Callback 0xFA1 recibe La/a, actualiza el estado de interfaz y construye outer -50 (0xCE) manualmente con un único int32 La/a.a.
+
+Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7. La semántica de La/a y de los valores enviados requiere rastrear sus definiciones y el origen de los objetos.
+
+### 241.4. Mapa de callbacks confirmado
+
+| Callback UI | Objeto de entrada | Mensaje saliente |
+|---|---|---|
+| 0xBB8 | Z/l → Z/q.a | +6: byte 0 + short definitionId |
+| 0xBB9 | Z/l → Z/q.a | +6: byte 1 + short definitionId, con confirmación local de 5 s |
+| 0xBBA | estado/índice en b0/e.v0 | +7: byte 0 + byte derivado de disponibilidad + short índice |
+| 0xBBB | Z/n | +7: byte 1 + byte Z/n.c + short Z/n.a |
+| 0xBBC / 0xBBD | Z/l → Z/q.a | +6: byte tomado de variable local + short definitionId |
+| 0xFA0 | La/a.a | -51: byte 2 + UTF vacío + int32 |
+| 0xFA1 | La/a.a | -50: int32 |
+
+La tabla documenta el enlace de cliente entre callback y serializer, no la operación server-side ni su resultado.
+
+**Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
+
+**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver los callbacks 0xBBC/0xBBD y las cadenas Z/Y.v0.
