@@ -1,8 +1,12 @@
 # Server-selection control plane — REA/Smali deep dive
 
-Date: 2026-12-09  
+Date: 2026-12-09 onward  
 Client: Chú Bé Rồng 2.5.0, package `com.bluedragonss.boysss`, versionCode 292  
-Evidence: decoded Smali from optimized APK artifacts in REA runs #37 and #38. The two APK hashes differ; the relevant paths were cross-checked, but keep the two artifacts distinct.
+Evidence scope is mixed and must be read section by section:
+- Early sections began with decoded Smali from optimized APK artifacts REA #37 and #38; the two APK hashes differ and cross-checks are explicitly bounded.
+- Sections that cite REA workflow #440 use its separately decoded original input APK (`input/game-original.apk`), SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. That artifact also contains a separate optimized output APK and decoded project; do not confuse the two.
+- New sections 321–325 were checked against `decoded-project-original.zip` from workflow #440, not inferred from the optimized build.
+- Provenance claims, APK hashes, and source-level cross-check scope must remain attached to each finding.
 
 ## 1. Scope and confidence
 
