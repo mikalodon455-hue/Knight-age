@@ -1030,3 +1030,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -59 callback round-trip, section 327, original APK REA #440:** callback 0x7d0 sends outer -59 payload `[byte 1, byte 3, int32 entityId]`; callback 0x7d5 sends `[byte 1, byte 4, int32 entityId]`; callback 0x7d9 clears the modal locally without a packet. Inbound -59 remains `mode byte + entityId int32 + consumed int32 + UTF text`; outbound -59 is a different schema. Directional asymmetry is confirmed; business meanings of action bytes 3/4 remain unknown.
+
+
+- **m/b multiline presentation, section 328, original APK REA #440:** `m/b.d` wraps text to a screen-dependent width and registers an instance in manager bucket b. `m/b.f` splits newline-delimited text, stores page state, and adds a `Z/c` button callback 0x1f40. That callback explicitly advances to the next line/page; 0x1f40 is not a timeout. Completion clears popup references and may display deferred text. Callback 0x3e9 closes/clears the popup; 0x3e8 is a separate external URL/activity action. The server supplies text/association, not one packet per page.
