@@ -14732,7 +14732,7 @@ La selección de la secuencia depende del estado local de la entidad, no de un n
 ### 313.3. Uso por el renderer de entidad
 
 `b0/e.e1()` obtiene la secuencia activa mediante `H0()` y usa `l2` como índice de frame. Para el descriptor actual:
-- `b`, `e` y `h`, cuando son distintos de cero, seleccionan wrappers `b0/l.y1[id - 1]` y actualizan los contadores de las tres capas visuales `v2/w2/x2`;
+- `b`, `e` y `h`, cuando son distintos de cero, seleccionan wrappers `b0/l.y1[id - 1]` (cargados desde NR_effect, sección 315) y actualizan los contadores de las tres capas visuales `v2/w2/x2`;
 - `l/m` se usan como offsets de anclaje relativos a `p/q` y a la orientación `x`;
 - `k` selecciona una rama adicional: cuando `k >= 100`, el renderer calcula `effectIndex = k - 100` y crea un objeto `Z/E` (sección 314) usando el `Z/d` correspondiente y el atlas `Z/M` activo;
 - otros campos del descriptor intervienen en el recorte, temporización y transformación del frame, pero no se les asigna nombre semántico sin completar el rastreo de todas las ramas.
@@ -14752,13 +14752,13 @@ El primero aporta geometría/frames de animación; el segundo aporta nombres, de
 
 ## 314. Z/E: subefecto de partículas asociado a un frame NR_skill con k >= 100
 
-**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/e.e1()`, `b0/e.O0()` y renderer de entidad; `Z/E.smali`; `Z/d.smali`; `NR_effect` loader/tabla `b0/l.w1`.
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/e.e1()`, `b0/e.O0()` y renderer de entidad; `Z/E.smali`; `Z/d.smali`; `NR_dart` loader/tabla `b0/l.w1`.
 
 ### 314.1. Creación desde el descriptor Z/L
 
 Cuando el frame activo de NR_skill tiene `Z/L.k >= 100`, `b0/e.e1()` calcula `effectIndex = k - 100` y crea `Z/E` con:
 - `a`: entidad propietaria;
-- `b`: `b0/l.w1[effectIndex]`, una definición `Z/d` del recurso NR_effect;
+- `b`: `b0/l.w1[effectIndex]`, una definición `Z/d` del recurso NR_dart;
 - `l`: `Z/M` atlas de frames NR_skill activo;
 - `g/h`: posición inicial calculada con `entity.p/q`, orientación `x` y offsets `Z/L.l/m`;
 - `k=true`: habilita el renderer/update del objeto;
@@ -14782,7 +14782,7 @@ La lista `c` se usa después por el renderer para dibujar los componentes en pos
 
 El renderer de entidad detecta `z2` activo y dibuja los `Lm/p` almacenados en `c` usando índices de sprite de `Z/d.c/d`. También selecciona un frame del atlas `Z/M` con tablas de ángulo/tiempo de `Lm/n` y lo dibuja en `g/h`. Hay ramas adicionales para arrays `Z/d.a/b/e` y para dispersión aleatoria basada en `Z/d.g`.
 
-Por tanto, el efecto combina dos capas de datos diferentes: la secuencia de frame de NR_skill y la definición de partículas NR_effect.
+Por tanto, el efecto combina dos capas de datos diferentes: la secuencia de frame de NR_skill y la definición de partículas NR_dart.
 
 ### 314.4. Finalización y limpieza de estado
 
@@ -14797,10 +14797,57 @@ Por tanto, el efecto combina dos capas de datos diferentes: la secuencia de fram
 ### 314.5. Relación de recursos
 
 - `NR_skill` → `Z/M` y arrays `Z/L`: frames/offsets de animación de habilidad.
-- `NR_effect` → `Z/d`: definiciones de subefecto/partículas.
+- `NR_dart` → `Z/d`: definiciones de subefecto/partículas.
 - `Z/L.k >= 100` → índice de `Z/d`;
 - `Z/E` → instancia runtime que combina ambas definiciones y se actualiza/dibuja desde la entidad.
 
 No se debe interpretar el valor `k-100` como el identificador de un efecto de red: es un índice local de tabla.
 
-**Pendiente:** documentar el parser completo de NR_effect/Z/d; traducir los parámetros de emisión y sus límites; rastrear el origen de B2/C2 y la limpieza cuando la entidad se elimina por outer -4.
+**Pendiente:** documentar el parser completo de NR_dart/Z/d; traducir los parámetros de emisión y sus límites; rastrear el origen de B2/C2 y la limpieza cuando la entidad se elimina por outer -4.
+
+
+## 315. NR_effect: wrappers La0/b con frames Z/e para capas visuales de entidad
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/l.x0()`; modelos `La0/b` y `Z/e`; consumidores `b0/e.e1()`, renderer de entidad y `h0/h.b(...)`.
+
+### 315.1. Parser local NR_effect
+
+`b0/l.x0()` carga la clave privada exacta `NR_effect` y lee:
+1. signed short → cantidad de wrappers;
+2. por wrapper, signed short consumido sin guardarse;
+3. signed byte → `frameCount`;
+4. crea `La0/b` y asigna `La0/b.a = Z/e[frameCount]`;
+5. por frame lee signed short → `Z/e.c`, signed byte → `Z/e.a`, signed byte → `Z/e.b`.
+
+El resultado se guarda en `b0/l.y1:La0/b[]`. El short de cabecera de cada wrapper no se conserva en esta rutina. El parser termina al recorrer el contador inicial; no hay una tabla adicional ni un bloque UTF.
+
+### 315.2. Consumo en la entidad
+
+Cuando `b0/e.e1()` procesa un descriptor `Z/L` de NR_skill, los campos `Z/L.b`, `Z/L.e` y `Z/L.h`, si son distintos de cero, seleccionan respectivamente:
+- `b0/l.y1[Z/L.b - 1]` → `entity.v2`;
+- `b0/l.y1[Z/L.e - 1]` → `entity.w2`;
+- `b0/l.y1[Z/L.h - 1]` → `entity.x2`.
+
+Al cambiar cada wrapper, el renderer reinicia sus contadores de frame/offset asociados (`s2/p2/m2`, `t2/q2/n2`, `u2/r2/o2`). Así, un frame NR_skill puede seleccionar hasta tres secuencias NR_effect para componer capas sobre el actor.
+
+### 315.3. Significado observable de Z/e
+
+Los consumidores del renderer usan:
+- `Z/e.c` como ID de sprite que se pasa a `h0/h.b(...)`;
+- `Z/e.a` como offset horizontal añadido a `entity.p`;
+- `Z/e.b` como offset vertical añadido a `entity.q`.
+
+El renderer recorre los frames `Z/e[]` del wrapper seleccionado y dibuja cada sprite con esos offsets. La secuencia avanza por sus contadores locales y no requiere que el servidor envíe un paquete por frame.
+
+### 315.4. Separación de los tres recursos de animación
+
+Quedan diferenciados tres archivos del paquete base outer -87:
+- `NR_skill` (underscore): `Z/M` y dos arrays `Z/L[]` por atlas; frames/offsets de la animación de habilidad (sección 313).
+- `NR_effect`: wrappers `La0/b` con arrays `Z/e[]`; cada frame selecciona un sprite y offsets para capas visuales del actor (esta sección).
+- `NR_dart`: definiciones `Z/d` usadas por `Z/E` para componer subefectos/partículas (sección 314).
+
+El `NRskill` sin underscore sigue siendo el catálogo de definiciones `Z/N` y niveles `Z/K` de la sección 308; no pertenece a este trío de recursos gráficos.
+
+**Pendiente:** mapear qué IDs de sprite representan las tres capas y qué campo de `Z/L` selecciona cada wrapper en todas las variantes; rastrear si `La0/b` tiene otra ruta de carga además de NR_effect; documentar cuándo se reinician los contadores de las tres capas al cambiar de estado.
+
+**Evidencia:** REA workflow #440, APK original, `b0/l.x0()`; `b0/e.e1()`; renderer `b0/e`; `h0/h.b`; `Z/e`.
