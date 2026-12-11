@@ -18840,3 +18840,15 @@ The purchase-recovery call sites can now be tied to their outer packet dispatche
 - In the separate inbound dispatcher a0/a.n(LY/a;), outer **-0x1E** (signed byte -30; wire byte 0xE2) reaches a0/a.k(LY/a;). After the handler reads and stores the final player/session fields in this path, it calls MainActivity.a(), which calls InapV3.handleAllPurchases(). That routine iterates the two five-SKU arrays and attempts to consume cached purchases for each SKU.
 
 This means the startup/re-entry recovery pass is invoked from the client’s outer -30 player/session initialization path, while a server-originated outer-0x72 message can request consumption of one named SKU. This is stronger than the previous call-site-only description, but it still does not establish server-side purchase validation, reward granting, or the meaning of the two bytes in outer 0x72. No purchase token is logged or reproduced here.
+
+
+## 426. Collection Book record selection sends a second outer-0x7F request
+
+A full-tree search of calls to La0/b.d(int,int) found two call sites:
+
+- b0/y.E() sends d(0, -1) when the local Collection Book list is empty, producing outer 0x7F with subcommand byte 0 and no short argument (section 422).
+- b0/A.l(1) sends d(1, selectedRecord.e) when a selected b0/r record exists (the selected record is held in b0/A.m). This produces outer 0x7F with subcommand byte 1 followed by the selected record's signed-short ID.
+
+The inbound outer-0x7F subcommand-1 parser in M/a.S reads that same short ID followed by one signed byte, finds the corresponding b0/r in b0/A.c0, updates its k field, and refreshes the collection view. This establishes a request/response-shaped client path for an individual Collection Book row. The meaning of the requested operation and the returned k value remains unresolved; no reward, ownership, or unlock semantics are inferred.
+
+The b0/A.l(0) branch toggles between the primary c0 and secondary d0 lists and recalculates the page count. Its l(2) branch invokes b0/l.f(). These are UI/navigation actions; no additional outer-0x7F request is emitted by those branches. Across the decoded REA #38 tree, the only call sites for La0/b.d(int,int) are the two above, so no outbound requests using subcommands 2, 3, or 4 were found. Those parser branches currently appear as inbound update paths only.
