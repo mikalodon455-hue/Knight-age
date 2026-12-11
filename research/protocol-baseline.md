@@ -1220,3 +1220,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -93 background-cache fingerprint table, section 410, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound payload [signed short N, N signed bytes] replaces `h0/a.r`. Background loader compares cached raw bytes `length % 127` with `h0/a.r[resourceId]`; mismatch invalidates that cached path and can trigger outer -32 background-image retrieval. This is a modulo-127 length fingerprint, not a cryptographic checksum. -93 metadata and -32 image-byte transfer are separate channels.
+
+
+- **Outer -92 client-type configuration push, section 411, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound payload is one signed byte stored as `LM/a.m`; persists one-byte `clienttype` and current `lastZoomlevel` values. If a local file exists via `LM/a.E`, runs `LM/a.e()`; otherwise displays `Harap ulangi game` (“Please restart the game”) with callback 0x22B5. This is resource/client configuration state, not a gameplay action.
