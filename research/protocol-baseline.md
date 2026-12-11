@@ -1250,3 +1250,8 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **In-game Collection Book and gem top-up labels (section 421, REA #37/#38):** `Z/Y.h` is localized as “Collection book” (English), “Sổ sưu tầm” (Vietnamese), and “Buku koleksi” (Indonesian); `b0/y.P0()` inserts it into a rendered option-label array. `Z/Y.j` is “Buy more gems” / “Nạp Ngọc” / “Beli lebih gems” and is drawn in UI states 14 and 26. This proves the UI labels exist, not the collection data source, click handlers, or direct linkage to Google Play SKUs. Relevant Smali is identical across REA #37/#38.
+
+
+- **Collection Book protocol and record model (section 422, REA #37/#38):** selecting menu index 0 opens b0/A; when its static list is empty, the client sends outer 0x7F with body subcommand byte 0. Inbound outer 0x7F routes to M/a.S: subcommand 0 parses a signed-short count of b0/r records with two shorts, four bytes, optional b0/e stats, two UTF strings, two bytes, and nested Z/o records; subcommands 1 and 2 update record byte fields k and j by short record ID. b0/A.j installs the list and opens the collection screen. Exact semantic labels for record fields remain unresolved.
+
+- **Gem top-up UI/billing bridge (section 423, REA #37/#38):** “Buy more gems” is drawn in b0/y UI states 14 and 26. InapV3.Purchase(String) exists, but no invocation of it was found anywhere in the decoded REA #38 Smali tree; therefore a direct link from this UI label to the SKU catalogue/Google Play purchase flow is not established. Do not claim the label launches a purchase without tracing its touch handler.
