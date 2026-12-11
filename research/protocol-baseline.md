@@ -1238,3 +1238,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -79 profile flow cross-check (section 417):** REA #37 and #38 decoded copies of `a0/a.smali`, `a0/b.smali`, `b0/y.smali`, and `b0/e.smali` are byte-identical. Both preserve the one-int32 outbound request, inbound int32 + int64 + modified-UTF response (when a profile target exists), and D=13 profile screen setup. This is a class-level cross-check only, not whole-APK equivalence; the response int32 and the int64's unit remain unresolved.
+
+
+- **Outer -79 profile renderer refinement (section 418):** the D=13 screen displays the secondary line only when `m > 0`. It chooses server UTF `W0` when `f0=false`, or local `H()` formatting (`V0[G] + "+" + Q/100 + "." + Q%100 + "%"`) when `f0=true`. The Power line from `m` is separate. Exact subtitle semantics and Power units remain unresolved; REA #37/#38 relevant Smali files are byte-identical.
