@@ -1226,3 +1226,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -91 two-column text list, section 412, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound signed-byte count N × [modified UTF first, modified UTF second], replaces `b0/y.K/L`, then calls `g1()` to set screen D=14 with 24px rows and count K.length. Renderer draws K[i] and L[i] as two lines. No title, IDs, or dedicated outbound selection path identified; semantic domain remains unknown.
+
+
+- **Outer -90 entity state/appearance toggle, section 413, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound [-90, signed byte mode, int32 entityId]; unless mode == -1, append three signed shorts and signed byte state flag. Resolves local/remote entity; non--1 sets `d=true`, `v3=flag`, updates e2/g2/f2 when each short != -1; mode -1 clears d and v3. Calls `Lm/e.a(entity)`. v3 feeds downstream skill/action/animation branches; exact gameplay label remains unknown.
