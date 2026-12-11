@@ -15298,11 +15298,11 @@ The serializer `a0/b.g0(B,B,I)` writes two bytes followed by an int32. Therefore
 - inbound: `mode byte + entityId int32 + ignored int32 + UTF text`;
 - outbound confirmation: `byte 1 + action byte (3 or 2) + entityId int32`.
 
-The inbound mode 3 prompt maps to outbound action byte 3; inbound mode 4 maps to outbound action byte 2. Do not copy the inbound layout into the outbound response.
+The inbound mode 3 prompt maps to outbound action byte 3; inbound mode 4 maps to outbound action byte 4. Do not copy the inbound layout into the outbound response.
 
 ### 323.5. Limits and server implications
 
-The business labels behind action bytes 2 and 3 remain unknown. The parser and response layouts, entity-existence gate, and cancel-without-packet behavior are now confirmed. A server emulator must preserve both directional schemas separately.
+The business labels behind action bytes 3 and 4 remain unknown. The parser and response layouts, entity-existence gate, and cancel-without-packet behavior are now confirmed. A server emulator must preserve both directional schemas separately.
 
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_44`; `b0/l.u0(BILjava/lang/String;)`; `b0/l.L0(Ljava/lang/String;LZ/c;LZ/c;)`.
 
@@ -15433,7 +15433,7 @@ The common wire contract is only “outer +21 + one signed byte.” The observed
 
 The modal created by inbound outer -59 (section 323) stores callback IDs in its two button objects. The global callback dispatcher `Z/c.d()` resolves them as follows:
 - `0x7d0`: confirmation path; invokes `a0/b.g0((byte)1,(byte)3,entityId)`.
-- `0x7d5`: alternate confirmation path; invokes `a0/b.g0((byte)1,(byte)2,entityId)`.
+- `0x7d5`: alternate confirmation path; invokes `a0/b.g0((byte)1,(byte)4,entityId)`.
 - `0x7d9`: closes the modal by clearing `b0/l.C0`; it does not send an outer packet.
 
 The entity object attached to the callback is cast to `b0/e`; the outbound int32 is its network entity ID `b0/e.y`. If the callback data is null in another callsite, the dispatcher has a separate fallback branch; the outer -59 prompt path only creates the prompt after a successful entity lookup.
