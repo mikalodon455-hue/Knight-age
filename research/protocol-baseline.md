@@ -1158,3 +1158,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -59 semantic labels, section 389, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `b0/l.t0()` builds a context menu for the secondary entity and, under its state/progression gates, adds `Tantangan` (Challenge, callback 0x7D3) and `Praktek` (Practice, callback 0x7D4). These send [-59,0,3,targetId] and [-59,0,4,targetId]. The mode-3/4 response prompt's OK sends [-59,1,3/4,targetId]. Do not assign subtype 4 a single meaning: the student `Tinggalkan` action also uses [2,4,studentId].
+
+
+- **Outer -57 Invite-clan confirmation flow, section 390, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `b0/l.t0()` adds `Undang clan` (Invite clan), callback 0x1AF37, which sends outer -57/[signed byte 4]. Inbound -57 reads [UTF message, int32 A, int32 B] and opens a Yes/No dialog. Yes callback 0x2EE2 sends [-57,1,-1,A,B]; No callback 0x2EE3 sends [-57,2,-1,A,B]. For first-byte 1/2 the sender serializes the two int32 values; the -1 second argument is not written. Server semantics of A/B and post-confirmation push remain unknown.
