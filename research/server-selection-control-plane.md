@@ -15288,3 +15288,98 @@ The inbound handler itself does not send an answer packet. The callback IDs are 
 This is an entity-targeted interaction prompt, not a generic chat line and not a direct state mutation. The exact business meaning of modes 3/4 and the ignored int32 remain unknown at this stage. A server emulator must preserve the field order and entity-existence gate, and must later reproduce the callback consequences when the user selects a button.
 
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_44`; `b0/l.u0(BILjava/lang/String;)`; `b0/l.L0(Ljava/lang/String;LZ/c;LZ/c;)`.
+
+
+## 324. Outer +38 (0x26): localized text presentation routed by entity-definition key
+
+**Evidence:** original APK workflow artifact #440; `a0/a.n(Y/a)` packed-switch entry `0x26 → :pswitch_43`; `m/b.f(String,Z/z)`; `m/b.d(String,int,Z/z)`; `b0/l.H1`; `Z/z.k5.a`.
+
+### 324.1. Inbound payload and lookup
+
+The handler first calls `b0/H.a()`, then reads:
+1. signed short `definitionKey`;
+2. modified UTF `text`, passed through `b0/C.c(String)` decoding.
+
+It scans `b0/l.H1` and compares each candidate entity's `Z/z.k5.a` definition ID with `definitionKey`. This is not a lookup by the network entity ID field `b0/e.y`.
+
+### 324.2. Matching and fallback paths
+
+- If a matching entry exists, the handler calls `m/b.f(text,matchingEntity)`, calls `b0/y.N()`, closes the message stream, and returns.
+- If no match exists, it constructs a temporary `Z/z` using the requested definition key and a value from the local `b0/l.E2` configuration table indexed by the local player's `z) field. If that constructed definition has `Z/A.a == 5`, the temporary entity's class field `y) is set to 5.
+- In the fallback path it attempts to read one additional signed short into the temporary entity's `C0` field. The read is guarded by a local exception handler; the parser then calls `m/b.f(text,tempEntity)` and refreshes the UI with `b0/y.N()`.
+
+The fallback object is passed to the presentation factory; this handler does not add it to the active world entity registry.
+
+### 324.3. Presentation behavior
+
+`m/b.f()` splits the supplied text on newline boundaries, creates the first line through `m/b.d()`, and stores the full line array on the resulting presentation instance. The factory associates the instance with the supplied entity and prepares a local popup/dialog presentation. The display is client-side; the inbound handler does not construct an outbound reply.
+
+### 324.4. Limits
+
+The packet is confirmed as a text-presentation route keyed by a local entity-definition ID. The exact business meaning of the definition key, the optional short, and why the fallback synthesizes a temporary entity remain unknown. Do not relabel this as global chat or a direct entity spawn.
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_43`; `m/b.f`; `m/b.d`; `b0/l.H1`; `Z/z.k5.a`.
+
+
+## 325. Outer +40 (0x28): actor animation, target list, and optional HP-impact synchronization
+
+**Evidence:** original APK workflow artifact #440; `a0/a.n(Y/a)` branch `:pswitch_45`; `b0/e.G0(Z/M,int)`; `b0/e.z(JJZZ)`; entity registry `b0/l.D(id)`.
+
+### 325.1. Actor prefix and split by local-player identity
+
+The payload begins with signed int32 `actorId`.
+
+The parser compares it with the local singleton's network ID:
+- **Remote actor:** resolves `actorId` through `b0/l.D(id)`. If absent, it closes the message and returns without parsing the remainder. If the actor has pending position target `N1), it saves current p/q into g/h, sets i=10, and applies `N1.a/b` to p/q before continuing.
+- **Local actor:** does not run the remote-actor animation/target-list branch. Instead it consumes two signed bytes and one int32, retaining that int32 as the later target/entity selector. The two bytes are consumed but not retained in this branch.
+
+This identity-dependent layout is significant: the remainder cannot be parsed as one unconditional fixed record.
+
+### 325.2. Remote actor: animation and target array
+
+For a remote actor, the handler reads:
+1. unsigned byte `animationIndex`, used to select `b0/l.u1[animationIndex]` (a local `Z/M` animation definition);
+2. signed byte `targetCount`;
+3. `targetCount` signed int32 network entity IDs.
+
+It calls `actor.G0(selectedAnimation,mode)`; mode is 0 when map flag lookup at the actor's current p/q has bit `0x02), otherwise 1.
+
+Each target ID is resolved as:
+- local player's ID → the local singleton;
+- any other ID → `b0/l.D(id)`.
+
+Null results are retained only in the temporary parsing array and excluded from the final compact array. When the local player appears as a target under the guards `c3 == false`, `a3 == true`, and `b3 == true`, the client also sends its local one-byte action `La0/b.i0(-1)` and sets `b0/l.c3=true`.
+
+If at least one target resolves, the actor receives a compact `M0` target array, clears `E0`, and stores the first target in `I0`. Its horizontal direction field `x` is set to 1 or -1 from the comparison between actor p and the first target's p.
+
+### 325.3. Optional impact/resource update
+
+After the identity-specific prefix, both paths read a signed byte `updateMode`. Only value 1 enters the following update:
+1. signed byte `impactMode`;
+2. signed int32 `targetId` (the remote path carries forward the last ID read in its target loop; the local path obtains this ID from its three-field local prefix).
+
+If `targetId` is the local player, the handler reads int64 `value`, boolean `W`, boolean `V`; writes W/V, clears U, stores value in T, and when `impactMode == 0` calls `entity.z(value,0,true,false)`.
+
+If `targetId` is another entity, it must resolve in `b0/l.D(id)`; otherwise the handler closes and returns. It reads the same int64 and two booleans, updates that entity's W/V/U/T fields, and calls `z(value,0,true,false)` when impactMode is 0.
+
+The previously traced `b0/e.z(JJZZ)` subtracts its first long from entity HP field L, clamps at zero, and produces local feedback. Thus this branch can synchronize an HP impact after the actor/target animation data. It does not update KI through this call because the second long is explicitly zero.
+
+### 325.4. What is and is not proven
+
+Confirmed:
+- actor identity changes the wire parse path;
+- remote actors receive a locally selected Z/M animation;
+- target IDs are resolved to local/remote entity objects;
+- a target list is retained on the actor for subsequent local processing;
+- the optional update can apply an HP delta to the selected target.
+
+Still unknown:
+- semantic names for the animation-index table `u1`;
+- the meaning of the two consumed local-actor bytes;
+- the meaning of `updateMode` values other than 1 and `impactMode` values other than 0;
+- why the remote path uses the final target ID as the optional impact target;
+- whether other packets later reconcile the HP delta with an absolute resource snapshot.
+
+**Server-compatibility implication:** preserve the local-vs-remote actor branch exactly, including its different prefix lengths, signedness, early returns for missing entities, target ordering, and optional impact block. Do not flatten this into a generic “attack packet” until the remaining modes and the outbound action that precedes it are traced.
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_45`; `b0/e.G0`; `b0/e.z(JJZZ)`; `b0/l.D`; `b0/l.u1`.
