@@ -16562,3 +16562,78 @@ This is a displayed place/route label. The inspected `i0()` method does not deri
 ### 371.5. Separate NRmap definition arrays remain open
 
 The same NRmap resource also supplies `Z/z.s5` definitions and `b0/u.r0` records. `Z/z` world actors hold a `Z/A` definition reference, and many runtime classes consume `Z/x` records. Their complete semantics and their connections to specific map objects/actions remain open for further tracing. Do not collapse these arrays into the quest-place string table: they are distinct sections of the same NRmap resource.
+
+
+## 372. NRmap separates quest-giver definitions from mob definitions; outer +11 supplies missing mob assets
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `Z/z`, `Z/A`, `b0/u`, `Z/x`, `m/f`; `b0/u.n()`; `La0/b.l0(I)`; outer +11 branch in `a0/a.n(Y/a)`; `M/a.O(Y/a)`.
+
+### 372.1. Z/A is the quest-giver actor-definition catalog
+
+The earlier NRmap `Z/A[]` records are not the same thing as the mob-definition `Z/x[]` records.
+
+Confirmed `Z/A` consumers:
+- `Z/z` world actors retain a `Z/A` definition in field `k5`; the actor is a `b0/e` subclass and participates in the world actor registry/render path.
+- `Z/z` uses `Z/A.c`, `d`, and `e` as three indexes into `b0/l.x1` local appearance-part resources when assembling its rendered appearance.
+- `Z/A.b` is the actor's displayed name; it is drawn in the interaction HUD when the local player's current interaction target is a `Z/z`.
+- The world/UI helper `b0/y.r0(La0/b)` constructs the localized instruction `"Find [name] at [place] to receive quest."` using `Z/A.b` and the NRmap string table `b0/J.B`. The English locale supplies the exact fragments `"Find "`, `" at "`, and `" to receive quest."`.
+
+This identifies the `Z/A` catalog as quest-giver actor definitions, not merely arbitrary labels. The place component is supplied separately by the NRmap string table and the active `Z/T` progression index described in section 371. The nested `Z/A.f` string matrix is parsed and retained, but no direct consumer was found in the recovered Smali scan; its purpose remains open.
+
+### 372.2. Z/x is the mob-definition table used by b0/u scene actors
+
+The second NRmap table, `b0/u.r0:[Z/x]`, is directly indexed by `b0/u.C`:
+- `b0/u.o()` returns `b0/u.r0[C]`;
+- `b0/u.n()` uses the same index to initialize/load a cached `m/f` resource object in `Z/x.f`;
+- `b0/u` scene objects are stored in `b0/l.G1`, updated by `D()`, and drawn by `v(La0/b)` (section 42).
+
+The asset loader constructs the resource path `/Mob/{C}`, reads `/Mob/{C}/data` into `m/f`, and loads `/Mob/{C}/img.png` into the `m/f.a` image field. If the local `/Mob/{C}` resource is absent, it requests the resource from the server. This is sufficient to classify this table as the mob/scene-actor resource family; do not merge it with the quest-giver `Z/A` catalog.
+
+Confirmed `Z/x` field uses:
+- `c` is consulted by multiple `b0/u` behavior/render branches;
+- `a`, `b`, and `g` are consulted by additional state/branch logic;
+- `d` (int64) participates in numeric calculations;
+- `e` is a displayed label for a selected `b0/u` actor in the HUD;
+- `f` is the runtime `m/f` resource/cache object.
+
+The exact game semantics of the numeric fields and flag bytes are still unresolved.
+
+### 372.3. Outbound outer +11 requests a mob resource by signed-short index
+
+When `b0/u.n()` cannot find the local `/Mob/{C}` resource, it calls `La0/b.l0(C)`. That sender constructs outer **+11 (0x0B)** and writes exactly one signed short: the mob/resource index `C`.
+
+This request is distinct from:
+- outer -32 background-image/resource requests (section 42);
+- outer -63 dynamic appearance-part requests;
+- the NRmap catalog delivery itself (outer -28/subcommand 6).
+
+### 372.4. Inbound outer +11 returns the mob data payload and refreshes all live instances
+
+The inbound +11 handler reads:
+1. signed short resource index;
+2. signed byte data mode;
+3. a byte-array payload via `M/a.O(Y/a)`.
+
+`M/a.O` reads a signed int32 length. If the length is greater than 1, it allocates that many bytes and calls `DataInputStream.read(byte[])` once; if the length is 1 or less, or an exception occurs, it returns null. **Parser/transport warning:** this is a single `read`, not `readFully`; a compatible implementation must not silently assume the client guarantees a complete read in one call.
+
+The payload is applied to the cached `m/f` object at `b0/u.r0[index].f`:
+- if mode is nonzero, call `m/f.e(mode,payload)`;
+- if mode is zero, wrap the payload in a `DataInputStream` and call `m/f.b(stream)`.
+
+After parsing, the handler scans:
+- all `b0/u` scene objects in `b0/l.G1`;
+- all active world entities in `b0/l.D1`, checking each entity's `F0` `b0/u` attachment;
+- the local player's `F0` `b0/u` attachment.
+
+For each matching `C == index`, it copies the loaded `m/f.h` and `m/f.i` dimensions into the live `b0/u.t` and `u` fields. Thus one resource response can update multiple active instances that share the same mob definition.
+
+### 372.5. m/f decoding is now linked, but its complete binary schema remains open
+
+`m/f` stores the mob resource's image, animation/frame descriptors, and dimension/state arrays. Both `m/f.b(DataInputStream)` and `m/f.e(mode,byte[])` parse structured data into the same `m/f` object.
+
+The initial table in both parsers begins with a signed-byte count of `Lm/k` records. Each record contains a signed byte `a` plus four size/offset-like values:
+- mode 0 uses signed shorts for `b` and `c`;
+- mode 1 uses unsigned bytes for `b` and `c`;
+- the later `d` and `e` values are read as unsigned bytes in the compressed/mode parser.
+
+The parsers then read a signed-short count of `LH/b` records with nested signed-byte counts and short/byte arrays. This is only the first layer of the decoder; all remaining arrays, frame references, and mode-specific differences must be traced before defining the full mob asset format. Do not treat +11 as a simple opaque image download: it supplies a structured mob animation/model resource plus its image asset path.
