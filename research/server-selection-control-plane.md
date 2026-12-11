@@ -14851,3 +14851,57 @@ El `NRskill` sin underscore sigue siendo el catálogo de definiciones `Z/N` y ni
 **Pendiente:** mapear qué IDs de sprite representan las tres capas y qué campo de `Z/L` selecciona cada wrapper en todas las variantes; rastrear si `La0/b` tiene otra ruta de carga además de NR_effect; documentar cuándo se reinician los contadores de las tres capas al cambiar de estado.
 
 **Evidencia:** REA workflow #440, APK original, `b0/l.x0()`; `b0/e.e1()`; renderer `b0/e`; `h0/h.b`; `Z/e`.
+
+
+## 316. NR_dart: definición Z/d de subefectos, matrices de frames y parámetros de emisión
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; loader `b0/l.w0()`; modelo `Z/d`; consumidores `Z/E.b()`, `Z/E` renderer, `b0/e` renderer y `m/n`.
+
+### 316.1. Parser y tabla
+
+`b0/l.w0()` carga la clave local exacta `NR_dart`, crea `b0/l.w1:Z/d[]` y lee un signed short de cantidad. Cada registro consume, en orden:
+1. signed short ignorado/no retenido;
+2. signed short → `Z/d.h`;
+3. signed short → `Z/d.i`, multiplicado por 256 antes de guardarse como int32;
+4. signed short → `Z/d.g`;
+5. signed short count + esa cantidad de signed shorts → `Z/d.c:[S]`;
+6. signed short count + shorts → `Z/d.d:[S]`;
+7. signed short count + shorts → `Z/d.e:[S]`;
+8. signed short count + shorts → `Z/d.f:[S]`;
+9. signed short rowCount + matrices de filas: por fila, signed short columnCount y ese número de signed shorts → `Z/d.a:[[S]]`;
+10. signed short rowCount + matrices de filas con el mismo formato → `Z/d.b:[[S]]`.
+
+Los contadores de arrays y matrices son signed short; no hay UTF en este archivo. El orden de los bloques debe conservarse, porque el renderer consume cada array por separado.
+
+### 316.2. Consumidores confirmados
+
+Los campos no son una bolsa genérica: se consumen desde tres rutas:
+
+- `Z/E.b()`: usa `h` como límite del loop que genera componentes `Lm/p`; comprueba que `c` tenga elementos antes de crear cada componente. El renderer de `Z/E` vuelve a consultar `c` para dibujar los IDs correspondientes.
+- `b0/e` renderer de entidad: consulta `d`, `b`, `c`, `a`, `g`, `e` y `f` para seleccionar/posicionar subcomponentes del efecto asociado a `z2`.
+- `m/n`: consume `i`, `d`, `b`, `c`, `a`, `g`, `e` y `f` en la generación y dibujo de la composición. `i` se usa como parámetro escalado (la carga lo multiplica por 256); `g` participa en una comparación con un valor aleatorio en la rama de dispersión.
+
+No se renombra cada array como “velocidad”, “ángulo”, “color” o “probabilidad” sin terminar el análisis de todos sus índices. Lo confirmado es que son tablas de shorts consumidas por el generador y renderer de subefectos.
+
+### 316.3. Relación con Z/E
+
+La sección 314 queda precisada:
+- `NR_dart` → `b0/l.w1[effectIndex]` → `Z/d`;
+- el frame NR_skill con `Z/L.k >= 100` elige `effectIndex = k - 100`;
+- `Z/E` guarda la definición `Z/d`, la entidad propietaria y el atlas `Z/M` activo;
+- `Z/E.b()` genera hasta `Z/d.h` componentes `Lm/p` y el renderer usa arrays de `Z/d` para seleccionar los sprites y parámetros.
+
+Así, el efecto no se obtiene de NR_effect: NR_dart define la composición/partículas; NR_effect aporta los wrappers de sprite `Z/e[]` de las capas del actor (sección 315).
+
+### 316.4. Distinción de recursos
+
+- `NR_dart`: tabla `Z/d[]`, composición de subefectos/partículas.
+- `NR_effect`: wrappers `La0/b` con `Z/e[]`, sprites y offsets para capas del actor.
+- `NR_skill`: atlas `Z/M` con frames `Z/L[]` de habilidad.
+- `NRskill`: catálogo versionado `Z/N` y niveles `Z/K`.
+
+Los cuatro nombres tienen funciones distintas y no deben colapsarse en un único “archivo de habilidades”.
+
+**Pendiente:** mapear índice por índice el significado de `Z/d.a/b/c/d/e/f`; documentar todas las ramas de `m/n`; determinar si los registros NR_dart se indexan por el mismo espacio de IDs que `Z/L.k - 100` en todas las variantes.
+
+**Evidencia:** REA workflow #440, APK original, `b0/l.w0()`; `Z/E.b()`; `Z/E` renderer; `b0/e` renderer; `m/n`.
