@@ -1196,3 +1196,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -56 action labels completed, section 402, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** action byte 3 is callback 0x138C, localized `Keluarkan anggota` (“Remove member”). Full menu map: 0 `Memerintah pemimpin`, 1 `Memerintah wakil pemimpin`, 2 `Bubarkan`, 3 `Keluarkan anggota`; every packet is [-56, int32 memberId, signed byte action]. Menu rows are gated by local role `b0/e.a0` and selected member role `La/e.g`; these are client-side visibility checks, not authorization guarantees.
+
+
+- **Clan profile/member-role semantics, section 403, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** profile renderer maps `La/a`: a clan ID, b icon/profile short ID, c name, d slogan, e birthday/date, f Power points, g current member count, h capacity, i leader display name, j Level, k Clan's Capsule. Member role byte `La/e.g`: 0 Clan leader, 1 Deputy clan leader, 2 Member. The -43 member-count byte therefore controls the roster record count and is also displayed as g/h.
