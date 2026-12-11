@@ -17752,3 +17752,59 @@ The inspected receive dispatchers do not contain a dedicated inbound -56 branch.
 A separate callback `0x0FA6` sends outer **-54 (0xCA)** with one int32 from a `La/c` object. It is not the -56 member-role envelope and remains a separate command to trace.
 
 **Compatibility notes:** preserve signed-byte count/mode/action/index semantics; int32 member IDs; four signed shorts; both modified UTF fields; the three int32 record fields plus the final int32-to-formatted-string conversion; and the distinct replacement-vs-incremental behavior of vectors Y and Z. Do not log live member identifiers or personal strings from real traffic.
+
+
+## 395. Outer -51 (0xCD) is a multi-mode clan communication family: clan chat text and invitation acceptance
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.m(int,int,String)`; receive route `a0/a.n` packed-switch entry `-0x33 -> :pswitch_19`; parser `a0/a.q(message,0)`; UI callbacks in `b0/y`; Indonesian localization in `Z/Y`.
+
+### 395.1. Outbound serializer variants
+
+`La0/b.m(mode, intArg, textArg)` constructs outer **-51 (0xCD)** and always writes one signed byte mode. It then conditionally writes:
+- mode 0: one modified UTF string `textArg`;
+- mode 1: no further payload;
+- mode 2: one int32 `intArg`.
+
+No other fields are emitted by this helper.
+
+### 395.2. Clan chat send
+
+The text-entry handler `b0/y.b(String,String)` checks the current input context against localized string `Z/Y.l3`, whose value is **“Chat clan”**. For this context it closes the input overlay and sends:
+
+`-51 / [signed byte 0, modified UTF messageText]`.
+
+The sender does not include a separate sender ID, recipient ID, clan ID, or message counter in this outbound payload. Those values, if needed by the server, are implicit in the session or server state; the client code does not serialize them here.
+
+### 395.3. Inbound mode-0 message/notification record
+
+The inbound -51 branch delegates to `a0/a.q(message,0)`. The parser reads a common record prefix:
+1. signed byte mode;
+2. int32 -> `La/c.a`;
+3. int32 -> `La/c.c`;
+4. modified UTF -> `La/c.d`;
+5. signed byte -> `La/c.h`;
+6. int32, offset by `0x3B9ACA00`, converted to long -> `La/c.e`.
+
+For mode 0 it then reads:
+7. modified UTF text;
+8. the text is split into display lines when it exceeds the local width threshold, otherwise retained as one line in `La/c.f`;
+9. one signed byte -> `La/c.g`.
+
+It sets `b0/l.Z2` and inserts/updates the `La/c` notification record through `La/c.a(record, index, flag)`. This is the inbound text-bearing counterpart in the same opcode family, but the client parser adds server metadata absent from the outbound chat request. Do not assume the server echoes the request byte-for-byte.
+
+### 395.4. Clan invitation acceptance
+
+The clan UI also uses outer -51 mode 2 for an invitation decision. The UI builds a prompt from `La/a` clan data with localized text **“Apakah kamu ingin bergabung dengan clan?”** (“Do you want to join the clan?”). Its Yes button is callback `0xFA0`; when selected, the callback reads `La/a.a` (the invitation/clan record ID) and sends:
+
+`-51 / [signed byte 2, int32 invitationId]`.
+
+The No button is callback `0xFA5`; no outer -51 send was found in that callback branch. The client therefore confirms a distinct invitation-accept action within the same opcode, separate from clan chat mode 0.
+
+### 395.5. Other mode behavior and limits
+
+- Outbound mode 1 is used by a clan UI state path in `b0/y.v()` and sends only the one-byte mode. Its exact server-side meaning remains unresolved.
+- Inbound mode 1 reads three signed bytes after the common prefix, stores them as `La/c.j`, `k`, and a boolean-like state, may create a local progress label, and can call `b0/y.u1(j,k)` when the related panel exists.
+- Inbound mode 2, when the local player's role/state byte is zero, prepares a two-entry action-label array on the `La/c` record. Its precise action semantics are not assigned here.
+- The outbound chat mode and invitation-accept mode are proven by separate UI call paths; do not treat every -51 packet as a chat message.
+
+**Compatibility notes:** preserve the signed-byte mode, conditional modified-UTF/int32 payloads, and common inbound record prefix. Keep notification timestamp offset handling and the distinction between local notification queue updates and actual network responses.
