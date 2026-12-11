@@ -16124,3 +16124,108 @@ This is ten entity-update iterations, not a ten-millisecond or ten-frame timer. 
 After preparing the primary entity, the handler attempts to read a second signed int32 ID. If that ID resolves to the local singleton or a remote entity, it immediately writes the same target X/Y into that second entity’s p/q fields. Any exception in this secondary branch is caught and printed; it does not undo the primary entity’s staged N0 state.
 
 Thus the packet can update two entities differently: one receives a delayed, effect-bracketed snap; the optional second receives an immediate coordinate assignment. This is distinct from outer +123 (section 340), which queues a one-tick relocation with a mode byte and destination-tile state checks. Do not merge the two packet layouts or timing models.
+
+## 360. Outer +62 to +64 (0x3E–0x40): local selected-entity association and reset sequence
+
+**Evidence:** original APK SHA-256 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448; main inbound dispatcher a0/a.n(Y/a) packed switch 0x3E..0x42; handlers :pswitch_3c, :pswitch_3b, :pswitch_3a; local fields b0/e.P0, I0, H0, E0, J0, d5.
+
+These three adjacent outer IDs manipulate one local selected-entity reference and a mirrored ID on a remote actor. They do not create a new entity or change the connection.
+
+### 360.1. Outer +62 (0x3E): select a resolved remote entity and notify locally
+
+Payload: one signed int32 entity ID.
+
+The handler resolves the ID via b0/l.D(id). If the remote entity is absent, there is no local selection update. If present:
+1. writes the local player's current network entity ID (local.y) into the remote entity's P0;
+2. clears local references H0 (Z/z entity definition/scene actor), E0 (b0/u scene object), and J0 (Z/m marker);
+3. sets local I0 to the resolved remote entity;
+4. sets static b0/e.d5 = true;
+5. appends a local notice to b0/l.E2: remote entity display string X followed by localized suffix Z/Y.y1.
+
+This is a selected-entity/association transition with a visible notice. The protocol does not establish whether the relation is group membership, following, trading, or another social action; keep it as an entity selection/association.
+
+### 360.2. Outer +63 (0x3F): set selected entity by ID
+
+Payload: one signed int32 stored in local P0.
+
+The handler clears local H0, E0, and J0, resolves that ID through b0/l.D, writes the result (including null if not found) into local I0, and sets b0/e.d5 = true.
+
+Unlike +62, this branch does not:
+- update the selected remote entity's P0;
+- append a localized notice;
+- validate that the ID resolves before committing the local reference.
+
+### 360.3. Outer +64 (0x40): clear mirrored association on a remote entity
+
+Payload: one signed int32 remote entity ID, read inside a local try/catch.
+
+The handler resolves the ID through b0/l.D and assigns the constant -9999 to the resolved remote entity's P0 field. The local register holding the assignment value is initialized to -9999 before this packed-switch family, so +64 is a sentinel reset rather than copying the ID. A lookup/read exception is caught locally.
+
+**Combined interpretation:** P0/I0/d5 form one local selection/association mechanism with a remote mirror. The exact business name of the relation remains unresolved. Do not conflate this with outer -124 entity/object links (section329), which draw a visible relation line and use other fields.
+
+## 361. Outer +65 (0x41): labelled timer list with add, update, and remove operations
+
+**Evidence:** original APK SHA-256 above; inbound a0/a.n branch :pswitch_39; b0/l.p3; class Z/s; Z/s.e(byte), Z/s.c(byte,int,String).
+
+Payload:
+1. signed byte timer key;
+2. modified UTF label;
+3. signed short duration.
+
+The handler first asks Z/s.e(key) whether that key belongs to the set of recognized timer types, then handles the b0/l.p3 collection:
+
+- **Recognized key, duration nonzero:** searches p3 for a Z/s with matching key and calls c(key,duration,label) to reset/repopulate its timer and label. Duration -1 sets the Z/s.i latched flag. Key 14 activates the special progress-bar rendering mode. The reset path refreshes the elapsed-time baseline.
+- **Recognized key, duration zero:** searches for the matching timer and removes that entry from p3. No replacement is created.
+- **Unrecognized key:** creates a new Z/s, calls c(key,duration,label), and appends it to p3.
+
+The timer class updates in seconds, rolls seconds into minutes, and renders both a time string and the server-supplied label. This is distinct from outer -106 (section354): -106 uses b0/e.L4 and two signed shorts, while +65 uses b0/l.p3, a signed-byte key, UTF label, and signed-short duration. Do not combine the timer vectors or their wire schemas.
+
+## 362. Outer +66 (0x42): named image/bitmap delivery into a runtime cache
+
+**Evidence:** original APK SHA-256 above; main dispatcher a0/a.n branch :pswitch_38; parser a0/a.t(Y/a); blob reader LM/a.O(Y/a); decoder Ld0/a.a([B); cache Lm/l.a(String,Ld0/a,B).
+
+The handler delegates to a0/a.t, which reads:
+1. modified UTF resource name;
+2. signed byte resource type;
+3. binary byte array using the shared length-prefixed reader LM/a.O.
+
+It attempts to decode the bytes into a bitmap through Ld0/a.a(byte[]) (Android bitmap decoding). A decoding exception is caught and the bitmap object is set to null; the handler still attempts to register the name/type/bitmap.
+
+Lm/l.a(name,bitmap,type) creates an h0/e runtime record and stores it in a static Hashtable keyed by the exact resource name. The record contains the bitmap wrapper, the current timestamp, a local numeric field initialized to zero, and the type byte. Other code resolves named entries from this cache and converts them into drawing resources.
+
+This is a named dynamic image/bitmap resource channel. It is not audio, not an entity spawn, and not evidence of immediate disk persistence. The cache's later eviction policy and the semantic meaning of its type byte remain unknown. Preserve the UTF name, signed type, binary length, and tolerant decode-failure behavior.
+
+## 363. Outer +81 to +88 (0x51–0x58): indexed b0/u scene-object controls
+
+**Evidence:** original APK SHA-256 above; a0/a.n branches :pswitch_37 through :pswitch_30; scene-object vector b0/l.G1; b0/u.h(Lb0/u); b0/e.Y().
+
+All these branches index b0/l.G1, the already-created b0/u scene-object vector. Their index fields are unsigned bytes. These messages mutate existing scene objects or link entities to them; they are not object-spawn packets.
+
+| Outer | Payload | Confirmed effect |
+|---|---|---|
+| +81 (0x51) | unsigned-byte object index + boolean consumed/discarded | Resolves object and performs no retained field update; bounded no-op. |
+| +82 (0x52) | unsigned-byte object index + boolean | Assigns boolean to b0/u.x. |
+| +83 (0x53) | int32 entity ID + unsigned-byte object index | Requires entity resolution; reads object slot and, if entity's F0 reference is non-null, calls F0.h(object). |
+| +84 (0x54) | int32 entity ID + two signed shorts | Requires entity resolution; copies M→L, N→K, writes shorts to p/q, then calls b0/e.Y(). |
+| +85 (0x55) | unsigned-byte object index + boolean consumed/discarded | Resolves object and performs no retained field update; bounded no-op. |
+| +86 (0x56) | unsigned-byte object index + boolean | Assigns boolean to b0/u.y; when false, enqueues effect 77 at object position (j,k-5). |
+| +87 (0x57) | unsigned-byte object index + boolean | Assigns boolean to b0/u.z. |
+| +88 (0x58) | modified UTF string + signed short | Constructs a Z/c callback object using localized label Z/Y.n1, callback 0x15af2, and the short as data, then immediately throws null into the outer exception handler. No menu-vector registration/display occurs before that throw. |
+
+### 363.1. Link semantics for +83
+
+b0/u.h(other) sets its m0 relation pointer, Y=true, clears D, resets counters o/p/S, sets local mode n=3, and selects a direction by comparing the two objects' horizontal positions. This proves a relationship/target between two pre-existing scene objects, with movement/update behavior; it does not establish a particular semantic label such as door, mount, or follower.
+
+### 363.2. Entity update for +84
+
+The entity helper b0/e.Y():
+- copies its paired state fields M→L and N→K;
+- sets w=1;
+- resets movement counters v/u/t;
+- schedules effect ID 109 (0x6D) at mode 2;
+- clears the current LZ/c object reference in b0/l.J().b;
+- sets static b0/l.N1=true.
+
+The packet is therefore a coordinated entity-state/position reset, not a plain coordinate pair. Its exact gameplay trigger is not labeled in this handler.
+
+**Parser rule:** preserve each branch's payload and ordering separately. +81/+85/+88 are especially important: they consume fields without producing a retained update, and +88 takes an exception path after callback-object construction.
