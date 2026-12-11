@@ -15287,9 +15287,22 @@ Both supported branches call `b0/l.L0(text,buttonA,buttonB)`.
 
 The inbound handler itself does not send an answer packet. The callback IDs are local UI callback identifiers; their outbound effects must be traced at their callback consumer rather than inferred from the numeric values.
 
-### 323.4. Limits and server implications
+### 323.4. Callback result and directional asymmetry
 
-This is an entity-targeted interaction prompt, not a generic chat line and not a direct state mutation. The exact business meaning of modes 3/4 and the ignored int32 remain unknown at this stage. A server emulator must preserve the field order and entity-existence gate, and must later reproduce the callback consequences when the user selects a button.
+The callback consumers were traced in `Z/c.d()`:
+- callback `0x7d0` sends outer `-59` through `a0/b.g0(1,3,entityId)`;
+- callback `0x7d5` sends outer `-59` through `a0/b.g0(1,2,entityId)`;
+- callback `0x7d9` clears the active `b0/l.C0` dialog and sends no packet.
+
+The serializer `a0/b.g0(B,B,I)` writes two bytes followed by an int32. Therefore the inbound and outbound uses of outer -59 are directionally asymmetric:
+- inbound: `mode byte + entityId int32 + ignored int32 + UTF text`;
+- outbound confirmation: `byte 1 + action byte (3 or 2) + entityId int32`.
+
+The inbound mode 3 prompt maps to outbound action byte 3; inbound mode 4 maps to outbound action byte 2. Do not copy the inbound layout into the outbound response.
+
+### 323.5. Limits and server implications
+
+The business labels behind action bytes 2 and 3 remain unknown. The parser and response layouts, entity-existence gate, and cancel-without-packet behavior are now confirmed. A server emulator must preserve both directional schemas separately.
 
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_44`; `b0/l.u0(BILjava/lang/String;)`; `b0/l.L0(Ljava/lang/String;LZ/c;LZ/c;)`.
 
@@ -15410,3 +15423,34 @@ The common wire contract is only “outer +21 + one signed byte.” The observed
 **Server-compatibility implication:** implement the serializer as a one-byte command only after preserving the originating UI/action context. Do not assign a generic meaning such as “confirm,” “select target,” or “ready” to all values.
 
 **Evidence:** `a0/b.i0(I)`; `a0/a.n()` outer -60 target resolution; `b0/y.o1()`; `Z/c.d()`; original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+
+## 327. Outer -59 callback round-trip: response bytes, entity ID, and cancel behavior
+
+**Evidence:** original APK workflow artifact #440; `b0/l.u0(B,I,String)`; `Z/c.d()`; `a0/b.g0(B,B,I)`; `b0/l.C0`.
+
+### 327.1. Button callback mapping
+
+The modal created by inbound outer -59 (section 323) stores callback IDs in its two button objects. The global callback dispatcher `Z/c.d()` resolves them as follows:
+- `0x7d0`: confirmation path; invokes `a0/b.g0((byte)1,(byte)3,entityId)`.
+- `0x7d5`: alternate confirmation path; invokes `a0/b.g0((byte)1,(byte)2,entityId)`.
+- `0x7d9`: closes the modal by clearing `b0/l.C0`; it does not send an outer packet.
+
+The entity object attached to the callback is cast to `b0/e`; the outbound int32 is its network entity ID `b0/e.y`. If the callback data is null in another callsite, the dispatcher has a separate fallback branch; the outer -59 prompt path only creates the prompt after a successful entity lookup.
+
+### 327.2. Exact outbound response
+
+`a0/b.g0(B,B,I)` constructs outer message ID `-59` (`0xC5`) and serializes:
+1. signed byte `1`;
+2. signed byte action `3` for callback `0x7d0), or `2` for callback `0x7d5);
+3. signed int32 entity network ID.
+
+This is not the same schema as inbound outer -59, which carries mode + entity ID + an extra consumed int32 + UTF text. The same outer ID has different client-to-server and server-to-client payload layouts.
+
+### 327.3. What remains unknown
+
+The localized labels attached to the two confirmation buttons are data from `Z/Y`, but their underlying game operation is not identified solely by the callback IDs. The server-side effect and response after the outbound confirmation remain unobserved.
+
+**Implementation note:** a protocol specification must model outer -59 as a directional pair, not a single symmetric packet structure. The cancel action is local UI dismissal and must not be emitted as an invented server response.
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `Z/c.d()` callback switch; `a0/b.g0(BBI)`; `b0/l.u0`; `b0/l.L0`.
