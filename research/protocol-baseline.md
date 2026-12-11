@@ -1128,3 +1128,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer +27 labelled action menu, section 379, same APK SHA-256:** inbound payload is [modified UTF consumed/not retained, signed-byte N, N × (modified UTF label, signed-short actionCode)]. The client creates Z/c items with callback 0x15AF3 and passes them to b0/t.e. Selecting a row sends outer +27 again with exactly one signed short: the callback's actionCode, not the row index or label. This is distinct from +22's three signed-byte envelope. The leading UTF's purpose and action-code meanings remain unknown.
+
+
+- **Outbound outer +33 request and inbound menu response, section 380, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `La0/b.c0(int)` sends outer +33 with exactly one signed short. Recovered callers: `b0/y.C()` sends fixed key 0x36 (54) when local menu index x0==1 (in both M1 branches); `b0/l.x(boolean)` sends the current local actor's `Z/A.a` definition key after local interaction/progression gates (including checks around definition keys 3 and 4). The helper closes popup state and calls connection `i()` before sending. This pairs with section 378's inbound +33 menu parser and subsequent +22 choices. Exact server meanings of request key 0x36 and actor definition keys remain unknown.
