@@ -1264,3 +1264,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Collection Book row request (section 426, REA #37/#38):** the only second call site of La0/b.d is b0/A.l(1), which sends outer 0x7F subcommand 1 plus the selected b0/r record ID as a signed short. The inbound subcommand-1 parser reads that ID plus one byte and updates the record's k field. The operation's semantics remain unknown. Full-tree call-site search found only outbound subcommands 0 and 1; subcommands 2–4 are currently observed only as inbound update handlers.
+
+- **Collection Book nested entries and catalogue (section 427, REA #37/#38):** nested entries parse as signed-short type/index plus signed-int amount, with -1 meaning null; types 22/23 normalize to catalogue indices 6/7 and multiply amount by 1000. Z/o resolves a Z/p entry from b0/l.k; Z/p.b is the display name and Z/p.c an unsigned-byte metadata value. NRitem0 loads the Z/p name catalogue and index overrides. Collection rows group entries by a byte and render localized group labels, Lv. for nonzero groups, and state markers derived from parent j/k and nested group values. Exact semantics remain unresolved.
+
+- **Correction (section 428):** exact reference search shows “Buy more gems” (Z/Y.j) is drawn only in UI state 26. UI state 14 draws Z/Y.o5, a different label. No UI-to-Billing purchase invocation has been found.
