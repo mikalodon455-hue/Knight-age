@@ -17201,3 +17201,44 @@ The inbound +29 handler from section 270:
 This supports a client-side fetch-and-replace workflow: user action → empty +29 request → server-delivered +29 row table → D=3 screen refresh. The parser does not expose a request ID, row cursor, or explicit correlation token; the pairing is by opcode and call context, not a proven server transaction identifier.
 
 **Open questions:** exact UI label for the selected row; source of callback 0x186A5; semantic names of the D=3 table fields; whether the server sends the table immediately or in response to a separate state transition not visible in this client trace.
+
+
+## 384. Outer +11 mob requests are suppressed by the Z/x cache object and an LRU of 16 definition indexes
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `b0/u.n()`; `Z/x.f`; `b0/u.s0`; outer +11 receive branch in `a0/a.n()`.
+
+### 384.1. Request gate and local directory check
+
+`b0/u.n()` begins by resolving `Z/x` at index `C`. It enters the load path only when `Z/x.f` is null. It immediately constructs a fresh `m/f` object and stores it in `Z/x.f` **before** checking local resources.
+
+It then checks whether the class resource `/Mob/{C}` exists:
+- if present, it loads `/Mob/{C}/data` into `m/f` and loads `/Mob/{C}/img.png` into `m/f.a`;
+- if absent, it sends outer +11 through `La0/b.l0(C)`, with exactly one signed short containing C.
+
+Because `Z/x.f` is populated before the request is sent, subsequent calls to `n()` for the same definition do not send another request while that cache object remains resident. This is cache-object-based suppression, not a separate pending-request set.
+
+### 384.2. LRU residency and eviction
+
+After either local load or request path, `b0/u.n()` updates static vector `b0/u.s0` with the decimal string form of C.
+
+When the vector already contains more than 15 entries, it:
+1. parses the oldest entry as an index;
+2. sets that definition's `Z/x.f` to null;
+3. removes the oldest vector entry;
+4. appends the current C string.
+
+Because the threshold is checked before appending, the steady-state maximum is **16** entries. Eviction clears the parsed `m/f` cache object, allowing a later call for that definition to retry local loading or send another +11 request.
+
+### 384.3. Inbound response dependency and possible late-response edge case
+
+The inbound +11 handler (section 372) indexes `Z/x.f` directly and calls `m/f.e(mode,bytes)` or `m/f.b(stream)`; this branch has no explicit null-object recreation before those calls. It then updates dimensions on matching live `b0/u` instances and attachments.
+
+Therefore the response path assumes the corresponding `Z/x.f` object still exists. If an index is evicted from the 16-entry LRU before its response is handled, the direct lookup can yield null and the parser's enclosing exception handler may abort that update. This is a client-side edge case inferred from the two code paths; no live packet timing was used to prove that it occurs in practice.
+
+### 384.4. Implementation consequences
+
+- Preserve the one-short +11 request and the two response modes from section 372.
+- Keep the `Z/x.f` cache-object gate separate from the `b0/u.s0` LRU.
+- Model the LRU as 16 resident definition indexes, not 15.
+- Do not add a pending-request set to the observed protocol description.
+- A robust reimplementation may choose to tolerate a late response after eviction, but that would be a deliberate hardening beyond the original client behavior.
