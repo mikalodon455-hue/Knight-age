@@ -18820,3 +18820,13 @@ The b0/y renderer draws localized Z/Y.j (“Buy more gems”) in UI states 14 an
 The billing wrapper InapV3.Purchase(String) is implemented and can launch an in-app purchase when readyToPurchase is true. However, a full-tree search of the decoded REA #38 Smali found no invocation of InapV3.Purchase(String) anywhere in the APK. The known five SKU identifiers remain declared in two MainActivity arrays, but no direct call site from the “Buy more gems” label or its renderer to those identifiers has been established.
 
 Therefore, the proven state is narrower than “the button buys gems”: the client displays a top-up label, contains a Billing v3 purchase method and SKU catalogue, and reports successful purchases through outer 0x72 as documented in section 420; the UI-to-purchase bridge is currently unproven. The label may be decorative, may route to another UI/external destination, or may rely on a callback path not yet found. Do not claim that selecting it launches Google Play until its touch handler is traced. InapV3 and the relevant UI classes are byte-identical between REA #37 and #38.
+
+
+## 424. Collection Book outer-0x7F incremental update subcommands 3 and 4
+
+A continued read of M/a.S shows the outer-0x7F family has two more recognized subcommands beyond the full-list response and the two byte-field updates already documented in section 422:
+
+- **Subcommand 3:** reads a signed short record ID followed by two signed bytes. It finds that record in both b0/A.c0 and b0/A.d0, when present, and writes the two bytes into fields b and c respectively. This is a separate update shape from subcommands 1 and 2, which update k and j.
+- **Subcommand 4:** reads a 32-bit entity/player ID and a signed short. It resolves the ID to the local player when it matches b0/e.y, otherwise through b0/l.D(id). If a player object is found, the short is stored in b0/e.d4 and one following signed byte (widened to short) is stored in b0/e.h4.
+
+No user-facing names are assigned to these fields. In particular, subcommand 4 is part of the same outer-0x7F parser but updates a b0/e player object rather than a b0/r collection row; its relationship to the Collection Book remains unclear. The parser recognizes no further explicit subcommand branches after 4. This is a client-side dispatch observation, not proof that the server never sends other values.
