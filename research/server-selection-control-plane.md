@@ -17604,3 +17604,57 @@ No matching outer +114 receive case was found in the inspected `a0/a.n` or `M/a.
 - Do not invent a signature field: the two recovered call sites pass an empty third string.
 - Preserve Java modified-UTF framing for all three fields.
 - Keep this transaction separate from the gameplay action families and from any assumption about server-side purchase validation.
+
+
+## 392. Outer +20/subtype 2 creates a timed world-scene effect object, not a generic UI panel
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; parser `a0/a.w(Y/a,int)`; factory `b0/l.l(IIIIIIIS,[Z/F])`; `Z/h`; layer registries `Z/f`; world update/render methods in `b0/l`.
+
+### 392.1. Subtype-2 factory arguments
+
+The outer +20 parser's subtype 2 reads one signed byte status:
+- value 1 -> internal mode 1;
+- value 2 -> internal mode 2;
+- any other value -> internal mode 0.
+
+It clears the current `LZ/k` interaction context, then calls `b0/l.l` with:
+- internal mode;
+- fixed values -1, 0;
+- current screen dimensions `Lf0/a.V` and `W`;
+- fixed values 0, 0;
+- short value -1;
+- null optional `Z/F[]`.
+
+The factory creates a new `Z/h`, initializes its internal vectors and two 10-byte arrays, copies those parameters into fields, records a local timestamp, initializes a default render interval/state, calls `Z/h.c()` and `Z/h.a()`, then registers the object.
+
+### 392.2. Registration is into four scene-effect layers
+
+`b0/l.k(Z/h)` chooses one of four static `Z/f` vectors based on `Z/h.r`:
+- r=0 -> `Z/f.d`;
+- r=1 -> `Z/f.b`;
+- r=2 -> `Z/f.c`;
+- all other values -> `Z/f.a`.
+
+The `Z/f` vectors are part of the world-scene lifecycle:
+- `b0/l` invokes their `d(connection)` methods during scene drawing;
+- `b0/l` invokes their `f()` methods during scene updates;
+- `Z/f.e()` marks their objects complete and removes them during cleanup.
+
+Thus a `Z/h` created by +20/subtype 2 is registered as an animated/timed scene object and is updated and drawn by the world renderer. It is not simply a dialog or a tabular menu.
+
+### 392.3. Object rendering and lifetime
+
+`Z/f.d()` iterates registered `Z/h` objects, skips null/completed entries and objects with negative animation progress, then dispatches drawing by the object's type field `f`. The draw branches call the object's sprite/animation render methods, including `e(connection)`, `f(connection)`, `g(connection)`, `h(connection)`, and `i(connection,frame)`.
+
+`Z/f.f()` increments each object's animation counter and dispatches type-specific update methods. It also removes or marks objects complete when their configured duration or animation-frame limit is reached. The object can therefore exist for a bounded animation lifetime without an explicit matching client request.
+
+### 392.4. Relation to subtype 0/1 and limits
+
+The same outer +20/mode-0 handler's subtypes 0 and 1 still mutate the separate `LZ/k` context:
+- subtype 0 creates/replaces it from short, two UTF strings, int32, short, byte;
+- subtype 1 updates its two int32 fields if it exists.
+
+Subtype 2 terminates that context and creates the `Z/h` scene object. Subtypes 4 and 5 update the context's two bytes or short/timestamp when it exists.
+
+This is a server-pushed interaction/effect state family, but the semantic name of each `Z/h.f` type and the meaning of its sprite sequences remain unresolved. No dedicated outbound outer +20 constructor was found among the recovered `a0/b` packet senders, so the inspected client evidence supports an inbound push/update rather than a proven request/response exchange.
+
