@@ -15503,3 +15503,179 @@ This is a serialized local presentation queue: the client avoids replacing the c
 Outer +38 (section 324) feeds decoded text into `m/b.f()`. Other local callsites can also use the same presentation factory. The newline splitting, button, page counter, and deferred queue are local UI mechanics; the server supplies the text content and entity association, not one packet per displayed line.
 
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `m/b.d`, `m/b.f`, `m/b.e`, `m/b.a`, `m/b.b`; `Z/c` callback `0x1f40); outer +38 handler.
+
+
+## 329. Outer -124: entity-to-entity and entity-to-object relation state, plus timed visual flags
+
+**Evidence:** original APK decoded source from GitHub Actions artifact #561; original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `M/a.V(Y/a)` case `:pswitch_14`; `b0/e.A0`, `b0/e.q0`, `b0/e.r0`, entity update/render methods; `b0/l.H(byte)`; `b0/u.x/w/y`.
+
+Outer `-124 (0x84)` has a two-level payload. The parser first reads two signed bytes:
+1. `mode` (the code's enable/disable discriminator; value 1 takes the activation branch and other values take deactivation/reset branches).
+2. `block` (0 = entity-level state, 1 = scene-object-level state).
+
+### 329.1. Entity-level block (block = 0)
+
+When `mode == 1`, the parser first reads an int32 entity ID and calls `b0/e.q0()` on that entity, choosing the local singleton when IDs match or looking up a remote entity through `b0/l.D(id)`. It then reads an unsigned-byte event code and an int32 entity ID for the event target.
+
+The event codes confirmed in this handler are:
+
+- `0x20`: relation/link state. In activation mode, reads a second int32 entity ID and associates the two resolved entities. The target side receives relation code `z3 = 0x20`, a reference in `f3`, and `A3 = true`; direction sign `x` is chosen from their horizontal coordinates. In the deactivation branch, the target's `r0()` is invoked. The renderer draws a line between the entity and the referenced entity on a frame cadence. This proves a visual relation/link, but does not identify its gameplay meaning (for example, tether, mount, follow, or target).
+- `0x21`: toggles `B3`. While active, the entity update loop periodically creates effect `0x21` at the entity's horizontal position and at vertical offset `c3 + 0x49`; the created `Lm/e` instance is retained in `P1`. Deactivation clears the flag and the retained effect reference.
+- `0x27`: toggles `K3`. Activation schedules one `Lm/e` with effect ID `0x27` at the entity's current `p/q` coordinates; the flag is cleared immediately after that one-shot enqueue.
+- `0x28`: toggles `L3`. While active, the update loop periodically invokes `Lm/o.d(0x71, entity, 0)` (effect/resource ID 113).
+- `0x29`: toggles `N3`. While active, the update loop enqueues `Lm/e` effect ID `0x29` at the entity's `p/q` coordinates whenever the global frame counter is divisible by 10.
+- `0x07`: toggles `O3` on the local singleton only. A separate entity method `b0/e.G0(LZ/M;I)` immediately returns while `O3` is true, so the flag suppresses that method's action path. The source does not establish a user-facing name for this state.
+
+The cleanup methods are not interchangeable:
+- `q0()` clears `z3`, `A3`, `B3`, references `P1/f3/g3`, and flags `L3/N3`.
+- `r0()` is a narrower relation cleanup: if `A3` is true it clears `A3` and the `f3/g3` references; otherwise it clears `z3` and the references. It does not perform the full `q0()` cleanup.
+
+### 329.2. Scene-object-level block (block = 1)
+
+The parser reads an unsigned-byte event code and a signed-byte object slot. It resolves the object with `b0/l.H(slot)`.
+
+- `0x20`: activation mode additionally reads an int32 entity ID. The object receives `g = 0x20` and is attached to the local or resolved remote entity through that entity's `g3` reference; `x` is selected by comparing entity `p` with object `j`, and `A3` is enabled. The same relation renderer draws a line from the entity to the object's coordinates. Deactivation calls object `x()`, which resets its `g` field to zero.
+- `0x28`: activation sets object flag `o0`; deactivation calls `w()`, which clears `o0`.
+- `0x29`: activation sets object flag `p0`; deactivation calls `y()`, which clears `p0`.
+
+**Protocol implications:** model the mode byte, block byte, conditional entity IDs, unsigned event byte, and signed object slot exactly. This is a state-update family with several independent visual/status toggles, not one generic animation packet. Exact meanings of event IDs remain unknown except for the renderer effects listed above.
+
+## 330. Outer -125: server-defined text-entry form and client submission
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_15`; `b0/g.j(int,String)`, `b0/g.e(int,Object)`, `h0/i`; outbound `a0/b.u0([Lh0/i;)`.
+
+### 330.1. Inbound form schema
+
+The inbound `-125 (0x83)` handler:
+1. Resets the transient `h0/b` display flag.
+2. Reads one modified UTF string used as the panel title.
+3. Reads a signed byte field count `N`.
+4. Calls `b0/g.j(N,title)` to create the form panel and exactly `N` `h0/i` text-entry controls.
+5. For each control, reads a modified UTF field caption and one signed-byte input-state value.
+
+The state byte is mapped before being applied to the text control:
+- wire value 0 -> `h0/i.f(1)`
+- wire value 1 -> `h0/i.f(0)`
+- wire value 2 -> `h0/i.f(2)`
+
+The field with internal state 2 is rendered with asterisks derived from the entered string, so it is a masked/password-style field. Other states display the ordinary entered text. The exact meanings of internal states 0 and 1 are not separately established.
+
+The panel width is screen-dependent and capped at 320 px; title text is wrapped to fit. Each `h0/i` is an actual editable control: its click path creates an Android `EditText`, requests focus, and opens the keyboard.
+
+### 330.2. Local validation and outbound packet
+
+The form callback is local UI callback ID 2, not a wire subcommand. It checks that the required text fields are non-empty. Certain local mode/count combinations take a special path through the auxiliary `h0/b` input; other combinations validate every `h0/i.g` value.
+
+On success, `La0/b.u0(fields)` constructs an outbound packet with outer ID `-125 (0x83)` and writes:
+1. signed-byte field count;
+2. one modified UTF string for each field, in array order, taken from `h0/i.g`.
+
+The packet is then sent through the active `g0/b` connection. The submitted strings are user-entered values; this report records only the schema and never stores account credentials or other entered values.
+
+The same outer ID is therefore directional and asymmetric: inbound `-125` carries title + field count + repeated caption/state pairs, while outbound `-125` carries count + repeated user strings. Do not treat them as one symmetric structure or assume the inbound title/captions are echoed.
+
+**Unknowns:** the individual form purposes and server-side interpretation of each submitted field are not inferable from this generic UI controller. No fixed registration, login, or recovery meaning is assigned.
+
+## 331. Outer -126: two distinct text/progress presentation modes
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_16`; `b0/l.G0(String,String)`, `b0/l.H0(String)`, and the corresponding `b0/l` render/update paths.
+
+The first signed byte is a mode selector; the parser has two recognized branches.
+
+### 331.1. Mode 1: character-coded progress/sequence display
+
+The handler consumes one additional signed byte (its value is not retained by this branch), then reads two modified UTF strings and calls `b0/l.G0(first,second)`.
+
+`G0` allocates five parallel integer arrays (`E0` through `I0`) with length equal to the first string. Each individual character of that string is parsed as a decimal signed short and stored in `E0`. The other arrays are initialized with local defaults. It then sets:
+- `L0 = 100` as the local progress/lifetime counter;
+- `J0 = 0` as the current index;
+- `K0 = second string`;
+- `e3 = currentTimeMillis()` as the animation tick baseline.
+
+The world/UI update loop advances these arrays over time, tracks each character's progress, and eventually clears the active `S0` display and passes `K0` to a local presentation helper. This establishes a timed, data-driven progress/sequence presentation. It does not establish what each decimal code represents or whether the progress corresponds to a quest, upgrade, event, or other feature.
+
+### 331.2. Mode 0: wrapped text block
+
+The handler reads one modified UTF string and calls `b0/l.H0(text)`. That method stores the original string in `S0` and wraps it at a 500 px width into `T0`. The scene renderer draws the wrapped lines in the upper portion of the world UI.
+
+This is presentation text, not a new map, entity, or object record. The network payload is a single UTF string; line wrapping is entirely client-side.
+
+## 332. Outer -123: per-entity percentage-like meter update
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_13`; `b0/e.P3`; entity renderer `b0/l.h0(La0/b,b0/e)`.
+
+Payload:
+1. signed int32 entity ID;
+2. if the entity resolves in the active entity registry, one signed byte.
+
+The byte is stored in entity field `P3`. The constructor initializes `P3` to 100. The entity renderer consumes it as a percentage-like fill value, normalizing it against 100 before drawing one of the entity status/meter components. No text label or semantic name for this particular meter is established by the inspected call path.
+
+If the entity ID is not present in the active registry, the handler returns without reading/storing an entity value beyond the ID lookup path. Preserve the entity-dependent parse behavior and do not assume this is an HP or KI update: those have separate documented packet families.
+
+## 333. Outer -122: update of a Z/z scene entity's sprite sequence and numeric label
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_12`; class `Z/z` and methods `Z/z.m1(byte,int)`, `Z/z.l1(La0/b)`, `Z/z.c0(La0/b)`; registry `b0/l.H1`.
+
+Payload:
+1. signed short definition key;
+2. signed-byte sequence length `N`;
+3. `N` signed shorts;
+4. one signed byte;
+5. one signed int32.
+
+The handler scans `b0/l.H1` for a `Z/z` instance whose definition reference `k5.a` equals the short key. On the matching instance it replaces `o5` with an integer array containing the `N` short values, then calls `m1(byte,int)`.
+
+`m1` stores the byte in `m5`, captures the current wall-clock time in `q5`, and stores the int32 in `p5`. The renderer indexes the received sprite sequence with `o5[m5]`, resolves that value through the sprite table, and draws it near the instance's entity coordinates. It also formats `p5` through `LM/a.t(int)` and draws the resulting text near the same entity. Other local animation logic advances the sequence under timing/state gates.
+
+This is a per-instance visual/status update for an already registered `Z/z` scene entity, not an entity-spawn packet. The exact meaning of the sequence, the signed byte, and the formatted integer remains unknown. Preserve signedness and the requirement that the matching definition-backed instance already exists.
+
+## 334. Outer -119: local “Top N” display value
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_f`; local singleton `b0/e.l`; renderer `b0/y`.
+
+The payload is one signed int32. The handler stores it in the local singleton entity's field `l`. In a specific `b0/y` screen, the renderer displays the literal text `"Top " + l`.
+
+This is direct evidence that the value feeds a Top-number display in that UI. The underlying ranking category, whether it is a position, score, or another Top statistic, is not identified by this client path. This packet does not carry an entity ID.
+
+## 335. Outer -117: map-screen percentage/progress state and Z/z animation gate
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_e`; `b0/l.P0/Q0/R0`; map renderer in `b0/l`; `Z/z.t5`.
+
+Payload: one signed byte `value`. The handler first resets `R0 = 0`, stores the byte in `P0`, and applies two special cases:
+- value 100 enables boolean `Q0`;
+- value 101 sets static `Z/z.t5 = true`.
+
+The drawing path consults this state in map mode `b0/J.q == 120`. It uses `P0` against 100 to size a progress-like bar. While `Q0` is true, it advances `R0` and enqueues additional screen-positioned effects at frame intervals; at one threshold it invokes a local map/screen helper, and at the later terminal threshold it resets `R0` and clears `Q0`.
+
+The `Z/z.t5` flag is read by the `Z/z` sprite-sequence renderer and gates one of its animation branches. It is distinct from `P0/Q0/R0` progress state.
+
+The UI context is map-mode-specific, but the actual product meaning of the percentage or the value-101 animation gate is not established. Do not identify it as file download progress without further evidence.
+
+## 336. Outer -116: global scene/UI boolean
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_d`; `b0/l.b3` and its readers in `a0/a`, `b0/l`, and `b0/y`.
+
+Payload: one signed byte. The handler assigns `b0/l.b3 = (value == 1)`; every other byte clears the boolean.
+
+The flag is consumed by multiple scene/UI branches, including option-list construction and a world update path that returns early when the flag is false or a separate guard is active. It also participates in the layout/choice logic of several `b0/y` states. The client code establishes a global mode/gate, not its localized name or exact feature. Keep it separate from the `P0/Q0/R0` state in section 335.
+
+## 337. Outer -115: local HUD label, ratio bar, and one-second countdown
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_c`; `b0/e.E0(String,short,short,short)`; local HUD renderer `b0/l.h0(La0/b,b0/e)`; entity update loop in `b0/e`.
+
+Payload:
+1. modified UTF string;
+2. signed short `I1`;
+3. signed short `J1`;
+4. signed short `K1`.
+
+The handler applies all four fields to the local singleton entity:
+- string -> `H1`;
+- first short -> `I1`;
+- second short -> `J1`;
+- third short -> `K1`;
+- captures `currentTimeMillis()` into `L1`.
+
+The HUD renderer uses `I1 * T3 / J1` as a width calculation for a horizontal bar and draws the text `H1 + ":" + I1 + "/" + J1` next to it. The local entity update loop decrements `K1` by one whenever at least 1000 ms have elapsed since `L1`, then advances the timestamp. This is a local-player HUD progress/status widget with a timed secondary value, not a floating label attached to every remote entity.
+
+**Open questions:** the localized label supplied in the UTF, the business meaning and units of `I1/J1`, and the meaning of the countdown `K1` depend on the server-provided context and remain unassigned.
