@@ -1161,3 +1161,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -57 Invite-clan confirmation flow, section 390, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `b0/l.t0()` adds `Undang clan` (Invite clan), callback 0x1AF37, which sends outer -57/[signed byte 4]. Inbound -57 reads [UTF message, int32 A, int32 B] and opens a Yes/No dialog. Yes callback 0x2EE2 sends [-57,1,-1,A,B]; No callback 0x2EE3 sends [-57,2,-1,A,B]. For first-byte 1/2 the sender serializes the two int32 values; the -1 second argument is not written. Server semantics of A/B and post-confirmation push remain unknown.
+
+
+- **Outer +114 Google Play purchase relay, section 391, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `La0/b.x0(String,String,String)` sends outer +114 with exactly three modified-UTF strings. Both `InapV3.notifyPurchase` (only when result code == -1) and `InapV3.onProductPurchased` resolve the current product's purchase record and send [productId, purchaseToken, emptyString]. The observed calls do not send the wrapper's separate purchase-data/signature field. This proves a client-side receipt-token relay, not server-side verification or reward granting. No +114 receive branch was found in inspected `a0/a.n` or `M/a.V` dispatchers.
