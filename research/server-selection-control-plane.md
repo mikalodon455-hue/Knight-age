@@ -15679,3 +15679,168 @@ The handler applies all four fields to the local singleton entity:
 The HUD renderer uses `I1 * T3 / J1` as a width calculation for a horizontal bar and draws the text `H1 + ":" + I1 + "/" + J1` next to it. The local entity update loop decrements `K1` by one whenever at least 1000 ms have elapsed since `L1`, then advances the timestamp. This is a local-player HUD progress/status widget with a timed secondary value, not a floating label attached to every remote entity.
 
 **Open questions:** the localized label supplied in the UTF, the business meaning and units of `I1/J1`, and the meaning of the countdown `K1` depend on the server-provided context and remain unassigned.
+
+
+## 338. Outer +125 (0x7D): entity action-state callback and asymmetric client echo
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `M/a.V` case `:pswitch_0`; `b0/e.z0(byte)`; entity update path `b0/e.O0()`.
+
+### 338.1. Inbound schema and entity resolution
+
+The inbound packet reads:
+1. signed byte `actionCode`;
+2. signed int32 `entityId`.
+
+It resolves `entityId` to the local singleton when it matches `b0/e.a0().y`, otherwise to the active entity registry via `b0/l.D(entityId)`. If found, it calls `entity.z0(actionCode)`. If not found, this case performs no entity-state update.
+
+### 338.2. Local state changes
+
+Every recognized entity call to `z0`:
+- clears the entity counter `J3`;
+- sets `I3 = true`;
+- sets `j = false` only for code 1, and `j = true` for all other values.
+
+The normal entity update loop increments `J3` while `I3` is active. Separately, while `j` is true, the entity update loop periodically enqueues overlay/effect ID `0x72` (decimal 114). Thus code 1 disables that periodic effect path and other codes enable it. This is a client behavior difference, not a proven semantic label such as stun, attack, or emote.
+
+For action codes 4 and 5:
+- when the resolved entity is the local player (`f0 == true`), the client sends an outbound outer `+125` packet containing only the signed action byte; the entity ID is not included in this outbound payload;
+- it enqueues `Lm/e` effect ID `0x22` at `(p, q + 12)`.
+
+For action code 6 it enqueues `Lm/e` effect ID `0x26` at the same relative position. When the entity is local, the method also closes the active `b0/y` overlay and sets the global local-entity UI flag `b0/e.b5`.
+
+**Protocol note:** inbound `+125` is `[byte actionCode, int32 entityId]`; the observed outbound echo/request is `[byte actionCode]`. Treat the two directions as different schemas. Meanings of individual action codes remain unknown.
+
+## 339. Outer +124 (0x7C): text bubble attached to an existing Z/z scene entity
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_1`; `b0/e.m(String)`; `Z/j.a(String,int,b0/e,boolean)`; world renderer in `b0/l`.
+
+Payload:
+1. signed short definition key;
+2. modified UTF text.
+
+The handler scans existing `b0/l.H1` entries, which are `Z/z` instances. It compares the packet short against the entry's local definition reference `Z/z.k5.a`. Only a matching existing instance receives the text through `b0/e.m(text)`; the packet does not create a new entity or scene object.
+
+The entity method creates its `Z/j` text-overlay manager on first use, then queues the text in that manager. The manager creates a `b0/p` record, maintains a bounded queue (the insertion path removes the oldest manager entry when the queue is already over its threshold), wraps the string according to the active screen/font layout, and tracks a local display lifetime. The world renderer later iterates the relevant `Z/z` instances and calls `Z/j.c(...) ` using that entity's current `p/q) coordinates and camera offset. This confirms an entity-anchored text-bubble/popup presentation.
+
+The queue and display timing are client-side. The server sends one text payload associated with a definition-backed entity; it does not send one packet per wrapped line or frame. If no matching `Z/z` entry exists, this handler makes no visible entity update.
+
+## 340. Outer +123 (0x7B): server-directed entity relocation to absolute coordinates
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_2`; `b0/e.D0(short,short,byte)`; entity update method `b0/e.O0()`; effect manager `Lm/o`.
+
+Payload:
+1. signed int32 entity ID;
+2. signed short target X;
+3. signed short target Y;
+4. signed byte transition mode.
+
+The entity is resolved against the local singleton first and then `b0/l.D(entityId)`. If no entity exists, the branch returns without a relocation.
+
+For a resolved entity, the handler first enqueues an effect through `Lm/o.d`: effect ID `110` when the final byte is zero, or effect ID `173` when it is nonzero. It then calls `D0(targetX,targetY,mode)`, which stores the target pair in `F3/G3`, stores the byte in `H3`, sets `D3 = true`, and resets the one-tick transition counter `E3). When the entity's next update pass runs, the `D3` branch:
+- transfers `F3/G3` directly into the entity's `p/q` coordinates;
+- resets the local movement counters `t/u/v`;
+- applies the additional local-player coordinate/camera fields `D1/E1` and clears `N1/M3) only when mode is 1;
+- creates a coordinate-centered transition effect: ID `173` for mode 1, otherwise ID `60`;
+- tests destination tile flags via `b0/J.q(p,q) & 2` and sets the entity movement/state field `w` to 1 when that bit is present, otherwise 4.
+
+This is a server-driven relocation/snap to coordinates, not the ordinary `-3` movement packet (which updates an entity's two coordinates through its normal movement method). The code does not establish whether the relocation represents teleportation, respawn, cutscene movement, or another game event. Preserve the signed-short coordinates, transition mode, and the separate pre-relocation and post-relocation effects.
+
+## 341. Outer +122 (0x7A): server-provided login countdown with saved-login continuation
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_3`; `h0/d.g()`; `h0/d.j()`; shared login serializer `a0/b.V(String,String,byte)`.
+
+Payload: one signed short countdown value.
+
+The handler stores the short in static `h0/d.K`, sets both timer timestamps `h0/d.L` and `h0/d.M` to the current wall-clock time, and calls `Lf0/a.j()` to refresh the application screen state.
+
+The `h0/d` screen update checks whether `K > 0`. If so, once at least 1000 ms have elapsed it subtracts one from `K), refreshes the timestamp, and when the counter reaches zero calls `h0/d.j()`.
+
+The completion method consults the selected-server saved account entry and the local account/password preference entries. When usable saved credentials are available, it passes them to the existing outer `-29` login serializer with the current login mode and persists the selected-server index. When the fields are incomplete or unavailable, it switches to the appropriate local input/focus path instead of submitting a complete login. Credential values are not repeated in this report.
+
+This packet is therefore a server-controlled countdown into the client's existing saved-login/form flow. It is not itself a password, token, session key, or successful-authentication response.
+
+## 342. Outer +121 (0x79): two consumed UTF strings with no retained client state
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_4`.
+
+The handler reads two consecutive modified UTF strings and discards both values. It does not store them, open a popup, update an entity, or schedule another action in this case. No other payload field is read by the branch.
+
+This is a bounded statement about this client handler only. The strings may have meaning to another client version or server subsystem, but this APK path exposes no observable processing. Do not interpret this packet as global chat, system notification, or a command without a separate call path.
+
+## 343. Outer +102 (0x66): multiplexed scene-controller updates and boss phase/target commands
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_5`; helper `M/a.M(message,subtype)`; scene-object registry `b0/l.G1`; classes `b0/a`, `b0/c`, and `b0/x`.
+
+The first field is one signed byte `subtype`. It selects among different existing `b0/u`-family objects already stored in `b0/l.G1). This packet is not a generic list of player entities: it routes into three distinct scene-object subclasses.
+
+### 343.1. Subtypes 0, 1, 2, and 6: b0/c controller
+
+The handler resolves the first `b0/c` object from `G1`; if none exists, it returns. Subtype 6 clears six controller/base fields to the signed sentinel `-1000` and returns.
+
+Subtypes 0, 1, and 2 read:
+- signed-byte entry count `N`;
+- `N) repetitions of signed int32 entity ID + signed int64 value.
+
+Each entity ID is resolved to the local singleton or active registry; unresolved IDs remain null entries in the array. The arrays and original subtype are passed to `b0/c.I(entities,values,subtype)`, which stores them, resets the controller progress counter, and sets base state `n = 3).
+
+### 343.2. Subtypes 3, 4, 5, and 7: b0/a controller
+
+The handler resolves the first `b0/a` in the same `G1` collection. Subtype 4 clears the controller's six position/state fields to `-1000` and returns.
+
+Subtypes 3 and 5 read a signed-byte count followed by repeated signed int32 entity IDs + signed int64 values. The arrays and subtype are passed to `b0/a.J`, which stores them and sets `n = 3).
+
+Subtype 7 instead reads one signed short and passes it to `b0/a.I(short)`; that stores the short in `v0` and moves the controller to state `n = 5).
+
+These controller branches preserve the pairing and ordering of the entity-reference and 64-bit-value arrays. The renderer consumes those stored arrays, but the individual values are not assigned a user-facing meaning here.
+
+### 343.3. Subtypes 10–23: explicit boss-object route
+
+Subtypes greater than 9 and less than 30 are delegated to `M/a.M(message,subtype)`. That helper first reads a signed-byte index into `b0/l.G1`, then requires that indexed object to be an instance of `b0/x`. The code itself prints a diagnostic string containing “boss” if the indexed entry is absent or is not the expected class. When the object is not found, the helper returns without processing the rest of this subtype payload.
+
+For a valid `b0/x` object:
+
+- **Subtype 10:** reads two signed shorts. The first becomes target X. If the second equals `-1`, it stores the first target and sets `n = 5). Otherwise it computes the distance between the boss controller's current `j/k` and the supplied target pair. If distance is greater than 100, it immediately sets current `j/k` to the target and sets `n = 2); otherwise it stores the target in `v0/w0` and sets `n = 5).
+- **Subtypes 11–20:** read a signed-byte count, then repeated signed int32 entity ID + signed int64 value, followed by a signed byte. The helper converts the subtype to a 1–10 phase index and calls `b0/x.I(entities,values,phaseIndex,extraByte)`. That stores the target entity references and 64-bit values, sets the boss controller's local mode and enters state `n = 3). If current coordinates differ from the stored target, the method begins a bounded interpolation toward that target.
+- **Subtype 21:** reads two signed shorts into the boss controller target coordinates and sets `n = 4).
+- **Subtype 23:** sets `n = 0), clearing the active boss-controller mode.
+- **Subtype 22:** has no dedicated branch in this helper after the object index is read.
+
+The boss controller is table-driven: `b0/x` loads local sequence arrays and advances them in its update methods. At a defined sequence threshold, it iterates the stored entity/value arrays, calls `entity.z(value,0,false,false)`, and enqueues a corresponding effect for each target. The `z` method subtracts its first long argument from entity field `L` (the HP/resource field documented elsewhere), clamps it at zero, and creates a floating negative-value display. Thus this path can carry per-target HP deltas as part of boss sequence execution; it is not merely a visual-only animation message.
+
+**Parser rule:** retain the initial subtype byte, boss-object slot byte, conditional payload layouts, signed types, and early-return behavior. Do not parse all +102 variants as one homogeneous target list.
+
+## 344. Outer +101 (0x65): state machine for the b0/d scene controller
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_6`; `b0/u.l()`; `b0/d.I()`, `b0/d.J()`, `b0/d.K()`; `b0/d.v(La0/b)`.
+
+The handler first resolves the first `b0/d` object in `b0/l.G1`; if it is absent, the packet has no effect. It then reads one signed-byte subtype.
+
+- **Subtypes 0, 1, and 2:** read a signed-byte count followed by repeated signed int32 entity IDs + signed int64 values; resolve each entity as local or active remote; call `b0/d.J(entities,values,subtype)`. The method stores both arrays and the mode, resets controller progress, and for subtypes below 3 sets `n = 3).
+- **Subtype 2 additionally:** invokes `b0/d.I()`, which attempts to load a local effect atlas from `/x{clientType}/effectdata/100/data` and image `/effectdata/100/img.png`, then sets base state `n = 2). It also reads two signed shorts into base controller fields `j/k`.
+- **Subtype 4:** uses the same count + entity/long pairs. The `b0/d.J` branch for mode 4 iterates the resolved entries and calls `entity.z(value,0,false,false)`; this applies the first long as a negative HP delta through the common entity method. The handler then takes its additional mode-4 controller call path.
+- **Subtype 7:** sets `w0 = true` and `n = 2).
+- **Subtype 8:** reads two signed shorts into the controller's paired position fields and sets `n = 2).
+- **Subtype 9:** reads two signed shorts, stores the first in both base `r` and controller `v0`, stores the second in base `s`, and calls `K()`; `K()` sets `n = 4) and enables `E0).
+- **Other values:** no explicit branch in this handler.
+
+The class-specific draw path uses the local effectdata-100 atlas, while the controller's array modes can update multiple resolved entities. This proves a scene-object state machine with an HP-application branch, but does not establish a localized name or a specific boss/quest/event identity. Keep this controller separate from the boss class `b0/x` in section 343.
+
+## 345. Outer +100 (0x64): update one local Z/l slot in one of two player arrays
+
+**Evidence:** original APK SHA-256 above; inbound `M/a.V` case `:pswitch_7`; local singleton arrays `b0/e.v0` and `b0/e.t0`; `Z/r.a(short)`; `a0/a.u(message)`.
+
+Payload:
+1. signed byte array selector;
+2. signed byte slot index;
+3. signed short definition key.
+
+Selector 0 selects `b0/e.a0().v0[slot]`; selector 1 selects `b0/e.a0().t0[slot]). These are two distinct arrays of local `Z/l` entries. No other selector has a decoded destination in this branch.
+
+If the definition key equals `-1`, the handler returns without updating the selected entry. Otherwise it:
+1. resolves the short through `Z/r.a(short)` and stores the resulting `Z/q` definition reference in the entry's `b) field;
+2. reads a signed int32 into `Z/l.g`;
+3. reads and discards two modified UTF strings;
+4. reads a signed-byte part count;
+5. when the count is positive, allocates `Z/o[]` in `Z/l.a` and parses each part through `a0/a.u(message)`.
+
+The handler does not create a new `Z/l` object; it mutates an already allocated local slot. The two string values are consumed but not retained by this branch. A zero part count does not enter the array allocation/parse loop. The exact business category represented by `v0` versus `t0` remains unresolved, so this is documented as a local object/slot update rather than naming it inventory, equipment, pet, or quest item.
