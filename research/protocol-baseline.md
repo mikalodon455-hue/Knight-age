@@ -1020,3 +1020,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer +39 (0x27), section 323, original APK REA #440:** signed byte mode + int32 entityId + second int32 consumed/discarded + UTF text. Calls `b0/l.u0(mode,id,text)`; only if entity exists and mode is 3 or 4, creates a `Z/H` modal via `b0/l.L0`. Mode3 callbacks 0x7d0/0x7d9; mode4 0x7d5/0x7d9. No reply is sent by the receive handler; callback consequences and ignored int32 meaning remain open.
+
+
+- **Outer +38 (0x26), section 324, original APK REA #440:** signed short definitionKey + UTF text decoded via b0/C.c. Scans H1 comparing Z/z.k5.a; matching entity is passed to m/b.f. If none matches, constructs a temporary Z/z from local E2 configuration, optionally reads one short into C0, and passes it to m/b.f. This is a local text-presentation route, not an entity spawn or global chat.
+- **Outer +40 (0x28), section 325, original APK REA #440:** int32 actorId; local-vs-remote actor changes parsing. Remote path resolves entity, applies a Z/M animation from unsigned-byte u1 index, then reads signed-byte targetCount + int32 target IDs and stores resolved targets. Local path consumes two signed bytes + int32 target selector instead. Both then read signed-byte updateMode; if 1, read impactMode byte + targetId int32 and optionally int64 value + two booleans. impactMode 0 calls entity.z(value,0,true,false), which applies an HP delta. Preserve branch-dependent layout and early returns; several modes remain unknown.
