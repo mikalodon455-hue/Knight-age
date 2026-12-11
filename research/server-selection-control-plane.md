@@ -15250,3 +15250,41 @@ The exact visual/business meaning of wrapper indexes 132 and 114 is not assigned
 A compatible server need not send a frame-by-frame command for these `m/g` instances. The server-side event or state that leads the client into this UI phase may matter, but the two-cycle playback, coordinates, frame advancement, and draw cap are local presentation behavior.
 
 **Evidence:** `m/g.c(III)`, `m/g.a(La0/b)`, `m/g.b()`, `b0/y.p1()`, `b0/l.y1`, `b0/l.R2`, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+
+## 323. Outer +39 (0x27): entity-targeted interaction prompt with mode-specific callbacks
+
+**Evidence:** original APK workflow artifact #440; `a0/a.n(Y/a)` packed-switch entry `0x27 → :pswitch_44`; `b0/l.u0(B,I,String)`; `b0/l.L0(String,Z/c,Z/c)`.
+
+### 323.1. Inbound payload
+
+The `a0/a.n()` dispatcher maps outer message ID decimal +39 (`0x27)) to `:pswitch_44`. The handler consumes, in order:
+1. signed byte `mode`;
+2. signed int32 `entityId`;
+3. another signed int32, consumed but not retained or passed to the downstream method;
+4. modified UTF string `text`.
+
+It then calls `b0/l.u0(mode, entityId, text)`. The second int32 must remain in the wire schema even though this handler discards it.
+
+### 323.2. Entity lookup and supported modes
+
+`b0/l.u0()` resolves `entityId` through the active entity registry `b0/l.D(id)`. If no entity is found, it creates no prompt.
+
+For a resolved entity:
+- mode 3 creates two localized button callbacks: `0x7d0` and `0x7d9`;
+- mode 4 creates callbacks `0x7d5` and `0x7d9`;
+- other mode values create no dialog in this method.
+
+Both supported branches call `b0/l.L0(text,buttonA,buttonB)`.
+
+### 323.3. Presentation layer
+
+`b0/l.L0()` creates a `Z/H` dialog model, stores the supplied text as a one-element string array, sets dialog type field `f=0x1d`, assigns the two callback objects, configures their shared UI assets/measurement fields, and installs the model as `b0/l.C0`.
+
+The inbound handler itself does not send an answer packet. The callback IDs are local UI callback identifiers; their outbound effects must be traced at their callback consumer rather than inferred from the numeric values.
+
+### 323.4. Limits and server implications
+
+This is an entity-targeted interaction prompt, not a generic chat line and not a direct state mutation. The exact business meaning of modes 3/4 and the ignored int32 remain unknown at this stage. A server emulator must preserve the field order and entity-existence gate, and must later reproduce the callback consequences when the user selects a button.
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_44`; `b0/l.u0(BILjava/lang/String;)`; `b0/l.L0(Ljava/lang/String;LZ/c;LZ/c;)`.
