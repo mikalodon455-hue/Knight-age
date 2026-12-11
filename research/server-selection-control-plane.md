@@ -17848,3 +17848,47 @@ Do not confuse -54 with:
 - outer -56 member-role command.
 
 All three have distinct payloads and call paths.
+
+
+## 397. Clan-name search is a closed outer -47 request/result path
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.q0(String)`; caller `b0/y.b(String,String)`; receive `a0/a.n` packed-switch entry `-0x2F -> :pswitch_17`; result model `La/a`.
+
+### 397.1. Outbound search request
+
+`La0/b.q0(String)` constructs outer **-47 (0xD1)** and writes exactly one modified UTF string.
+
+The caller `b0/y.b(String,String)` invokes it only when the current input context equals localized `Z/Y.j3` = **“Masukkan nama clan”** (“Enter clan name”). It closes the text-entry overlay before sending the entered name:
+
+`-47 / [modified UTF clanName]`.
+
+No count, player ID, server index, or extra mode is serialized by this helper.
+
+### 397.2. Inbound search results
+
+The inbound -47 handler reads a signed byte count N:
+- if N == 0, it sets the UI message to `Z/Y.y3` = **“Tidak bisa menemukan clan”** (“Cannot find clan”) and clears `b0/y.X`;
+- otherwise, it replaces `b0/y.X` with N `La/a` records.
+
+Each result record is read in this order:
+1. int32 -> `La/a.a` (record/clan ID);
+2. modified UTF -> `La/a.c` (clan name);
+3. modified UTF -> `La/a.d`;
+4. signed short -> `La/a.b`;
+5. modified UTF -> `La/a.f`;
+6. modified UTF -> `La/a.i`;
+7. unsigned byte -> `La/a.g`;
+8. unsigned byte -> `La/a.h`;
+9. int32 -> `La/a.e`.
+
+After parsing, the client sets the clan-search UI flags (`B0=true`, `D0=false`, `C0=false`) and calls `b0/y.Q()` to rebuild the result screen.
+
+### 397.3. Confirmed exchange and remaining semantics
+
+This is a direct client-side request/result pair on the same opcode:
+
+`-47 / [UTF clanName]`
+→ `-47 / [signed-byte resultCount, La/a result records]`
+→ clan-search result UI or localized no-results message.
+
+The clan ID and display name fields are directly grounded. The remaining fields in `La/a` are retained by the client, but their labels and units are not assigned here. This search-result array is distinct from the clan-member roster `b0/y.Y` and auxiliary list `b0/y.Z` from section 394.
