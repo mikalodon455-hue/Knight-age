@@ -18398,3 +18398,40 @@ This is therefore a server-pushed skill cooldown/progress synchronization packet
 ### 409.4. Limits and compatibility
 
 The client code proves the timer arithmetic and millisecond-scale duration comparison. It does not identify whether the server's int32 is named remaining cooldown, elapsed charge, or another timer convention; its effective value is reconciled as remaining time against `e`. Preserve the repeated [signed-short skillId, signed-int32 value] records, six bytes each, with no count prefix.
+
+
+## 410. Outer -93 supplies a per-background-resource modulo-127 length fingerprint used to validate cached image bytes
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x5D -> :pswitch_29`; table `h0/a.r:[B`; background loader `a0/a.g()`; outer -32 request path from sections 381–382.
+
+### 410.1. Inbound payload
+
+Outer **-93 (0xA3)** reads:
+1. signed short N;
+2. exactly N signed bytes.
+
+It replaces static byte array `h0/a.r` with the newly read values. No additional mode, resource ID, or length-prefixed per-entry block appears in this parser branch.
+
+### 410.2. How the table is consumed
+
+During background-resource loading, `a0/a.g()` checks the cached raw bytes for a placed `h0/a` resource. When `h0/a.r` is non-null, it compares:
+
+`cachedBytes.length % 127`
+
+against:
+
+`h0/a.r[resourceId]`.
+
+A mismatch marks the cached resource as unsuitable and sends the loader down its reload path. If no valid local asset is available, the existing outer -32 request path is used to fetch the background resource (sections 381–382).
+
+This is not a cryptographic checksum and does not prove byte-for-byte integrity. It is a small per-resource modulo-127 length fingerprint used as a cache-validation hint.
+
+### 410.3. Relationship to the -32 image exchange
+
+The two channels have separate responsibilities:
+- **-93:** supplies the expected per-resource byte fingerprint table;
+- **-32:** fetches the actual image bytes by signed-short resource ID and stores the decoded image in `h0/a.m`.
+
+Thus the client can invalidate an old local `{mode}bgItem{resourceId}` cache based on the -93 table and then use the -32 transfer to refill the background image cache.
+
+**Compatibility constraints:** preserve signed-short table length, signed-byte table entries, resource-ID indexing, modulo 127 comparison, and the separate -32 image transfer. Do not describe the byte table as a cryptographic hash.
