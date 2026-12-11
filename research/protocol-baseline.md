@@ -1247,3 +1247,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Google Play in-app purchases (section 420, REA #37/#38):** `MainActivity` initializes `InapV3`; the five SKU IDs are `nr_nap_25`, `nr_nap_150`, `nr_nap_350`, `nr_nap_800`, `nr_nap_2500` (duplicated in two arrays). Successful purchase sends outer `0x72` with three modified-UTF strings: SKU, purchase token, empty string. Startup `handleAllPurchases` and a separate inbound callback consume cached purchases through Google Play Billing v3. Server receipt validation, rewards per SKU, and the inbound callback's outer ID remain unknown. Key billing Smali classes are byte-identical between REA #37/#38.
+
+
+- **In-game Collection Book and gem top-up labels (section 421, REA #37/#38):** `Z/Y.h` is localized as “Collection book” (English), “Sổ sưu tầm” (Vietnamese), and “Buku koleksi” (Indonesian); `b0/y.P0()` inserts it into a rendered option-label array. `Z/Y.j` is “Buy more gems” / “Nạp Ngọc” / “Beli lebih gems” and is drawn in UI states 14 and 26. This proves the UI labels exist, not the collection data source, click handlers, or direct linkage to Google Play SKUs. Relevant Smali is identical across REA #37/#38.
