@@ -15199,3 +15199,54 @@ The exact purpose of the secondary update/render loops in `b0/B`, `h0/d`, and `g
 **Implications for a compatible server:** these vectors are client runtime presentation state. Their update/draw cadence and cleanup are not themselves server messages. A server emulator should reproduce the authoritative state/events that cause instances to be created, updated, or removed, but should not attempt to transmit client-side frame ticks or local render-bucket operations as protocol commands.
 
 **Evidence:** original APK workflow artifact #440; `m/d.<clinit>()`; `m/b`, `m/g`, `m/n`, `m/o`; `b0/l.g()`; `b0/l.d(La0/b)`; `b0/l.A0()`; `b0/y.T(La0/b)`; `b0/B.g()`; `h0/d.g()`; `g0/e.onDraw()`; `Z/c.d()`.
+
+
+## 322. m/g: fixed-position two-cycle sprite sequence triggered by the local UI timer
+
+**Evidence:** original APK workflow artifact #440, original decoded Smali; `m/g.smali`, `b0/y.p1()`, and the wrapper array `b0/l.y1:La0/b[]`.
+
+### 322.1. Constructor and resource selection
+
+Static method `m/g.c(effectId,x,y)`:
+1. creates an `m/g` instance;
+2. resolves the wrapper as `b0/l.y1[effectId - 1]`;
+3. stores fixed x/y coordinates;
+4. initializes its repeat counter `k` to 2;
+5. adds the instance to manager bucket `m/d.a`.
+
+The parameter called `effectId` is therefore a one-based index into the already loaded local NR_effect wrapper array, not an outer packet ID and not a server entity ID.
+
+### 322.2. Frame update and termination
+
+Each `m/g.b()` increments the current frame index `h). When the index reaches the length of the wrapper's `Z/e[]` array:
+- it decrements the short repeat counter `k);
+- if `k` is now zero or negative, it removes itself from bucket `m/d.a);
+- otherwise it resets `h=0` and starts the same wrapper sequence again.
+
+With the constructor's initial `k=2`, the instance plays two complete passes before self-removal. This is a frame-count lifecycle, not a millisecond duration.
+
+### 322.3. Drawing and global per-frame cap
+
+The draw method `m/g.a(renderer)` uses the current `Z/e` entry:
+- sprite ID: `Z/e.c`;
+- horizontal offset: `Z/e.a`;
+- vertical offset: `Z/e.b`;
+- final position: stored x/y plus those offsets.
+
+It draws through `h0/h.b(...)`. When the renderer's static mode `La0/b.h` equals 1, the method increments `b0/l.R2`; drawing is gated while `R2 < 8`. The cap is a client-side draw-budget condition and must not be interpreted as a server limit on active effects.
+
+### 322.4. Confirmed trigger from b0/y.p1()
+
+The local UI method `b0/y.p1()` decrements timer fields `L1` and `M1). When `L1` reaches zero, it updates the local angular/phase state and, on the `f0/a.M % 20 == 0` cadence:
+- if `K1 != 3`, calls `m/g.c(0x84,x1,y1)`;
+- always calls `m/g.c(0x72,x1,y1+20)`.
+
+Thus wrappers 132 and 114 (decimal, one-based wrapper indexes) are locally spawned at positions derived from the UI object's `x1/y1`. The callsite is a local timed UI animation path. No network packet is constructed by `m/g.c` or `b0/y.p1()` for these two instances.
+
+The exact visual/business meaning of wrapper indexes 132 and 114 is not assigned here. Their byte-level sprite sequence and local trigger are confirmed; their user-facing label requires asset/render inspection.
+
+### 322.5. Server-compatibility boundary
+
+A compatible server need not send a frame-by-frame command for these `m/g` instances. The server-side event or state that leads the client into this UI phase may matter, but the two-cycle playback, coordinates, frame advancement, and draw cap are local presentation behavior.
+
+**Evidence:** `m/g.c(III)`, `m/g.a(La0/b)`, `m/g.b()`, `b0/y.p1()`, `b0/l.y1`, `b0/l.R2`, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
