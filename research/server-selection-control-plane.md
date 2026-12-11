@@ -16745,3 +16745,74 @@ Sections 371–372 establish that:
 - the route prompt combines `Z/A.b` with an NRmap place name.
 
 Outer -122 adds a server-driven visual/state update to those same definition-backed actors. This is another part of the quest-giver lifecycle, separate from the Achievement quest reward-claim exchange on outer -76. The exact business meaning of each sprite ID and the numeric value for definitions other than 0x33 remain unresolved.
+
+## 375. Quest-giver actor lifecycle, map-record subtype 4, and per-frame interaction/render paths
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; decoded Smali from the matching APK inspection artifact; `a0/a.g(Y/a)`, `Z/z`, `Z/u`, and `b0/l`.
+
+### 375.1. Map scene records instantiate two related actor classes
+
+In the map-scene record parser `a0/a.g(Y/a)`, a record discriminator/value `n == 4` takes a dedicated path:
+- constructs `Z/u` using the same six-argument constructor shape as the ordinary actor;
+- stores the new instance in `b0/l.w`;
+- invokes `La0/b.X((byte)2)` on the active connection wrapper;
+- appends that exact instance to `b0/l.H1`.
+
+The other branch constructs a regular `Z/z` and appends it to the same `H1` collection. Thus `H1` is a mixed registry of the base quest-giver/map-actor class and a specialized subclass; it must not be typed as containing only plain `Z/z` instances. The meaning and wire schema of the `X(2)` call are not assigned here; its serializer/helper must be traced separately before identifying it as a request or naming its packet.
+
+### 375.2. Z/u is a specialized Z/z subclass with its own dialog object
+
+`Z/u` explicitly extends `Z/z`. Its constructor:
+- delegates all six constructor arguments to `Z/z`;
+- creates a `Z/G` object initialized with numeric values 0, 0 and an empty string;
+- installs a `Z/c` callback object into that `Z/G` instance;
+- adds the `Z/G` instance to the static `Z/G.m` collection.
+
+`Z/u` overrides `O0()` and `c0(La0/b)`, so its update and drawing behavior are not identical to the base class. This proves an additional dialog/controller object is attached to the specialized map actor. The exact user-facing role of discriminator 4 and the `Z/G` fields remains unresolved; do not call it a shop, quest panel, or NPC type without further evidence.
+
+### 375.3. Base actor constructor has definition-specific initialization
+
+`Z/z.<init>(IIIIII)` maps the six arguments into the inherited actor state:
+- argument 2 -> inherited `w`;
+- arguments 3 and 4 -> current position `p/q` and initial/reference position `W2/X2`;
+- argument 6 -> inherited `C0`;
+- argument 5 -> index into static `Z/z.s5` (`Z/A` definition catalog), unless argument 1 is -1.
+
+Definition-specific branches:
+- definition ID `0x17` or `0x2A`: inherited `b0` is set to `0x2D` (45);
+- definition ID `0x33`: inherited `S0` is set false and `m5` is initialized from argument 2.
+
+These are client-side initialization rules, not server-side meanings for those definition IDs. Section 374's one-second countdown for definition `0x33` is therefore only one part of a broader specialized behavior.
+
+### 375.4. Registry lifecycle and per-frame processing
+
+- `b0/l.A0()` clears `H1` together with the other scene collections during scene reset.
+- The map-scene parser repopulates `H1` with `Z/z` and `Z/u` instances.
+- The world update loop `b0/l.g()` iterates `H1` and calls `Z/z.O0()`. Dynamic dispatch means `Z/u.O0()` runs for subtype-4 instances.
+- The scene render method `b0/l.d(La0/b)` iterates `H1` and calls `Z/z.c0(La0/b)`; it subsequently calls `Z/z.l1(La0/b)` for the registry entries. The specialized subclass can therefore supply its own rendering/update behavior while remaining in the shared registry.
+- `Z/z.k1()` iterates every actor in `H1` and resets inherited transient interaction fields `k2=null` and `j2=-1`. It is a global reset of these per-actor references, not deletion of actors.
+- `Z/z.I()` puts that actor's inherited state `w` at 15 and clears the shared `Lb0/e.G4` popup/text manager.
+
+### 375.5. Interaction-presentation gates
+
+The base `Z/z.l1(La0/b)` path exits when any of these conditions holds:
+- global `b0/e.c5` is true;
+- this actor's `l5` flag is true;
+- inherited `U()` says the actor is not eligible;
+- inherited state `w == 15`;
+- the `Z/A` definition reference is null.
+
+It then branches on the actor definition ID and uses the definition's decoded `Z/A.b` text and actor coordinates in the localized `h0/j` presentation helper. For definition ID 3, the prompt is additionally conditioned on the current local player's `H0` reference being this exact actor. This is evidence for a proximity/interaction presentation layer tied to the active local-player target, not proof of the server action performed after selection. The complete callback-to-outbound-packet path remains open.
+
+### 375.6. What this adds to the protocol model
+
+The map actor subsystem now has a more precise lifecycle:
+1. the map-scene parser chooses base `Z/z` or specialized `Z/u` based on a record discriminator;
+2. both are registered in shared `b0/l.H1`;
+3. the world tick calls their update method;
+4. scene rendering calls their actor renderer and secondary interaction-presentation routine;
+5. reset routines clear either the registry or only transient per-actor interaction state, depending on the path.
+
+Do not collapse `H1` into the active entity registry `D1`, the `b0/u` scene-object registry `G1`, or the background-instance list. These are separate collections with distinct constructors and update/render paths.
+
+**Open questions:** exact discriminator-4 semantics; exact payload emitted by `La0/b.X((byte)2)`; all `Z/u` state fields and callback behavior; full `Z/z.l1` action-selection path; whether any additional packet mutates/removes `H1` entries after map bootstrap.
