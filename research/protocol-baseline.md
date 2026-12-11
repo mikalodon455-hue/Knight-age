@@ -1202,3 +1202,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -49 notification choice, section 404, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `T(action,notificationId)` sends [-49, int32 notificationId, signed byte action]. It is triggered for an inbound -51 mode-2 `La/c` notification with a non-null two-entry action array, and sends byte 1 for local y0==0 or byte 0 for y0==1. Both Indonesian action labels resolve to `Terima` (“Accept”), so their server meanings remain opaque. Distinct from -54/[int32 notificationId] and -51 mode2/[int32 clanId].
+
+
+- **Outer -96 ranking feed and -118 selection, section 405, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -96 reads [signed byte ignored by m1, UTF heading, signed-byte count, N × (int32 h, int32 g/playerId, four signed shorts a–d, UTF e/name, UTF f, UTF i)] and opens screen D=15. Renderer labels h as `Peringkat` (“Ranking”) and compares g with local player ID. Selecting callback 0x270F sends outer -118/[int32 selectedPlayerId]; exiting D=15 sends -118/[int32 -1]. No -118 receive branch or exact server action is identified.
