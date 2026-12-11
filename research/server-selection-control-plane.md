@@ -17509,3 +17509,51 @@ The server's outer -59 response then supplies a mode, entity ID, ignored int32, 
 ### 389.3. Combined interpretation without overgeneralizing
 
 This confirms the semantic labels for the 0/3 and 0/4 pairs. It does not prove that every use of subtype 4 means Practice: the student-panel `Tinggalkan` action also sends subtype 4 but uses family byte 2, producing `[2,4,studentId]`. The first two bytes together identify the observed client action path; do not interpret the second byte alone.
+
+
+## 390. Outer -57 carries the Invite-clan request and a separate Yes/No confirmation exchange
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.l(byte,int,int,int)`; menu builder `b0/l.t0()`; callbacks in `Z/c.d()`; inbound sparse-switch `-0x39 -> :sswitch_d`; `b0/l.u(int,int,String)`.
+
+### 390.1. Invite-clan menu entry
+
+The context menu builder `b0/l.t0()` adds a row using `Z/Y.F0[4]`, localized as **Undang clan** (“Invite clan”), with callback ID `0x1AF37`.
+
+Selecting it invokes `Z/c.d()`, which sends through `La0/b.l(BIII)` with first argument 4. For this value, the serializer writes only one signed byte. The resulting request is:
+
+`-57 / [signed byte 4]`.
+
+### 390.2. Inbound -57 response
+
+The main dispatcher sparse-switch maps outer **-57 (0xC7)** to `:sswitch_d`. The handler reads:
+1. modified UTF message string;
+2. signed int32 A;
+3. signed int32 B.
+
+It passes `(A, B, message)` to `b0/l.u(A,B,message)`.
+
+### 390.3. Confirmation dialog
+
+`b0/l.u()` stores A and B in a small `La/d` object, then creates a prompt using the received message as its text and two localized buttons:
+- `Ya` (Yes), callback **0x2EE2**;
+- `Tidak` (No), callback **0x2EE3**.
+
+The two callback paths call the same outer -57 sender:
+- **0x2EE2 / Yes:** `[-57, 1, -1, A, B]`;
+- **0x2EE3 / No:** `[-57, 2, -1, A, B]`.
+
+For first-byte value 1 or 2, `a0/b.l(BIII)` writes two signed int32 values from its third and fourth parameters. Its second parameter (-1 in these callbacks) is not serialized for these modes.
+
+### 390.4. Full client-side exchange
+
+The recovered path is:
+
+`-57 / [4]` (Invite clan)
+→ inbound `-57 / [UTF message, int32 A, int32 B]`
+→ Yes/No dialog
+→ Yes: `-57 / [1, -1, A, B]`
+→ No: `-57 / [2, -1, A, B]`.
+
+This is distinct from the -59 Challenge/Practice/Leave confirmation flow in sections 388–389. The first byte and payload shape differ, even though both flows use contextual dialogs.
+
+**Open questions:** exact server-side meaning of A and B; whether the Yes/No confirmation is always an invite-clan operation or whether `b0/l.u` is reused by other flows; and what server push follows a successful Yes response.
