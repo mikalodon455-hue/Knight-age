@@ -18091,3 +18091,33 @@ The menu builder gates the rows using the local player's `b0/e.a0` role byte and
 - action 3 is added when the local player's role byte is numerically lower than the selected member's role byte.
 
 These are UI visibility gates, not server-side authorization guarantees. The labels establish the client-visible action names, but the exact server semantics of “Memerintah” and “Bubarkan” are not independently validated. Keep the four action values distinct and preserve the signed-byte serialization.
+
+
+## 403. Clan profile fields are now semantically mapped from the actual profile renderer
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; profile formatter `b0/y.j(La/a)`; localization `Z/Y`; member row renderer in `b0/y`.
+
+The profile renderer `b0/y.j(La/a)` reads the fields parsed by outer -43 (section 401) and uses localized labels. The following mappings are confirmed:
+
+| `La/a` field | Confirmed client meaning |
+|---|---|
+| `a` | clan ID |
+| `b` | clan icon/profile short ID; also used in outer -46 mode 4 |
+| `c` | clan name |
+| `d` | clan slogan/description |
+| `e` | clan birthday/date value; formatted with `LM/a.o(int)` |
+| `f` | Power points display value |
+| `g` | current member count; also controls number of `La/e` records in the -43 snapshot |
+| `h` | member-capacity denominator shown beside `g` |
+| `i` | clan leader display name |
+| `j` | clan Level |
+| `k` | Clan's Capsule value/count |
+
+The member renderer maps `La/e.g` to role labels:
+- 0 -> `Pemimpin Clan` (“Clan leader”);
+- 1 -> `Wakil pemimpin clan` (“Deputy clan leader”);
+- 2 -> `Anggota` (“Member”).
+
+These labels confirm the role-byte enum used by the member list and the role gates in section 402. Other `La/e` numeric/string fields remain unresolved.
+
+**Compatibility consequence:** the -43 snapshot's count byte `La/a.g` is not an arbitrary list length; it is displayed as the current member count and controls the exact number of member records. `La/a.h` is displayed as the corresponding capacity value. Preserve both unsigned-byte reads.
