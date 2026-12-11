@@ -17893,3 +17893,21 @@ This is a direct client-side request/result pair on the same opcode:
 → clan-search result UI or localized no-results message.
 
 The clan ID and display name fields are directly grounded. The remaining fields in `La/a` are retained by the client, but their labels and units are not assigned here. This search-result array is distinct from the clan-member roster `b0/y.Y` and auxiliary list `b0/y.Z` from section 394.
+
+
+## 398. Inbound -51 mode 1 renders an explicit “Diterima j/k” progress/status line
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.q(LY/a;I)` mode-1 branch; `b0/y.u1(int,int)`; localization `Z/Y.P2`.
+
+After the common -51 record prefix, inbound mode 1 reads three signed bytes:
+1. first -> `La/c.j`;
+2. second -> `La/c.k`;
+3. third -> boolean state, true only when its value is exactly 1.
+
+When the related entity ID `La/c.c` differs from the local player's ID and `j < k`, the parser attaches a one-line local label to `La/c.l`. The localization string `Z/Y.P2` is **“Diterima”** (“Accepted”).
+
+If the active controller has a non-null `m/b` status object, the parser calls `b0/y.u1(j,k)`. That method replaces the last line in `m/b.j` with:
+
+`Diterima {j}/{k}`
+
+This confirms that mode 1 carries a two-number accepted/progress counter displayed by the client. The third byte is also retained as a boolean-like state and can set `b0/l.Z2`, but its business meaning remains unknown. The screen/domain represented by this counter is not identified, so do not call it clan approvals, member count, or quest completion without additional evidence.
