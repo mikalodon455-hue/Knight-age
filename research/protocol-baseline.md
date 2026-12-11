@@ -1223,3 +1223,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -92 client-type configuration push, section 411, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound payload is one signed byte stored as `LM/a.m`; persists one-byte `clienttype` and current `lastZoomlevel` values. If a local file exists via `LM/a.E`, runs `LM/a.e()`; otherwise displays `Harap ulangi game` (“Please restart the game”) with callback 0x22B5. This is resource/client configuration state, not a gameplay action.
+
+
+- **Outer -91 two-column text list, section 412, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound signed-byte count N × [modified UTF first, modified UTF second], replaces `b0/y.K/L`, then calls `g1()` to set screen D=14 with 24px rows and count K.length. Renderer draws K[i] and L[i] as two lines. No title, IDs, or dedicated outbound selection path identified; semantic domain remains unknown.
