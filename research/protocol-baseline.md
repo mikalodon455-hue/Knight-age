@@ -1199,3 +1199,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Clan profile/member-role semantics, section 403, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** profile renderer maps `La/a`: a clan ID, b icon/profile short ID, c name, d slogan, e birthday/date, f Power points, g current member count, h capacity, i leader display name, j Level, k Clan's Capsule. Member role byte `La/e.g`: 0 Clan leader, 1 Deputy clan leader, 2 Member. The -43 member-count byte therefore controls the roster record count and is also displayed as g/h.
+
+
+- **Outer -49 notification choice, section 404, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `T(action,notificationId)` sends [-49, int32 notificationId, signed byte action]. It is triggered for an inbound -51 mode-2 `La/c` notification with a non-null two-entry action array, and sends byte 1 for local y0==0 or byte 0 for y0==1. Both Indonesian action labels resolve to `Terima` (“Accept”), so their server meanings remain opaque. Distinct from -54/[int32 notificationId] and -51 mode2/[int32 clanId].
