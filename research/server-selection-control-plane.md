@@ -15844,3 +15844,163 @@ If the definition key equals `-1`, the handler returns without updating the sele
 5. when the count is positive, allocates `Z/o[]` in `Z/l.a` and parses each part through `a0/a.u(message)`.
 
 The handler does not create a new `Z/l` object; it mutates an already allocated local slot. The two string values are consumed but not retained by this branch. A zero part count does not enter the array allocation/parse loop. The exact business category represented by `v0` versus `t0` remains unresolved, so this is documented as a local object/slot update rather than naming it inventory, equipment, pet, or quest item.
+
+
+## 346. Outer +113 (0x71): direct six-parameter animated-effect insertion
+
+**Evidence:** original APK SHA-256 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448; inbound M/a.V branch :cond_5f; Lm/e.<init>(IIIIII); manager Lm/c.a(Lm/e).
+
+The handler tries to read six primitive values in this exact order:
+1. signed byte;
+2. signed byte;
+3. signed short;
+4. signed short;
+5. signed short;
+6. signed short.
+
+It then constructs Lm/e with those six values in the same order and passes the instance to Lm/c.a for registration. Constructor field mapping is:
+- argument 1 -> Lm/e.a (effect/definition selector used by its resource lookup);
+- argument 2 -> i;
+- argument 3 -> j;
+- argument 4 -> o;
+- argument 5 -> k;
+- argument 6 -> l.
+
+The parser wraps each primitive read in a separate catch. If a read fails, the handler still reaches the constructor path with partially defaulted values; the code does not reject the whole packet before creating the effect. This unusual tolerance is part of the observed client behavior, not a recommended parser design.
+
+The branch contains no entity ID and does not bind the effect to a particular actor. It is a server-directed direct effect-creation path, distinct from entity-owned m/e records in section 33 and the other timed overlay schedulers. The six arguments' visual semantics should remain raw until the individual effect definitions and constructor branches are mapped.
+
+## 347. Outer +114 (0x72): billing purchase-consumption callback
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_5e; com/blue/dragonball/MainActivity.b(Y/a); InapV3.consumePurchase(String).
+
+The handler delegates the original Y/a message to MainActivity.b. That method:
+1. reads one modified UTF string (product identifier);
+2. reads and discards two signed bytes;
+3. obtains the InapV3 billing singleton;
+4. calls consumePurchase(productIdentifier).
+
+This is directly linked to the Android in-app-purchase consumption API. The two bytes are consumed but not interpreted or forwarded by this method. The client code confirms this callback invokes purchase consumption; it does not, by itself, prove the server-side payment validation algorithm, receipt authenticity checks, refund handling, or whether consumption success is acknowledged elsewhere.
+
+Do not conflate this with the normal world protocol's resource/effect messages or with the app's generic billing initialization method.
+
+## 348. Outer +93 (0x5D): decoded world/system text queue
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_72; b0/C.c(String); b0/l.o(String); b0/l.p0(La0/b); vector b0/l.d4.
+
+Payload: one modified UTF string. The handler passes it through b0/C.c and appends the decoded result to b0/l.d4 through b0/l.o.
+
+Queue behavior:
+- On the first message while the local message-font state is not initialized, the method measures the text using the configured font, initializes the horizontal starting coordinate, and enables the message-display state.
+- If the decoded string begins with !, the first character is removed and global flag b0/l.D0 is enabled.
+- The remaining string is appended to d4.
+- The renderer displays the first queue entry in a scrolling text region. When it moves past the configured left boundary, the renderer removes it; if the queue is now empty it clears the active message flags, otherwise it begins the next message.
+
+Thus +93 is a system/world text feed with a client-side scrolling queue, not the per-entity speech bubble (+124), the multi-page dialogue (+38), or the form packet (-125). The special leading exclamation marker changes client display state; its server-side meaning is not established.
+
+## 349. Outer +48 (0x30): server-index update followed by primary connection teardown
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_73; b0/E.k(int,boolean); g0/b.e() and g0/b.c(); Lf0/a.g(), Lf0/a.j().
+
+Payload: one signed byte, passed to b0/E.k(value,false). That method assigns the value to b0/E.B, the selected-server index; the false parameter means this call does not persist svselect through the helper's persistence branch.
+
+After changing the in-memory selected index, the handler:
+1. refreshes/resets the application screen path through Lf0/a.g();
+2. calls g0/b.g().e(), which delegates to the connection wrapper's c() teardown routine (clears connection state and closes the socket/streams);
+3. calls Lf0/a.j();
+4. sets b0/E.y = true.
+
+No host string, port, or credential is included in this packet. The client changes the local selected-server index and tears down the active connection; a later connection path must perform any required host/port reconfiguration. Do not interpret this as a complete server redirect handshake.
+
+## 350. Outer +31 (0x1F): replace or clear an entity-attached animated marker/status descriptor
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_76; b0/z; entity field b0/e.k; entity update/draw paths b0/e.O0() and b0/e.c0().
+
+Payload prefix:
+1. signed int32 entity ID;
+2. signed byte operation selector.
+
+### 350.1. Operation selector = 1: replace the entity descriptor
+
+The handler then reads a signed short definition/marker key and a signed byte descriptor-length/state value. If that byte is positive, it additionally reads:
+- signed byte array length N;
+- N signed bytes, promoted into an int[];
+- signed short value k;
+- signed short value l.
+
+It creates a new b0/z and assigns it to the resolved entity's k field. The definition short becomes a. When the descriptor-length byte is at least 1, the handler also stores it in j, the signed-byte array in m, and the two shorts in k/l. If the descriptor-length byte is 0 or negative, the new descriptor exists with constructor defaults and no detail-array read.
+
+The entity update loop positions this descriptor relative to the entity, choosing its horizontal side based on the local/remote relative direction and updating its animated coordinates. Its internal a() method eases its current e/h coordinates toward target d/g positions and advances a small frame-index cycle in m. The entity renderer resolves a through the local sprite/image table and draws the descriptor over the actor. This proves an actor-attached animated marker/status object; the key and optional array values are still definition-driven and must not be assigned an invented name.
+
+### 350.2. Operation selector != 1: clear the descriptor with a short visual effect
+
+The handler resolves the entity, reads no further payload fields, uses the existing descriptor's stored position to enqueue a short effect through Lm/o.c, then clears the entity's k reference. This is not the same as deleting the entity or removing a world object.
+
+**Parser rule:** the operation selector determines whether the packet has the optional descriptor tail. Do not always consume the marker key/count/array/shorts after the second byte.
+
+## 351. Outer +52 (0x34): entity M2 freeze/render gate and special-subclass commands
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_60; b0/e.O0(); b0/e.c0(); b0/s.k1(int); global b0/l.f4.
+
+The first field is a signed byte mode. Four recognized modes have separate layouts and effects.
+
+- **Mode 1:** reads int32 entity ID. If it identifies the local singleton or an existing remote entity, sets that entity's M2 = true, then reads two signed shorts into its p/q coordinates. M2 causes the normal entity update method O0() to return early, and the normal entity renderer c0() also takes a special early branch (for the local entity, that branch updates camera-related offsets before returning). This is therefore a strong entity update/render gate, not merely a coordinate update.
+- **Mode 0:** reads int32 entity ID and clears M2 on the local or resolved remote entity. This branch does not read coordinates.
+- **Mode 2:** reads int32 entity ID and a second int32 argument, resolves the entity and casts it to b0/s, then calls k1(argument). k1 creates Lm/e effect ID 0x69 (105) at the special actor's position and stores a reference to a resolved local/remote entity in b0/s.o5. This subtype is specifically dependent on the b0/s subclass.
+- **Mode 3:** reads one signed byte and stores it in global b0/l.f4.
+
+The client does not expose a reliable user-facing name for M2 or for the mode-3 global byte. Preserve mode-dependent lengths and the b0/s cast requirement; do not parse all variants as [entityId, x, y].
+
+## 352. Outer +51 (0x33): special b0/s actor phase with ordered entity/value targets
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_66; b0/s.l1(BSS[Lb0/e;[J); b0/s.r([I); b0/e.z(JJZZ).
+
+Payload:
+1. signed int32 special actor ID;
+2. signed byte phase/mode;
+3. signed short target X;
+4. signed short target Y;
+5. signed byte target count N;
+6. repeated N pairs: signed int32 target entity ID + signed int64 value.
+
+The first ID is resolved through b0/l.D and cast to b0/s. Each target ID is independently resolved to the local singleton when it matches the local ID, otherwise through the active entity registry; unresolved targets can remain null in the array. The value array preserves the corresponding order. The handler passes the phase byte, target coordinates, entity array, and long array to b0/s.l1.
+
+That method stores the phase and coordinate goal, captures the actor's prior horizontal direction, chooses a new direction according to whether target X is greater than current X, and retains both ordered arrays. The subclass's update/animation path uses the stored phase to move through its local sequence frames and, at defined sequence points, calls target.z(value,0,...) for the corresponding target. That common entity method applies the value to the target's HP field and creates the normal floating-value/effect feedback. The sequence also steers the special actor relative to selected target positions and uses local effect ID 0x13 in one phase transition.
+
+This is an ordered multi-target actor action/sequence packet, not a generic entity spawn and not the same layout as outer +102 boss-controller commands. The phase's user-facing move name and the units/sign convention of each value remain unresolved; retain the signed int64 values exactly.
+
+## 353. Outer -105 (0x97): ship-themed full-screen scene controller state
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_69; singleton b0/K; images /mainImage/myTexture2dfutherShip.png and /mainImage/taungam.png; b0/K.d/e/f/g.
+
+Payload:
+1. signed short p;
+2. signed byte h.
+
+On receipt, the client:
+- obtains/creates singleton b0/K;
+- resets short o = 0;
+- stores the incoming short in p;
+- initializes q to current wall-clock time;
+- stores the incoming byte in h;
+- calls b0/K.f() to reset its local interaction and animation state.
+
+The controller is a separate h0/k screen component. Its draw method paints a full-screen background/field, 20 moving vertical/horizontal point columns, and selects one of two locally loaded ship/submarine-themed images based on h. Its update method animates those point fields, advances o on a one-second cadence, and moves the scene according to its local progress state. Once its animated position passes a screen-width threshold, it sends an empty outbound outer -105 once and sets its local completion guard s.
+
+The UI callbacks include a menu with localized actions and a resource/currency-gated route that refreshes the screen. These facts establish a ship-themed interactive scene/controller, but not the exact minigame rules, score model, or remote server-side action associated with the empty -105 request. Keep inbound [short, byte] and outbound empty -105 as distinct directional schemas.
+
+## 354. Outer -106 (0x96): add or reset an icon-associated countdown/status timer
+
+**Evidence:** original APK SHA-256 above; M/a.V branch :cond_6a; class Z/s; vector b0/e.L4; Z/s.b(int), Z/s.h(), b0/l render/update paths.
+
+Payload: two signed shorts:
+1. timer/icon key;
+2. duration in seconds.
+
+The handler checks whether the first short already exists in vector b0/e.L4.
+- If it exists, calls Z/s.b(duration), which recalculates minutes/seconds, resets the original and remaining second counters, clears the completed/latched flag h, and restarts the local timestamp.
+- If it does not exist, constructs a new Z/s(timerKey,duration) and appends it to L4.
+
+Each entry is updated once per elapsed second by Z/s.h(). The method decrements the seconds field, rolls it to 60 while decrementing minutes, updates a percent-like bar from remaining/original duration, and removes the entry once its minute field becomes negative unless its latched flag is set. Rendering draws an icon keyed by the first short and a minutes/seconds string; timer key 14 has a special progress-bar presentation.
+
+This is a client-rendered list of timed icon/status entries. The client code does not identify the business meaning of the timer key or duration. It is distinct from the other timer collection b0/l.p3 that is populated with an additional label string via the separate a0/a message parser.
