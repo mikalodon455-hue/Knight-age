@@ -17482,3 +17482,30 @@ For the student leave action, the observed client path is:
 The same handler supports a mode-3 confirmation path using `[0,3,id]` followed by `[1,3,id]`.
 
 The packet structure and UI transitions are confirmed client-side. The remote server's business meaning for action pairs 0/3, 0/4, 1/3, 1/4, and 2/4 is not fully proven beyond the localized `Tinggalkan` label on the 2/4 entry. The second response int32 is deliberately recorded as consumed/ignored, not assigned a semantic name.
+
+
+## 389. The -59 action pairs 0/3 and 0/4 are explicitly Challenge and Practice menu choices
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `b0/l.t0()`; localization array `Z/Y.F0`; callbacks `0x7D3` and `0x7D4` in `Z/c.d()`; response handling section 388.
+
+### 389.1. Menu source and labels
+
+`b0/l.t0()` builds a context menu for the current secondary entity `b0/e.I0`, after checking that both current and target entity IDs are valid and that no other context menu is already open.
+
+When its relationship/state gates pass, it creates:
+- callback `0x7D3`, label `Z/Y.F0[0]` = **Tantangan** (“Challenge”);
+- callback `0x7D4`, label `Z/Y.F0[1]` = **Praktek** (“Practice”).
+
+The method's guards include target entity state `w` not equal to 14 or 5 and a relationship/progression object `q0` with its short field `c` meeting the required threshold. These conditions govern whether the options are shown; they do not alter the wire schema.
+
+### 389.2. Wire action mapping
+
+The callbacks map exactly to the outer -59 patterns already documented:
+- selecting **Challenge** (`0x7D3`) sends `[-59, 0, 3, targetEntityId]`;
+- selecting **Practice** (`0x7D4`) sends `[-59, 0, 4, targetEntityId]`.
+
+The server's outer -59 response then supplies a mode, entity ID, ignored int32, and message. Mode 3 or 4 displays the corresponding message with `OK` and `Tutup`; pressing OK sends the matching confirmation `[-59, 1, 3, targetEntityId]` or `[-59, 1, 4, targetEntityId]`.
+
+### 389.3. Combined interpretation without overgeneralizing
+
+This confirms the semantic labels for the 0/3 and 0/4 pairs. It does not prove that every use of subtype 4 means Practice: the student-panel `Tinggalkan` action also sends subtype 4 but uses family byte 2, producing `[2,4,studentId]`. The first two bytes together identify the observed client action path; do not interpret the second byte alone.
