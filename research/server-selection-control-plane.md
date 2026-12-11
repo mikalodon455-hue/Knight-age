@@ -15256,7 +15256,7 @@ A compatible server need not send a frame-by-frame command for these `m/g` insta
 **Evidence:** `m/g.c(III)`, `m/g.a(La0/b)`, `m/g.b()`, `b0/y.p1()`, `b0/l.y1`, `b0/l.R2`, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 
 
-## 323. Outer +39 (0x27): entity-targeted interaction prompt with mode-specific callbacks
+## 323. Outer -59 (0xC5): entity-targeted interaction prompt with mode-specific callbacks
 
 **Evidence:** original APK workflow artifact #440; `a0/a.n(Y/a)` packed-switch entry `0x27 → :pswitch_44`; `b0/l.u0(B,I,String)`; `b0/l.L0(String,Z/c,Z/c)`.
 
@@ -15325,13 +15325,13 @@ The packet is confirmed as a text-presentation route keyed by a local entity-def
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_43`; `m/b.f`; `m/b.d`; `b0/l.H1`; `Z/z.k5.a`.
 
 
-## 325. Outer +40 (0x28): actor animation, target list, and optional HP-impact synchronization
+## 325. Outer -60 (0xC4): deep trace of actor animation, target list, and optional HP-impact synchronization
 
 **Evidence:** original APK workflow artifact #440; `a0/a.n(Y/a)` branch `:pswitch_45`; `b0/e.G0(Z/M,int)`; `b0/e.z(JJZZ)`; entity registry `b0/l.D(id)`.
 
 ### 325.1. Actor prefix and split by local-player identity
 
-The payload begins with signed int32 `actorId`.
+The payload begins with signed int32 `actorId`. This is the same outer -60 family summarized in section 233; this section expands its identity-dependent parser and impact branch.
 
 The parser compares it with the local singleton's network ID:
 - **Remote actor:** resolves `actorId` through `b0/l.D(id)`. If absent, it closes the message and returns without parsing the remainder. If the actor has pending position target `N1), it saves current p/q into g/h, sets i=10, and applies `N1.a/b` to p/q before continuing.
