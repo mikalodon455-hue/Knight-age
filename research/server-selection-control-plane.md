@@ -17033,3 +17033,48 @@ This is not the three-byte outer +22 selection family:
 The two menu systems share the local `Z/c`/ `b0/t` presentation infrastructure but have different packet identities and callback payloads. Do not normalize them into one generic selection packet.
 
 **Open questions:** the purpose of the leading inbound UTF string (the parser consumes it without retaining it); the semantic meaning of each action code; and whether other UI flows also send outer +27 outside callback `0x15AF3`.
+
+
+## 380. Outbound outer +33 requests a context menu with one signed-short selector; two UI paths and one actor-state path supply it
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.c0(I)`; callers in `b0/y.C()` and `b0/l.x(Z)`; inbound response parser from section 378.
+
+### 380.1. Exact outbound schema
+
+`La0/b.c0(int)` constructs outer **+33 (0x21)** and writes exactly one signed short using `DataOutputStream.writeShort`. No mode byte, count, string, or extra field is written by this helper.
+
+### 380.2. Caller A: UI selection in b0/y.C()
+
+The UI event handler `b0/y.C()` sends `c0(0x36)` when the selected index `x0 == 1`. This branch is present in both values of the mode flag `b0/e.M1` (the two packed-switch tables map index 1 to separate code labels, but both call the same sender with the same constant 0x36).
+
+The constant is 54 decimal. The exact user-facing label associated with that local menu index was not assigned in this trace, so retain it as the numeric request key 0x36 rather than naming the action.
+
+### 380.3. Caller B: actor-state/interaction helper b0/l.x(Z)
+
+A second caller is the long-running scene/interaction helper `b0/l.x(boolean)`. In one guarded branch it:
+1. sets the scene manager field `b0/l.m` to 50;
+2. invokes `b0/H.c()` to close/reset the current popup/menu state;
+3. calls `La0/b.i()` on the active connection wrapper;
+4. obtains the current local actor `b0/e.H0`, reads its `Z/A` definition key `H0.k5.a`, and sends that key through `c0(short)`.
+
+This branch is guarded by state checks involving the current actor, the progression panel `Z/T` stage, and definition keys 3 and 4; those two keys are excluded while the progression stage is below their respective thresholds. The method also contains position/interaction-state checks before reaching this send. Do not reduce the entire helper to a simple distance test: the sender is reached only after the combined local-state gates.
+
+The helper is invoked from several scene/update and interaction paths, including the `Z/c` callback route, so the actor-key request is not limited to one button click.
+
+### 380.4. Connection to inbound outer +33
+
+Section 378 documents the inbound outer +33 response: it supplies UTF menu entries, then the client combines them with local `Z/A.f` strings for the current actor and presents a selectable menu. The new sender trace shows two distinct request-key forms:
+- fixed UI key `0x36` (54);
+- current local actor's `Z/A.a` definition key.
+
+Both are serialized identically as one signed short. The payload does not contain the local actor's network entity ID, menu index, or selected text.
+
+This is now a client-side request/response path:
+- outbound +33/[short requestKey];
+- inbound +33/[server UTF menu strings + local definition-backed rows];
+- user selection may then generate outer +22, as detailed in section 378.
+
+### 380.5. Limits
+
+The code proves the client request schema and its call sites, not the server's interpretation of key 0x36 or any particular actor definition ID. The exact mapping between request keys and menu content remains unknown. No outbound +33 request with a different payload width was found among the recovered `c0(I)` call sites.
+
