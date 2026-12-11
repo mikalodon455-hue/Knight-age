@@ -17658,3 +17658,47 @@ Subtype 2 terminates that context and creates the `Z/h` scene object. Subtypes 4
 
 This is a server-pushed interaction/effect state family, but the semantic name of each `Z/h.f` type and the meaning of its sprite sequences remain unresolved. No dedicated outbound outer +20 constructor was found among the recovered `a0/b` packet senders, so the inspected client evidence supports an inbound push/update rather than a proven request/response exchange.
 
+
+
+## 393. Outer +20 subtypes 0/1/4/5 maintain a map-scoped HUD object with two progress values, labels, and a timed value
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.o(Y/a)`; `a0/a.w(Y/a,int)`; `Z/k`; renderer `b0/l.l0(int,int,La0/b)`.
+
+### 393.1. Map binding and initial state
+
+Outer +20 is accepted only when its first mode byte is 0; that path delegates to `a0/a.w(message,0)`. Subtype 0 reads:
+1. signed short;
+2. modified UTF string;
+3. modified UTF string;
+4. int32;
+5. signed short;
+6. signed byte.
+
+It constructs a new `Z/k` and stores it in singleton `b0/l.i4`. The constructor stores the two UTF strings in `j` and `k`, the signed short map key in `l`, the final signed short in `m`, and the final signed byte in `g`; the other scalar fields are initialized or subsequently updated by the parser.
+
+The world renderer checks that the current map ID `b0/J.q` equals `Z/k.l` and that `Z/k.a == 0` before drawing this HUD. Thus the object is map-scoped rather than a global persistent screen panel.
+
+### 393.2. Incremental server updates
+
+The remaining subtypes update the same singleton only if it exists:
+- subtype 1: reads two int32 values and replaces `Z/k.c` and `Z/k.d`;
+- subtype 4: reads two signed bytes and replaces `Z/k.h` and `Z/k.i`;
+- subtype 5: reads one signed short into `Z/k.m` and stores current client time in `Z/k.n`.
+
+Subtype 2 clears `b0/l.i4` before creating the separate `Z/h` animated scene object (section 392). The two structures therefore have distinct lifecycles: `Z/k` is the map-bound HUD/state record; `Z/h` is a timed scene-effect object.
+
+### 393.3. Confirmed renderer consumption
+
+`b0/l.l0()` draws the `Z/k` record only when the map key and status gate match. It consumes:
+- `c` and `d` as two positive-gated numeric/progress values, each rendered through its own bar/indicator path;
+- `e` and `f` as selectors passed to `b0/y.R0(index)` to obtain text-rendering resources;
+- `j` and `k` as the two strings passed to the text renderer;
+- `g`, `h`, and `i` as additional sprite/position or visual-state values;
+- `m` and `n` to calculate a time-relative display value using `m * 1000 + n - currentTimeMillis()`.
+
+This confirms that subtypes 1, 4, and 5 update visible HUD content, not merely an unused data object. The code does not establish the domain names or units of the two progress values, the two strings, or the timed value.
+
+### 393.4. Limits
+
+The renderer is conditional on current map identity and local status. It is not proof of a named quest, boss timer, event meter, or objective panel. Keep all values opaque until the resource/string tables and server-side meanings are independently identified.
+
