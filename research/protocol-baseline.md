@@ -1137,3 +1137,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -32 cache miss and duplicate suppression, section 382, same APK SHA-256:** `b0/D.k(byte[])` checks the shared base cache `h0/a.m[decimalResourceId]`, tries `/mapBackGround/{ID}.png` (or the mode-specific local byte asset), and only when unavailable inserts a one-pixel placeholder and sends `La0/b.F(ID)`. The -32 response from section 381 overwrites the same key and can fill blend caches. This cache-key placeholder suppresses repeated requests for the same ID in this path; no separate global pending-request table was found. Other callers in `b0/j.l` and `a0/a.g` use the same one-short helper and h0/a resource ID.
+
+
+- **Outer +29 request trigger and D=3 table response, section 383, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** outbound `La0/b.d0()` sends outer +29 with no payload. It is called by `b0/y.C()` when selected menu index is 4 if M1=false or 5 if M1=true, unless `b0/e.w==14` (then localized message `Z/Y.n4` is shown); callback ID 0x186A5 uses the same guard and sender. Inbound +29 replaces the row arrays and switches UI to state D=3 (section 270). This is a client-side fetch/replace path; no explicit transaction ID or server-side timing is known.
