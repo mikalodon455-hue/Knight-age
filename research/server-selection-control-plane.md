@@ -14634,3 +14634,65 @@ El request correspondiente es outer -28 con payload `[8]`, enviado por `a0/b.H0(
 El formato de definición es fijo por registro y usa short, bytes, UTF, boolean e int32 en el orden del parser. No hay un ID global de entidad ni un índice de slot en el paquete. El parser reconstruye una tabla de definiciones; las instancias que las consumen pertenecen a otros mensajes.
 
 **Pendiente:** determinar qué subconjunto de NRitem alimenta la respuesta subcommand8; confirmar si el boolean false omite una rama de campos; rastrear si la tabla Z/r se reemplaza o conserva definiciones anteriores en todas las variantes.
+
+
+## 312. NRmap: catálogo de nombres de región, definiciones Z/A y recursos Z/x
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; parser `a0/a.b(DataInputStream)`; respuesta outer -28 subcommand 6 (`:pswitch_6`); modelos `Z/A`, `Z/x`; consumidores `Z/z`, `b0/y`, `b0/u`.
+
+### 312.1. Cabecera y lista de nombres
+
+El parser comienza con:
+1. signed byte → `b0/l.a2` (versión NRmap);
+2. signed short → cantidad de strings;
+3. por cada entrada, modified UTF → `b0/J.B[i]`.
+
+La lista `B` se consume después desde la UI de mapa/mundo para obtener el nombre asociado a un índice de región/área seleccionado. Los renderers de `b0/y` consultan `b0/J.B` junto con índices de región actuales; por ello son etiquetas de localización visibles, no identificadores de tile.
+
+### 312.2. Definiciones Z/A y matrices de texto
+
+Después lee signed byte `countA` y reemplaza `Z/z.s5` por `Z/A[countA]`. Para cada definición:
+1. `Z/A.a` = índice local del loop;
+2. modified UTF → `Z/A.b`;
+3. signed short → `Z/A.c`;
+4. signed short → `Z/A.d`;
+5. signed short → `Z/A.e`;
+6. signed byte → número de filas de `Z/A.f`;
+7. por fila: signed byte → número de columnas y luego ese número de modified UTF.
+
+La cadena `b` no se decodifica al cargar el catálogo. Cuando `Z/z` construye un estado que referencia `s5[index]`, asigna el objeto a `k5` y procesa `Z/A.b` mediante `b0/C.c`. Así, el catálogo se comparte y la traducción/decodificación ocurre al adjuntarlo a una instancia `Z/z`.
+
+El renderer/panel consulta `Z/A.a/b/c/d/e/f`; el array bidimensional de strings se conserva como contenido de la definición. No se asigna todavía un nombre funcional (misión, evento, portal, etc.) a todas las entradas.
+
+### 312.3. Registros Z/x asociados a objetos b0/u
+
+Luego lee signed short `countX` y reemplaza `b0/u.r0` por `Z/x[countX]`. Cada registro consume:
+- signed byte → `Z/x.c`;
+- modified UTF → `Z/x.e`;
+- int64 → `Z/x.d`;
+- signed byte → `Z/x.a`;
+- signed byte → `Z/x.b`;
+- signed byte → `Z/x.g`.
+
+El campo `Z/x.f:Lm/f` no viene en el payload: es una referencia/caché local que se completa después. Los constructores y renderers de `b0/u` consultan `b0/u.r0`, usan los bytes como parámetros de tipo/estado y asocian `Lm/f` a los recursos gráficos correspondientes. Esto conecta NRmap con la familia de objetos de escena `b0/u` documentada en las secciones 41–42 y 251.
+
+### 312.4. Respuesta y caché
+
+Outer -28/subcommand6:
+1. marca el stream;
+2. llama `a0/a.b(stream)` para poblar `b0/J.B`, `Z/z.s5` y `b0/u.r0`;
+3. resetea el stream;
+4. lee el cuerpo completo con `readFully`;
+5. guarda los bytes bajo clave local `NRmap`;
+6. guarda `b0/l.a2` en `NRmapVersion`;
+7. actualiza `h0/d.F` y llama `b0/l.y0()`.
+
+El request correspondiente es outer -28 con un único signed byte `6`, enviado por `a0/b.I0()` cuando la versión del servidor difiere de `b0/l.a2` (sección 310).
+
+### 312.5. Distinción respecto del mapa activo
+
+NRmap no es el grid de celdas que se recibe por outer -28/subcommand15 (sección 39). NRmap es un catálogo de nombres, definiciones de estado y recursos para objetos; el grid activo sigue siendo `b0/J.g` y sus flags `b0/J.h`. Tampoco sustituye el archivo local `/mymap/{id}` usado por outer -24.
+
+**Pendiente:** traducir `Z/A.b` y las matrices `f[][]`; identificar semánticamente los campos de `Z/x`; localizar cuándo se rellenan `Z/x.f` y qué clave de recurso usa cada tipo; determinar si la lista `b0/J.B` incluye regiones visitables, zonas internas o categorías mixtas.
+
+**Evidencia:** REA workflow #440, APK original, `a0/a.b(DataInputStream)`; `a0/a.j` :pswitch_6; `Z/z.<init>`; `b0/u` constructors/renderers; `b0/y` map UI consumers.
