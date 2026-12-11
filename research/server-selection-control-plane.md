@@ -14696,3 +14696,111 @@ NRmap no es el grid de celdas que se recibe por outer -28/subcommand15 (sección
 **Pendiente:** traducir `Z/A.b` y las matrices `f[][]`; identificar semánticamente los campos de `Z/x`; localizar cuándo se rellenan `Z/x.f` y qué clave de recurso usa cada tipo; determinar si la lista `b0/J.B` incluye regiones visitables, zonas internas o categorías mixtas.
 
 **Evidencia:** REA workflow #440, APK original, `a0/a.b(DataInputStream)`; `a0/a.j` :pswitch_6; `Z/z.<init>`; `b0/u` constructors/renderers; `b0/y` map UI consumers.
+
+
+## 313. NR_skill (con guion bajo): atlas de frames para animaciones de habilidades
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/l.z0()`; modelos `Z/M` y `Z/L`; consumidores `b0/e.H0()`, `b0/e.e1()`; campo `b0/l.u1`.
+
+### 313.1. Archivo y tabla principal
+
+`b0/l.z0()` carga la clave local exacta `NR_skill` (con guion bajo), que llega dentro del paquete base outer -87 de la sección 287. Lee:
+1. signed short → cantidad de registros `Z/M`;
+2. por registro, signed short → `id`;
+3. si `id == 0x457`, lo remapea a `count - 1`;
+4. crea `Z/M` en `b0/l.u1[id]` y asigna `Z/M.a=id`;
+5. signed short → `Z/M.b`; si es <=0, lo reemplaza por 80;
+6. consume un signed byte sin asignarlo;
+7. lee signed byte → longitud del array `Z/M.c`;
+8. lee los descriptores de cada frame;
+9. lee otro signed byte → longitud de `Z/M.d` y lee su segundo conjunto de descriptores.
+
+El array `u1` se dimensiona con `Z/O.a.size()`, la cantidad de claves de habilidad presentes en el catálogo runtime. La posición de cada atlas se indexa por su ID; el caso especial 0x457 se normaliza al último índice del bloque.
+
+### 313.2. Descriptor Z/L
+
+Cada elemento de `Z/M.c` y `Z/M.d` es un `Z/L` con este orden:
+- signed byte → `a`;
+- doce signed shorts → `b,c,d,e,f,g,h,i,j,k,l,m`.
+
+El parser conserva ambos arrays por separado. `b0/e.H0()` devuelve:
+- `Z/M.c` cuando `E2 == 0`;
+- `Z/M.d` cuando `E2 != 0`.
+
+La selección de la secuencia depende del estado local de la entidad, no de un nuevo campo leído dentro de cada frame.
+
+### 313.3. Uso por el renderer de entidad
+
+`b0/e.e1()` obtiene la secuencia activa mediante `H0()` y usa `l2` como índice de frame. Para el descriptor actual:
+- `b`, `e` y `h`, cuando son distintos de cero, seleccionan wrappers `b0/l.y1[id - 1]` y actualizan los contadores de las tres capas visuales `v2/w2/x2`;
+- `l/m` se usan como offsets de anclaje relativos a `p/q` y a la orientación `x`;
+- `k` selecciona una rama adicional: cuando `k >= 100`, el renderer calcula `effectIndex = k - 100` y crea un objeto `Z/E` (sección 314) usando el `Z/d` correspondiente y el atlas `Z/M` activo;
+- otros campos del descriptor intervienen en el recorte, temporización y transformación del frame, pero no se les asigna nombre semántico sin completar el rastreo de todas las ramas.
+
+### 313.4. Qué no es NR_skill
+
+Mantener separados estos dos recursos:
+- `NR_skill` (underscore): atlas de frames `Z/M` con dos secuencias de `Z/L[]` por ID, usado por el renderer de entidad;
+- `NRskill` (sin underscore): catálogo versionado de habilidades `Z/N` y niveles `Z/K`, recibido por outer -28/subcommand7 (sección 308).
+
+El primero aporta geometría/frames de animación; el segundo aporta nombres, descripciones, niveles, claves y datos runtime de habilidades. No son dos nombres del mismo archivo.
+
+**Pendiente:** mapear el significado exacto de cada campo Z/L; documentar cómo se inicializan B2/C2/E2/l2 por cada habilidad; identificar la política de carga de los tres wrappers y el contenido de cada secuencia c/d.
+
+**Evidencia:** REA workflow #440, APK original, `b0/l.z0()`; `Z/M.a(Bitmap,...)`; `b0/e.H0()`; `b0/e.e1()`; `b0/l.u1`.
+
+
+## 314. Z/E: subefecto de partículas asociado a un frame NR_skill con k >= 100
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/e.e1()`, `b0/e.O0()` y renderer de entidad; `Z/E.smali`; `Z/d.smali`; `NR_effect` loader/tabla `b0/l.w1`.
+
+### 314.1. Creación desde el descriptor Z/L
+
+Cuando el frame activo de NR_skill tiene `Z/L.k >= 100`, `b0/e.e1()` calcula `effectIndex = k - 100` y crea `Z/E` con:
+- `a`: entidad propietaria;
+- `b`: `b0/l.w1[effectIndex]`, una definición `Z/d` del recurso NR_effect;
+- `l`: `Z/M` atlas de frames NR_skill activo;
+- `g/h`: posición inicial calculada con `entity.p/q`, orientación `x` y offsets `Z/L.l/m`;
+- `k=true`: habilita el renderer/update del objeto;
+- `c`: vector nuevo de segmentos `Lm/p` que se genera en la actualización.
+
+El índice de efecto no es un ID de habilidad ni un ID de sprite: es el índice de una definición `Z/d` dentro de `b0/l.w1`.
+
+### 314.2. Generación y actualización de segmentos
+
+El update de entidad llama `Z/E.b()` mientras `entity.z2` existe. El método:
+1. comprueba `k`;
+2. obtiene el objetivo/actor de referencia desde `entity.E0` o `entity.I0`;
+3. si ya no existe referencia válida, finaliza mediante `Z/E.a()`;
+4. recorre la cantidad de componentes `Z/d.h`;
+5. crea y agrega `Lm/p` a `c` con posiciones derivadas de `g/h`, del objetivo y de los arrays de la definición `Z/d`;
+6. actualiza contadores/ángulos y puede finalizar por las condiciones internas de `Z/d`.
+
+La lista `c` se usa después por el renderer para dibujar los componentes en posiciones individuales. La definición `Z/d` aporta arrays de sprites/frames y parámetros de emisión; el atlas `Z/M` aporta los frames de habilidad que activaron la subefecto.
+
+### 314.3. Renderizado
+
+El renderer de entidad detecta `z2` activo y dibuja los `Lm/p` almacenados en `c` usando índices de sprite de `Z/d.c/d`. También selecciona un frame del atlas `Z/M` con tablas de ángulo/tiempo de `Lm/n` y lo dibuja en `g/h`. Hay ramas adicionales para arrays `Z/d.a/b/e` y para dispersión aleatoria basada en `Z/d.g`.
+
+Por tanto, el efecto combina dos capas de datos diferentes: la secuencia de frame de NR_skill y la definición de partículas NR_effect.
+
+### 314.4. Finalización y limpieza de estado
+
+`Z/E.a()` finaliza el subefecto:
+- puede actualizar contadores locales cuando el actor está dentro del rango de estado correspondiente;
+- si el actor tiene `z == 2`, consulta el skillKey activo o `D0` y, fuera del rango de claves 0x4D–0x53, llama `b0/l.j(g,h)` para la consecuencia asociada a la posición final;
+- limpia `entity.z2`, `A2`, `B2` y `C2` según el flujo;
+- llama `entity.L0()` para cerrar/recalcular el estado de animación.
+
+`Z/E.b()` también puede llamar `a()` al perder el objetivo, de modo que la limpieza no depende exclusivamente de que el renderer alcance un último frame.
+
+### 314.5. Relación de recursos
+
+- `NR_skill` → `Z/M` y arrays `Z/L`: frames/offsets de animación de habilidad.
+- `NR_effect` → `Z/d`: definiciones de subefecto/partículas.
+- `Z/L.k >= 100` → índice de `Z/d`;
+- `Z/E` → instancia runtime que combina ambas definiciones y se actualiza/dibuja desde la entidad.
+
+No se debe interpretar el valor `k-100` como el identificador de un efecto de red: es un índice local de tabla.
+
+**Pendiente:** documentar el parser completo de NR_effect/Z/d; traducir los parámetros de emisión y sus límites; rastrear el origen de B2/C2 y la limpieza cuando la entidad se elimina por outer -4.
