@@ -18008,3 +18008,63 @@ Outer -52 continues to mutate the separate `b0/y.Z` vector through its modes 0/1
 - **-56:** sends an action byte plus a selected La/e record ID; its precise relationship to Y versus Z depends on the active UI list and is not assigned to only one of them here.
 
 This closes the client-side -50 fetch/result pair and corrects the earlier broad “roster replacement” label for Y. It does not prove what the server does with a selected request or whether the server pushes an update immediately after a -56 action.
+
+
+## 401. Outer -43 is the full clan-profile and member-roster snapshot; it initializes Z and local clan role
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n` packed-switch entry `-0x2B -> :pswitch_1b`; model `La/a`; `La/e`; local role field `b0/e.a0`.
+
+### 401.1. Empty-clan sentinel
+
+The inbound -43 parser first reads an int32:
+- value **-1** clears `b0/e.Z` (current clan profile);
+- clears notification collection `La/c.m`;
+- clears `b0/y.Y` and `b0/y.Z` when allocated;
+- if the active screen is the clan controller, calls `b0/y.D0()` to refresh/leave the clan screen.
+
+This is an explicit no-clan/reset sentinel, not a normal profile record.
+
+### 401.2. Non-empty clan profile schema
+
+For any other int32, the parser creates or updates `b0/e.Z:La/a` and reads:
+1. int32 -> `La/a.a` (clan ID);
+2. modified UTF -> `La/a.c` (clan name);
+3. modified UTF -> `La/a.d` (clan slogan/description field);
+4. signed short -> `La/a.b` (same profile field updated by outer -46/mode 4);
+5. modified UTF -> `La/a.f`;
+6. modified UTF -> `La/a.i`;
+7. unsigned byte -> `La/a.g`;
+8. unsigned byte -> `La/a.h`;
+9. signed byte -> local player role/state `b0/e.a0`;
+10. int32 -> `La/a.k`;
+11. signed byte -> `La/a.j`.
+
+Fields beyond clan ID/name/slogan/icon and local role remain opaque until their display/use paths are named.
+
+### 401.3. Full member roster initializes vector Z
+
+After the profile prefix, the parser replaces `b0/y.Z` with a new vector and reads exactly `La/a.g` member records. Each `La/e` record contains:
+1. int32 -> `a` member/entity ID;
+2. four signed shorts -> `b,c,d,e`;
+3. modified UTF -> `f`;
+4. signed byte -> `g` member role/state;
+5. modified UTF -> `h`;
+6. four int32 values -> `i,j,l,k`;
+7. int32 converted through `LM/a.o(int)` into formatted string `m`.
+
+This positively identifies vector **Z** as the full clan-member roster initialized from the current clan profile's member count. Section 400 identifies vector **Y** separately as the clan-join-request list fetched by outer -50.
+
+### 401.4. How -43 fits with -46 and -52
+
+- Outer -46/mode 2 sends [iconId, clanName] from the create-clan UI. A subsequent -43 full profile snapshot is the client path that can populate the newly current clan profile and its roster; the code does not provide a transaction ID proving every -43 snapshot is a direct response to that exact create request.
+- Outer -46/mode 4 updates the profile short/UTF pair; -43 can later refresh the full profile and roster.
+- Outer -52 mutates Z incrementally (append, remove by index, replace by member ID), while -43 replaces Z wholesale.
+- Outer -50 fetches Y, the separate join-request list.
+
+This establishes the two distinct clan collections and their refresh styles:
+- **Y:** pending join requests, replaced by -50 response;
+- **Z:** current clan members, initialized by -43 and incrementally updated by -52.
+
+### 401.5. Limits
+
+The parser proves the member count and record layout, but not the business meaning of each member statistic, timestamp, or role byte. Outer -56 action callbacks consume a selected `La/e` ID; the current roster Z is now the grounded member collection for those role-management actions, but any action on Y must remain separately gated by the active list state.
