@@ -17078,3 +17078,59 @@ This is now a client-side request/response path:
 
 The code proves the client request schema and its call sites, not the server's interpretation of key 0x36 or any particular actor definition ID. The exact mapping between request keys and menu content remains unknown. No outbound +33 request with a different payload width was found among the recovered `c0(I)` call sites.
 
+
+
+## 381. Outer -32 is a complete background-image request/response exchange; the response populates the exact cache used by h0/a
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; request helper `a0/b.F(short)`; receive branch `a0/a.n(LY/a;)` / packed-switch base `-0x20` / `:pswitch_c`; `h0/a`; `M/a.d(short,Ld0/a)`; persistent byte helper `M/a.Y(String,byte[])`.
+
+### 381.1. Outbound request
+
+Outer **-32 (0xE0)** request payload is exactly one signed short: the background resource ID. `La0/b.F(short)` chooses the connection wrapper:
+- use `g0/b.u` when `g0/b.u.i()` is true and `g0/b.u.f` is false;
+- otherwise use `g0/b.t`.
+
+After sending, the helper restores its wrapper reference to `g0/b.t`. The same helper is called from six recovered locations (two in `b0/D`, one in `b0/j`, and three in `a0/a`); each passes the `h0/a.c` resource ID. The request is therefore used by more than one rendering/parser path, but the key consistently identifies an `h0/a` background resource.
+
+### 381.2. Inbound response uses the same outer ID with a different payload
+
+The main receive dispatcher maps outer **-32** to `:pswitch_c`. The response parser reads:
+1. signed short resource ID;
+2. signed int32 byte length;
+3. a newly allocated byte array of that length;
+4. one `DataInputStream.read(byte[], 0, length)` call.
+
+The return value from `read` is not checked and the parser does not loop or use `readFully`. This is a concrete partial-read/truncation hazard: a single read is not guaranteed to fill the requested array.
+
+The bytes are decoded through `Ld0/a.a(byte[])`. On successful decode, the bitmap is inserted into `h0/a.m` under the decimal resource ID string (ID + empty suffix). This is the exact base-image cache key that `h0/a.a()` later looks up when constructing blend variants.
+
+### 381.3. Successful-response persistence and blend-cache propagation
+
+If the raw byte array and bitmap decode succeed:
+- when resource mode `La0/b.h > 1`, raw bytes are saved with `M/a.Y` under the app-private filename `{mode}bgItem{resourceId}2.5.0`;
+- `M/a.d(resourceId, bitmap)` walks the active background-instance vector `b0/J.A`;
+- for every `h0/a` instance with the same resource ID, it skips instances whose type is 2 or 4 and skips blend keys already present;
+- it looks for a prebuilt local layer asset named `x{mode}blend{resourceId}layer{type}`;
+- if that asset is absent, it derives the type-specific image from the newly received base bitmap through `M/a.c(bitmap,type,resourceId)`;
+- the resulting image is stored in `h0/a.m` under `{resourceId}blend{type}`.
+
+Thus the response does more than store one image: it can unblock all active placed instances that share the same resource ID and populate their per-type blend cache.
+
+### 381.4. Decode-failure behavior
+
+If bitmap decoding fails, the handler creates a fallback `Ld0/a` image from a one-element pixel array containing `0x88000000` and stores that fallback under the base decimal ID key. In this failure branch it clears the raw-byte-array continuation flag, so it does not persist the received bytes or run the blend propagation helper. This is a placeholder path, not proof that the server returned a valid image.
+
+### 381.5. Exact request/response pairing and distinction from outer +66
+
+This closes the earlier section 42 open point:
+
+`-32 / [signed short resourceId]`
+→ `-32 / [signed short resourceId, signed int32 length, raw image bytes]`
+→ `h0/a.m[decimal resourceId]`
+→ optional local persistence and derived blend-cache population.
+
+The response is positively paired by the shared ID, matching cache key, and direct downstream use by `h0/a`.
+
+Do **not** pair this with outer +66 (section 362). +66 carries [modified UTF resource name, signed byte type, length-prefixed bytes] and stores into `Lm/l`'s named cache. Outer -32 carries a numeric short key and populates `h0/a.m`, the background-image cache. The inspected `h0/a` path does not consume `Lm/l` entries.
+
+**Implementation constraints:** preserve signed short ID, signed int32 length, one-read behavior as observed (or deliberately harden it only in a future implementation), exact base and blend cache keys, special type exclusions 2/4, and the distinction between decode success and placeholder fallback.
