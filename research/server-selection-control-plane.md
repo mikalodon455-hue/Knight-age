@@ -14942,10 +14942,10 @@ El límite de vida cambia según el modo de mapa `b0/J.q`: 0x258 ticks en una ra
 
 Cuando el efecto termina o pierde su objetivo válido, elimina la instancia de `Lm/d.b`. Si el actor sigue siendo válido:
 - si `o == -1`, no aplica callback de recurso;
-- si `o == -100`, llama `m/o.d(80,actor,1)` como ruta especial;
+- si `o == -100`, llama `m/o.d(80,actor,1)`, que crea un overlay visual NR_effect sobre el actor;
 - en otro caso llama `actor.z(n,o,true,false)`.
 
-Después, si `o != -1`, llama también `m/o.d(81,actor,1)`.
+Después, si `o != -1`, llama también `m/o.d(81,actor,1)`, que crea un segundo overlay visual NR_effect. Los argumentos 80/81 son índices de wrapper (one-based) y el tercer argumento 1 es el número de ciclos, no una operación de estado.
 
 `b0/e.z(JJZZ)` confirma el significado de los dos longs:
 - resta `n` de `b0/e.L`;
@@ -15039,7 +15039,7 @@ No llamar a 0x1389/0x138B “fuente de KI/HP” de forma definitiva: el cliente 
 
 La misma ruta puede ejecutarse para el singleton jugador si cumple los guards. El origen se calcula desde las coordenadas del objeto `b0/u` (`j + l*t`, `k`).
 
-Como `o=-100`, la finalización entra en `m/o.d(80,actor,1)` y después `m/o.d(81,actor,1)`; no aplica los deltas HP/KI normales de `b0/e.z`. El índice 25 selecciona una definición NR_dart.
+Como `o=-100`, la finalización crea dos overlays visuales mediante `m/o.d(80,actor,1)` y `m/o.d(81,actor,1)`; no aplica los deltas HP/KI normales de `b0/e.z`. Los IDs 80/81 seleccionan wrappers NR_effect (índices internos 79/80) y el tercer argumento 1 indica un ciclo. El índice 25 selecciona una definición NR_dart.
 
 ### 319.2. Ruta b0/u.F(): efecto con deltas del objeto y Z/x.g
 
@@ -15081,3 +15081,60 @@ La rama genérica `b0/u.D` usa sentinelas -100 y callbacks 80/81, por lo que se 
 **Pendiente:** mapear los guards que activan `b0/u.D/F`; traducir los valores Z/x.a/b/c/d/e; identificar qué registros de escena instancian b0/d y b0/c; rastrear si el servidor manda los arrays de HP del helper o se calculan localmente.
 
 **Evidencia:** REA workflow #440, APK original, `b0/u.D()`, `b0/u.F()`, `b0/d.F()`, `b0/c.F()`, `b0/u.o()`, `Lm/n.c`.
+
+
+## 320. Lm/o: overlays de frames NR_effect y sentinelas 80/81 del proyectil
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `m/o.smali`; `m/d.smali`; `b0/l.y1:La0/b[]`; `Z/e`; llamadas desde `m/n.b()` y `b0/u.D()`.
+
+### 320.1. Creación desde una entidad
+
+`m/o.d(effectId,entity,repeatCount)`:
+1. crea `Lm/o`;
+2. obtiene `b0/l.y1[effectId - 1]` (wrapper NR_effect);
+3. guarda la entidad en `Lm/o.k`;
+4. convierte `repeatCount` a short y lo guarda en `m`;
+5. agrega la instancia al vector global `Lm/d.b`.
+
+La variante `m/o.f(effectId,sceneObject)` usa el mismo array de wrappers pero conserva una referencia `Lb0/u` en lugar de una entidad. Así, el mismo tipo de overlay puede anclarse a un actor o a un objeto de escena.
+
+### 320.2. Update y finalización
+
+`Lm/o.b()` incrementa el índice de frame `h`. Cuando supera la longitud de `Z/e[]` del wrapper:
+- decrementa `m`;
+- si `m <= 0`, elimina la instancia de `Lm/d.b`;
+- si todavía quedan ciclos, reinicia `h=0`.
+
+También elimina overlays cuyo actor remoto ya no está en `b0/l.D1`; el singleton local se trata aparte. El tercer argumento de `m/o.d/f` es, por tanto, un número de ciclos de la secuencia, no milisegundos.
+
+### 320.3. Renderer
+
+`Lm/o.a(renderer)`:
+- resuelve posición desde `Lm/o.k` (entidad) o `Lm/o.l` (objeto de escena);
+- selecciona `Z/e[h]` del wrapper `La0/b.a`;
+- suma `Z/e.a` a x y `Z/e.b` a y;
+- pasa `Z/e.c` como ID de sprite a `h0/h.b(...)`.
+
+Esto confirma que NR_effect no es el catálogo de partículas NR_dart: es una secuencia de overlays de sprite con offsets, reutilizada por el actor y por objetos del mundo.
+
+### 320.4. Significado de las llamadas 80/81
+
+Cuando `Lm/n.b()` termina con `o == -100`, llama `m/o.d(80,actor,1)`; luego la rama común `o != -1` llama `m/o.d(81,actor,1)`. Por el contrato de `m/o.d`:
+- 80 → wrapper `b0/l.y1[79]`, un ciclo;
+- 81 → wrapper `b0/l.y1[80]`, un ciclo.
+
+Por tanto, el sentinel -100 significa “no aplicar el delta KI normal y reproducir esta pareja de overlays” en esta ruta; no es un estado/efecto de gameplay codificado directamente como 100.
+
+La ruta `b0/u.D()` también crea `Lm/n` con `n=o=-100`, así que reproduce la misma pareja de overlays sobre entidades seleccionadas por sus guards de escena.
+
+### 320.5. Distinción de capas
+
+- `NR_skill` → `Z/M/Z/L`: frames principales de animación de habilidad.
+- `NR_effect` → `La0/b/Z/e`: overlays de sprites con offsets.
+- `NR_dart` → `Z/d`: composición de subefectos/proyectiles.
+- `Lm/o` → instancia runtime que reproduce un wrapper NR_effect.
+- `Lm/n` → instancia runtime guiada que puede aplicar HP/KI o activar overlays 80/81.
+
+**Pendiente:** identificar visualmente los wrappers NR_effect 80 y 81; mapear las demás llamadas a `m/o.d/f`; comprobar si los overlays se cancelan al cambiar de estado o solo por completar sus ciclos.
+
+**Evidencia:** REA workflow #440, APK original, `m/o.d(ILb0/e;I)`, `m/o.f(ILb0/u;)`, `m/o.a(La0/b)`, `m/o.b()`, `m/n.b()`, `b0/u.D()`.
