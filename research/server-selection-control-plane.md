@@ -18770,3 +18770,53 @@ A separate UI trace confirms the two features mentioned in the current discussio
 - Localization field `Z/Y.j` is **“Buy more gems”** in English (`Z/S`), **“Nạp Ngọc”** in Vietnamese (`Z/Q`), and **“Beli lebih gems”** in Indonesian (`Z/Y`). The `b0/y` renderer draws this label in UI states 14 and 26.
 
 **Limits:** this trace confirms the labels and their UI placement, but does not yet identify the collection-book data source, the exact screen opened by selecting it, the gem-top-up click callback, or whether top-up invokes the Google Play SKUs from section 420 directly. The relevant `Z/Y`, `Z/S`, `Z/Q`, and `b0/y` Smali files are byte-identical between REA #37 and #38.
+
+
+## 422. Collection Book: menu action, request, response, and record model (REA #37/#38)
+
+### 422.1. Menu selection reaches the Collection Book screen
+
+b0/y.P0() builds menu-label array b0/y.r2; its first entry is localized Z/Y.h (“Collection book”). The menu renderer uses the same array, and the selected index is stored in b0/y.x0. In b0/y.C(), selection index 0 dispatches to M() and then E(). E() performs the Collection Book transition through b0/A.o().f().
+
+Before opening the screen, E() checks static collection list b0/A.c0. If it is null or empty, it calls La0/b.d(0, -1); otherwise it opens the existing collection view without that request. This establishes the exact client trigger for the initial collection fetch.
+
+### 422.2. Outbound collection request
+
+La0/b.d(int,int) creates outer packet 0x7F, writes one byte containing the first argument, and writes a signed short containing the second argument only when it is not -1. The call from E() is d(0, -1), so the request body after outer framing is exactly one subcommand byte: 0. No item ID or other payload field is sent in this initial request.
+
+### 422.3. Inbound collection response and record population
+
+The inbound outer-0x7F branch in M/a.V(LY/a;) delegates to M/a.S(LY/a;). S first reads a subcommand byte.
+
+For subcommand 0, the parser reads a signed short record count and builds a Vector-backed Lh0/g of b0/r records. Per record, it reads:
+1. two signed shorts;
+2. four signed bytes;
+3. if the fourth byte is nonzero, four additional signed shorts used to construct an attached b0/e record; otherwise it reads one signed short in the alternate branch;
+4. two modified-UTF strings;
+5. two signed bytes;
+6. a signed-byte count of nested Z/o records; each nested record is parsed by La0/a.u(LY/a;), followed by one signed byte stored on that nested record.
+
+The b0/r instance receives the two initial shorts as e and g, the record ordinal as f, the four initial bytes as a, b, c, and d, the two strings as h and i, the two later bytes as j and k, the optional attached b0/e as l, and the nested records as n. The parser also initializes its ten-element integer array and nested Lh0/g. These are raw client field mappings; gameplay meanings are not inferred from names or types.
+
+After parsing all records, the client calls b0/A.j(list, positiveCount) and then b0/A.f(). b0/A.j installs the list as static b0/A.c0, stores the count in b0/A.e0, and initializes the Collection Book screen state. This closes the request-to-population path on the client.
+
+### 422.4. Incremental collection updates
+
+The same outer-0x7F parser supports two additional subcommands:
+- Subcommand 1: reads a signed short record ID and one signed byte; finds the matching b0/r in b0/A.c0, updates its k byte, and refreshes the collection view.
+- Subcommand 2: reads a signed short record ID and one signed byte; updates the matching record's j byte across the current list, recomputes b0/A.e0 by counting records whose j byte is positive, and updates secondary collection list b0/A.d0 when a matching record exists.
+
+The precise semantic labels for j and k remain unresolved. The byte fields and their update behavior are confirmed; interpreting them as “owned”, “completed”, or similar would be premature.
+
+### 422.5. Evidence and limits
+
+The menu action, request body, outer response route, complete subcommand-0 record structure, and two incremental update shapes are established from client Smali. This does not establish server-side storage rules, the semantic meaning of every record field, or the exact user-facing meaning of nested Z/o records. The inspected M/a, b0/A, b0/r, a0/a, a0/b, and b0/y classes are byte-identical between REA #37 and #38 (class-level cross-check only).
+
+
+## 423. “Buy more gems”: visible label is not yet linked to the billing purchase method (REA #37/#38)
+
+The b0/y renderer draws localized Z/Y.j (“Buy more gems”) in UI states 14 and 26. The renderer path only draws the text and its row background; it does not call the billing API.
+
+The billing wrapper InapV3.Purchase(String) is implemented and can launch an in-app purchase when readyToPurchase is true. However, a full-tree search of the decoded REA #38 Smali found no invocation of InapV3.Purchase(String) anywhere in the APK. The known five SKU identifiers remain declared in two MainActivity arrays, but no direct call site from the “Buy more gems” label or its renderer to those identifiers has been established.
+
+Therefore, the proven state is narrower than “the button buys gems”: the client displays a top-up label, contains a Billing v3 purchase method and SKU catalogue, and reports successful purchases through outer 0x72 as documented in section 420; the UI-to-purchase bridge is currently unproven. The label may be decorative, may route to another UI/external destination, or may rely on a callback path not yet found. Do not claim that selecting it launches Google Play until its touch handler is traced. InapV3 and the relevant UI classes are byte-identical between REA #37 and #38.
