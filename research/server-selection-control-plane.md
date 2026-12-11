@@ -18252,3 +18252,115 @@ Both branches execute `throw null` (the local register is initialized to null). 
 ### 407.3. Limits
 
 The prompt's business meaning is not identified from the two UTF fields alone. The code proves only a server-originated dialog and the current callback implementation. There is no evidence here of a successful user response being transmitted back to the server.
+
+
+## 408. Outer -95 (0xA1) is a server-pushed entity combat/effect lifecycle with create, merge, impact, animation, stop, and removal modes
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x5F -> :pswitch_2b`; entity state `b0/e.F0`; effect class `b0/u`; global effect vector `b0/l.G1`; floating text helper `b0/l.J0`.
+
+### 408.1. Mode 0 — create/attach an effect instance
+
+Payload:
+1. signed byte mode = 0;
+2. int32 entity ID;
+3. signed short effect/definition ID;
+4. int64 time value.
+
+The handler resolves the target entity:
+- for the local player, it constructs a `b0/u` effect using the local player's current state/coordinates, stores it in `b0/e.F0`, marks it active, creates a related `m/e` timed visual event, sets a local state counter to 30, and registers the effect in `b0/l.G1`;
+- for another active entity, it constructs/attaches the corresponding `b0/u` instance and registers it in `G1`;
+- fallback branches attempt to resolve an existing effect/entity before creating a placeholder-position instance.
+
+This is an effect-instance creation path, not a raw sprite-ID response.
+
+### 408.2. Mode 1 — merge/update an existing effect instance
+
+Payload:
+1. signed byte mode = 1;
+2. int32 entity ID;
+3. signed byte effect index/selector.
+
+The handler resolves the local or remote entity, looks up the matching effect through `b0/l.I(byte)`, and calls `b0/u.h(existingEffect)` to merge/update the entity's current effect state. Missing entity/effect lookups are ignored by the guarded branches.
+
+### 408.3. Mode 2 — entity-to-entity timed effect and floating result
+
+Payload:
+1. signed byte mode = 2;
+2. int32 entity ID A;
+3. int32 entity ID B;
+4. int64 time value;
+5. int64 result value.
+
+The handler resolves the two entities, locates their active `b0/u` effects, updates effect time/state, and invokes the effect transition path. The final int64 is used as floating text:
+- value 0 -> localized `Z/Y.v2` = **“Meleset”** (“Missed”);
+- nonzero -> decimal text generated from the value.
+
+The text is positioned using the effect/entity coordinates and passed to `b0/l.J0(...)`. The code proves an entity-pair event with a displayed result value; it does not establish whether the value is damage, healing, score, or another combat quantity.
+
+### 408.4. Mode 3 — update one entity's effect and show a result value
+
+Payload:
+1. signed byte mode = 3;
+2. int32 entity ID;
+3. int32 effect index/selector;
+4. int64 time value;
+5. int64 result value.
+
+The handler resolves the entity and effect, merges the effect with the entity's current `F0`, updates the effect timestamp/state, and invokes its update method. It then displays:
+- “Meleset” when result value is zero;
+- otherwise the decimal representation of the int64 result.
+
+This is a single-entity effect/result path, distinct from mode 2's two-entity payload.
+
+### 408.5. Mode 4 — no parser branch identified
+
+The recovered branch sequence does not contain a mode-4 payload parser. Do not invent a mode-4 schema. The handler proceeds to test mode 5 after the mode-3 branch.
+
+### 408.6. Mode 5 — typed animation/effect transition with two time values
+
+Payload:
+1. signed byte mode = 5;
+2. int32 entity ID;
+3. signed byte animation/effect selector;
+4. int32 effect ID;
+5. int64 time value A;
+6. int64 time value B.
+
+The handler resolves the entity, selects an animation definition from `b0/l.u1[selector]`, and calls the entity's `G0` transition using a map/tile-state-dependent branch. It resolves the associated `b0/u` effect, updates entity/effect references and timing, invokes the effect update method, and emits floating text:
+- “Meleset” when time/result value A equals zero;
+- otherwise a decimal string from A.
+
+The second int64 is retained in the effect's timing/state path. Exact selector meanings and the semantics/units of both long values remain open.
+
+### 408.7. Mode 6 — stop/cancel an entity's active effect
+
+Payload:
+1. signed byte mode = 6;
+2. int32 entity ID.
+
+For the local player or a resolved remote entity, the handler calls `b0/u.C()` on its active `F0` effect. This is a stop/cancel operation on the current effect object.
+
+### 408.8. Mode 7 — clear and remove an entity's effect
+
+Payload:
+1. signed byte mode = 7;
+2. int32 entity ID.
+
+For the local player, it nulls `b0/e.F0`; for remote entities it resolves the corresponding entity and clears its `F0`. It also removes matching entries from `b0/l.G1` by comparing each `b0/u.w` entity ID with the packet ID.
+
+This is distinct from mode 6: mode 6 calls the effect's own `C()` method; mode 7 clears references and removes the registered effect objects.
+
+### 408.9. Overall state machine and limits
+
+The observed mode set is **0, 1, 2, 3, 5, 6, 7**. Mode 4 has no identified parser branch.
+
+The packet family provides:
+- effect creation/attachment;
+- effect merge/update;
+- entity-pair and single-entity timed result events;
+- typed animation transitions;
+- explicit stop and removal.
+
+Modes 2, 3, and 5 produce “Meleset” or numeric floating text. This is strong evidence for combat-result/effect presentation, but the client code alone does not identify the numeric value as damage or prove the server's damage formula. No matching outbound constructor for outer -95 was identified in the recovered `a0/b` sender set; classify this as an inbound server-push family.
+
+**Compatibility constraints:** preserve signed byte mode, int32 entity/effect IDs, signed short effect ID in mode 0, int64 values and their order, and the difference between stop (mode 6) and clear/remove (mode 7). Do not collapse modes 2/3/5 into one generic damage packet.
