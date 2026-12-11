@@ -18625,3 +18625,45 @@ The acknowledgement is conditional on the four version comparisons passing. The 
 - Preserve the single-read behavior as an observation of the original parser; a new implementation may harden it with read-exactly semantics, but document that as a deliberate improvement.
 - Keep the one-byte `NRdataVersion` separate from the four in-memory version comparisons.
 - Send +13 only after the same version gate/reload sequence if reproducing observed client behavior.
+
+
+## 416. Outer -79 is the player-profile detail query/response; outer -86 mode 1 is one trigger that opens the profile
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.N(int)`; inbound `a0/a.n` packed-switch entry `-0x4F -> :pswitch_1c`; profile initializer `b0/y.c1(entity)`; renderer in `b0/y`.
+
+### 416.1. Outbound detail request
+
+`La0/b.N(int)` constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID.
+
+Recovered callers include:
+- outer -86 mode 1: the server supplies a target entity ID, the client resolves it, opens its profile through `b0/y.c1(entity)`, then sends -79 with that entity's ID;
+- direct interaction paths in `Z/c` and `b0/l`, which send the ID of the current secondary/target entity `b0/e.I0`.
+
+### 416.2. Inbound outer -79 detail payload
+
+The receive parser:
+1. calls `b0/H.a()` to prepare/reset the relevant UI;
+2. reads one int32 and consumes it without storing or validating it;
+3. obtains the currently selected profile target `b0/y.l0`;
+4. if no target exists, closes the message and returns;
+5. otherwise reads:
+   - int64 -> `b0/e.m`;
+   - modified UTF -> `b0/e.W0`.
+
+The response is therefore associated with the currently open profile object, not by an explicit client-side lookup using the consumed int32.
+
+### 416.3. Confirmed profile display
+
+`b0/y.c1(entity)` sets screen state **D=13**, stores the target entity as `l0`, and configures the profile panel/tab layout.
+
+The D=13 renderer consumes:
+- `b0/e.m` under localized label `Z/Y.Q2` = **“Power”**, formatted through `LM/a.r(long)`;
+- `b0/e.W0` as an additional profile text line (its exact label/meaning is not assigned here).
+
+Thus -79 is a player-profile detail request/response carrying at least the displayed Power value and one additional text field.
+
+### 416.4. Relation to outer -86 and limits
+
+Outer -86 mode 1 reads a target entity ID, resolves the entity, calls `c1(entity)`, and then sends -79/[int32 entityId]. This is a server-directed profile-open flow followed by a client detail query. Other direct UI paths also send -79 for `b0/e.I0`, so -86 is not the only trigger.
+
+The first int32 in the -79 response is consumed but not validated. Do not assume it is a correlation ID without server-side evidence. The int64 Power value's unit/scale and the UTF field's semantic label remain unknown.
