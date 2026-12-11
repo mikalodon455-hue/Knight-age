@@ -1017,3 +1017,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **m/g timed UI sprite sequence, section 322, original APK REA #440:** `m/g.c(effectId,x,y)` resolves `b0/l.y1[effectId−1]`, stores fixed coordinates, repeats twice, and registers in bucket `m/d.a`. Each update advances one frame; after two complete wrapper passes it removes itself. Renderer draws current `Z/e.c` sprite at x/y plus offsets a/b, with a client draw-budget gate `b0/l.R2 < 8`. Local UI timer `b0/y.p1()` spawns wrapper indexes 132 and 114 on its 20-tick cadence at `(x1,y1)` and `(x1,y1+20)`; no packet is sent by this local animation path. Exact visual meaning of those wrapper IDs remains unresolved.
+
+
+- **Outer +39 (0x27), section 323, original APK REA #440:** signed byte mode + int32 entityId + second int32 consumed/discarded + UTF text. Calls `b0/l.u0(mode,id,text)`; only if entity exists and mode is 3 or 4, creates a `Z/H` modal via `b0/l.L0`. Mode3 callbacks 0x7d0/0x7d9; mode4 0x7d5/0x7d9. No reply is sent by the receive handler; callback consequences and ignored int32 meaning remain open.
