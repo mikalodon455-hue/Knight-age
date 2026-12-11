@@ -16004,3 +16004,123 @@ The handler checks whether the first short already exists in vector b0/e.L4.
 Each entry is updated once per elapsed second by Z/s.h(). The method decrements the seconds field, rolls it to 60 while decrementing minutes, updates a percent-like bar from remaining/original duration, and removes the entry once its minute field becomes negative unless its latched flag is set. Rendering draws an icon keyed by the first short and a minutes/seconds string; timer key 14 has a special progress-bar presentation.
 
 This is a client-rendered list of timed icon/status entries. The client code does not identify the business meaning of the timer key or duration. It is distinct from the other timer collection b0/l.p3 that is populated with an additional label string via the separate a0/a message parser.
+
+
+## 355. Outer -61 (0xC3): entity class/type update or local La/a record-key update
+
+**Evidence:** original APK decoded Smali from REA workflow artifact #561; APK SHA-256 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448; inbound a0/a.n(Y/a) branch :pswitch_46; fields b0/e.Y, b0/e.w3, b0/e.Z, La/a.a.
+
+The packet begins with one signed int32 entity ID. The remainder is conditional on the ID and current client state:
+
+### 355.1. ID belongs to a remote entity
+
+If the ID differs from the local singleton ID, the handler looks it up through b0/l.D(id).
+- If no remote entity exists, this branch exits without reading another payload field.
+- If the entity exists, the handler reads one signed int32 and assigns it to b0/e.Y, the entity class/type field used by the entity construction path.
+- If the new value is exactly -2, it additionally sets b0/e.w3 = true. Other values do not set that special flag in this branch.
+
+### 355.2. ID belongs to the local entity
+
+If the ID equals the local singleton ID, the handler checks whether the local entity has a non-null La/a reference in field b0/e.Z.
+- If Z is null, no trailing field is read.
+- If Z exists, one signed int32 is read and assigned to La/a.a.
+
+The La/a structure is also consumed by the client’s local detail/presentation UI, but this packet only replaces its integer key; it does not deserialize a new record or alter its other text/stat fields.
+
+**Parser consequence:** do not model -61 as an unconditional fixed eight-byte packet. It is int32 entityId followed by a conditional int32 that is read only when the selected remote entity exists or the local La/a record exists. The code does not establish a localized meaning for the replacement class/type value or local record key.
+
+## 356. Outer -41 (0xD7): server-supplied progression-tier labels
+
+**Evidence:** original APK decoded Smali from REA artifact #561; a0/a.n(Y/a) branch :pswitch_11; b0/e.V0; b0/e.n(); b0/e.H(); local threshold array b0/l.P1.
+
+Payload:
+1. signed byte count N;
+2. N modified UTF strings in order.
+
+The handler replaces the local singleton’s V0:String[] with an array of exactly N strings. These are not read as a single concatenated label; their array position is used as a tier index.
+
+The local entity’s progression method b0/e.n() scans the local XP threshold array b0/l.P1 against accumulated experience field m:
+- selects index G for the threshold interval containing the current XP value;
+- computes the progress within that interval;
+- scales the interval progress by 10,000 and stores it in long field Q.
+
+The display method b0/e.H() formats this as:
+
+V0[G] + "+" + (Q / 100) + "." + (Q % 100)
+
+Thus the strings supplied by the server are progression-tier/rank labels associated by array index with the client’s local XP threshold table. The percentage-like suffix is calculated locally; the server does not send the current fraction in this packet.
+
+**Important boundary:** this packet does not contain the XP total or the threshold values. Those are maintained separately. It only replaces the ordered string labels; the client derives the active tier and displayed fractional progress from local XP and b0/l.P1. Preserve the signed-byte count and UTF order.
+
+## 357. Outer +39 (0x27): receive branch with no payload processing
+
+**Evidence:** original APK decoded Smali from REA artifact #561; a0/a.n(Y/a) branch :pswitch_42.
+
+The branch obtains the b0/l.J() singleton twice and invokes Object.getClass() on each result. It does not:
+- read a payload field;
+- mutate a stored value;
+- append to a queue;
+- invoke a visible UI or world update method;
+- issue an outbound message.
+
+This is a bounded no-op classification for this APK’s inspected handler. The client source does not justify calling it a ping, heartbeat, acknowledgement, or keepalive.
+
+## 358. Outer +57 (0x39): one-entry server-supplied menu and three-byte selection action
+
+**Evidence:** original APK decoded Smali from REA artifact #561; inbound a0/a.n(Y/a) branch :pswitch_3e; Z/c; b0/t.c(Vector); callback f0/a.e(0x15af1,...); outbound a0/b.Y(III).
+
+### 358.1. Inbound menu construction
+
+Payload: one modified UTF string.
+
+The handler creates a one-element h0/g vector containing a Z/c menu entry:
+- visible label = received UTF string;
+- callback target = singleton f0/a;
+- callback ID = 0x15af1;
+- callback data = null.
+
+It passes the vector to b0/t.c(), the local menu presenter. In the one-element menu path, b0/t.c() sets the current menu index b0/t.c to zero.
+
+### 358.2. Callback and outbound action
+
+When callback 0x15af1 fires, f0/a.e():
+1. obtains the local entity’s current Z/z reference (b0/e.H0);
+2. passes an empty string, mode integer 1, and that entity to m/b.d(...);
+3. constructs the outbound action through a0/b.Y(III) using:
+   - local entity definition key H0.k5.a;
+   - current menu index b0/t.c;
+   - literal zero.
+
+a0/b.Y(III) builds outer +22 (0x16) and writes exactly three signed bytes in that order. Since the inbound vector has one item, the local menu index is initialized to 0 in this branch.
+
+**Classification limit:** this is an explicit menu-action round trip, but the label is server-provided and its business meaning cannot be generalized. Do not conflate it with outer -103/1, outer -43, or other confirmation/selection callbacks. The outbound packet is +22, not +57.
+
+## 359. Outer +58 (0x3A): staged relocation for one entity plus optional immediate relocation for another
+
+**Evidence:** original APK decoded Smali from REA artifact #561; inbound a0/a.n(Y/a) branch :pswitch_3d; b0/e.N0; entity update method b0/e.O0().
+
+Payload:
+1. signed int32 primary entity ID;
+2. signed short target X;
+3. signed short target Y;
+4. signed int32 secondary entity ID, inside a separate local try/catch.
+
+### 359.1. Primary entity: ten-update-iteration staged snap
+
+The handler resolves the primary ID to the local singleton if it matches the local ID, otherwise through b0/l.D(id). It assigns a new three-short array to entity.N0:
+- element 0 = 0 (progress counter);
+- element 1 = target X;
+- element 2 = target Y.
+
+The normal entity update loop consumes N0:
+1. On the first update where counter is zero, increments it and schedules effect ID 0x3C (60) on that entity.
+2. On each subsequent update while the counter is below 10, increments the counter and leaves the current coordinates unchanged.
+3. When the counter reaches 10, copies the stored target shorts into entity p/q, clears N0, and schedules effect 60 again.
+
+This is ten entity-update iterations, not a ten-millisecond or ten-frame timer. Because it is attached to the normal entity update loop, elapsed wall time depends on the update cadence.
+
+### 359.2. Secondary entity: immediate coordinate write
+
+After preparing the primary entity, the handler attempts to read a second signed int32 ID. If that ID resolves to the local singleton or a remote entity, it immediately writes the same target X/Y into that second entity’s p/q fields. Any exception in this secondary branch is caught and printed; it does not undo the primary entity’s staged N0 state.
+
+Thus the packet can update two entities differently: one receives a delayed, effect-bracketed snap; the optional second receives an immediate coordinate assignment. This is distinct from outer +123 (section 340), which queues a one-tick relocation with a mode byte and destination-tile state checks. Do not merge the two packet layouts or timing models.
