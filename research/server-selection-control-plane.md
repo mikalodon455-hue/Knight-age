@@ -18561,3 +18561,67 @@ Thus the packet is not an ordinary entity despawn or a single-screen close. It t
 ### 414.3. Limits
 
 The branch carries no reason code, message, or server identifier. The exact server-side reason (maintenance, kick, session termination, forced server change, etc.) is not encoded in this packet and must not be guessed. No explicit acknowledgement packet is sent by this handler.
+
+
+## 415. Outer -87 (0xA9) transfers the six NR resource tables; successful version reconciliation triggers an empty outer +13 acknowledgement
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x57 -> :pswitch_24`; parser `a0/a.a(DataInputStream)`; byte reader `LM/a.P(DataInputStream)`; reload coordinator `b0/l.y0()`; ack `a0/b.o()`.
+
+### 415.1. Inbound bundle structure
+
+Outer **-87 (0xA9)** has no separate subcommand/count envelope. Its payload is parsed by `a0/a.a()` in this order:
+1. signed byte -> `b0/l.Z1` data version;
+2. int32 length + raw bytes -> `NR_dart`;
+3. int32 length + raw bytes -> `NR_arrow`;
+4. int32 length + raw bytes -> `NR_effect`;
+5. int32 length + raw bytes -> `NR_image`;
+6. int32 length + raw bytes -> `NR_part`;
+7. int32 length + raw bytes -> `NR_skill`.
+
+Each block is stored as an app-private file through `LM/a.Y(name,bytes)`. After the six blocks, the helper deletes the local `NRdata` file.
+
+The length-prefixed blocks are read by `LM/a.P()`, which allocates from the int32 length and performs one `DataInputStream.read(byte[])` call without checking the returned count or looping. This is a partial-read/truncation hazard in the original client.
+
+### 415.2. Post-parse consumption and version persistence
+
+After `a0/a.a()` returns, the outer -87 handler resets the stream to the marked position, reads the remaining available bytes fully into a temporary array, and does not interpret that temporary array further.
+
+It then persists the one-byte `b0/l.Z1` value under app-private key `NRdataVersion`, clears `h0/d.E`, and calls `b0/l.y0()`.
+
+### 415.3. Version gate and resource reload
+
+`b0/l.y0()` compares four server/local version-byte pairs:
+- `d2` vs `Z1`;
+- `e2` vs `a2`;
+- `f2` vs `b2`;
+- `g2` vs `c2`.
+
+Only when all four pairs match does it run the resource-table reload sequence:
+1. `b0/l.w0()`;
+2. `b0/l.x0()`;
+3. `b0/l.v0()`;
+4. `b0/l.z0()`.
+
+These loaders reconstruct the client resource/definition tables from the six stored files. After the reload sequence, `b0/l.y0()` sends `La0/b.o()`.
+
+### 415.4. Outbound acknowledgement
+
+`La0/b.o()` constructs outer **+13 (0x0D)** with no payload bytes and sends it through the current game connection.
+
+The confirmed client-side sequence is:
+
+`-87 / [versionByte, six × (int32 length, bytes)]`
+→ write `NR_dart/NR_arrow/NR_effect/NR_image/NR_part/NR_skill`
+→ persist `NRdataVersion`
+→ compare version bytes
+→ if all match, reload resource tables
+→ `+13 / []`.
+
+The acknowledgement is conditional on the four version comparisons passing. The server-side interpretation of +13 is not known beyond its position after successful local reload.
+
+### 415.5. Compatibility constraints
+
+- Preserve the exact six-file order and int32 byte lengths.
+- Preserve the single-read behavior as an observation of the original parser; a new implementation may harden it with read-exactly semantics, but document that as a deliberate improvement.
+- Keep the one-byte `NRdataVersion` separate from the four in-memory version comparisons.
+- Send +13 only after the same version gate/reload sequence if reproducing observed client behavior.
