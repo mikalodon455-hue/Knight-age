@@ -1088,3 +1088,16 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -25 (0xE7), section 367:** one UTF string appended to b0/l.E2 notice queue.
 - **Outer +40 (0x28), section 368:** structured Z/T panel: short id, signed-byte current index, two decoded UTF headings, signed-byte row count, repeated [decoded UTF primary, byte param, short param, decoded UTF secondary], then guarded short + N shorts. Renderer consumes headings/rows/selection arrays; M0 processes current row follow-up.
 - **Outer +41 (0x29), section 368:** empty; sets f0/a.N=100, increments Z/T.a, resets Z/T.h, calls Z/z.k1 and b0/e.M0. Advances current panel step.
+
+- **Outer -22 (0xEA), section 364:** empty payload; enables b5/a5, clears local E0/H0/I0/J0 and K0, sets O0=-9999, resets scene interaction via b0/l.B0, clears current LZ/c and trims oversized effect collection. Not a logout/socket-close packet.
+- **Outer -21 (0xEB), section 365:** signed-short key removes matching Z/m marker from b0/l.E1.
+- **Outer -20 (0xEC), section 365:** signed-short Z/m key + UTF text + signed-short value; positions marker at local player p/q-10 and enters interpolation mode2. Depending on local Z/q.b definition type 5/10/34, an additional signed short is read and added to local h0/i0/j0. Empty text shows numeric delta; nonempty text routes to E2. Extra short conditional.
+- **Outer -19 (0xED), section 365:** signed-short marker key + int32 entity ID; retargets existing Z/m coordinates to resolved entity p/q-10 and updates interpolation/direction. Does not move entity.
+- **Outer -18 (0xEE), section 366:** signed-byte t0 slot + three signed shorts; resolves local slot's Z/q definition, creates Z/m from key/definition/local coords/target coords, inserts into E1, clears original t0 slot. Semantic action remains unlabelled (slot-to-world marker transfer).
+- **Outer -26 (0xE6), section 367:** UTF server application/login text, routes Lf0/a.A, resets local login/UI flags and may rebuild server-selection screen.
+- **Outer -25 (0xE7), section 367:** one UTF appended to in-world notice queue E2.
+- **Outer +40 (0x28), section 368:** structured Z/T panel, prefix [signed short id, signed byte index, two decoded UTF headings, signed-byte count], each row [decoded UTF, signed byte, signed short, decoded UTF], followed by guarded signed short + N signed shorts. Replaces q0; renderer shows headings/rows and current selection; M0 processes current row text/action.
+- **Outer +41 (0x29), section 368:** empty payload; increments Z/T.a, clears Z/T.h, marks local transition, calls Z/z.k1 and b0/e.M0 to process next row.
+- **Outer +95 (0x5F), section 369:** one signed int32 delta adds to local long h0 and refreshes formatted string a, then presents signed change popup. Positive values with local marker key 0x124B also enqueue effect 55. Specific resource identity of h0 unknown.
+- **Outer +96 (0x60), section 369:** signed byte + two signed shorts + two UTF strings + two signed bytes; creates Z/U and appends to T0. Z/U only retains first signed-byte key; rest consumed but not stored.
+- **Outer +97 (0x61), section 369:** signed-byte key searches T0; only if matching Z/U exists does it read one signed short, then discards it. No removal/update; tail conditional on key match.
