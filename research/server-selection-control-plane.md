@@ -17165,3 +17165,39 @@ If decoding fails, the response handler writes its own fallback placeholder; the
 The same `La0/b.F(short)` helper is called from `b0/j.l(byte[])` and three branches of `a0/a.g(Y/a)`, in addition to the two branches in `b0/D.k(byte[])`. All recovered call sites pass the `h0/a.c` resource ID. This is one shared numeric-keyed background-resource channel, not separate protocols per caller.
 
 **Bounded conclusion:** duplicate suppression is established for the `b0/D.k` path through the shared base-cache key. Do not claim a global pending-request table: no independent request-ID/pending-set mechanism was found in these paths. If the placeholder/cache entry is cleared before a response arrives, a later lookup could request the same ID again.
+
+
+## 383. Outer +29 empty request has three client call paths that lead into the D=3 row-table screen
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.d0()`; call sites in `b0/y.C()` and `f0/a.e(ILjava/lang/Object;)`; inbound parser section 270.
+
+### 383.1. Exact request
+
+`La0/b.d0()` constructs outer **+29 (0x1D)** and writes no payload. It sends through the wrapper's current `g0/b` connection. This matches the same outer ID that the receive dispatcher routes to the table replacement parser documented in section 270.
+
+### 383.2. Main UI selection path
+
+In `b0/y.C()`, the client sends +29 from a selected local menu row:
+- when `b0/e.M1 == false`, selected index `x0 == 4` reaches the request branch;
+- when `b0/e.M1 == true`, selected index `x0 == 5` reaches the corresponding branch.
+
+Both branches first check local state `b0/e.w`. If it equals 14, the client displays localized string `Z/Y.n4` and returns without sending. Otherwise it sends the empty +29 request.
+
+### 383.3. Callback path
+
+The callback dispatcher `f0/a.e()` maps callback ID **0x186A5** to the same guard:
+- if `b0/e.w == 14`, display `Z/Y.n4`;
+- otherwise call `La0/b.d0()`.
+
+The callback ID's construction/source was not found in the recovered static Smali call-site scan, so its originating UI element is not named here. The callback behavior itself is confirmed.
+
+### 383.4. Connection to inbound table replacement
+
+The inbound +29 handler from section 270:
+1. reads a signed-byte row count;
+2. replaces the parallel `b0/l` row arrays, including four base signed-byte values per row and an optional UTF/int32/UTF/int32 tail when `hasExtra == 1`;
+3. switches the UI to `b0/y.D = 3` and refreshes the screen.
+
+This supports a client-side fetch-and-replace workflow: user action → empty +29 request → server-delivered +29 row table → D=3 screen refresh. The parser does not expose a request ID, row cursor, or explicit correlation token; the pairing is by opcode and call context, not a proven server transaction identifier.
+
+**Open questions:** exact UI label for the selected row; source of callback 0x186A5; semantic names of the D=3 table fields; whether the server sends the table immediately or in response to a separate state transition not visible in this client trace.
