@@ -16637,3 +16637,63 @@ The initial table in both parsers begins with a signed-byte count of `Lm/k` reco
 - the later `d` and `e` values are read as unsigned bytes in the compressed/mode parser.
 
 The parsers then read a signed-short count of `LH/b` records with nested signed-byte counts and short/byte arrays. This is only the first layer of the decoder; all remaining arrays, frame references, and mode-specific differences must be traced before defining the full mob asset format. Do not treat +11 as a simple opaque image download: it supplies a structured mob animation/model resource plus its image asset path.
+
+
+## 373. Mob resource payload internals: frame descriptors, sprite groups, and computed dimensions
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `m/f.b(DataInputStream)`, `m/f.e(byte,byte[])`, `m/f.a(...)`; `Lm/k`; `LH/b`; caller paths from section 372.
+
+### 373.1. Shared resource object layout
+
+The `m/f` object populated by mob loading contains:
+- `a`: decoded `img.png` image object;
+- `b`: array of `Lm/k` frame/part descriptors;
+- `c`: array of `LH/b` groups, each holding parallel short/byte arrays;
+- `d`: signed-short array of additional resource/frame indices;
+- `e`: fixed 16-slot array of short arrays, used by an alternate parser branch;
+- `h`, `i`: computed width/height-like bounds consumed by `b0/u` instances;
+- `f`, `g`: additional integer state; their full role is not assigned here.
+
+The draw method `m/f.a(...)` consumes the image and the descriptor/group arrays to render the selected resource frames. This is not a raw bitmap-only payload.
+
+### 373.2. Mode 0 parser: m/f.b(DataInputStream)
+
+The mode-0 parser reads:
+
+1. signed byte K -> allocate `Lm/k[K]`;
+2. for each `Lm/k` record:
+   - signed byte -> `a`;
+   - four unsigned bytes -> `b,c,d,e`, stored as shorts;
+3. signed short G -> allocate `LH/b[G]`;
+4. for each group:
+   - signed byte N -> allocate three parallel arrays of length N: short array `c`, short array `b`, byte array `d`;
+   - for each entry: signed short into `c[j]`, signed short into `b[j]`, signed byte into `d[j]`.
+
+For group zero, the parser uses each pair of short coordinates and the referenced `Lm/k` descriptor's `d/e) values to compute minimum and maximum bounds. It stores the resulting extents in `m/f.h` and `m/f.i`. These are the dimensions later copied into live `b0/u.t/u` fields by the outer +11 handler.
+
+5. signed short R -> allocate `m/f.d[R]`;
+6. if `m/f.f >= 201`, the parser groups the following signed shorts into the 16-slot `e) matrix according to its internal range logic; otherwise it reads exactly R signed shorts into `d).
+
+The `f >= 201` branch is present in the generic parser. The mob-loading call path creates a fresh `m/f` and no write to `m/f.f` was found in the `b0/u.n()` initialization path, so the exact circumstances in which this alternate branch is used remain a separate question.
+
+### 373.3. Nonzero-mode parser: m/f.e(mode, byte[])
+
+The nonzero-mode handler wraps the supplied bytes in a `DataInputStream` and reads the same broad record families:
+- signed-byte count and `Lm/k` records;
+- signed-short count and `LH/b` groups with nested signed-byte entry counts;
+- signed-short count and a plain signed-short `m/f.d` array.
+
+Its first descriptor fields differ by mode:
+- when mode == 1, `Lm/k.b` and `c` are read as unsigned bytes;
+- for other nonzero modes, those two fields are read as signed shorts;
+- `a` remains a signed byte, while `d/e` are read as unsigned bytes.
+
+Unlike `m/f.b`, this method does not enter the `f >= 201` 16-slot grouping branch; it reads the trailing `d) array directly. Both parser methods catch exceptions locally and return, so truncated or malformed payloads can leave a partially populated `m/f` object. Do not treat successful method return as proof that every array was completely filled.
+
+### 373.4. Connection to live scene geometry
+
+The outer +11 response handler (section 372) copies `m/f.h` and `m/f.i` into every matching `b0/u` instance. The mob renderer uses those bounds while drawing the loaded `img.png` frame data. Thus the resource response affects both:
+- the shared cached mob-definition data (`Z/x.f -> m/f`);
+- the dimensions of each currently instantiated scene actor that references that definition index.
+
+The exact semantic names of `Lm/k` fields, `LH/b` arrays, `m/f.d` indices, and the 16-slot matrix remain unresolved. Keep their primitive types, signedness, counts, and nested order exactly as observed.
