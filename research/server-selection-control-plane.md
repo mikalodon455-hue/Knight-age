@@ -18760,3 +18760,13 @@ A separate inbound dispatcher branch calls `MainActivity.b(message)`; that callb
 ### 420.5. Limits
 
 This establishes the client-side billing integration and the shape of the purchase notification. It does **not** prove the server-side receipt-validation algorithm, what each SKU grants, whether the duplicated arrays intentionally represent two product classes, or the exact inbound response opcode. The inspected billing and call-site Smali files are byte-identical in REA #37 and #38; this is a class-level cross-check, not proof that every APK file is identical.
+
+
+## 421. “Collection book” and “Buy more gems” are real in-game UI labels
+
+A separate UI trace confirms the two features mentioned in the current discussion are present in the game client itself:
+
+- Localization field `Z/Y.h` is **“Collection book”** in the English table (`Z/S`), **“Sổ sưu tầm”** in the Vietnamese table (`Z/Q`), and **“Buku koleksi”** in the Indonesian table (`Z/Y`). The menu builder `b0/y.P0()` inserts this localized field into the `b0/y.r2` option-label array; the screen renderer consumes that array. This confirms a Collection Book menu option exists in the client UI.
+- Localization field `Z/Y.j` is **“Buy more gems”** in English (`Z/S`), **“Nạp Ngọc”** in Vietnamese (`Z/Q`), and **“Beli lebih gems”** in Indonesian (`Z/Y`). The `b0/y` renderer draws this label in UI states 14 and 26.
+
+**Limits:** this trace confirms the labels and their UI placement, but does not yet identify the collection-book data source, the exact screen opened by selecting it, the gem-top-up click callback, or whether top-up invokes the Google Play SKUs from section 420 directly. The relevant `Z/Y`, `Z/S`, `Z/Q`, and `b0/y` Smali files are byte-identical between REA #37 and #38.
