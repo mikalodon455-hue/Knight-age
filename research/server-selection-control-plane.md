@@ -18712,3 +18712,51 @@ The only writes to `b0/e.f0` in the recovered Smali are in the singleton accesso
 Section 37 already established `Y4` as the locally controlled player entity. The profile renderer's `f0` condition therefore selects the local-player formatting path: for the local player it generates the progression-style string through `H()`; for the other singleton/entity path it displays the stored `W0` text. No other assignment to `f0` was found in the complete REA #38 decoded Smali tree.
 
 **Limit:** this identifies the flag's observed initialization for the two singleton accessors; it does not assign a gameplay name to the progression value or the server-provided `W0` text. Relevant class files are byte-identical between REA #37 and #38.
+
+
+## 420. Google Play in-app purchase lifecycle: SKU catalogue, server notification, and consumption
+
+**Evidence:** REA #37 and #38 decoded Smali. The following relevant files are byte-identical across the two artifacts:
+- `com/blue/dragonball/MainActivity.smali` — `b8e69bef373358cd7d4e0abc5a0ec4a88aebcfc99afe1808b163b467e1e6f6a0`
+- `com/android/vending/billing/InapV3.smali` — `8a69ab4f50d3427e830fa084c7c066f6044e5c290d36916b2989d20bfe0e1422`
+- `com/android/vending/billing/AndroidInappBilling.smali` — `3bbe2860ae4d6033fcf0b9a519dc946803ab9833896c6f8869cd8f31050235f4`
+- `a0/b.smali` — `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`
+- `M/a.smali` — `280426a2773b7207132bfbf32ed8cf19d05395480c2a7c99e89ef2d31a711a64`
+
+### 420.1. Billing initialization
+
+The activity initializes singleton `InapV3` with the current Activity. The wrapper checks for Google Play's billing bind service using action `com.android.vending.billing.InAppBillingService.BIND` and package `com.android.vending`; it constructs its billing helper and product/subscription caches. If the service is not found, it displays an availability warning. The billing-ready callback sets `readyToPurchase=true`.
+
+### 420.2. Product identifiers
+
+`MainActivity` defines two static arrays of five identifiers. Both arrays contain the same five strings:
+- `nr_nap_25`
+- `nr_nap_150`
+- `nr_nap_350`
+- `nr_nap_800`
+- `nr_nap_2500`
+
+Do not infer currency, exact quantity, or displayed price from the SKU suffix alone.
+
+### 420.3. Purchase success notification to the game connection
+
+When the billing wrapper reports a successful purchase, `InapV3.onProductPurchased` retrieves the purchase record from its local product cache and calls `La0/b.x0(productId, purchaseToken, "")`.
+
+`a0/b.x0` constructs outbound outer **0x72** and writes exactly three modified-UTF strings in this order:
+1. product identifier;
+2. purchase token;
+3. empty string.
+
+The token is sensitive transaction data; this report documents the field position only and does not reproduce any real token or credential.
+
+### 420.4. Purchase consumption
+
+`MainActivity.a()` invokes `InapV3.handleAllPurchases()`. That method iterates both five-element SKU arrays and calls `consumePurchase(sku)` for every entry.
+
+`consumePurchase` looks up the purchase in the cached product records, extracts its token, invokes Google Play Billing API v3 `consumePurchase(3, packageName, token)`, and clears the local cache entry after a successful result. This is consumption of a consumable purchase, not evidence of a refund or of the server granting a particular game item.
+
+A separate inbound dispatcher branch calls `MainActivity.b(message)`; that callback reads one UTF SKU, consumes two following bytes without retaining them, then calls `consumePurchase(SKU)`. The exact outer message ID and meaning of the two bytes are not assigned here.
+
+### 420.5. Limits
+
+This establishes the client-side billing integration and the shape of the purchase notification. It does **not** prove the server-side receipt-validation algorithm, what each SKU grants, whether the duplicated arrays intentionally represent two product classes, or the exact inbound response opcode. The inspected billing and call-site Smali files are byte-identical in REA #37 and #38; this is a class-level cross-check, not proof that every APK file is identical.
