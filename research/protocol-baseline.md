@@ -1208,3 +1208,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -95 Active point update, section 406, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -95 reads exactly one signed int32, widens to long `b0/e.S`; UI renders it under localized label `Active point` via `LM/a.r(long)`. It sits beside outer -96 ranking-list handling in the same dispatcher, but no strict co-delivery/correlation is proven. Preserve int32 wire width.
+
+
+- **Outer -98 server prompt, section 407, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound mode byte; if 0, reads [UTF title/message, UTF Yes-callback data] and shows Yes/No dialog. Callback IDs 0xD8E4D (Yes) and 0xD8E4C (No) both map to `throw null` in `f0/a.e`; neither sends a packet. Nonzero mode has no additional fields in this branch. Treat as a server prompt with a client callback failure, not a completed response exchange.
