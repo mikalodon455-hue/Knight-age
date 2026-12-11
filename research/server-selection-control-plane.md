@@ -18686,3 +18686,18 @@ The cross-check confirms the same client-side sequence:
 4. `b0/y.c1(entity)` selects screen state **D=13** and stores the profile target.
 
 **Evidence boundary:** this verifies the inspected decoded classes are identical across REA #37 and #38. It does not establish that the full APKs are byte-identical, that the consumed response int32 is a correlation key, or what unit/meaning the int64 and extra UTF field have beyond the displayed “Power” line and additional profile text.
+
+
+## 418. Profile secondary line is conditional: server text or locally formatted progression string
+
+Further tracing of the D=13 profile renderer in `b0/y` narrows the meaning of the second field from section 416:
+
+- The renderer checks whether `b0/e.m > 0`. Only then does it draw the secondary line.
+- If entity flag `b0/e.f0` is false, it draws the server-provided modified-UTF field `b0/e.W0`.
+- If `f0` is true, it does **not** draw `W0`; it calls `b0/e.H()`.
+- `H()` formats a local string from `V0[G]` and `Q`: `V0[G] + "+" + floor(Q/100) + "." + (Q mod 100) + "%"`.
+- The same renderer separately displays localized **Power** from `m`, using `LM/a.r(m)`.
+
+Therefore the UTF field is a conditional profile subtitle/text value, not universally the displayed second line. The locally generated alternative is a percentage-like progression string. The exact semantic label of the subtitle and the meaning/unit of `m` beyond its “Power” label remain unproven.
+
+**Cross-check:** the relevant `b0/y.smali` and `b0/e.smali` files are byte-identical between REA #37 and #38. This is client-side evidence only.
