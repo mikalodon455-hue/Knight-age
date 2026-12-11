@@ -1181,3 +1181,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -47 clan-name search exchange, section 397, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** when the text-entry context is `Masukkan nama clan` (“Enter clan name”), `q0(String)` sends outer -47 with one modified UTF clan name. Inbound -47 reads signed-byte count; zero displays `Tidak bisa menemukan clan` (“Cannot find clan”) and clears results; otherwise it replaces `b0/y.X` with `La/a` records [int32 clan ID, UTF clan name, UTF, short, UTF, UTF, unsigned byte, unsigned byte, int32], then refreshes the result UI. This closes the client-side search/result path; semantics of non-name fields remain open.
+
+
+- **Outer -51 inbound mode-1 status line, section 398, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** after the common notification prefix, mode1 reads three signed bytes j,k,flag. When related ID differs from local player and j<k, it attaches a localized label; if `m/b` status UI exists, `b0/y.u1(j,k)` writes `Diterima j/k` (“Accepted j/k”) into its final text row. The third byte is treated as true only when exactly 1. This confirms a visible accepted/progress counter but not its domain.
