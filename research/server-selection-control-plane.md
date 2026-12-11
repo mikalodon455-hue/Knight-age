@@ -14905,3 +14905,75 @@ Los cuatro nombres tienen funciones distintas y no deben colapsarse en un único
 **Pendiente:** mapear índice por índice el significado de `Z/d.a/b/c/d/e/f`; documentar todas las ramas de `m/n`; determinar si los registros NR_dart se indexan por el mismo espacio de IDs que `Z/L.k - 100` en todas las variantes.
 
 **Evidencia:** REA workflow #440, APK original, `b0/l.w0()`; `Z/E.b()`; `Z/E` renderer; `b0/e` renderer; `m/n`.
+
+
+## 317. Lm/n: proyectil guiado NR_dart y aplicación de deltas HP/KI al completar
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `m/n.smali`; manager `m/d.smali`; `b0/l` update/render loops; `b0/e.z(JJZZ)`; tabla `b0/l.w1:Z/d[]` (NR_dart, sección 316).
+
+### 317.1. Constructor y registro
+
+`Lm/n.c(x,y,hpDelta,kiDelta,actor,dartIndex)` crea una instancia `Lm/n` y la agrega a `Lm/d.b`. Guarda:
+- `k/l`: posición inicial x/y;
+- `n/o`: dos valores long que se aplican al final;
+- `p`: entidad propietaria/destino;
+- `h`: `b0/l.w1[dartIndex]`, definición `Z/d` de NR_dart;
+- `g`: velocidad inicial tomada de `Z/d.i`;
+- `i`: ángulo inicial calculado desde el origen hacia `actor.p/q`;
+- `j`: componente de velocidad derivada de ángulo y magnitud.
+
+El manager `Lm/d` mantiene seis vectores estáticos. `Lm/n` usa el bucket `b`; el update de escena llama `b()` y el renderer llama `a(renderer)` para cada objeto del bucket.
+
+### 317.2. Movimiento y seguimiento
+
+En cada `b()`:
+1. crea hasta `Z/d.h` componentes `Lm/p` si `Z/d.c` tiene elementos;
+2. calcula la diferencia entre `actor.p/q` y la posición actual `k/l`;
+3. si el actor está en estados `w=5` o `w=14`, o la referencia no está disponible, aplica la rama de ajuste/seguimiento correspondiente;
+4. incrementa el contador local `m`;
+5. vuelve a calcular el ángulo objetivo y lo suaviza por pasos de 15 grados, usando normalización angular;
+6. aumenta `g` en 0x400 por tick hasta el máximo 0x2000;
+7. convierte seno/coseno a componentes fixed-point de 10 bits y actualiza `k/l` mediante `r/s` como acumuladores fraccionarios;
+8. avanza los índices de frame de cada `Lm/p` y elimina los que superan la longitud de `Z/d.c`.
+
+El límite de vida cambia según el modo de mapa `b0/J.q`: 0x258 ticks en una rama y 0x3C en la otra. También puede finalizar si el actor se aleja o si el proyectil ya llegó a la zona de destino. El ángulo se reajusta cuando la diferencia supera los umbrales de 90 grados o la distancia cae por debajo del umbral pequeño.
+
+### 317.3. Resultado al terminar: HP/KI y sentinelas
+
+Cuando el efecto termina o pierde su objetivo válido, elimina la instancia de `Lm/d.b`. Si el actor sigue siendo válido:
+- si `o == -1`, no aplica callback de recurso;
+- si `o == -100`, llama `m/o.d(80,actor,1)` como ruta especial;
+- en otro caso llama `actor.z(n,o,true,false)`.
+
+Después, si `o != -1`, llama también `m/o.d(81,actor,1)`.
+
+`b0/e.z(JJZZ)` confirma el significado de los dos longs:
+- resta `n` de `b0/e.L`;
+- resta `o` de `b0/e.K`;
+- limita ambos valores a cero;
+- si `n > 0`, muestra texto flotante negativo con el daño HP; si `n <= 0`, muestra la cadena localizada `Z/Y.v2` (“Meleset”, Miss);
+- los textos de los campos están etiquetados por `Z/Y.N4 = HP` y `Z/Y.O4 = KI` en el catálogo indonesio.
+
+Por tanto, `n/o` son deltas HP/KI aplicados al completar el efecto; los valores -1 y -100 en `o` son sentinelas de control, no cantidades normales de KI.
+
+### 317.4. Renderer y uso de NR_dart
+
+`Lm/n.a(renderer)` combina varios bloques de `Z/d`:
+- `d[]` y `c[]` seleccionan sprites por índice de cada `Lm/p`;
+- `b[][]` y `a[][]` seleccionan frames centrales por índice de animación global `Lf0/a.M`;
+- `e[]` o `f[]` seleccionan sprites adicionales alternando por paridad de `M`;
+- `g` se compara con un valor aleatorio de 0–99 para decidir si dibujar esos extras;
+- `h` define el número de componentes;
+- `i` alimenta la magnitud de velocidad inicial.
+
+También usa tablas trigonométricas/angulares locales para orientar el dibujo según `i` (ángulo), y puede reproducir un sonido cuando el origen está dentro del área visible. El efecto es una entidad visual con movimiento y consecuencia de juego al terminar, no un simple sprite decorativo.
+
+### 317.5. Límites
+
+- La clase recibe un actor destino y dos longs de resultado, pero no se identifican aquí los paquetes que originan cada instancia.
+- Los efectos con `o=-100` y `o=-1` tienen caminos distintos; no normalizar los sentinelas como valores de daño.
+- El callback `b0/e.z` es local: el método no construye por sí mismo un paquete de red para aplicar el daño.
+
+**Pendiente:** mapear cada callsite de `Lm/n.c` a su paquete o acción de escena; identificar las operaciones `m/o.d(80/81)`; comprobar si los valores HP/KI también llegan en un paquete de estado separado que confirma el resultado del proyectil.
+
+**Evidencia:** REA workflow #440, APK original, `m/n.c(IIJJLb0/e;I)`, `m/n.b()`, `m/n.a(La0/b)`, `b0/e.z(JJZZ)`, `b0/l` loops.
