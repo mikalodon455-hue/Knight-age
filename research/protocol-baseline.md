@@ -1261,3 +1261,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Billing recovery and acknowledgement routing (section 425, REA #37/#38):** inbound outer 0x72 dispatches to MainActivity.b, which reads a UTF SKU, consumes two following bytes without storing them, then calls InapV3.consumePurchase(SKU). Inbound outer -30 (wire byte 0xE2) dispatches through a0/a.k; after player/session fields are parsed it calls MainActivity.a -> InapV3.handleAllPurchases(), which iterates the two SKU arrays and attempts to consume cached purchases. Meaning of the two acknowledgement bytes and server-side receipt/reward behavior remain unknown.
+
+
+- **Collection Book row request (section 426, REA #37/#38):** the only second call site of La0/b.d is b0/A.l(1), which sends outer 0x7F subcommand 1 plus the selected b0/r record ID as a signed short. The inbound subcommand-1 parser reads that ID plus one byte and updates the record's k field. The operation's semantics remain unknown. Full-tree call-site search found only outbound subcommands 0 and 1; subcommands 2–4 are currently observed only as inbound update handlers.
