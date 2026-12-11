@@ -17242,3 +17242,93 @@ Therefore the response path assumes the corresponding `Z/x.f` object still exist
 - Model the LRU as 16 resident definition indexes, not 15.
 - Do not add a pending-request set to the observed protocol description.
 - A robust reimplementation may choose to tolerate a late response after eviction, but that would be a deliberate hardening beyond the original client behavior.
+
+
+## 385. Outer -107 has an inbound three-mode handler in a0/a.n; mode 2 replaces a broad local-player profile/skill state
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sparse-switch entry `-0x6B -> :sswitch_f` in `a0/a.n(LY/a;)`; outbound construction in `b0/y.C()`; `b0/e.x0()`, `y0()`; `Z/r.a(short)`; `Z/O.a(short)`.
+
+### 385.1. Correcting the earlier receive-side boundary
+
+Section 32 correctly recorded that the gameplay/control dispatcher `M/a.V` has no dedicated outer -107 branch. The main message dispatcher `a0/a.n` does have one: its sparse switch maps **-107 (0x95)** to `:sswitch_f`. Therefore the earlier negative finding applies only to `M/a.V`, not to all inbound dispatch.
+
+### 385.2. Outbound request path
+
+The only recovered outbound constructor for outer -107 is in `b0/y.C()`, mode branch `b0/e.M1 == true`, selected UI index `x0 == 3`. It:
+1. calls `b0/H.c()`;
+2. constructs outer -107;
+3. sends it with **no payload bytes**;
+4. sets the local loading/state value `v0 = 20`.
+
+No request identifier or additional selector is sent. The response handler below is on the same outer ID, but the client code does not establish a transaction ID linking a particular request to a particular response.
+
+### 385.3. Inbound mode byte 0 and 1
+
+The inbound handler first reads one signed byte mode:
+- mode 0 sets local `b0/e.M1 = false`;
+- mode 1 sets local `b0/e.M1 = true`;
+- modes other than 0, 1, or 2 take no further parsing branch.
+
+These modes are not followed by additional fields in the handler. `M1` is then used by `b0/y.C()` to select different menu-index dispatch tables, so this packet controls which UI action mapping is active.
+
+### 385.4. Inbound mode 2: player-state prefix and Z/l records
+
+Mode 2 calls `b0/H.a()`, then reads and applies the following ordered payload:
+
+1. signed short -> `b0/e.e2`;
+2. if `b0/e.z == 0`, set `i2 = 0`;
+3. call `b0/e.x0()` and `b0/e.y0()` to derive `g2/f2) from `z`:
+   - z 0 -> g2 57, f2 58;
+   - z 1 -> g2 59, f2 60;
+   - z 2 -> g2 57, f2 58;
+   - other z values leave these derived fields unchanged;
+4. unsigned byte count N -> replace `b0/e.v0:[Z/l` with N slots.
+
+For each slot:
+- read signed short definition ID;
+- if ID == -1, leave the slot null and consume no other fields for that record;
+- otherwise create `Z/l`, resolve `Z/q` with `Z/r.a(ID)`, then read int32 -> `Z/l.g`;
+- consume two modified UTF strings (their values are not retained by this branch);
+- read unsigned byte part count; if nonzero, allocate `Z/o[]` and parse each entry through `a0/a.u(Y/a)`;
+- inspect `Z/q.b`: if 0, copy `Z/q.g` to `b0/e.g2`; if 1, copy it to `b0/e.f2`; other values do not update either field.
+
+### 385.5. Remaining scalar and skill fields
+
+After the `v0` records, mode 2 reads in this exact order:
+- five signed int64 values -> `b0/e.L`, `M`, `K`, `N`, `O`;
+- modified UTF -> `b0/e.X`;
+- modified UTF -> `b0/e.W0`;
+- signed int64 -> `b0/e.m`;
+- signed int64 -> `b0/e.R`;
+- signed byte -> `b0/e.o`;
+- signed short -> `b0/e.U0`;
+- signed short -> `b0/e.t3`;
+- signed byte -> `b0/e.E`;
+- signed int64 -> `b0/e.P`;
+- signed byte skill count -> replace `b0/e.w0:[Z/K`.
+
+For each skill slot:
+- read signed short skill ID;
+- if not -1, resolve via `Z/O.a(ID)`;
+- if -1, create a new `Z/K`, leave its `a` definition null, and read one modified UTF into `Z/K.l`.
+
+Finally read signed byte -> `b0/e.D`, then signed short -> `b0/e.F`.
+
+The parser replaces the `v0` and `w0` arrays rather than incrementally merging them. The two per-record UTF strings in the `v0` block are consumed but discarded.
+
+### 385.6. UI rebuild after mode 2
+
+After the final short:
+- if screen width `f0/a.T` exceeds `2 * b0/y.L2`, the client creates a new secondary `b0/y` controller in `f0/a.d0`, seeds `P[7]` with a one-cell empty-string table, calls `V0()` and `n1()`, then refreshes the primary `f0/a.c0` controller with `j1()` and `n1()`;
+- otherwise it installs `Z/Y.I0` into `f0/a.c0.P[21]`, then calls `j1()` and `n1()`.
+
+This proves the mode-2 payload feeds a broad local-player data/UI refresh with item-like `Z/l` records and skill-definition references. It does **not** by itself prove that the screen is inventory, equipment, character sheet, or any named domain panel.
+
+### 385.7. What remains unknown
+
+- Meaning/units of `e2`, the five long fields, `m/R/P`, `U0/t3`, `E/D/F), and `o`.
+- Meaning of `Z/q.b` categories 0 and 1 in this packet.
+- Whether mode 2 is the direct response to the empty outbound -107 request or an unsolicited state push using the same opcode.
+- The server-side interpretation of the mode 0/1 toggle.
+
+**Compatibility note:** preserve the signed versus unsigned count distinctions, the -1 sentinels, the two discarded UTF strings, and the complete field order. Do not treat this as the same initialization packet as outer -30/subcommand 0; it uses different fields and replacement arrays.
