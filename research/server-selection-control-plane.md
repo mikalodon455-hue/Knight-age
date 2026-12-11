@@ -17415,3 +17415,70 @@ The mode-2 receive handler replaces `v0` and `w0`, updates the scalar state incl
 
 The code does not establish that every array element is an equipped item or that every `Z/K` entry is a learned skill; those labels are plausible from the tab and class roles but the exact item/skill field semantics remain to be traced. The tab names and the backing-array counts are directly confirmed.
 
+
+
+## 388. Outer -59 is a three-field entity-action/confirmation exchange; the response opens an OK/Close dialog
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.g0(byte,byte,int)`; callbacks in `Z/c.d()`; inbound `a0/a.n()` packed-switch entry `-0x3B -> :pswitch_44`; `b0/l.u0(byte,int,String)`.
+
+### 388.1. Exact outbound envelope
+
+`La0/b.g0(BBI)` constructs outer **-59 (0xC5)** and writes, in order:
+1. signed byte action family;
+2. signed byte action subtype;
+3. signed int32 entity ID.
+
+No UTF, count, or extra fields are written by this sender.
+
+### 388.2. Recovered callback payloads
+
+The seven direct `g0(BBI)` call sites in `Z/c.d()` produce these argument patterns:
+
+| Callback | Payload fields after outer -59 | Behavior |
+|---|---|---|
+| `0x7D3` | `[0, 3, entityId]` | initial action request |
+| `0x7D4` | `[0, 4, entityId]` | initial action request |
+| `0x7D5` | `[1, 4, entityId]` or `[1, 4, 0]` if entity lookup fails | OK/confirmation path |
+| `0x7D6` | `[2, 4, currentSecondaryEntityId]` | selected `Tinggalkan` (“Leave”) option |
+| `0x7D0` | `[1, 3, entityId]` or `[1, 3, 0]` if lookup fails | OK/confirmation path |
+
+Callbacks `0x7D1` and `0x7D9` do not send this packet in their inspected branches; they close/dismiss the local prompt. Callback `0x7D7` refreshes UI state without sending -59.
+
+The `Tinggalkan` menu entry is constructed in the D=21 student/Disciple UI path (section 387), with callback `0x7D6` and the selected `Z/l` object as callback data. The callback then uses the current secondary entity `b0/e.I0.y` as the network entity ID and sends `[2,4,id]`.
+
+### 388.3. Inbound outer -59 response
+
+The main receive dispatcher maps outer **-59** to `:pswitch_44`. It reads:
+1. signed byte mode;
+2. signed int32 entity ID;
+3. signed int32 value, consumed but not retained by this handler;
+4. modified UTF message string.
+
+It passes `(mode, entityId, message)` to `b0/l.u0()`.
+
+### 388.4. Response-to-dialog mapping
+
+`b0/l.u0(mode, entityId, message)` first resolves the entity by ID using `b0/l.D(id)`. If no entity is found, it returns without showing a dialog.
+
+For a found entity:
+- mode **3** creates a prompt titled with the received UTF string and two options:
+  - `OK` -> callback `0x7D0`, which sends `[-59, 1, 3, entityId]`;
+  - `Tutup` (“Close”) -> callback `0x7D9`, which closes the prompt without a -59 send.
+- mode **4** creates the same message/close prompt, but:
+  - `OK` -> callback `0x7D5`, which sends `[-59, 1, 4, entityId]`;
+  - `Tutup` -> callback `0x7D9`, no -59 send.
+
+Other response mode bytes do not create either prompt in this method.
+
+### 388.5. Confirmed round-trip shape and limits
+
+For the student leave action, the observed client path is:
+
+`-59 / [2, 4, studentEntityId]`
+→ inbound `-59 / [mode, entityId, ignoredInt32, UTF message]`
+→ if mode 4 and entity exists, show `OK / Tutup`
+→ selecting OK sends `-59 / [1, 4, entityId]`.
+
+The same handler supports a mode-3 confirmation path using `[0,3,id]` followed by `[1,3,id]`.
+
+The packet structure and UI transitions are confirmed client-side. The remote server's business meaning for action pairs 0/3, 0/4, 1/3, 1/4, and 2/4 is not fully proven beyond the localized `Tinggalkan` label on the 2/4 entry. The second response int32 is deliberately recorded as consumed/ignored, not assigned a semantic name.
