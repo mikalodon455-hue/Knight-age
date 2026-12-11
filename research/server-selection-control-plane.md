@@ -15138,3 +15138,64 @@ La ruta `b0/u.D()` también crea `Lm/n` con `n=o=-100`, así que reproduce la mi
 **Pendiente:** identificar visualmente los wrappers NR_effect 80 y 81; mapear las demás llamadas a `m/o.d/f`; comprobar si los overlays se cancelan al cambiar de estado o solo por completar sus ciclos.
 
 **Evidencia:** REA workflow #440, APK original, `m/o.d(ILb0/e;I)`, `m/o.f(ILb0/u;)`, `m/o.a(La0/b)`, `m/o.b()`, `m/n.b()`, `b0/u.D()`.
+
+
+## 321. Runtime scheduler for visual instances: six buckets, update order, render passes, and cleanup boundaries
+
+**Evidence scope:** original APK input extracted from workflow artifact #440; original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; decoded original Smali under `decoded-original/smali`. This section is a source-level audit of the runtime manager, not a server-protocol claim.
+
+### 321.1. Abstract manager and bucket registry
+
+`m/d` is an abstract runtime-instance base with two required operations:
+- `b()`: per-tick/update operation.
+- `a(La0/b;)`: draw operation using the game renderer.
+
+Its static initializer creates six independent `h0/g` vectors: `m/d.a` through `m/d.f`. They are not six different classes or six packet channels; they are six runtime registries.
+
+The original source confirms four concrete subclasses:
+- `m/g` registers in bucket `a`.
+- `m/b`, `m/n`, and `m/o` register in bucket `b`.
+- `m/n` is the guided NR_dart trajectory already described in section 317.
+- `m/o` is the NR_effect overlay instance already described in section 320.
+- `m/b` is a separate text/UI presentation instance; its full lifecycle and all producers require their own trace.
+- `m/g` is a short frame-sequence visual instance; see section 322.
+
+### 321.2. World update order and deferred removal
+
+The world-scene update method `b0/l.g()` processes the manager registries in this order:
+1. Iterates bucket `c) backwards. For each object found there, removes the same object from bucket `b), then removes it from `c). This is a deferred-removal pattern; the code that populates `c` was not identified in the scanned original Smali.
+2. Iterates bucket `b) and calls `b()` on each instance.
+3. Iterates bucket `d), then `e`, then `f`, calling `b()` on each.
+4. Iterates bucket `a) and calls `b()` on each.
+5. Continues with other world systems, including `m/a.k()`, entity and scene-object processing.
+
+This ordering matters: bucket `c` is consumed as a removal queue before the active bucket `b` is advanced in that tick. Do not model all six vectors as one undifferentiated list.
+
+### 321.3. Separate render passes
+
+The scene renderer `b0/l.d(La0/b)` draws several manager buckets at different points in the world pass:
+- bucket `f` is drawn before the main entity-associated overlay work;
+- bucket `b` is drawn later, but instances of `m/b` are explicitly skipped in this pass;
+- bucket `e` is drawn only when `f0/a.r()` is false;
+- bucket `d` is drawn in its own subsequent pass.
+
+Bucket `a` has a separate UI render call: `b0/y.T(La0/b)` iterates it and calls `a(renderer)`. This is not the same render pass as the world scene. The `m/g` class is therefore managed by the same abstract base but presented through a UI-layer draw route.
+
+Other rendering contexts also iterate bucket `b`: `g0/e.onDraw()` and `b0/B.g()` / `h0/d.g()` have independent draw/update loops. These are additional consumers, not proof that the same instance is simultaneously drawn in every context; the active scene/UI gates determine which loop runs.
+
+### 321.4. Reset and cleanup
+
+- `b0/l.A0()` clears buckets `a), `b), `d), `e), and `f), and also clears other scene registries.
+- The same method clears bucket `c` only indirectly? No: its explicit clear list includes `b), `e), `d), `f), and `a`; it does **not** explicitly clear `c` in the inspected method. Preserve this distinction rather than assuming a blanket six-bucket reset.
+- `Z/c.d()` has a separate state-transition branch that explicitly clears buckets `d) and `b`.
+- `m/b.b()`, `m/g.b()`, `m/n.b()`, and `m/o.b()` can remove their own instances when their respective terminal conditions are met.
+
+### 321.5. Bounded unknowns
+
+A full scan of the 580 decoded original Smali files found no direct `addElement` producer for buckets `c), `d), `e), or `f` among the four identified concrete `m/d` subclasses. This is bounded negative evidence, not proof that the vectors are never populated: indirect/reflection paths or code outside the scanned app classes remain possible.
+
+The exact purpose of the secondary update/render loops in `b0/B`, `h0/d`, and `g0/e` must be read with their screen-state gates before assigning a gameplay name to them.
+
+**Implications for a compatible server:** these vectors are client runtime presentation state. Their update/draw cadence and cleanup are not themselves server messages. A server emulator should reproduce the authoritative state/events that cause instances to be created, updated, or removed, but should not attempt to transmit client-side frame ticks or local render-bucket operations as protocol commands.
+
+**Evidence:** original APK workflow artifact #440; `m/d.<clinit>()`; `m/b`, `m/g`, `m/n`, `m/o`; `b0/l.g()`; `b0/l.d(La0/b)`; `b0/l.A0()`; `b0/y.T(La0/b)`; `b0/B.g()`; `h0/d.g()`; `g0/e.onDraw()`; `Z/c.d()`.
