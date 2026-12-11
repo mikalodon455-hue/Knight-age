@@ -16926,3 +16926,110 @@ Keep the directions separate:
 - the outbound packet is not outer -34 and does not include the selected text.
 
 The remaining unknowns are the localized sentinel's actual user-facing label in each locale, the server's interpretation of +22/[4,index,0], and whether the same +22 mode is used by other UI families.
+
+
+## 378. Outer +33 opens a two-layer actor action menu; callbacks emit three distinct outer +22 argument patterns
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n(LY/a;)` direct comparison for outer +33; `Z/A.f` loaded by the NRmap parser; `b0/t.c(Lh0/g;)`; callback dispatcher `f0/a.e(ILjava/lang/Object;)`; sender `a0/b.Y(III)`.
+
+### 378.1. Outer +33 inbound payload and list assembly
+
+The receive dispatcher identifies outer **+33 (0x21)** and enters a dedicated branch. The branch first calls `b0/H.a()`, `f0/a.c()`, and `f0/a.d()` to reset/prepare the relevant UI state.
+
+It then repeatedly reads modified UTF strings until a read throws (the branch catches this end-of-stream condition). There is **no explicit record count** in this portion. Each string becomes a `Z/c` item with:
+- callback target: singleton `f0/a.x`;
+- callback ID: `0x15AF6`;
+- callback data: null.
+
+After the UTF sequence ends, the handler obtains the local controlled actor reference `b0/e.H0` (a `Z/z`). If it is null, the message is closed and the branch returns; the menu is not presented.
+
+When H0 exists, the handler additionally iterates the active actor's local definition matrix `H0.k5.f` (`Z/A.f:[[String]])). For every row it adds another `Z/c` item:
+- visible label = row element 0;
+- callback ID = `0x15AF4`;
+- callback data = the entire row array.
+
+The combined server-supplied entries and definition-backed entries are passed to `b0/t.c()`. The `Z/A.f` matrix is part of the NRmap quest-giver definition catalog from section 371; this is a concrete link from a server-triggered menu to per-definition local strings.
+
+### 378.2. Server-list branch: callback 0x15AF6
+
+When a server-supplied entry is selected, callback `0x15AF6`:
+1. invokes `m/b.d("", 1, H0)` using the current local actor;
+2. sends outer +22 through `La0/b.Y(III)` with arguments `[4, currentMenuIndex, 0]`.
+
+The selected display string is not serialized. The first byte is the fixed action-family value 4; the second is the selected index in the combined menu controller; the third is zero.
+
+### 378.3. Definition-matrix branch: callbacks 0x15AF4 and 0x15AF5
+
+Selecting a definition-backed row invokes callback `0x15AF4` with that row's `String[]` as callback data.
+
+- If the row has more than one element, the client builds a child list from elements **1 through end**. Each child is a `Z/c` item with callback ID `0x15AF5`; callback data is an Integer holding the parent row index. The child list is displayed through `b0/t.c()`.
+- If the row has one or fewer elements, the client sends immediately through `Y(III)` using `[currentActorDefinitionId, parentRowIndex, 0]`.
+
+When a child callback `0x15AF5` fires, it sends `[currentActorDefinitionId, parentRowIndex, currentChildMenuIndex]` through the same outer +22 serializer.
+
+This gives a two-level client selection schema: actor-definition key + parent row index + child row index. The display strings are local NRmap definition data; they are not sent back in the packet.
+
+### 378.4. Unified outer +22 serializer and known call sites
+
+`La0/b.Y(III)` constructs outer **+22 (0x16)** and writes exactly three values with `DataOutputStream.writeByte`, in parameter order. These are signed-byte wire fields; the Java method accepts ints, but each is narrowed by `writeByte`.
+
+The recovered callback dispatcher has five call sites for this sender:
+- `0xD8E48`, from outer -34/mode 1: `[4, selectedIndex, 0]` (section 377);
+- `0x15AF6`, from outer +33 server-supplied list: `[4, selectedIndex, 0]`;
+- `0x15AF4`, from a local `Z/A.f` row with no child list: `[actorDefinitionId, parentRowIndex, 0]`;
+- `0x15AF5`, from a child row: `[actorDefinitionId, parentRowIndex, childIndex]`;
+- `0x15AF1`, from outer +57's one-entry server menu: `[actorDefinitionId, selectedIndex, 0]` (section 358).
+
+Thus outer +22 is a shared three-byte action envelope, not one single semantic operation. The first field distinguishes at least the fixed action value 4 from actor-definition-keyed choices. Keep all five call paths separate until server-side semantics are independently established.
+
+### 378.5. Receive-side boundary
+
+No dedicated outer +22 receive branch appears in the inspected `a0/a.n` or `M/a.V` dispatch tables. This is bounded negative evidence from the recovered client dispatchers; it does not establish how the remote server processes the request or whether another transport component handles any related response.
+
+**Open questions:** exact business meanings of action value 4 and the actor-definition-keyed choices; the role of the `m/b.d("",1,H0)` side effect; whether the server responds to +22 with another opcode or only mutates state through unrelated pushes.
+
+
+## 379. Outer +27 supplies a labelled action list; selecting a row sends only its signed-short action code
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sparse-switch entry `0x1B -> :sswitch_8` in `a0/a.n(LY/a;)`; callback dispatcher `f0/a.e(ILjava/lang/Object;)`; `b0/t.e(Lh0/g;)`.
+
+### 379.1. Inbound outer +27 payload
+
+The central receive dispatcher maps outer **+27 (0x1B)** to a dedicated menu parser. It reads:
+1. one modified UTF string, consumed but not retained by this branch;
+2. one signed byte N;
+3. N records, each containing:
+   - modified UTF display label;
+   - signed short action code.
+
+For each record it constructs a `Z/c` item with:
+- callback target: singleton `f0/a.x`;
+- callback ID: `0x15AF3`;
+- callback data: the signed-short action code boxed as `Short`.
+
+The vector is passed to `b0/t.e()`. That method delegates to `b0/t.c()` for list setup and then sets the controller's `j` flag. The menu's visible labels therefore come from the server, while the action values are retained separately as callback data.
+
+### 379.2. Selection callback and outbound packet
+
+When callback `0x15AF3` fires, the callback dispatcher unboxes the supplied `Short` and constructs a new outer **+27 (0x1B)** message. Its payload is exactly one signed short: the selected item's action code.
+
+The outbound packet does **not** include:
+- the selected row index;
+- the visible label;
+- the leading UTF string from the inbound packet.
+
+The round trip is therefore:
+
+`+27 / [UTF, signed-byte count, (UTF label, signed-short actionCode) × N]`
+→ local selectable list
+→ `+27 / [signed-short actionCode]`.
+
+### 379.3. Distinction from outer +22
+
+This is not the three-byte outer +22 selection family:
+- +27 returns a server-provided signed-short action code in a one-short payload;
+- +22 sends three signed bytes and can include a local actor-definition key and one or two menu indexes.
+
+The two menu systems share the local `Z/c`/ `b0/t` presentation infrastructure but have different packet identities and callback payloads. Do not normalize them into one generic selection packet.
+
+**Open questions:** the purpose of the leading inbound UTF string (the parser consumes it without retaining it); the semantic meaning of each action code; and whether other UI flows also send outer +27 outside callback `0x15AF3`.
