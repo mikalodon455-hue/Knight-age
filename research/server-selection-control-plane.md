@@ -18068,3 +18068,26 @@ This establishes the two distinct clan collections and their refresh styles:
 ### 401.5. Limits
 
 The parser proves the member count and record layout, but not the business meaning of each member statistic, timestamp, or role byte. Outer -56 action callbacks consume a selected `La/e` ID; the current roster Z is now the grounded member collection for those role-management actions, but any action on Y must remain separately gated by the active list state.
+
+
+## 402. Outer -56 action byte 3 is explicitly “Keluarkan anggota”; all four member-menu action values are now labelled
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; menu builder `b0/y` around callbacks `0x1389–0x138C`; callback dispatcher `b0/y.e()`; locale strings `Z/Y.s3`, `t3`, `u3`, `v3`.
+
+The previously unlabelled callback `0x138C` is created in the same selected-`La/e` clan-member context menu. Its visible text is `Z/Y.v3` = **“Keluarkan anggota”** (“Remove member”). It sends outer -56 with action byte 3 and the selected record's int32 ID.
+
+The four recovered mappings are therefore:
+| Action byte | Callback | Visible Indonesian label | Wire payload after -56 |
+|---:|---:|---|---|
+| 0 | `0x1389` | `Memerintah pemimpin` | int32 memberId, byte 0 |
+| 1 | `0x138A` | `Memerintah wakil pemimpin` | int32 memberId, byte 1 |
+| 2 | `0x138B` | `Bubarkan` | int32 memberId, byte 2 |
+| 3 | `0x138C` | `Keluarkan anggota` | int32 memberId, byte 3 |
+
+The menu builder gates the rows using the local player's `b0/e.a0` role byte and the selected member's `La/e.g` role byte. In particular:
+- action 1 is added when the selected member's role byte equals 1;
+- action 0 is added when the local player's role byte equals 0;
+- action 2 is added within that branch when the selected member's role byte equals 0;
+- action 3 is added when the local player's role byte is numerically lower than the selected member's role byte.
+
+These are UI visibility gates, not server-side authorization guarantees. The labels establish the client-visible action names, but the exact server semantics of “Memerintah” and “Bubarkan” are not independently validated. Keep the four action values distinct and preserve the signed-byte serialization.
