@@ -14335,3 +14335,138 @@ Aunque comparten outer +24, los subcommands no forman una sola estructura:
 
 
 
+
+
+## 307. Outer -30 subcommand 0x3E: actualización, precarga y reemplazo de habilidades Z/K
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `k(LY/a;)` (outer -30), rama subcommand `0x3E`; `a0/a.x(LY/a;)`; `Z/K.smali`; `Z/O.smali`; `b0/e.F(LZ/N;)`; `b0/l.W2/V2`; cadenas `Z/Y.t4/u4`.
+
+### 307.1. Enrutamiento
+
+Outer -30 (0xE2) delega en `a0/a.k(message)`. Ese handler lee un signed byte de subcommand. El valor `0x3E` llega a `:pswitch_1` de su packed-switch y llama `a0/a.x(message)`.
+
+### 307.2. Prefijo común
+
+`a0/a.x` lee:
+1. signed short `skillKey`;
+2. signed byte `mode` (si la lectura falla, el valor de modo queda en -1 y no se ejecuta una rama conocida).
+
+El método busca/actualiza objetos `Z/K` en la colección runtime `b0/e.m0` y usa dos identificadores diferentes:
+- `Z/K.b`: short `skillKey`, usado por los modos 0 y 1;
+- `Z/K.a.a`: byte de definición `Z/N.a`, usado para sincronizar/reemplazar la misma habilidad en varias colecciones.
+
+No intercambiar ambos IDs: son campos de anchura y función distintas.
+
+### 307.3. mode 0: actualizar el short m
+
+Lee un signed short adicional `newM`. Recorre `b0/e.m0` y compara `Z/K.b == skillKey`. En la primera coincidencia asigna `Z/K.m = newM` y termina. Si no encuentra la habilidad, no inserta una nueva.
+
+### 307.4. mode 1: precarga de veinte recursos nombrados
+
+Lee un signed byte `assetLevel`. Busca en `b0/e.m0` el `Z/K` cuyo `b` coincide con `skillKey`. Si lo encuentra, obtiene `definitionId = Z/K.a.a` y ejecuta exactamente veinte llamadas a `m/l.b` con nombres:
+
+`Skills_{definitionId}_{assetLevel}_{i}`, para `i = 0..19`.
+
+Usa `m/l.a` como caché de imágenes por nombre. Esta rama no escribe un nivel en `Z/K.c` ni envía una petición de red por cada frame: precarga/resuelve recursos locales nombrados.
+
+### 307.5. mode 2: reemplazo de habilidad y notificación de mejora
+
+Obtiene un nuevo `Z/K` mediante `Z/O.a(skillKey)`, que consulta la tabla estática de plantillas por short. Si la plantilla existe:
+- reemplaza en `b0/e.m0` la entrada cuya `Z/N.a` coincide con la nueva;
+- reemplaza también la coincidencia en `b0/e.n0`;
+- recorre y reemplaza las coincidencias en `b0/l.W2` y `b0/l.V2`;
+- si `b0/e.p0` corresponde a esa misma definición, reemplaza también el skill activo `p0`.
+
+Después agrega un mensaje al feed general `b0/l.E2` con el formato localizado:
+
+`Z/Y.t4 + skillName + Z/Y.u4 + skillLevel`
+
+En el catálogo indonesio del APK, `t4` es “Kamu baru saja mengupgrade” y `u4` es “ke”, es decir, “Acabas de mejorar [habilidad] a [nivel]”. Esto confirma que mode 2 representa una actualización/mejora de habilidad desde la perspectiva del cliente.
+
+### 307.6. Límites
+
+- El paquete es server → client; no se identificó un serializador saliente para esta rama.
+- mode 0 solo cambia `m`; mode 1 precarga recursos; mode 2 reemplaza objetos runtime y notifica.
+- No afirmar que mode 1 sea la operación de mejora: el texto de mejora se genera en mode 2.
+- La plantilla `Z/K` debe existir en `Z/O`; si no se encuentra, la rama no puede realizar el reemplazo descrito.
+
+**Pendiente:** traducir el significado funcional de `Z/K.m`; identificar qué UI o evento genera mode 0/1/2; rastrear si la notificación E2 también se acompaña de una actualización separada de puntos/recursos.
+
+
+## 308. Outer -28 subcommand 7: catálogo versionado de habilidades Z/N y caché NRskill
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `j(LY/a;)` (outer -28), rama `:pswitch_5`; parser `a0/a.c(DataInputStream)`; modelos `Z/N`, `Z/K`, `LG/y`; caché `Z/O.a`; persistencia `LM/a.Y/C`.
+
+### 308.1. Enrutamiento y persistencia de la carga
+
+Outer -28 (0xE4) entra en `a0/a.j(message)`, que lee un signed byte subcommand. El valor 7 corresponde a `:pswitch_5`.
+
+La rama:
+1. marca el stream para poder volver al inicio;
+2. llama `a0/a.c(stream)` para parsear el catálogo;
+3. resetea el stream;
+4. copia todos los bytes restantes a un array y los guarda en almacenamiento privado con clave `NRskill`;
+5. guarda el byte `b0/l.b2` como archivo/clave `NRskillVersion`;
+6. pone `h0/d.G=false` y llama `b0/l.y0()` para continuar la inicialización/recarga local.
+
+En una carga posterior, si `b0/l.V0` indica que el catálogo no está cargado, el cliente lee `NRskill` con `LM/a.C` y vuelve a ejecutar `a0/a.c`.
+
+### 308.2. Cabecera y grupos
+
+`a0/a.c` lee:
+1. signed byte → `b0/l.b2` (versión del catálogo de habilidades);
+2. signed byte → cantidad de entradas `LE/h`; por cada una lee un modified UTF que no se conserva en los campos inspeccionados;
+3. signed byte → cantidad de categorías `b0/l.J1:LG/y[]`.
+
+Por cada categoría:
+- crea `LG/y` con índice local `b`;
+- lee un modified UTF de nombre/título que no se conserva en el objeto en esta rutina;
+- lee signed byte `skillCount`;
+- crea `LG/y.c = Z/N[skillCount]`.
+
+Los nombres de categoría se consumen, pero no se asignan a un campo visible de `LG/y` en este parser. No inventar las etiquetas a partir del orden.
+
+### 308.3. Definición Z/N
+
+Por cada habilidad se lee:
+1. signed byte → `Z/N.a` (definitionId);
+2. modified UTF → `Z/N.b` (nombre);
+3. signed byte → `Z/N.c` (límite/número de niveles usado por la UI);
+4. signed byte → `Z/N.d` (tipo, usado en formato condicional);
+5. signed byte → `Z/N.e`;
+6. signed short → `Z/N.f`;
+7. modified UTF → `Z/N.i` (plantilla de texto/valores);
+8. modified UTF → se divide por `h0/j.f(height,text)` en `Z/N.g:[String]`; height vale 100 o 130 según las dimensiones de pantalla.
+
+Después lee signed byte `levelCount` y crea `Z/N.h:Z/K[levelCount]`.
+
+### 308.4. Registro Z/K por nivel y tabla Z/O
+
+Cada nivel crea un `Z/K` y lee:
+- signed short → `Z/K.b` (skillKey);
+- back-reference → `Z/K.a = Z/N` padre;
+- signed byte → `Z/K.c` (nivel);
+- int64 → `Z/K.d`;
+- signed short → `Z/K.i`;
+- int32 → `Z/K.e` (duración usada por el formatter de cooldown);
+- signed short → `Z/K.g`;
+- signed short → `Z/K.h`;
+- signed byte consumido sin asignación;
+- signed short → `Z/K.k`;
+- signed short consumido sin asignación;
+- modified UTF → `Z/K.l`.
+
+El parser inserta cada `Z/K` en `Z/O.a`, Hashtable indexada por `Short(Z/K.b)`. Esta es la tabla consultada por `Z/O.a(skillKey)` en outer -30 subcommand 0x3E mode 2 (sección 307).
+
+### 308.5. Versionado y distinción de cachés
+
+La versión de catálogo se conserva en `b0/l.b2` y en `NRskillVersion`. El bloque de versión de outer -28 subcommand 4 compara el byte de versión de skill recibido con `b0/l.b2`; si difiere, invalida el estado local `b0/l.V0` y llama al request `La0/b.J0()` para solicitar el recurso correspondiente.
+
+No confundir:
+- `NRskill`: catálogo de habilidades Z/N/Z/K entregado por outer -28/subcommand7;
+- `NRskillVersion`: byte de versión de ese catálogo;
+- `NR_skill` (con guion bajo): otro recurso local cargado por `b0/l.z0()`, que construye modelos `Z/M`/otras definiciones de habilidad y no es este mismo archivo.
+
+**Conclusión:** el cliente recibe un catálogo versionado de categorías, habilidades y niveles; crea un índice global por skillKey; lo persiste como NRskill y lo reutiliza. Outer -30/0x3E consume esa tabla para actualizar objetos runtime y mostrar mejoras.
+
+**Pendiente:** identificar el significado de los nombres de categoría descartados; mapear los campos opacos de Z/K (d/g/h/i/k/l); rastrear el origen del byte de versión del subcommand 4 y el contenido exacto del request J0; aclarar la relación entre NRskill y NR_skill.
