@@ -15025,3 +15025,59 @@ No llamar a 0x1389/0x138B “fuente de KI/HP” de forma definitiva: el cliente 
 **Pendiente:** identificar las definiciones Z/q 0x1389 y 0x138B; rastrear qué acción coloca el objeto en `b0/e.k`; comprobar si los valores absolutos se envían también en otra familia de estado para reconciliar HP/KI tras daño.
 
 **Evidencia:** REA workflow #440, APK original, `a0/a.k(LY/a;)` subcommands 5/6; `b0/e.L/K`; `b0/l.s0/t0`; `Lm/n.c`; `Z/q`.
+
+
+## 319. b0/u, b0/d y b0/c: objetos de escena que disparan proyectiles Lm/n
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `b0/u.smali` métodos `D()` y `F()`; `b0/d.smali` método `F()`; `b0/c.smali` método `F()`; factory de helpers `b0/u.k/l/m()`; `Z/x`; `Lm/n.c`.
+
+### 319.1. Ruta genérica b0/u.D(): efecto especial con sentinelas -100
+
+`b0/u.D()` actualiza el objeto de escena y, bajo condiciones de estado/tick, recorre entidades activas `b0/l.D1`. Para entidades que cumplen los guards locales (`H2=true`, `g0==0x20`, `z==0`), crea un clon ligero de la entidad y llama:
+
+`Lm/n.c(originX, originY, -100, -100, clonedEntity, 25)`
+
+La misma ruta puede ejecutarse para el singleton jugador si cumple los guards. El origen se calcula desde las coordenadas del objeto `b0/u` (`j + l*t`, `k`).
+
+Como `o=-100`, la finalización entra en `m/o.d(80,actor,1)` y después `m/o.d(81,actor,1)`; no aplica los deltas HP/KI normales de `b0/e.z`. El índice 25 selecciona una definición NR_dart.
+
+### 319.2. Ruta b0/u.F(): efecto con deltas del objeto y Z/x.g
+
+En otra rama de `b0/u.F()`, el objeto:
+- obtiene la definición `Z/x` mediante `b0/u.o()`;
+- usa `Z/x.g` como índice de `b0/l.w1` (NR_dart);
+- toma `b0/u.E:J` y `b0/u.F:J` como los dos longs de resultado;
+- selecciona la entidad `D` adjunta o crea un clon local si `D` es null;
+- crea `Lm/n` desde la coordenada del objeto y pasa `E/F`, el actor y `Z/x.g`.
+
+Dado que `Lm/n` aplica sus longs a HP/KI al completar, los campos `E/F` son deltas de recurso para este efecto; el significado de cada campo en el objeto fuente debe mantenerse como HP/KI por el contrato de `Lm/n`, no por el nombre opaco del campo.
+
+Esta ruta confirma un uso semántico concreto de `Z/x.g`: es el índice de definición NR_dart usado por los objetos `b0/u`, no un simple flag booleano.
+
+### 319.3. Helpers b0/d y b0/c: efectos por objetivo en arrays
+
+Los helpers `b0/d.F()` y `b0/c.F()`, creados desde las variantes de escena de `b0/u`, recorren arrays de entidades y valores long:
+- `b0/d`: usa `I0:[Lb0/e]` y `J0:[J]`; crea `Lm/n` con `hpDelta=J0[i]`, `kiDelta=0`, actor `I0[i]` y dartIndex 24. El origen se desplaza ±45 px horizontalmente según dirección y -30 px verticalmente.
+- `b0/c`: usa `H0:[Lb0/e]` y `I0:[J]`; crea `Lm/n` con `hpDelta=I0[i]`, `kiDelta=0`, actor `H0[i]` y dartIndex 24. El origen se desplaza ±45 px horizontalmente y -25 px verticalmente.
+
+Ambos helpers pueden procesar varios objetivos en una sola actualización, generando una instancia Lm/n por entrada. El segundo long se fija en cero, así que el callback de finalización solo resta HP; el valor exacto procede del array long correspondiente.
+
+### 319.4. Correlación con los subtipos de escena
+
+La sección 41 documentó que los registros `b0/u` pueden crear helpers `b0/d`, `b0/a` o `b0/c` según el byte `C` (0x46/0x47/0x48). Esta sección confirma que al menos las rutas `b0/d` y `b0/c` no son solo contenedores visuales: sus métodos F generan efectos NR_dart con deltas HP para objetivos concretos.
+
+El flujo completo queda:
+
+`NRmap → Z/x → b0/u → b0/d|b0/c → Lm/n → b0/e.z → HP/KI local`
+
+La rama genérica `b0/u.D` usa sentinelas -100 y callbacks 80/81, por lo que se mantiene separada de las rutas que aplican deltas normales.
+
+### 319.5. Límites
+
+- No se asignan nombres de gameplay a `b0/d`, `b0/c` ni a las definiciones `Z/x` a partir de sus clases o códigos.
+- El índice 24/25 es un índice NR_dart, no un packet ID.
+- Los efectos se crean desde objetos de escena ya cargados; esta ruta no construye un nuevo paquete de red al invocar `Lm/n.c`.
+
+**Pendiente:** mapear los guards que activan `b0/u.D/F`; traducir los valores Z/x.a/b/c/d/e; identificar qué registros de escena instancian b0/d y b0/c; rastrear si el servidor manda los arrays de HP del helper o se calculan localmente.
+
+**Evidencia:** REA workflow #440, APK original, `b0/u.D()`, `b0/u.F()`, `b0/d.F()`, `b0/c.F()`, `b0/u.o()`, `Lm/n.c`.
