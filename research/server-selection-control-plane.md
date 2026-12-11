@@ -16376,3 +16376,40 @@ The handler:
 5. calls b0/e.M0() to process the newly selected row's text/action.
 
 This is a stage/index advancement for the existing Z/T panel, not a second panel definition. The server supplies the panel content via +40 and the client advances the stored index on +41. Whether the callback is triggered by a button, an animation, or another local UI path requires tracing the +41 outbound callsites.
+
+## 369. Outer +95 to +97 (0x5F–0x61): local counter delta and keyed Z/U records
+
+**Evidence:** original APK SHA-256 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448; a0/a.n packed-switch base 0x5F; branches :pswitch_52, :pswitch_51, :pswitch_50; classes Z/U and fields b0/e.h0, a, T0.
+
+### 369.1. Outer +95 (0x5F): apply signed int32 delta to local long counter
+
+Payload: one signed int32 delta.
+
+The handler adds the signed int32 value to the local singleton's long field h0, then recalculates the formatted string field a through b0/C.f(long). It builds a visible signed-change string and displays it near the local player through the local popup path (or appends it to b0/l.E2 depending on the current branch).
+
+When the delta is positive and the local actor's attached marker descriptor has key 0x124B, the client enqueues effect ID 0x37 (55) at both the marker's stored coordinates and the player's current coordinates.
+
+This is an incremental update, not an absolute snapshot: the prior h0 value is read and the signed delta is added. The client path proves only that h0 is a formatted numeric counter; it does not prove whether the unit is currency, points, a token balance, or another resource. Do not label it as a specific currency without a localized UI/resource definition.
+
+### 369.2. Outer +96 (0x60): append a keyed Z/U record to the local registry
+
+Payload:
+1. signed byte record key;
+2. signed short;
+3. signed short;
+4. modified UTF string;
+5. modified UTF string;
+6. signed byte;
+7. signed byte.
+
+The handler constructs Z/U with those seven values in order and appends it to local entity vector T0. The Z/U class retains only the first signed byte as its integer field a; its constructor consumes but does not persist the two shorts, two strings, or final byte. No rendering, popup, or other consumer of the T0 vector was found in the recovered Smali scan apart from this constructor/add and the +97 lookup branch.
+
+Accordingly, the reliable model is a keyed local registry whose current object implementation retains only the byte key. The business role of the consumed-but-discarded metadata cannot be inferred from this class alone.
+
+### 369.3. Outer +97 (0x61): conditional keyed lookup and short consumption
+
+Payload prefix: one signed byte key.
+
+The handler scans T0 for a Z/U whose retained field a equals the key. If a matching entry exists, it then reads one signed short and discards it. If no matching entry exists, it reads no short and performs no update. It does not remove the matching Z/U, change its key, or store the consumed short.
+
+**Parser consequence:** +97 has a state-dependent payload tail. Its actual shape is one byte when there is no matching key, or one byte plus one signed short when there is a matching record. Do not model the second short as unconditional and do not claim this packet clears the registry entry.
