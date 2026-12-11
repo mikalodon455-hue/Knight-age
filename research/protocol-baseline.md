@@ -1014,3 +1014,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Runtime effect scheduler, section 321, original APK REA workflow #440:** abstract `m/d` owns six vectors a–f and abstract update/draw methods. Concrete registrations: `m/g`→a; `m/b`, `m/n`, `m/o`→b. World update `b0/l.g()` drains c as deferred removals from b, then updates b,d,e,f,a. World renderer `b0/l.d()` draws f,b (skipping m/b), conditional e, then d; UI renderer `b0/y.T()` draws a. `b0/l.A0()` clears a,b,d,e,f but not c in its explicit clear list. Other secondary loops exist in `b0/B`, `h0/d`, and `g0/e`. Bucket purposes c–f and their possible indirect producers remain bounded unknowns; do not model local frame/update loops as server packets.
+
+
+- **m/g timed UI sprite sequence, section 322, original APK REA #440:** `m/g.c(effectId,x,y)` resolves `b0/l.y1[effectId−1]`, stores fixed coordinates, repeats twice, and registers in bucket `m/d.a`. Each update advances one frame; after two complete wrapper passes it removes itself. Renderer draws current `Z/e.c` sprite at x/y plus offsets a/b, with a client draw-budget gate `b0/l.R2 < 8`. Local UI timer `b0/y.p1()` spawns wrapper indexes 132 and 114 on its 20-tick cadence at `(x1,y1)` and `(x1,y1+20)`; no packet is sent by this local animation path. Exact visual meaning of those wrapper IDs remains unresolved.
