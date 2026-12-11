@@ -1244,3 +1244,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Profile flag refinement (section 419):** the only writes to entity flag `f0` found in REA #38 set it true for singleton `Y4` via `b0/e.a0()` (the locally controlled player) and false for singleton `Z4` via `b0/e.b0()`. This explains why the profile renderer uses local `H()` formatting for the local-player singleton and server `W0` text for the other path. No gameplay label for either subtitle is inferred.
+
+
+- **Google Play in-app purchases (section 420, REA #37/#38):** `MainActivity` initializes `InapV3`; the five SKU IDs are `nr_nap_25`, `nr_nap_150`, `nr_nap_350`, `nr_nap_800`, `nr_nap_2500` (duplicated in two arrays). Successful purchase sends outer `0x72` with three modified-UTF strings: SKU, purchase token, empty string. Startup `handleAllPurchases` and a separate inbound callback consume cached purchases through Google Play Billing v3. Server receipt validation, rewards per SKU, and the inbound callback's outer ID remain unknown. Key billing Smali classes are byte-identical between REA #37/#38.
