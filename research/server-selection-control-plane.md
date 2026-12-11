@@ -18875,3 +18875,6 @@ The Z/o parser and catalogue loader are client-side only. This identifies the so
 ## 428. Correction: “Buy more gems” is drawn only in UI state 26 in the inspected renderer
 
 A precise reference search of Z/Y.j shows exactly one use outside the localization tables: b0/y draws it in the branch for UI state 26. The branch for UI state 14 draws a different localized field, Z/Y.o5, not “Buy more gems”. Therefore section 421/423 should be read narrowly: the confirmed “Buy more gems” label is drawn in state 26 only. This correction does not change the separate finding that no invocation of InapV3.Purchase(String) exists in the decoded Smali tree, and the label-to-billing touch path remains unproven.
+## 429. Precise renderer interpretation for the gem top-up label
+
+Further inspection of b0/y.T(La0/b;) clarifies that the values 26 and 14 in section 428 are branches in the renderer's option-row loop, not values of the screen-state field b0/y.D. The exact conclusion is therefore: the option-row branch identified by value 26 draws Z/Y.j (“Buy more gems”), while the branch identified by value 14 draws Z/Y.o5. It is not accurate to call these UI states. The renderer is drawing menu/option rows; the corresponding touch/click mapping for the value-26 row has not yet been resolved. No call to InapV3.Purchase(String) exists in the full decoded Smali search.
