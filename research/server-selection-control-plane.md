@@ -14470,3 +14470,75 @@ No confundir:
 **Conclusión:** el cliente recibe un catálogo versionado de categorías, habilidades y niveles; crea un índice global por skillKey; lo persiste como NRskill y lo reutiliza. Outer -30/0x3E consume esa tabla para actualizar objetos runtime y mostrar mejoras.
 
 **Pendiente:** identificar el significado de los nombres de categoría descartados; mapear los campos opacos de Z/K (d/g/h/i/k/l); rastrear el origen del byte de versión del subcommand 4 y el contenido exacto del request J0; aclarar la relación entre NRskill y NR_skill.
+
+
+## 309. Z/K: duración de enfriamiento, timestamp runtime y presentación de la ficha de habilidad
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `Z/K.smali`; `Z/N.smali`; `b0/e.smali` métodos `F(Z/N;)` y lógica de activación de habilidad; `b0/y.smali` constructor de ficha; outer -94 sección 276; outer -30/0x3E sección 307.
+
+### 309.1. Campos runtime que se pueden nombrar por sus consumidores
+
+La pareja temporal de `Z/K` queda confirmada por tres consumidores independientes:
+- `e:I`: duración total en milisegundos. `Z/K.a()` divide entre 1000 y formatea segundos, conservando una cifra decimal cuando hace falta.
+- `f:J`: timestamp local de inicio/última activación. Se compara contra `System.currentTimeMillis()`.
+- `j:Z`: flag de estado usado por la lógica de activación; el gate de cooldown lo pone en false cuando el tiempo transcurrido es menor que `e`.
+
+Otros campos visibles en la ficha:
+- `a:Z/N`: definición padre;
+- `b:S`: skillKey usado por outer -94 y por los modos 0/1/2 de outer -30/0x3E;
+- `c:I`: nivel runtime;
+- `d:J`: valor largo mostrado como requisito mediante `b0/C.f(long)`;
+- `i:I`: valor mostrado junto a la etiqueta localizada `Z/Y.U4` (en el catálogo indonesio, “Pemakaian KI:”);
+- `k:S`: valor que sustituye el marcador `#` dentro de `Z/N.i`;
+- `l:String`: texto adicional de la variante sin definición padre;
+- `m:S`: short que actualiza outer -30/0x3E mode0.
+
+No se asignan significados adicionales a `g/h` sin rastrear sus consumidores.
+
+### 309.2. Gate local de cooldown
+
+La lógica de activación consulta el objeto `p0:Z/K` activo del jugador:
+1. calcula `elapsed = currentTimeMillis - p0.f`;
+2. convierte `p0.e` a long;
+3. si `elapsed < p0.e`, pone `p0.j=false` y retorna sin ejecutar la parte posterior de la activación;
+4. cuando el tiempo ya alcanzó `e`, actualiza `p0.f=currentTimeMillis` y continúa con el procesamiento de coste/efecto de la habilidad.
+
+Esto demuestra que `e` no es solo un texto de interfaz: participa directamente en la condición local que bloquea la activación hasta que transcurre el tiempo configurado.
+
+### 309.3. Sincronización de remainingTime por outer -94
+
+La sección 276 documenta que outer -94 trae `skillKey` (signed short) y `remainingTime` (int32). Busca `Z/K` en `b0/e.m0` por `b`; si `remainingTime < e`, reconstruye:
+
+`f = currentTimeMillis - (e - remainingTime)`
+
+Con ello, el gate local calcula:
+
+`currentTimeMillis - f = e - remainingTime`
+
+Por tanto el cliente representa el remainingTime recibido sin almacenar un contador decreciente: desplaza el timestamp de inicio para que la diferencia local produzca el tiempo restante deseado. El payload no modifica la duración total `e`.
+
+### 309.4. Presentación en la ficha de habilidad
+
+El panel de detalle de `b0/y` combina definición `Z/N` y runtime `Z/K`:
+- muestra nombre `Z/N.b` y líneas descriptivas `Z/N.g[]`;
+- muestra nivel `Z/K.c` frente al máximo `Z/N.c`, bajo la etiqueta `Z/Y.T4`;
+- inserta `Z/K.k` en la plantilla `Z/N.i` reemplazando `#`;
+- muestra `Z/K.i` junto a `Z/Y.U4` (uso/coste de KI);
+- muestra `Z/K.a()` seguido de “s” junto a `Z/Y.V4`;
+- si el nivel runtime alcanza `Z/N.c`, muestra `Z/Y.W4` (“Level maksimum tercapai” en el catálogo indonesio);
+- si no alcanzó el máximo, usa `Z/Y.X4` y `Z/K.d` formateado con `b0/C.f` para mostrar el requisito siguiente;
+- si no existe un runtime `Z/K`, muestra `Z/Y.Z4` (“Belum dipelajari”) y prepara la opción `Z/Y.b5` (“Belajar”).
+
+La ficha se construye con un texto estructurado con marcadores `|0|`, `|1|`, `|2|`, `|4|`, `|5|`; el renderer los convierte en estilos/filas. Es formato local de UI, no delimitadores del protocolo.
+
+### 309.5. Correlación de las tres familias
+
+La cadena de habilidades ya documentada queda conectada:
+1. outer -28/subcommand7 entrega definiciones `Z/N` y plantillas de nivel `Z/K`, guardadas en `NRskill` y en `Z/O` (sección 308);
+2. outer -30/subcommand0x3E reemplaza/actualiza runtime `Z/K` y puede notificar una mejora (sección 307);
+3. outer -94 ajusta el timestamp `f` a partir del tiempo restante recibido (sección 276);
+4. el gate de activación usa `e/f` para impedir el uso prematuro, mientras la ficha muestra `e` en segundos.
+
+Esto separa catálogo estático, estado runtime de cada habilidad y sincronización temporal.
+
+**Pendiente:** mapear el significado exacto de `Z/K.d/g/h/i/k/m` por tipo de habilidad; identificar los serializadores de uso/activación y las respuestas que actualizan `f/j`; comprobar si todos los modos de `Z/N.d` usan `e` como cooldown o si hay excepciones.
