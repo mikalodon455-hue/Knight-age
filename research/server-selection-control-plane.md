@@ -17754,7 +17754,7 @@ A separate callback `0x0FA6` sends outer **-54 (0xCA)** with one int32 from a `L
 **Compatibility notes:** preserve signed-byte count/mode/action/index semantics; int32 member IDs; four signed shorts; both modified UTF fields; the three int32 record fields plus the final int32-to-formatted-string conversion; and the distinct replacement-vs-incremental behavior of vectors Y and Z. Do not log live member identifiers or personal strings from real traffic.
 
 
-## 395. Outer -51 (0xCD) is a multi-mode clan communication family: clan chat text and invitation acceptance
+## 395. Outer -51 (0xCD) is a multi-mode clan communication family: clan chat and join-clan requests
 
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.m(int,int,String)`; receive route `a0/a.n` packed-switch entry `-0x33 -> :pswitch_19`; parser `a0/a.q(message,0)`; UI callbacks in `b0/y`; Indonesian localization in `Z/Y`.
 
@@ -17792,23 +17792,24 @@ For mode 0 it then reads:
 
 It sets `b0/l.Z2` and inserts/updates the `La/c` notification record through `La/c.a(record, index, flag)`. This is the inbound text-bearing counterpart in the same opcode family, but the client parser adds server metadata absent from the outbound chat request. Do not assume the server echoes the request byte-for-byte.
 
-### 395.4. Clan invitation acceptance
+### 395.4. Join-clan request from a search result
 
-The clan UI also uses outer -51 mode 2 for an invitation decision. The UI builds a prompt from `La/a` clan data with localized text **“Apakah kamu ingin bergabung dengan clan?”** (“Do you want to join the clan?”). Its Yes button is callback `0xFA0`; when selected, the callback reads `La/a.a` (the invitation/clan record ID) and sends:
+The clan-search result array `b0/y.X` contains `La/a` records (section 397). When the user selects a result, the UI builds a prompt using localized text **“Apakah kamu ingin bergabung dengan clan?”** (“Do you want to join the clan?”). The selected result is stored as `b0/y.U:La/a`.
 
-`-51 / [signed byte 2, int32 invitationId]`.
+The Yes button is callback `0xFA0`; it reads `La/a.a` from that selected search result and sends:
 
-The No button is callback `0xFA5`; no outer -51 send was found in that callback branch. The client therefore confirms a distinct invitation-accept action within the same opcode, separate from clan chat mode 0.
+`-51 / [signed byte 2, int32 clanId]`.
+
+This is a request to join the clan selected from search results, not acceptance of an invitation received from another player. The No button is callback `0xFA5`; no outer -51 send was found in that callback branch.
 
 ### 395.5. Other mode behavior and limits
 
 - Outbound mode 1 is used by a clan UI state path in `b0/y.v()` and sends only the one-byte mode. Its exact server-side meaning remains unresolved.
 - Inbound mode 1 reads three signed bytes after the common prefix, stores them as `La/c.j`, `k`, and a boolean-like state, may create a local progress label, and can call `b0/y.u1(j,k)` when the related panel exists.
 - Inbound mode 2, when the local player's role/state byte is zero, prepares a two-entry action-label array on the `La/c` record. Its precise action semantics are not assigned here.
-- The outbound chat mode and invitation-accept mode are proven by separate UI call paths; do not treat every -51 packet as a chat message.
+- The outbound chat mode and join-clan mode are proven by separate UI call paths; do not treat every -51 packet as a chat message.
 
 **Compatibility notes:** preserve the signed-byte mode, conditional modified-UTF/int32 payloads, and common inbound record prefix. Keep notification timestamp offset handling and the distinction between local notification queue updates and actual network responses.
-
 
 ## 396. Notification-record selection can emit outer -54 with the notification ID; it is separate from clan chat text
 
