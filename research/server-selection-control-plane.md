@@ -18364,3 +18364,37 @@ The packet family provides:
 Modes 2, 3, and 5 produce “Meleset” or numeric floating text. This is strong evidence for combat-result/effect presentation, but the client code alone does not identify the numeric value as damage or prove the server's damage formula. No matching outbound constructor for outer -95 was identified in the recovered `a0/b` sender set; classify this as an inbound server-push family.
 
 **Compatibility constraints:** preserve signed byte mode, int32 entity/effect IDs, signed short effect ID in mode 0, int64 values and their order, and the difference between stop (mode 6) and clear/remove (mode 7). Do not collapse modes 2/3/5 into one generic damage packet.
+
+
+## 409. Outer -94 (0xA2) synchronizes skill cooldown/progress timers by skill ID
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x5E -> :pswitch_2a`; timer model `Z/K`; local skill-timer vector `b0/e.m0`; UI countdown/render paths in `b0/e` and `b0/l`.
+
+### 409.1. Exact payload and framing
+
+Outer **-94 (0xA2)** has no explicit mode byte or record count in this branch. While `DataInputStream.available() > 0`, the parser reads repeated records:
+1. signed short -> skill ID;
+2. signed int32 -> timer value.
+
+Each record is exactly six payload bytes. The handler loops through local `b0/e.m0` entries and matches the received short against `Z/K.b`.
+
+### 409.2. Timer state update
+
+For a matching `Z/K` entry:
+- `Z/K.e` is the locally configured total duration in milliseconds;
+- `Z/K.f` is the local start timestamp;
+- if the received int32 value is less than `e`, the parser sets:
+
+`f = currentTimeMillis - (e - receivedValue)`.
+
+This adjusts the local start timestamp so the elapsed-time calculation yields the server-supplied remaining/progress value. If the received value is greater than or equal to the configured duration, this branch does not rewrite `f`. Unknown skill IDs are ignored; the parser does not create new skill definitions.
+
+### 409.3. Why this is a skill timer
+
+`Z/K` holds a reference to a `Z/N` skill definition in field `a`, and field `b` is the short skill ID used by the lookup. The UI/update loops compute elapsed time as `currentTimeMillis - f`, compare it with `e`, and render the remaining overlay/progress on the corresponding skill. The `Z/K.a()` formatter converts `e` to seconds for display.
+
+This is therefore a server-pushed skill cooldown/progress synchronization packet, distinct from outer -95's entity effect/impact lifecycle.
+
+### 409.4. Limits and compatibility
+
+The client code proves the timer arithmetic and millisecond-scale duration comparison. It does not identify whether the server's int32 is named remaining cooldown, elapsed charge, or another timer convention; its effective value is reconciled as remaining time against `e`. Preserve the repeated [signed-short skillId, signed-int32 value] records, six bytes each, with no count prefix.
