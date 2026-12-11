@@ -17911,3 +17911,62 @@ If the active controller has a non-null `m/b` status object, the parser calls `b
 `Diterima {j}/{k}`
 
 This confirms that mode 1 carries a two-number accepted/progress counter displayed by the client. The third byte is also retained as a boolean-like state and can set `b0/l.Z2`, but its business meaning remains unknown. The screen/domain represented by this counter is not identified, so do not call it clan approvals, member count, or quest completion without additional evidence.
+
+
+## 399. Outer -46 is the clan-icon catalogue and clan-profile create/update family
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.G(byte,int,String)`; receive `a0/a.n` packed-switch entry `-0x2E -> :pswitch_16`; icon picker `b0/I`; clan text handler `b0/y.b(String,String)`; localization `Z/Y.p3`, `n3`.
+
+### 399.1. Exact outbound envelope
+
+`La0/b.G(mode, shortArg, textArg)` constructs outer **-46 (0xD2)** and writes:
+1. signed byte mode;
+2. only when mode is 2 or 4: signed short `shortArg`, then modified UTF `textArg`.
+
+Modes 1 and 3 therefore have a one-byte payload only. The client does not serialize a count or clan ID in this helper.
+
+### 399.2. Icon catalogue request and response
+
+The clan UI sends mode 1 or mode 3 as a one-byte request from `b0/y.v()`. The inbound -46 parser handles both modes 1 and 3 identically:
+1. clears `La/b.f`, the local clan-icon catalogue;
+2. reads a signed short count N;
+3. reads N records: signed short icon ID, modified UTF display/resource name, int32 value d, int32 value e;
+4. registers/caches the icon definitions through `La/b` helpers;
+5. refreshes the clan UI when a clan profile is already present.
+
+The icon picker `b0/I` renders the catalogue from `La/b.f`, and the screen title is localized **“Pilih icon clan”** (“Choose clan icon”). This closes the icon-list request/result path at the client level. The exact distinction between request modes 1 and 3 is not established; both reach the same response parser.
+
+### 399.3. Create-clan request
+
+When the text input context is localized `Masukkan nama clan yang ingin kamu buat` (“Enter the clan name you want to create”), the client opens `b0/I`, whose title is “Pilih icon clan”. After the user selects an icon, callback 1:
+- if no current clan profile `b0/e.Z` exists, sends mode **2**;
+- the short is the selected icon ID from `La/b.f[n]`;
+- the UTF is the entered clan name stored in `b0/I.l`.
+
+Exact request:
+
+`-46 / [signed byte 2, signed short iconId, modified UTF clanName]`.
+
+The inbound -46 parser does not have a dedicated mode-2 response branch. The client-side create request is confirmed, but the successful creation result/push is not paired here.
+
+### 399.4. Clan profile update: icon and slogan
+
+The same icon picker behaves differently when a clan profile already exists: selecting an icon sends mode **4** with [signed short selectedIconId, modified UTF emptyString].
+
+Separately, when the text-entry context is localized `Masukkan slogan clan` (“Enter clan slogan”), `b0/y.b()` sends mode 4 with:
+- signed short = current clan icon/profile field `La/a.b`;
+- modified UTF = entered slogan text.
+
+The inbound -46 mode-4 branch reads a signed short and modified UTF, then writes them to the current clan profile:
+- short -> `La/a.b`;
+- UTF -> `La/a.d`.
+
+This is a direct client-side profile update path for the same two fields. The code reuses the envelope for icon selection and slogan update; do not assume the server interprets an empty string as a no-op unless confirmed separately.
+
+### 399.5. Compatibility and remaining questions
+
+- Preserve signed short icon IDs/counts and modified UTF framing.
+- Keep the icon catalogue (`La/b.f`) distinct from clan search results (`b0/y.X`) and clan member roster (`b0/y.Y`).
+- Mode 1 and mode 3 share the same response parser, but their request triggers/meaning differ or remain unclear.
+- Mode 2 creation success response is not identified.
+- Mode 4 is used for both selected-icon and slogan/profile updates; server-side validation and empty-string semantics remain unknown.
