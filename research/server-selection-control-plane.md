@@ -16816,3 +16816,70 @@ The map actor subsystem now has a more precise lifecycle:
 Do not collapse `H1` into the active entity registry `D1`, the `b0/u` scene-object registry `G1`, or the background-instance list. These are separate collections with distinct constructors and update/render paths.
 
 **Open questions:** exact discriminator-4 semantics; exact payload emitted by `La0/b.X((byte)2)`; all `Z/u` state fields and callback behavior; full `Z/z.l1` action-selection path; whether any additional packet mutates/removes `H1` entries after map bootstrap.
+
+## 376. Outer -34 controls the specialized Z/u map actor and its dialog/controller state
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n(LY/a)` outer-message dispatcher; `a0/b.X(B)`; `Z/u.O0()`, `Z/u.e(ILjava/lang/Object;)`, and `Z/u.c0(La0/b)`.
+
+### 376.1. Outer message identity and inbound mode dispatch
+
+The inbound dispatcher maps outer **-34** (`0xDE`) to the `Z/u` controller branch. Its first payload field is a signed byte mode:
+
+**Mode 0** (only applied when `b0/l.w` exists):
+1. signed short -> `Z/u.v5`;
+2. modified UTF -> `Z/u.z5`, then decoded with `b0/C.c`;
+3. signed short consumed, not retained;
+4. signed short consumed, not retained;
+5. signed byte consumed, not retained;
+6. signed short -> `Z/u.w5`;
+7. signed short -> `Z/u.y5`;
+8. modified UTF consumed, not retained;
+9. signed int32 -> `Z/u.G5`;
+10. signed-byte count N;
+11. N pairs of signed bytes -> parallel int arrays `B5` and `C5`;
+12. boolean -> `Z/u.A5`.
+
+After parsing, it records current local time in `H5` and sets `E5=true`. Keep consumed-but-unretained values in the wire schema; do not remove them.
+
+**Mode 1**:
+- creates a temporary `h0/g` collection;
+- repeatedly reads modified UTF strings while `DataInputStream.available() > 0`;
+- wraps each string in `Z/c` with callback target `Lf0/a.x` and callback ID `0xD8E48`;
+- passes the resulting collection to `b0/t.c(...)`.
+
+This is a server-supplied list of localized/action text entries. The exact menu title and business meaning are not established by this parser alone.
+
+**Mode 2**:
+1. signed short -> `Z/u.x5`;
+2. signed int32 -> `Z/u.G5`;
+3. refreshes `H5` to current time;
+4. sets `E5=true` and `F5=true`.
+
+Other mode values do not enter these three branches.
+
+### 376.2. Outbound outer -34 variants
+
+The common helper `a0/b.X(byte)` constructs outer -34 and writes exactly one signed byte. It then sends through the wrapped `g0/b` connection and closes the message buffer.
+
+Observed callers:
+- map-scene subtype-4 creation calls `X(2)` immediately after creating/storing `b0/l.w`;
+- `Z/u.e(1,Object)`, the callback installed in its `Z/G` controller, calls `X(1)`;
+- `Z/u.O0()` also constructs outer -34 with one byte equal to 2 when its local timed-state condition reaches 20 update ticks; it resets `J5` to zero and clears `I5` before sending.
+
+Therefore outbound -34 is a mode-only one-byte request/action family with at least modes 1 and 2. It is directionally asymmetric with inbound -34, whose modes 0/1/2 have distinct response payloads. Do not model inbound and outbound schemas as identical.
+
+### 376.3. Timing and visual consumption
+
+`Z/u.O0()` is called by the shared `H1` world-update loop:
+- decrements `G5` at one-second intervals, clamping it to zero;
+- depending on `A5`, compares `w5` and `y5` and may activate `I5`;
+- while `I5` is active, increments `J5` each update;
+- at `J5 == 20`, clears `J5/I5` and sends outbound -34/mode 2.
+
+The specialized renderer `Z/u.c0(La0/b)` uses `v5` as an input to the `h0/h.b` visual helper at actor coordinates. It also uses `w5/y5`, the arrays `B5/C5`, `A5`, `F5`, and `z5` to choose visual/text states. The precise meanings of the numeric fields and paired arrays remain unresolved; preserve them as independent fields rather than renaming them to coordinates, HP, or quest progress.
+
+### 376.4. Protocol interpretation and boundaries
+
+This closes an important gap from section 375: the specialized `Z/u` actor is controlled by a dedicated outer -34 exchange, not merely by its local `Z/G` dialog object. The client sends compact mode-only signals, while the server returns mode-dependent state and text/list data.
+
+The evidence does **not** yet prove what the server does after receiving modes 1 or 2, whether mode 2 is an acknowledgement or periodic interaction signal, or the semantic labels for `v5/w5/y5/G5/B5/C5`. No server-side behavior is inferred. The next trace should follow callback ID `0xD8E48`, the `b0/t.c` list presentation, and the server-originated outer -34 mode 0/1/2 call sites.
