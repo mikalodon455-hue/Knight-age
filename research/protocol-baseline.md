@@ -1149,3 +1149,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -108 student-command menu and -107 status echo, section 386, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** outer -108 sends one signed byte. `b0/y.j1()` builds student commands in order: 0 Follow, 1 Protect, 2 Attack, 3 Return, 4 Fusion dance, and (only when `b0/e.z==1`) 5 permanent fusion. `b0/y.o1()` sends the selected index; index 5 first opens a warning confirmation, and Yes callback 0xD8E1F sends byte 5. The mode-2 outer -107 snapshot (section 385) reads server state byte `b0/e.o`, which the UI uses as an index into the same labels under heading Status. This is a strong command/state relationship but not a proven per-request transaction.
+
+
+- **Outer -107 mode-2 UI identity, section 387, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `b0/y.j1()` sets screen state D=21 and installs tabs Disciple, Status, Inventory (narrow layout) or Disciple, Status (wide/secondary-controller layout). E=0 uses `v0 + w0` arrays with 30px rows; E=1 uses the student action array `a1` with 24px rows; E=2 uses `v0 + t0` with 24px rows. The -107 mode-2 handler refreshes these controllers after replacing v0/w0 and state fields.
