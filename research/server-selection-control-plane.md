@@ -18435,3 +18435,30 @@ The two channels have separate responsibilities:
 Thus the client can invalidate an old local `{mode}bgItem{resourceId}` cache based on the -93 table and then use the -32 transfer to refill the background image cache.
 
 **Compatibility constraints:** preserve signed-short table length, signed-byte table entries, resource-ID indexing, modulo 127 comparison, and the separate -32 image transfer. Do not describe the byte table as a cryptographic hash.
+
+
+## 411. Outer -92 (0xA4) pushes a client-type change and persists clienttype/lastZoomlevel locally
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x5C -> :pswitch_28`; persistence helpers `LM/a.Z`, `LM/a.E`, `LM/a.e`; localization `Z/Y.C2`.
+
+### 411.1. Exact inbound payload
+
+Outer **-92 (0xA4)** reads exactly one signed byte and assigns it to `LM/a.m`, the current client-type value.
+
+### 411.2. Persistent side effects
+
+The handler writes two one-byte app-private values through `LM/a.Z(int,String)`:
+- received client-type byte under key `clienttype`;
+- current `La0/b.h` zoom/resource-mode byte under key `lastZoomlevel`.
+
+It then checks a local app-private file through `LM/a.E(String)`:
+- if the file exists, it calls `LM/a.e()` to run the local file/cache maintenance path;
+- if the file does not exist, it shows localized `Z/Y.C2` = **“Harap ulangi game”** (“Please restart the game”), using callback `0x22B5`.
+
+### 411.3. Interpretation and limits
+
+This is a server-pushed client/resource configuration update, not a gameplay action. It changes the client-type preference and remembers the current zoom/resource mode for subsequent startup/resource handling.
+
+The byte is stored as the client type; the server's naming/meaning for each numeric client type is not established by this branch. The local-file key passed to `LM/a.E` is resolved through the dispatcher context and is not assigned a semantic name here.
+
+**Compatibility constraints:** preserve signed-byte read and one-byte preference values, exact preference keys `clienttype` and `lastZoomlevel`, and the conditional local-file/restart path.
