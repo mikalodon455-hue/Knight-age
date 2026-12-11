@@ -1232,3 +1232,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -88 server return-to-selection push, section 414, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -88 has no payload; calls `f0/a.j()` and `b0/E.f()`. The latter clears all four timed scene-effect collections, resets world counters, rebuilds server/account UI, clears active overlay, checks `ResVersion`, and returns to server selection. No reason code or acknowledgement is present; server-side cause remains unknown.
+
+
+- **Outer -87 NR resource bundle and +13 acknowledgement, section 415, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -87 payload [signed byte version, then six × (int32 length + bytes)] stores `NR_dart`, `NR_arrow`, `NR_effect`, `NR_image`, `NR_part`, `NR_skill`; deletes `NRdata`; stores version as `NRdataVersion`. Helper `LM/a.P` uses one unchecked `read(byte[])`, not a read-exactly loop. After reset/consumption, `b0/l.y0()` compares four version-byte pairs; only if all match does it reload `w0/x0/v0/z0` and send empty outer +13. This is a resource-table transfer plus conditional client acknowledgement.
