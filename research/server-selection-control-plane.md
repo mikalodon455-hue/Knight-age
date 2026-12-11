@@ -17134,3 +17134,34 @@ The response is positively paired by the shared ID, matching cache key, and dire
 Do **not** pair this with outer +66 (section 362). +66 carries [modified UTF resource name, signed byte type, length-prefixed bytes] and stores into `Lm/l`'s named cache. Outer -32 carries a numeric short key and populates `h0/a.m`, the background-image cache. The inspected `h0/a` path does not consume `Lm/l` entries.
 
 **Implementation constraints:** preserve signed short ID, signed int32 length, one-read behavior as observed (or deliberately harden it only in a future implementation), exact base and blend cache keys, special type exclusions 2/4, and the distinction between decode success and placeholder fallback.
+
+
+## 382. Outer -32 request suppression is cache-key based; local PNG/byte assets are checked before the request
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `b0/D.k(byte[])`; `b0/j.l(byte[])`; `a0/a.g(Y/a)`; `h0/a.m`; `La0/b.F(short)`.
+
+### 382.1. Main map-background table path
+
+In `b0/D.k(byte[])`, each map-background instance is resolved to an `h0/a` definition. Before requesting anything, the parser checks `h0/a.m` for the base key `decimalResourceId + ""`.
+
+If the key is absent, it attempts the local texture asset `/mapBackGround/{resourceId}.png`. If that load fails, it inserts a one-pixel placeholder image under the base key and sends `La0/b.F(resourceId)` (outer -32). The alternate resource branch similarly checks the local mode-specific byte asset before falling back to a placeholder plus request.
+
+The placeholder is important: it makes the base key present immediately, before the server response arrives. Other placed instances with the same resource ID therefore see the key as already present and do not independently issue another request through this check.
+
+### 382.2. Response replaces the placeholder
+
+The outer -32 response handler from section 381 writes the decoded bitmap into the exact same base key. Thus the cache evolves:
+
+1. absent key;
+2. local asset lookup;
+3. if unavailable, placeholder inserted and request sent;
+4. successful response overwrites the placeholder with the decoded image;
+5. `M/a.d` populates any missing blend variants for active instances sharing the resource ID.
+
+If decoding fails, the response handler writes its own fallback placeholder; the request does not leave the key absent.
+
+### 382.3. Other request call sites
+
+The same `La0/b.F(short)` helper is called from `b0/j.l(byte[])` and three branches of `a0/a.g(Y/a)`, in addition to the two branches in `b0/D.k(byte[])`. All recovered call sites pass the `h0/a.c` resource ID. This is one shared numeric-keyed background-resource channel, not separate protocols per caller.
+
+**Bounded conclusion:** duplicate suppression is established for the `b0/D.k` path through the shared base-cache key. Do not claim a global pending-request table: no independent request-ID/pending-set mechanism was found in these paths. If the placeholder/cache entry is cleared before a response arrives, a later lookup could request the same ID again.
