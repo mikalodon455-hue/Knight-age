@@ -18534,3 +18534,30 @@ The three short fields are the same appearance-part indexes used elsewhere in en
 For the local player, if the relevant local state flag `f0` is active, the handler also resets global visual/state flags and scans the local `t0` item array for a particular definition key before updating derived state. The exact gameplay name of this mode and the byte values are not identified.
 
 **Compatibility constraints:** preserve the optional-tail condition (mode -1 consumes no shorts or state byte), signed-short -1 sentinels, signed byte state flag, and the post-update `Lm/e.a(entity)` call.
+
+
+## 414. Outer -88 (0xA8) is a zero-payload server push that returns the client to server-selection/login state
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x58 -> :pswitch_25`; `Lf0/a.j()`; `b0/E.f()`.
+
+### 414.1. Wire format
+
+Outer **-88 (0xA8)** has no payload fields in the inspected receive branch. It calls:
+1. `Lf0/a.j()`;
+2. `Lb0/E.f()`.
+
+### 414.2. Client reset behavior
+
+`b0/E.f()`:
+- clears all four `Z/f` timed scene-effect collections;
+- resets world/scene counters `b0/l.i1` and `h1`;
+- calls `b0/E.n()` to rebuild the server/account UI;
+- clears the active `f0/a.e0` overlay reference;
+- checks local `ResVersion` and enters the resource-update/loading path when a positive version is present;
+- rebuilds the server-selection screen state.
+
+Thus the packet is not an ordinary entity despawn or a single-screen close. It tears down the current world-effect/UI context and returns the client to the server-selection/account flow.
+
+### 414.3. Limits
+
+The branch carries no reason code, message, or server identifier. The exact server-side reason (maintenance, kick, session termination, forced server change, etc.) is not encoded in this packet and must not be guessed. No explicit acknowledgement packet is sent by this handler.
