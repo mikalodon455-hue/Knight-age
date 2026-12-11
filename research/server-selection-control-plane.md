@@ -15258,11 +15258,11 @@ A compatible server need not send a frame-by-frame command for these `m/g` insta
 
 ## 323. Outer -59 (0xC5): entity-targeted interaction prompt with mode-specific callbacks
 
-**Evidence:** original APK workflow artifact #440; `a0/a.n(Y/a)` packed-switch entry `0x27 → :pswitch_44`; `b0/l.u0(B,I,String)`; `b0/l.L0(String,Z/c,Z/c)`.
+**Evidence:** original APK workflow artifact #440; `a0/a.n(Y/a)` packed-switch entry `-0x3b → :pswitch_44`; `b0/l.u0(B,I,String)`; `b0/l.L0(String,Z/c,Z/c)`.
 
 ### 323.1. Inbound payload
 
-The `a0/a.n()` dispatcher maps outer message ID decimal +39 (`0x27)) to `:pswitch_44`. The handler consumes, in order:
+The `a0/a.n()` dispatcher maps outer message ID decimal -59 (`0xC5`) to `:pswitch_44`. The handler consumes, in order:
 1. signed byte `mode`;
 2. signed int32 `entityId`;
 3. another signed int32, consumed but not retained or passed to the downstream method;
@@ -15291,12 +15291,12 @@ The inbound handler itself does not send an answer packet. The callback IDs are 
 
 The callback consumers were traced in `Z/c.d()`:
 - callback `0x7d0` sends outer `-59` through `a0/b.g0(1,3,entityId)`;
-- callback `0x7d5` sends outer `-59` through `a0/b.g0(1,2,entityId)`;
+- callback `0x7d5` sends outer `-59` through `a0/b.g0(1,4,entityId)`;
 - callback `0x7d9` clears the active `b0/l.C0` dialog and sends no packet.
 
 The serializer `a0/b.g0(B,B,I)` writes two bytes followed by an int32. Therefore the inbound and outbound uses of outer -59 are directionally asymmetric:
 - inbound: `mode byte + entityId int32 + ignored int32 + UTF text`;
-- outbound confirmation: `byte 1 + action byte (3 or 2) + entityId int32`.
+- outbound confirmation: `byte 1 + action byte (3 or 4) + entityId int32`.
 
 The inbound mode 3 prompt maps to outbound action byte 3; inbound mode 4 maps to outbound action byte 4. Do not copy the inbound layout into the outbound response.
 
@@ -15442,7 +15442,7 @@ The entity object attached to the callback is cast to `b0/e`; the outbound int32
 
 `a0/b.g0(B,B,I)` constructs outer message ID `-59` (`0xC5`) and serializes:
 1. signed byte `1`;
-2. signed byte action `3` for callback `0x7d0), or `2` for callback `0x7d5);
+2. signed byte action `3` for callback `0x7d0`, or `4` for callback `0x7d5`;
 3. signed int32 entity network ID.
 
 This is not the same schema as inbound outer -59, which carries mode + entity ID + an extra consumed int32 + UTF text. The same outer ID has different client-to-server and server-to-client payload layouts.
