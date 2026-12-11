@@ -15454,3 +15454,52 @@ The localized labels attached to the two confirmation buttons are data from `Z/Y
 **Implementation note:** a protocol specification must model outer -59 as a directional pair, not a single symmetric packet structure. The cancel action is local UI dismissal and must not be emitted as an invented server response.
 
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `Z/c.d()` callback switch; `a0/b.g0(BBI)`; `b0/l.u0`; `b0/l.L0`.
+
+
+## 328. m/b multiline presentation controller: line wrapping, explicit paging, and queue handoff
+
+**Evidence:** original APK workflow artifact #440; `m/b.d(String,int,Z/z)`, `m/b.f(String,Z/z)`, `m/b.a(La0/b)`, `m/b.b()`, `m/b.e(int,Object)`.
+
+### 328.1. Text instance construction
+
+`m/b.d(text,callbackValue,entity)` creates an `m/b` presentation instance:
+- computes a width from screen width and local UI layout, caps the normal maximum at 320 px, uses a narrower width for short strings, and has a special 128 px screen branch;
+- wraps text through `h0/j.A.f(width-10,text)` into a string array;
+- stores the callback value and optional entity reference;
+- computes popup height from wrapped line count and font metrics, capped against screen height;
+- registers the instance in manager bucket `m/d.b`.
+
+The instance renderer draws the wrapped text and its local panel/button assets. If an entity reference exists, the position/animation path can use that entity's current state; the popup is still a client-side presentation object.
+
+### 328.2. Multiline factory and explicit page button
+
+`m/b.f(text,entity)`:
+1. splits the input string on newline boundaries;
+2. creates the first visible page with `m/b.d(firstLine,0x186a0,entity)`;
+3. stores the full line array in `q), current page index in `p), and the instance in static `m/b.H);
+4. chooses a localized button label based on whether the source has one line or multiple lines;
+5. creates a `Z/c` button whose callback ID is `0x1f40), attaches it to the popup, and positions it near the lower center of the screen.
+
+The callback ID `0x1f40` is an interaction identifier, not a millisecond timeout. Paging is driven by the button callback.
+
+### 328.3. Page advancement and completion
+
+When `m/b.e(0x1f40,null)` runs:
+- it first respects the global `m/b.N` gate; if positive, it returns without advancing;
+- increments the current page index;
+- if another line exists, creates a new `m/b` instance for that line and copies the shared line array, page index, and button reference;
+- when the last line has been consumed, clears static `m/b.H` and `b0/e.G4`, restores the relevant local UI flags, and then checks deferred message fields `m/b.J` and `m/b.K` to display a waiting message if present.
+
+This is a serialized local presentation queue: the client avoids replacing the current multi-page message immediately when a deferred message is already waiting.
+
+### 328.4. Separate close and external-action callbacks
+
+- callback `0x3e9` clears the static references `m/b.L), `b0/e.G4), and `m/b.I), restores UI state, and applies an extra reset when `m/b.M) is true.
+- callback `0x3e8` attempts an external URL/action through `LH/g.d(String)`, finishes the Android activity, and refreshes the UI. This is a separate action path and must not be conflated with page advancement.
+- `m/b.b()` handles per-frame placement and local counters; it is not a network parser.
+
+### 328.5. Network boundary
+
+Outer +38 (section 324) feeds decoded text into `m/b.f()`. Other local callsites can also use the same presentation factory. The newline splitting, button, page counter, and deferred queue are local UI mechanics; the server supplies the text content and entity association, not one packet per displayed line.
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `m/b.d`, `m/b.f`, `m/b.e`, `m/b.a`, `m/b.b`; `Z/c` callback `0x1f40); outer +38 handler.
