@@ -14542,3 +14542,95 @@ La cadena de habilidades ya documentada queda conectada:
 Esto separa catálogo estático, estado runtime de cada habilidad y sincronización temporal.
 
 **Pendiente:** mapear el significado exacto de `Z/K.d/g/h/i/k/m` por tipo de habilidad; identificar los serializadores de uso/activación y las respuestas que actualizan `f/j`; comprobar si todos los modos de `Z/N.d` usan `e` como cooldown o si hay excepciones.
+
+
+## 310. Outer -28 subcommand 20: manifiesto de versiones y solicitudes condicionales de recursos
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `j(LY/a;)`, rama directa `subcommand == 0x14`; `a0/b.smali` métodos `G0()`, `I0()`, `J0()`, `H0()`, helper `a0(B)`; `b0/l` version fields; `h0/d` flags de carga.
+
+### 310.1. Payload del manifiesto
+
+Outer -28 (0xE4) entra en `a0/a.j(message)`. El subcommand 0x14 (20) prepara el estado de recursos, limpia flags de carga `h0/d.D/E/F/G/H` y lee cinco signed bytes:
+1. `d2` → versión de NRdata;
+2. `e2` → versión de NRmap;
+3. `f2` → versión de NRskill;
+4. `g2` → versión de NRitem;
+5. byte extra consumido sin asignación en los campos inspeccionados.
+
+Antes de comparar, el handler también limpia las preferencias locales de cuenta que correspondan a la rama de estado de cuenta activa; los valores no se leen ni se exponen en esta investigación.
+
+### 310.2. Comparaciones y requests exactos
+
+El cliente compara los cuatro bytes de versión del servidor con los bytes locales:
+
+| Recurso | Versión local | Si difiere, request cliente → servidor |
+|---|---|---|
+| NRdata | `b0/l.Z1` | `a0/b.G0()`: outer -87 (0xA9), payload vacío |
+| NRmap | `b0/l.a2` | `a0/b.I0()`: outer -28 (0xE4), payload signed byte `6` |
+| NRskill | `b0/l.b2` | `a0/b.J0()`: outer -28 (0xE4), payload signed byte `7` |
+| NRitem | `b0/l.c2` | `a0/b.H0()`: outer -28 (0xE4), payload signed byte `8` |
+
+Los tres requests -28 se construyen mediante `a0/b.a0(subcommand)`, que crea outer -28 y escribe un único byte de subcommand. `G0()` es diferente: construye outer -87 sin cuerpo. Los cuatro seleccionan el wrapper de conexión disponible entre `g0/b.u` y `g0/b.t` y envían por él.
+
+### 310.3. Si la versión coincide: cargar caché local
+
+Cuando el byte del servidor coincide y el gate compartido `b0/l.V0` permite leer caché, el handler intenta cargar:
+- NRmap: clave local `NRmap`, parser `a0/a.b(DataInputStream)`, y marca `h0/d.F=true`;
+- NRskill: clave `NRskill`, parser `a0/a.c(DataInputStream)`, y marca `h0/d.G=true`;
+- NRitem: claves `NRitem0`, `NRitem1`, `NRitem100` y, si existe, `NRitem101`, cada una mediante `a0/a.h(DataInputStream,false)`; al completar marca `h0/d.H=true`.
+
+Para NRdata, la rama de versión coincidente actualiza `h0/d.E` y el paquete -87 es el que contiene el conjunto base descrito en la sección 287.
+
+El flag `b0/l.V0` es compartido: una discrepancia lo pone en true. Las ramas posteriores comprueban ese mismo flag antes de intentar sus lecturas locales; por tanto, el gate no es cuatro flags de caché totalmente independientes.
+
+### 310.4. Correlación request/response
+
+Quedan conectadas estas rutas:
+- NRdata: request outer -87 vacío → respuesta outer -87 con NR_dart, NR_arrow, NR_effect, NR_image, NR_part y NR_skill (con guion bajo), sección 287;
+- NRmap: request outer -28/[6] → parser de mapa en la rama subcommand 6;
+- NRskill: request outer -28/[7] → catálogo Z/N/Z/K persistido como NRskill (sin guion bajo), sección 308;
+- NRitem: request outer -28/[8] → parser de definiciones Z/q, sección 311.
+
+No mezclar `NR_skill` (underscore, bloque del paquete NRdata) con `NRskill` (sin underscore, catálogo de habilidades Z/N).
+
+### 310.5. Límites
+
+- Las versiones son signed bytes leídos con `readByte()`; conservar los ocho bits y no asumir que el valor es un entero positivo.
+- El quinto byte del manifiesto se consume, pero no se asigna a un campo en esta rama.
+- No se infiere que el servidor responda inmediatamente ni en un orden fijo a los cuatro requests; solo se documentan las llamadas cliente observadas.
+- El valor `V0` es un gate compartido, por lo que la política exacta de invalidación/carga entre recursos merece un seguimiento separado.
+
+**Pendiente:** identificar el quinto byte; mapear la respuesta NRmap subcommand6; comprobar el momento en que `V0` se reinicia; verificar si cada request tiene timeout/reintento o solo el catch local.
+
+
+## 311. Outer -28 subcommand 8: actualización en memoria del catálogo de definiciones Z/q
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `j(LY/a;)`, rama `:pswitch_4` (subcommand 8); parser `a0/a.h(DataInputStream,boolean)`; tabla `Z/r.a`; modelo `Z/q`.
+
+### 311.1. Enrutamiento y lectura
+
+El subcommand 8 del outer -28 delega el stream directamente en `a0/a.h(stream,false)`. Antes consulta `available()`, pero no lee un wrapper de archivo adicional ni un modified UTF de nombre en esta rama. Si el parser lanza excepción, el handler imprime la excepción y vuelve al flujo común de cierre.
+
+### 311.2. Esquema Z/q
+
+El parser de definiciones lee un signed short de cantidad y crea registros `Z/q` indexados en `Z/r.a`. Cada definición conserva:
+- `a`: índice/ID short;
+- `b/c`: signed bytes;
+- `d/e`: modified UTF procesados por `b0/C.c`;
+- `f/g`: signed shorts;
+- `h`: boolean;
+- `i`: int32.
+
+El parser usa el booleano de llamada para controlar una variante de lectura/registro; el outer -28/subcommand8 observado lo invoca con false. No confundir estos objetos Z/q con las instancias Z/l que los referencian en inventario, listas y escena.
+
+### 311.3. Relación con el cache NRitem
+
+La inicialización local ya usa el mismo parser `a0/a.h` para `NRitem0`, `NRitem1`, `NRitem100` y `NRitem101` (sección 310). El paquete de red outer -28/subcommand8 actualiza la tabla de definiciones en memoria; en esta rama no se observa escritura de los bytes entrantes a una de esas cuatro claves locales.
+
+El request correspondiente es outer -28 con payload `[8]`, enviado por `a0/b.H0()` cuando la versión `g2` difiere de `b0/l.c2`.
+
+### 311.4. Límites
+
+El formato de definición es fijo por registro y usa short, bytes, UTF, boolean e int32 en el orden del parser. No hay un ID global de entidad ni un índice de slot en el paquete. El parser reconstruye una tabla de definiciones; las instancias que las consumen pertenecen a otros mensajes.
+
+**Pendiente:** determinar qué subconjunto de NRitem alimenta la respuesta subcommand8; confirmar si el boolean false omite una rama de campos; rastrear si la tabla Z/r se reemplaza o conserva definiciones anteriores en todas las variantes.
