@@ -18667,3 +18667,22 @@ Thus -79 is a player-profile detail request/response carrying at least the displ
 Outer -86 mode 1 reads a target entity ID, resolves the entity, calls `c1(entity)`, and then sends -79/[int32 entityId]. This is a server-directed profile-open flow followed by a client detail query. Other direct UI paths also send -79 for `b0/e.I0`, so -86 is not the only trigger.
 
 The first int32 in the -79 response is consumed but not validated. Do not assume it is a correlation ID without server-side evidence. The int64 Power value's unit/scale and the UTF field's semantic label remain unknown.
+
+
+## 417. Outer -79 profile query/response independently cross-checked against REA #38
+
+**Purpose:** verify the section 416 profile flow in the second REA artifact without overstating whole-APK equivalence.
+
+The following decoded Smali files are byte-identical between REA #37 and REA #38:
+- `a0/a.smali` — SHA-256 `ca9b9816f90d964d914a7b834871005f51cda2cc0f39a34d254f9acea9ad970a`
+- `a0/b.smali` — SHA-256 `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`
+- `b0/y.smali` — SHA-256 `e116912758c791358c1f184a677a7cbf122a9339e4cfe8d2d636a99b9681f714`
+- `b0/e.smali` — SHA-256 `be0f5bcca409ffe9274a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`
+
+The cross-check confirms the same client-side sequence:
+1. `a0/b.N(int)` sends outer **-79 (0xB1)** with exactly one int32 entity ID.
+2. The receive dispatcher maps outer -79 to `:pswitch_1c` (packed-switch base -0x58, tenth entry).
+3. The handler prepares the UI, consumes one int32, then—if the currently selected profile target `b0/y.l0` exists—reads int64 into `b0/e.m` and modified UTF into `b0/e.W0`.
+4. `b0/y.c1(entity)` selects screen state **D=13** and stores the profile target.
+
+**Evidence boundary:** this verifies the inspected decoded classes are identical across REA #37 and #38. It does not establish that the full APKs are byte-identical, that the consumed response int32 is a correlation key, or what unit/meaning the int64 and extra UTF field have beyond the displayed “Power” line and additional profile text.
