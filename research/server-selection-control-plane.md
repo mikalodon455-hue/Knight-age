@@ -18852,3 +18852,26 @@ A full-tree search of calls to La0/b.d(int,int) found two call sites:
 The inbound outer-0x7F subcommand-1 parser in M/a.S reads that same short ID followed by one signed byte, finds the corresponding b0/r in b0/A.c0, updates its k field, and refreshes the collection view. This establishes a request/response-shaped client path for an individual Collection Book row. The meaning of the requested operation and the returned k value remains unresolved; no reward, ownership, or unlock semantics are inferred.
 
 The b0/A.l(0) branch toggles between the primary c0 and secondary d0 lists and recalculates the page count. Its l(2) branch invokes b0/l.f(). These are UI/navigation actions; no additional outer-0x7F request is emitted by those branches. Across the decoded REA #38 tree, the only call sites for La0/b.d(int,int) are the two above, so no outbound requests using subcommands 2, 3, or 4 were found. Those parser branches currently appear as inbound update paths only.
+
+## 427. Collection Book nested Z/o records resolve through the NRitem0 catalogue
+
+### 427.1. Nested record wire structure
+
+The collection parser calls a0/a.u(LY/a;) for each nested entry. That routine reads a signed short type/index and a signed int amount. A type of -1 returns null. Otherwise it creates Z/o, stores the amount in Z/o.a, and resolves Z/o.c from b0/l.k[type]. The special wire types 22 and 23 are normalized to catalogue indices 6 and 7 respectively, and their amounts are multiplied by 1000 before storage. The Collection Book parser then reads one further signed byte and stores it in Z/o.b.
+
+Z/o.c points to Z/p, whose fields are: a = catalogue index, b = display-name string, c = unsigned-byte metadata value populated by the catalogue loader. Z/o.a() formats an entry as the catalogue name, a literal # separator, and the stored amount. Thus nested collection entries are typed, named, numeric values rather than opaque blobs. Their exact game-specific meaning (cost, reward, material, etc.) is not inferred solely from this formatter.
+
+### 427.2. Where the Z/p catalogue comes from
+
+The client loads Z/p entries through a0/a.h(DataInputStream, boolean) while processing local resource tables NRitem0, NRitem1, NRitem100, and NRitem101. For the NRitem0 format (second header byte 0), it reads a signed-short catalogue size, then for each index creates Z/p, assigns the index to a, reads a modified-UTF display name into b, and consumes one signed byte. It then reads a signed-short override count; each override is a signed-short catalogue index plus an unsigned byte stored in Z/p.c. The first header byte is retained as b0/l.c2 (resource/version state).
+
+The same loader has separate format branches for header selector 1 (a Z/q dictionary with two bytes, two UTF strings, one consumed byte, an int, two shorts and a boolean), selector 2 (no further parse in this routine), and selectors 100/101 (other static arrays). Those formats are not interchangeable with the NRitem0 Z/p catalogue. The collection nested-entry resolver specifically indexes the active b0/l.k Z/p array.
+
+### 427.3. How collection rows render nested entries
+
+b0/r.b() groups nested Z/o entries by their b byte, skips entries whose formatted name is empty, and builds rich-text lines using localized labels Z/Y.g for group zero and Z/Y.f plus Lv. and the group number for nonzero groups. It then formats each nested entry with a state marker 1 or 2 based on the parent record's j/k bytes and the nested group byte. This proves the UI presents grouped, level-like catalogue entries and per-entry state markers. The exact meanings of the markers and group levels remain unresolved.
+
+The Z/o parser and catalogue loader are client-side only. This identifies the source of display names and normalization of two special types, but does not prove what the server stores or what action changes a nested entry.
+## 428. Correction: “Buy more gems” is drawn only in UI state 26 in the inspected renderer
+
+A precise reference search of Z/Y.j shows exactly one use outside the localization tables: b0/y draws it in the branch for UI state 26. The branch for UI state 14 draws a different localized field, Z/Y.o5, not “Buy more gems”. Therefore section 421/423 should be read narrowly: the confirmed “Buy more gems” label is drawn in state 26 only. This correction does not change the separate finding that no invocation of InapV3.Purchase(String) exists in the decoded Smali tree, and the label-to-billing touch path remains unproven.
