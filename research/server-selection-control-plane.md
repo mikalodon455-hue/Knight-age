@@ -16229,3 +16229,150 @@ The entity helper b0/e.Y():
 The packet is therefore a coordinated entity-state/position reset, not a plain coordinate pair. Its exact gameplay trigger is not labeled in this handler.
 
 **Parser rule:** preserve each branch's payload and ordering separately. +81/+85/+88 are especially important: they consume fields without producing a retained update, and +88 takes an exception path after callback-object construction.
+
+## 364. Outer -22 (0xEA): clear local entity-selection and interaction context
+
+**Evidence:** original APK SHA-256 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448; a0/a.n branch :pswitch_4 (packed-switch base -0x16); local singleton b0/e; scene manager b0/l.B0.
+
+This branch has no payload reads. It:
+1. sets static booleans b0/e.b5 and b0/e.a5 to true;
+2. obtains the b0/l singleton twice (the calls have no additional effect beyond forcing the instance/class access in this branch);
+3. clears local references E0 (b0/u), H0 (Z/z), I0 (selected remote/local entity), and J0 (Z/m marker);
+4. empties the local K0 vector;
+5. sets local O0 to the shared -9999 sentinel;
+6. calls b0/l.B0(), clears the current LZ/c reference in b0/l.J().b, and trims five entries from the global m/e.z collection when that collection contains more than 15 entries.
+
+This is a local interaction/selection-context reset with bounded visual-effect cleanup. It is not a socket close or proof of logout. It has no wire payload beyond the outer ID.
+
+## 365. Outer -21, -20, and -19: lifecycle updates for world marker records Z/m
+
+**Evidence:** original APK SHA-256 above; main packed-switch base -0x16 in a0/a.n; marker registry b0/l.E1; class Z/m; definition class Z/q; entity lookup b0/l.D.
+
+These three messages address already-created Z/m markers in the world. Their key is the marker's signed integer field h (wire value is a signed short). They are distinct from the normal entity coordinate packets: they move or remove the marker, not the referenced actor itself.
+
+### 365.1. Outer -21 (0xEB): remove marker by key
+
+Payload: one signed short marker key.
+
+The handler iterates b0/l.E1, compares each Z/m.h to the key, and removes the first matching marker from the vector. No entity lookup or additional payload is involved. If there is no match, the vector remains unchanged.
+
+### 365.2. Outer -20 (0xEC): attach marker to local player and update associated numeric/text state
+
+Payload prefix:
+1. signed short marker key;
+2. modified UTF text;
+3. signed short value.
+
+The handler first clears the local entity's J0 marker reference. It then finds the Z/m with matching h in E1. When found:
+- sets marker target coordinates c/d to the local player's current p and q-10;
+- computes the interpolated movement deltas e/f from the marker's prior a/b coordinates;
+- sets marker movement mode j=2;
+- reads the UTF and first signed short under a local exception guard;
+- checks the marker's definition Z/q.b to determine whether an additional short is present and which local long/int counter is affected.
+
+Definition type handling:
+- type 5: reads an additional signed short, adds it to local entity h0 (long), recalculates formatted value a, and can display the signed change near the player;
+- type 10: reads an additional signed short, adds it to local i0, and recalculates formatted string b;
+- type 34: reads an additional signed short, adds it to local j0, and recalculates formatted string c;
+- other definition types do not consume that extra short in these branches.
+
+The received UTF controls the presentation branch. Empty text produces localized numeric-change feedback according to definition type and sign; non-empty text of length greater than one is appended to b0/l.E2 as a notice. For positive changes with the local marker key 0x124B, the client can also enqueue visual effect 0x37.
+
+**Parser warning:** the extra short is conditional on the locally resolved definition type, and its value may be added to different local counters. Do not parse a fixed extra short for every Z/m. The marker definition, not the packet alone, controls the tail shape.
+
+### 365.3. Outer -19 (0xED): retarget marker to an existing entity
+
+Payload:
+1. signed short marker key;
+2. signed int32 entity ID.
+
+The handler searches E1 for the matching Z/m. It resolves the entity ID through b0/l.D. If the entity is missing, it closes the message and returns. If both exist:
+- copies entity p into marker c;
+- copies entity q-10 into marker d;
+- recomputes interpolation deltas e/f from marker a/b;
+- sets marker mode j=2;
+- adjusts the referenced entity's horizontal direction field x according to relative X position.
+
+This retargets an existing marker to follow/point toward another entity. It does not create a marker and does not move the target entity.
+
+## 366. Outer -18 (0xEE): create a Z/m world marker from an occupied local t0 slot
+
+**Evidence:** original APK SHA-256 above; a0/a.n branch :pswitch_0; local entity array b0/e.t0; definition registry Z/r; marker constructor Z/m.<init>(SSIIII); marker registry b0/l.E1.
+
+Payload:
+1. signed byte local slot index;
+2. signed short marker/value key;
+3. signed short target X;
+4. signed short target Y.
+
+The client:
+1. obtains the Z/l object in local t0[slot] and its resolved Z/q definition;
+2. takes the definition's short ID q.a;
+3. takes the local player's current p/q coordinates;
+4. creates a Z/m with the packet short, definition ID, local player coordinates, and target coordinates;
+5. appends it to b0/l.E1;
+6. clears the original local t0[slot].
+
+The new object therefore becomes a world marker record derived from a local slot, while the source slot is emptied. The code strongly suggests a transfer from a local slot into a positioned world object, but this handler alone does not prove a particular item-drop, trade, or placement mechanic. Keep it named as a slot-to-world-marker transfer until other UI/server paths identify the purpose.
+
+## 367. Outer -26 and -25: login-screen announcement versus in-world notice
+
+**Evidence:** original APK SHA-256 above; a0/a.n packed-switch base -0x1A; branches :pswitch_7 and :pswitch_6; Lf0/a.A(String); b0/H.a(); b0/l.E2.
+
+### 367.1. Outer -26 (0xE6): update an application-level text/announcement
+
+Payload: one modified UTF string.
+
+The handler sets the local server-selection mode/index field b0/E.I to its branch constant, passes the text to Lf0/a.A(text), invokes b0/H.a(), clears h0/d.C and b0/e.c5, and if the active screen is the login screen, rebuilds the server-selection UI through b0/E.f().
+
+This is an application/login-screen text update path. The code does not establish that the string is a patch note, maintenance notice, or server error; preserve it as server-supplied application text.
+
+### 367.2. Outer -25 (0xE7): append a short notice to the in-world message queue
+
+Payload: one modified UTF string.
+
+The handler appends the exact received string to b0/l.E2 via its first queue lane. It does not route through Lf0/a.A, reset login UI state, or change the server selection. This is distinct from -26: similar one-string payload shape, different target subsystem.
+
+## 368. Outer +40 and +41: structured selection/task panel and progression callback
+
+**Evidence:** original APK SHA-256 above; a0/a.n packed-switch 0x26..0x29; handlers :pswitch_41 (+40) and :pswitch_40 (+41); model Z/T; renderer/controller b0/y; progression helper b0/e.M0().
+
+### 368.1. Outer +40 (0x28): replace the structured Z/T panel
+
+Payload prefix:
+1. signed short panel identifier;
+2. signed byte current index/state;
+3. modified UTF heading A, decoded through b0/C.c;
+4. modified UTF heading B, decoded through b0/C.c;
+5. signed byte row count N.
+
+Each of the N rows then supplies:
+1. modified UTF primary row text, decoded;
+2. signed byte row parameter, stored in b0/l.Q1[index];
+3. signed short row parameter, stored in b0/l.R1[index];
+4. modified UTF secondary row text, decoded.
+
+The handler builds parallel arrays for the primary and secondary row texts, a signed-byte/short parameter pair per row, and a short array initialized to -1. After the rows it attempts to read one signed short and then N signed shorts into that array; the extra-short read is guarded, and if it fails the panel still gets constructed with fallback state. It creates a new Z/T with the identifier, current index, wrapped heading strings, row text arrays, short array, extra short, and secondary row texts, then replaces local entity q0.
+
+The Z/T constructor stores:
+- c: signed-short identifier;
+- a: current index/state;
+- d/e: two headings wrapped for the current screen width;
+- f/g: row text arrays;
+- b: per-row signed shorts;
+- h: extra signed short.
+
+The panel renderer in b0/y uses d/e as headings, lays out f/g rows, compares the current index a with row positions, and uses b/h for selection/progress display. The helper b0/e.M0() resolves g[a] as a follow-up text/action; a leading # routes through the local multi-page text controller, otherwise it enters the notice queue. This is a structured server-defined multi-row panel with a selectable/current row and follow-up text. Its exact product name (quest, tutorial, event, shop, or challenge) is not established by the client fields alone.
+
+### 368.2. Outer +41 (0x29): advance/reset the current Z/T panel state
+
+No payload fields are read.
+
+The handler:
+1. sets global screen transition marker f0/a.N to 100;
+2. increments Z/T.a by one;
+3. resets Z/T.h to zero;
+4. invokes Z/z.k1() for the current local scene actor;
+5. calls b0/e.M0() to process the newly selected row's text/action.
+
+This is a stage/index advancement for the existing Z/T panel, not a second panel definition. The server supplies the panel content via +40 and the client advances the stored index on +41. Whether the callback is triggered by a button, an animation, or another local UI path requires tracing the +41 outbound callsites.
