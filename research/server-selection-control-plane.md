@@ -17970,3 +17970,41 @@ This is a direct client-side profile update path for the same two fields. The co
 - Mode 1 and mode 3 share the same response parser, but their request triggers/meaning differ or remain unclear.
 - Mode 2 creation success response is not identified.
 - Mode 4 is used for both selected-icon and slogan/profile updates; server-side validation and empty-string semantics remain unknown.
+
+
+## 400. Outer -50 is a clan join-request-list fetch; the earlier “full roster” label for vector Y is corrected
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; clan menu builder `b0/y.v()`; callback `b0/y.e()` ID `0x0FA1`; inbound `a0/a.n` packed-switch -50 branch.
+
+### 400.1. Outbound request discovered
+
+The clan menu builder creates a selectable entry using localized string `Z/Y.q3` = **“Permintaan bergabung ke clan”** (“Requests to join the clan”). Its callback ID is `0x0FA1`, with the current clan `La/a` as callback data.
+
+When selected, callback `0x0FA1`:
+1. closes/resets the current popup state;
+2. sets the local waiting text to `Z/Y.v0` = “Harap tunggu” (“Please wait”);
+3. constructs outer **-50 (0xCE)** inline;
+4. writes exactly one int32: the current clan ID `La/a.a`;
+5. sends through the primary game connection.
+
+Exact request:
+
+`-50 / [int32 clanId]`.
+
+### 400.2. Inbound response replaces vector Y
+
+The -50 receive branch previously documented in section 394 clears and replaces `b0/y.Y` with the counted `La/e` records. The request label and callback context now establish that this Y collection is the **clan-join-request list**, not a generic full member roster.
+
+The list records still use the same schema already documented: int32 record ID, four signed shorts, two modified UTF strings separated by a signed role/state byte, three int32 values, and a final int32 converted to a formatted string.
+
+### 400.3. Keep vector Z distinct
+
+Outer -52 continues to mutate the separate `b0/y.Z` vector through its modes 0/1/2. The clan UI also exposes a separate localized option `Z/Y.r3` = **“Lihat anggota clan”** (“View clan members”). The exact callback-to-Z population transaction is not yet fully traced, so this report does not equate Z with Y or assume all -52 modes are responses to the -50 request.
+
+### 400.4. Corrected interpretation and remaining link
+
+- **-50:** request pending clan-join requests for a clan ID; response replaces Y.
+- **-52:** incremental updates to a separate La/e collection Z; its exact full-screen lifecycle still needs tracing.
+- **-56:** sends an action byte plus a selected La/e record ID; its precise relationship to Y versus Z depends on the active UI list and is not assigned to only one of them here.
+
+This closes the client-side -50 fetch/result pair and corrects the earlier broad “roster replacement” label for Y. It does not prove what the server does with a selected request or whether the server pushes an update immediately after a -56 action.
