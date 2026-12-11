@@ -1205,3 +1205,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -96 ranking feed and -118 selection, section 405, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -96 reads [signed byte ignored by m1, UTF heading, signed-byte count, N × (int32 h, int32 g/playerId, four signed shorts a–d, UTF e/name, UTF f, UTF i)] and opens screen D=15. Renderer labels h as `Peringkat` (“Ranking”) and compares g with local player ID. Selecting callback 0x270F sends outer -118/[int32 selectedPlayerId]; exiting D=15 sends -118/[int32 -1]. No -118 receive branch or exact server action is identified.
+
+
+- **Outer -95 Active point update, section 406, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -95 reads exactly one signed int32, widens to long `b0/e.S`; UI renders it under localized label `Active point` via `LM/a.r(long)`. It sits beside outer -96 ranking-list handling in the same dispatcher, but no strict co-delivery/correlation is proven. Preserve int32 wire width.
