@@ -17702,3 +17702,53 @@ This confirms that subtypes 1, 4, and 5 update visible HUD content, not merely a
 
 The renderer is conditional on current map identity and local status. It is not proof of a named quest, boss timer, event meter, or objective panel. Keep all values opaque until the resource/string tables and server-side meanings are independently identified.
 
+
+
+## 394. Clan roster packets -50/-52 and member-role commands -56: record schema and three localized actions
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entries `-0x32 -> :pswitch_18` and `-0x34 -> :pswitch_1a`; outbound `a0/b.n(byte,int)`; UI builder and callback dispatcher `b0/y`; Indonesian strings in `Z/Y`.
+
+### 394.1. Outer -50 (0xCE): full roster replacement
+
+The inbound handler clears/replaces `b0/y.Y`, reads a signed-byte record count N, then parses N `La/e` records in this exact order:
+1. int32 -> `a` (record/entity ID);
+2. four signed shorts -> `b,c,d,e`;
+3. modified UTF -> `f`;
+4. signed byte -> `g`;
+5. modified UTF -> `h`;
+6. three int32 values -> `i,j,l`;
+7. int32 converted through `LM/a.o(int)` into formatted string `m`.
+
+Each record is appended to the new `b0/y.Y` vector. The packet does not carry an explicit per-record length or optional-field marker in this branch.
+
+The UI uses these same `La/e` records as selectable member entries. Its context-menu builder reads the selected record's ID `a` and role/state byte `g`, and presents localized member-management actions. This makes the roster interpretation concrete; the other numeric fields remain unnamed until their display/use paths are fully traced.
+
+### 394.2. Outer -52 (0xCC): auxiliary list add/remove/update
+
+The handler first reads a signed-byte mode:
+- **mode 0:** parses one full `La/e` record using the same field order as the -50 roster and appends it to `b0/y.Z` (creating the vector if needed), then calls `b0/y.Q()` to refresh.
+- **mode 1:** reads a signed-byte index, removes that entry from `b0/y.Z`, decrements the local count field `b0/y.R`, and refreshes.
+- **mode 2:** parses one full `La/e` record, searches `b0/y.Z` by record ID `a`, and if found replaces the old object at the same index. If the updated record ID equals the local player's entity ID, it also copies the new role/state byte `g` into the local player field `b0/e.a0`. If no matching record exists, this branch does not append it.
+
+This is a distinct vector from the -50 roster: -50 replaces `Y`; -52 mutates `Z` incrementally. The UI's exact business label for the Z-list is not established by this parser alone.
+
+### 394.3. Outer -56 (0xC8): member ID plus action byte
+
+`La0/b.n(action, memberId)` constructs outer **-56** and writes:
+1. signed int32 member ID;
+2. signed byte action.
+
+The callback dispatcher supplies these values from a selected `La/e` record:
+- callback `0x1389`: action byte 0; localized label `Memerintah pemimpin` (“Command/appoint leader”);
+- callback `0x138A`: action byte 1; localized label `Memerintah wakil pemimpin` (“Command/appoint deputy leader”);
+- callback `0x138B`: action byte 2; localized label `Bubarkan` (“Disband”).
+
+The menu builder gates these rows using the local player's `b0/e.a0` role byte and the selected member's `La/e.g` byte. These are client-side visibility conditions; they do not change the wire format. A fourth callback ID `0x138C` sends action byte 3, but its menu construction/label was not found in the inspected builder path, so no semantic label is assigned to value 3 here.
+
+### 394.4. Round-trip boundary and separate -54 command
+
+The inspected receive dispatchers do not contain a dedicated inbound -56 branch. The client therefore proves the roster data and outbound member-role command format, but not which server push is emitted after each action. Outer -50 and -52 are plausible roster refresh/update channels because they mutate the same member-record model, but the client code does not establish a one-request/one-response correlation.
+
+A separate callback `0x0FA6` sends outer **-54 (0xCA)** with one int32 from a `La/c` object. It is not the -56 member-role envelope and remains a separate command to trace.
+
+**Compatibility notes:** preserve signed-byte count/mode/action/index semantics; int32 member IDs; four signed shorts; both modified UTF fields; the three int32 record fields plus the final int32-to-formatted-string conversion; and the distinct replacement-vs-incremental behavior of vectors Y and Z. Do not log live member identifiers or personal strings from real traffic.
