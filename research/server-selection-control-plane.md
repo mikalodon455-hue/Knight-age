@@ -15387,3 +15387,26 @@ Still unknown:
 **Server-compatibility implication:** preserve the local-vs-remote actor branch exactly, including its different prefix lengths, signedness, early returns for missing entities, target ordering, and optional impact block. Do not flatten this into a generic “attack packet” until the remaining modes and the outbound action that precedes it are traced.
 
 **Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n()` `:pswitch_45`; `b0/e.G0`; `b0/e.z(JJZZ)`; `b0/l.D`; `b0/l.u1`.
+
+
+## 326. Outbound outer +21 (0x15): one-byte action signal with three distinct client call paths
+
+**Evidence:** original APK workflow artifact #440; `a0/b.i0(int)`; callsites in `a0/a.n()`, `b0/y.o1()`, and `Z/c.d()`.
+
+### 326.1. Exact serializer
+
+`a0/b.i0(value)` constructs outer message ID decimal +21 (`0x15`) and writes exactly one signed byte from the supplied integer, then sends it through the connection held by the `a0/b` wrapper. No other payload field is serialized by this helper.
+
+### 326.2. Confirmed call paths
+
+1. **Target-list path in outer -60:** while resolving the target IDs in section 325, if the local player appears and guards `b0/l.c3 == false`, `a3 == true`, and `b3 == true` all hold, the client sends outer +21 with byte `-1), then sets `c3=true`. This is a one-shot local signal guarded against repetition.
+2. **UI selection path in `b0/y.o1()`:** when its local selection state `D) equals 5, it sends outer +21 with the current UI selection index `x0). Under a different state (`D==7)), the same method sends outer -91 with one byte instead; do not merge those packet IDs.
+3. **Map/UI callback path in `Z/c.d()`:** in one callback branch, if map-state field `b0/J.s) is nonzero, it sends outer +21 with the callback's byte value and refreshes the UI. If the map-state field is zero, it follows a local UI path instead and does not send this packet.
+
+### 326.3. Limits
+
+The common wire contract is only “outer +21 + one signed byte.” The observed values `-1) and dynamic UI/callback indexes arise from distinct callsites and are not proven to be one shared semantic enumeration. The server-side interpretation and any corresponding inbound response remain unknown.
+
+**Server-compatibility implication:** implement the serializer as a one-byte command only after preserving the originating UI/action context. Do not assign a generic meaning such as “confirm,” “select target,” or “ready” to all values.
+
+**Evidence:** `a0/b.i0(I)`; `a0/a.n()` outer -60 target resolution; `b0/y.o1()`; `Z/c.d()`; original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
