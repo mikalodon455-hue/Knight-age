@@ -18462,3 +18462,34 @@ This is a server-pushed client/resource configuration update, not a gameplay act
 The byte is stored as the client type; the server's naming/meaning for each numeric client type is not established by this branch. The local-file key passed to `LM/a.E` is resolved through the dispatcher context and is not assigned a semantic name here.
 
 **Compatibility constraints:** preserve signed-byte read and one-byte preference values, exact preference keys `clienttype` and `lastZoomlevel`, and the conditional local-file/restart path.
+
+
+## 412. Outer -91 (0xA5) replaces a two-column text list and opens screen state D=14
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x5B -> :pswitch_27`; screen setup `b0/y.g1()`; renderer for D=14 in `b0/y`.
+
+### 412.1. Exact inbound payload
+
+Outer **-91 (0xA5)** reads:
+1. signed byte count N;
+2. for each entry, two modified UTF strings in order.
+
+It replaces:
+- `b0/y.K` with the first string from each record;
+- `b0/y.L` with the second string from each record.
+
+No explicit title, record ID, numeric selector, or per-entry length appears in this parser branch.
+
+### 412.2. UI effect
+
+After reading all pairs, the handler calls `b0/y.g1()`, which:
+- sets screen state **D=14**;
+- sets row spacing to 24 px;
+- sets row count to `K.length`;
+- resets scroll offsets and selection state.
+
+The D=14 renderer draws each row with `K[i]` as the first line and `L[i]` as the second line. It uses the same scrollable list controller but does not serialize the strings back to the server.
+
+### 412.3. Limits
+
+The semantic title/domain of this two-column list is not identified from the recovered strings or state number. No dedicated outbound request or selection packet tied specifically to this K/L list was found in the inspected `b0/y` paths. Treat it as a server-pushed display list, not as a shop, quest, or ranking table without further evidence.
