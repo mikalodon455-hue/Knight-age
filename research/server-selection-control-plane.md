@@ -18701,3 +18701,14 @@ Further tracing of the D=13 profile renderer in `b0/y` narrows the meaning of th
 Therefore the UTF field is a conditional profile subtitle/text value, not universally the displayed second line. The locally generated alternative is a percentage-like progression string. The exact semantic label of the subtitle and the meaning/unit of `m` beyond its “Power” label remain unproven.
 
 **Cross-check:** the relevant `b0/y.smali` and `b0/e.smali` files are byte-identical between REA #37 and #38. This is client-side evidence only.
+
+
+## 419. The profile subtitle branch distinguishes the local-player singleton from other entities
+
+The only writes to `b0/e.f0` in the recovered Smali are in the singleton accessors:
+- `b0/e.a0()` creates/returns singleton `Y4` and sets `f0=true`.
+- `b0/e.b0()` creates/returns singleton `Z4` and sets `f0=false`.
+
+Section 37 already established `Y4` as the locally controlled player entity. The profile renderer's `f0` condition therefore selects the local-player formatting path: for the local player it generates the progression-style string through `H()`; for the other singleton/entity path it displays the stored `W0` text. No other assignment to `f0` was found in the complete REA #38 decoded Smali tree.
+
+**Limit:** this identifies the flag's observed initialization for the two singleton accessors; it does not assign a gameplay name to the progression value or the server-provided `W0` text. Relevant class files are byte-identical between REA #37 and #38.
