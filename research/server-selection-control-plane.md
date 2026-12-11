@@ -16883,3 +16883,46 @@ The specialized renderer `Z/u.c0(La0/b)` uses `v5` as an input to the `h0/h.b` v
 This closes an important gap from section 375: the specialized `Z/u` actor is controlled by a dedicated outer -34 exchange, not merely by its local `Z/G` dialog object. The client sends compact mode-only signals, while the server returns mode-dependent state and text/list data.
 
 The evidence does **not** yet prove what the server does after receiving modes 1 or 2, whether mode 2 is an acknowledgement or periodic interaction signal, or the semantic labels for `v5/w5/y5/G5/B5/C5`. No server-side behavior is inferred. The next trace should follow callback ID `0xD8E48`, the `b0/t.c` list presentation, and the server-originated outer -34 mode 0/1/2 call sites.
+
+## 377. Outer -34 mode 1 builds a selectable server-text list; selection sends outer +22
+
+**Evidence:** same original APK SHA-256; inbound outer -34 mode 1 in `a0/a.n(LY/a)`; `b0/t.c(Lh0/g)`; callback dispatcher `f0/a.e(ILjava/lang/Object;)`; `a0/b.Y(III)`.
+
+### 377.1. Server text list construction
+
+Outer -34/mode 1 reads all remaining modified UTF strings until the message stream has no available bytes. Each string becomes a `Z/c` item with:
+- callback target `Lf0/a.x`;
+- callback ID `0xD8E48`;
+- no extra callback object.
+
+The list is passed to `b0/t.c(items)`. This method resets its selection/animation flags and selected index before processing the list.
+
+Special case: if there is exactly one item and its text equals localized string `Z/Y.u2`, the client invokes that item's callback immediately, clears the list-controller active flag, invokes `b0/H.c()`, and returns without building the ordinary multi-item list. This is a localized sentinel action, not an ordinary one-row menu. Its exact translated label varies with the locale and should not be hardcoded as a fixed English action.
+
+Otherwise, `b0/t.c` prepares the selectable list UI. Its renderer `b0/t.b(La0/b)` draws each `Z/c` label and highlights the current index `b0/t.c`.
+
+### 377.2. Selection callback and outbound schema
+
+When a list item callback with ID `0xD8E48` fires, `f0/a.e`:
+1. obtains the active connection wrapper;
+2. reads current selected index from `b0/t.c`;
+3. calls `La0/b.Y(4, selectedIndex, 0)`.
+
+`La0/b.Y(III)` constructs outer **+22** (`0x16`) and writes exactly three signed bytes in order:
+1. literal 4;
+2. selected list index;
+3. literal 0.
+
+Thus the server-supplied strings are display entries, while the client's response is a compact indexed selection command. The displayed string itself is not echoed back in the packet. The server-side meaning of action family +22/mode 4 remains unknown.
+
+### 377.3. Relationship to outer -34
+
+This closes the client-side path for one branch of section 376:
+`-34/mode 1` -> UTF string list -> `Z/c` entries -> `b0/t` selectable UI -> callback `0xD8E48` -> outbound `+22/[4,index,0]`.
+
+Keep the directions separate:
+- inbound -34/mode 1 carries a variable number of UTF strings;
+- outbound +22/mode 4 carries exactly three bytes;
+- the outbound packet is not outer -34 and does not include the selected text.
+
+The remaining unknowns are the localized sentinel's actual user-facing label in each locale, the server's interpretation of +22/[4,index,0], and whether the same +22 mode is used by other UI families.
