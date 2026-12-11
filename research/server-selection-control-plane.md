@@ -18161,3 +18161,56 @@ This is distinct from outer -54, which sends only the notification ID for a diff
 ### 404.4. Limits
 
 No dedicated inbound -49 branch was found in the inspected `a0/a.n` or `M/a.V` dispatchers. The client proves the record ID and choice byte but does not identify what the server does with either choice or which push updates the notification afterward. Do not equate this with the -51 mode-2 join-clan request; the callback and data source are different.
+
+
+## 405. Outer -96 supplies the ranking screen; outer -118 selects a listed player ID and sends -1 on exit
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch range `-0x63..-0x5A`, branch `:pswitch_2c`; renderer `b0/y`; outbound `a0/b.w0(int)`; callback `0x270F).
+
+### 405.1. Inbound outer -96 list payload
+
+The parser for outer **-96 (0xA0)**:
+1. reads one signed byte (consumed; not used by the subsequent `m1(byte)` screen initializer);
+2. clears `b0/y.f0`;
+3. reads modified UTF -> `b0/y.A` (screen heading);
+4. reads signed byte count N;
+5. reads N `Z/W` entries.
+
+Each `Z/W` entry is read in this exact order:
+- int32 -> `h`;
+- int32 -> `g`;
+- four signed shorts -> `a,b,c,d`;
+- modified UTF -> `e`;
+- modified UTF -> `f`;
+- modified UTF -> `i`.
+
+After parsing, the client stores the heading in `b0/y.A`, calls `m1(byte)`, and refreshes the screen. `m1` sets screen state **D=15**, row spacing 24 px, and the visible list count from `f0`.
+
+### 405.2. Why this is a ranking list
+
+The D=15 renderer draws each `Z/W` record using:
+- `e` as the entry's display name;
+- `h` after the localized label `Peringkat` (“Ranking”);
+- `f` and `i` as additional detail text;
+- `g` as the player/entity ID, compared against the local player's entity ID for a different display treatment.
+
+The selected-entry detail view also renders the `Peringkat: {h}` value. The record's `a,b,c,d` fields feed the avatar/appearance rendering path. Thus this is a server-supplied player-ranking list, not the clan roster or the generic D=3 table.
+
+### 405.3. Outbound selection and screen exit
+
+`La0/b.w0(int)` constructs outer **-118 (0x8A)** and writes exactly one int32.
+
+Two call paths are confirmed:
+- callback **0x270F** receives the selected `Z/W` record and sends its `g` player/entity ID;
+- when the user exits screen D=15, `b0/y.M()` sends `w0(-1)`.
+
+This yields the client-side flow:
+
+`-96 / [modeByte, UTF heading, signed-byte count, Z/W ranking records]`
+→ D=15 ranking screen
+→ select row: `-118 / [int32 selectedPlayerId]`
+→ exit: `-118 / [int32 -1]`.
+
+### 405.4. Limits
+
+No dedicated inbound -118 branch was found in the inspected `a0/a.n` or `M/a.V` dispatchers. The client proves selection and exit payloads but not whether selecting an entry opens a profile, challenges the player, tracks a target, or triggers another server-side operation. The first byte in the -96 payload is consumed but ignored by `m1`; preserve it without assigning meaning.
