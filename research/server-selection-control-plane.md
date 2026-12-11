@@ -17332,3 +17332,56 @@ This proves the mode-2 payload feeds a broad local-player data/UI refresh with i
 - The server-side interpretation of the mode 0/1 toggle.
 
 **Compatibility note:** preserve the signed versus unsigned count distinctions, the -1 sentinels, the two discarded UTF strings, and the complete field order. Do not treat this as the same initialization packet as outer -30/subcommand 0; it uses different fields and replacement arrays.
+
+
+## 386. Outer -108 is the student-command selector; server state returns through the -107 snapshot's o byte
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.e0(byte)`; call sites in `b0/y.o1()` and `Z/c.d()`; menu builder `b0/y.j1()`; strings in `Z/Y`; state display in `b0/y.v0()`; inbound state field from section 385.
+
+### 386.1. Exact outer -108 command envelope
+
+`La0/b.e0(byte)` constructs outer **-108 (0x94)** and writes exactly one signed byte. The two recovered call paths are:
+- dynamic selection from `b0/y.o1()`;
+- fixed value 5 from confirmation callback `0xD8E1F` in `Z/c.d()`.
+
+No dedicated inbound -108 branch was found in the inspected `a0/a.n` or `M/a.V` dispatchers.
+
+### 386.2. The selector is a localized student-action list
+
+`b0/y.j1()` builds `a1:[String]` from these Indonesian locale strings, in this order:
+0. `Ikut` — Follow;
+1. `Lindungi` — Protect;
+2. `Serang` — Attack;
+3. `Pulang` — Return;
+4. `Fusion dance`;
+5. `Fusion selama-lamanya` — permanent fusion.
+
+The sixth option is included only when `b0/e.z == 1`; otherwise the array contains the first five entries. `b0/y.K0()` sets the visible row count from `a1.length`, and the renderer draws these strings as the selectable rows. The surrounding localization also labels the subject `Murid` (student) and the status heading `Status`. This grounds the menu as student/companion control, rather than a generic action list.
+
+### 386.3. Selection and confirmation behavior
+
+In `b0/y.o1()`, when the menu controller is in state `E == 1`:
+- ordinary selected rows send outer -108 with the selected `x0` index as the one-byte payload;
+- when the selected index is below 4, the client also stores that byte in `b0/e.o` locally;
+- selecting index 5 opens a confirmation dialog instead of sending immediately.
+
+The confirmation dialog uses the localized warning `Z/Y.o`, which says the player will permanently fuse with their student, lose the student and the student's equipment, and add the student's power to their potential. Its buttons are:
+- `Ya` (Yes), callback **0xD8E1F**: sends outer -108 with byte **5**, then calls `f0/a.j()` to refresh;
+- `Tidak` (No), callback **0x07D1**: no outer -108 send was found on this callback path.
+
+Index 4 (Fusion dance) follows the ordinary direct-send branch; index 5 (permanent fusion) is gated by the confirmation dialog.
+
+### 386.4. Server state echo through outer -107
+
+The mode-2 outer -107 parser from section 385 reads one signed byte into `b0/e.o`. The student status renderer then builds its displayed text from:
+- `Z/Y.t` = `Status`;
+- `b0/e.o` as an index into `b0/y.a1`.
+
+Thus the client sends a command index in outer -108 and later displays the server-provided selected/status index from outer -107 mode 2. This is a strong client-side command/state relationship, but no direct transaction correlation is present; do not claim that every -108 command is answered by a -107 packet.
+
+### 386.5. Compatibility constraints and remaining unknowns
+
+- Keep -108 as a single signed byte; values 0–5 are grounded in the menu, not an exhaustive server enum.
+- Preserve the z==1 condition that adds the sixth option.
+- Do not send byte 5 before the Yes confirmation.
+- The server-side meanings of the first four values beyond their localized menu labels, the exact fusion mechanics, and the timing/trigger of the -107 state refresh remain unverified.
