@@ -16441,9 +16441,9 @@ The client allocates `b0/e.s0` as `Z/a[N]`. Each `Z/a` stores:
 
 After parsing, the handler calls `b0/y.U0()` and `b0/y.n1()`. This replaces the current list rather than appending records. Preserve the signed count and the exact field order.
 
-### 370.2. The destination screen is explicitly the quest screen
+### 370.2. The destination screen is explicitly the Achievement quest screen
 
-The UI renderer `b0/y.U(La0/b)` reads the same `b0/e.s0` array and renders each `Z/a` record. When the array is empty, the localized empty-state string is:
+The UI renderer `b0/y.U(La0/b)` reads the same `b0/e.s0` array and renders each `Z/a` record. The screen header is localized as `Achievement quest` (English), `Quest achievement` (Vietnamese), and `Quest achievement` (Indonesian). When the array is empty, the localized empty-state string is:
 - English: `"You don't have quest"`;
 - Vietnamese: `"Không có nhiệm vụ"`;
 - Indonesian: `"Kamu tidak memiliki quest."`
@@ -16500,3 +16500,65 @@ The inspected original client has a clear outbound -76 constructor only for the 
 - the event or other packet that causes the server to send mode 0 (initial quest-list delivery or refresh) remains unknown.
 
 Do not invent a separate quest-list request packet or assume that opening the screen itself sends one. Continue tracing navigation and quest lifecycle callsites for the missing trigger.
+
+
+## 371. NRmap resource catalog connects quest progression to the map's “Quest place” label
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; outer -28/subcommand 6 in `a0/a.j(LY/a)`; parser `a0/a.b(DataInputStream)`; storage key `NRmap` and version key `NRmapVersion`; `b0/y.i0(La0/b)`; `b0/l.M()`; `Z/T`; panel arrays `b0/l.R1` and `b0/J.B`.
+
+### 371.1. Outer -28/subcommand 6 delivers and persists NRmap
+
+The outer -28 handler's subcommand 6 path:
+1. marks the incoming stream and invokes `a0/a.b(DataInputStream)` to parse the resource structure;
+2. resets the stream to its beginning;
+3. reads the complete remaining payload into a byte array;
+4. persists those exact bytes under `NRmap`;
+5. stores the parser's leading version byte under `NRmapVersion`;
+6. clears the resource-loading flag and invokes the local map/resource refresh path.
+
+This is a resource-data delivery, not a live quest progress delta. The parser is run before persistence, and the original byte stream is then rewound and saved intact.
+
+### 371.2. NRmap parser layout
+
+`a0/a.b(DataInputStream)` consumes this ordered structure:
+
+1. signed byte -> `b0/l.a2` (NRmap version byte);
+2. signed short string count -> allocate `b0/J.B`; read that many modified UTF strings into the array;
+3. signed byte definition count -> allocate `Z/z.s5` as `Z/A[]`; for each definition:
+   - `a`: local zero-based definition index (not read from wire);
+   - `b`: modified UTF string;
+   - `c`, `d`, `e`: three signed shorts;
+   - `f`: a two-dimensional string array; read signed-byte row count, then for each row a signed-byte column count followed by that many modified UTF strings;
+4. signed short record count -> allocate `b0/u.r0` as `Z/x[]`; each record reads:
+   - signed byte -> `c`;
+   - modified UTF -> `e`;
+   - signed int64 -> `d`;
+   - signed byte -> `a`;
+   - signed byte -> `b`;
+   - signed byte -> `g`.
+
+The `Z/x.f` object reference is not populated by this file parser; it is filled later by runtime code. Preserve signed count widths and nested row/column counts. The semantic roles of all `Z/A` numeric fields, nested string cells, and `Z/x` fields are not yet fully assigned.
+
+### 371.3. NRmap string table supplies the map HUD's quest-place text
+
+The map HUD helper `b0/y.i0(La0/b)` draws:
+- the localized region/race label selected from `Z/Y.E0` using the current map race byte `b0/J.w`;
+- the current map name from `b0/J.p`, with an extra local suffix for the specific map-ID range 0x87–0x8A;
+- the localized label `Quest place:`;
+- a value from `b0/J.B`, when a valid quest-place index is available; otherwise a localized fallback string.
+
+The index is not read directly from the map grid. `b0/l.M()` returns -1 when there is no active `Z/T` progression panel; otherwise it returns `b0/l.R1[Z/T.a]`. Thus the currently selected progression stage in `Z/T.a` indexes the signed-short route/place value stored in `R1`, which in turn indexes the NRmap string table `b0/J.B`.
+
+### 371.4. Connection to outer +40 panel data
+
+The outer +40 handler documented in section 368 creates/replaces the `Z/T` panel. For each panel row it reads a signed short into `b0/l.R1[row]`. The map HUD later uses the current `Z/T.a` stage to select that row's `R1` value and display the corresponding `NRmap` place string.
+
+This confirms a concrete cross-system chain:
+
+`outer +40 panel row → Z/T current stage → b0/l.R1[stage] → b0/J.B[placeIndex] → map HUD “Quest place” text`.
+
+This is a displayed place/route label. The inspected `i0()` method does not derive coordinates, pathfinding, or player movement from the string index; do not treat it as a map waypoint coordinate.
+
+### 371.5. Separate NRmap definition arrays remain open
+
+The same NRmap resource also supplies `Z/z.s5` definitions and `b0/u.r0` records. `Z/z` world actors hold a `Z/A` definition reference, and many runtime classes consume `Z/x` records. Their complete semantics and their connections to specific map objects/actions remain open for further tracing. Do not collapse these arrays into the quest-place string table: they are distinct sections of the same NRmap resource.
