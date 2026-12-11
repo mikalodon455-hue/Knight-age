@@ -18493,3 +18493,44 @@ The D=14 renderer draws each row with `K[i]` as the first line and `L[i]` as the
 ### 412.3. Limits
 
 The semantic title/domain of this two-column list is not identified from the recovered strings or state number. No dedicated outbound request or selection packet tied specifically to this K/L list was found in the inspected `b0/y` paths. Treat it as a server-pushed display list, not as a shop, quest, or ranking table without further evidence.
+
+
+## 413. Outer -90 (0xA6) toggles an entity state flag and optionally replaces three appearance-part indexes
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x5A -> :pswitch_26`; entity fields `b0/e.d`, `v3`, `e2/g2/f2`; `Lm/e.a(entity)`.
+
+### 413.1. Exact inbound payload
+
+Outer **-90 (0xA6)** reads:
+1. signed byte state mode;
+2. int32 entity ID.
+
+If state mode is not -1, it additionally reads:
+3. three signed shorts;
+4. one signed byte state flag.
+
+If state mode equals -1, the three shorts and state byte are absent.
+
+### 413.2. Entity lookup and field updates
+
+The parser resolves the entity as the local player when IDs match, otherwise through `b0/l.D(entityId)`.
+
+For non--1 state mode:
+- sets `b0/e.d = true`;
+- assigns the signed byte to `b0/e.v3`;
+- each of the three signed shorts updates `e2`, `g2`, and `f2` only when that short is not -1;
+- for the local player, when the state byte is zero, clears two additional local flags `x3` and `G1`.
+
+For state mode -1:
+- clears `d`;
+- resets `v3` to zero.
+
+After either path, if the entity exists, it calls `Lm/e.a(entity)` to update the associated effect/state system.
+
+### 413.3. Downstream use and limits
+
+The three short fields are the same appearance-part indexes used elsewhere in entity construction/rendering. The state byte `v3` is read by multiple entity skill/action paths in `b0/e`, including branches that alter skill behavior and animation handling. Thus this packet changes both an entity state gate and, optionally, its appearance parts.
+
+For the local player, if the relevant local state flag `f0` is active, the handler also resets global visual/state flags and scans the local `t0` item array for a particular definition key before updating derived state. The exact gameplay name of this mode and the byte values are not identified.
+
+**Compatibility constraints:** preserve the optional-tail condition (mode -1 consumes no shorts or state byte), signed-short -1 sentinels, signed byte state flag, and the post-update `Lm/e.a(entity)` call.
