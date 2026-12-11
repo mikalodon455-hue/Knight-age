@@ -1140,3 +1140,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer +29 request trigger and D=3 table response, section 383, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** outbound `La0/b.d0()` sends outer +29 with no payload. It is called by `b0/y.C()` when selected menu index is 4 if M1=false or 5 if M1=true, unless `b0/e.w==14` (then localized message `Z/Y.n4` is shown); callback ID 0x186A5 uses the same guard and sender. Inbound +29 replaces the row arrays and switches UI to state D=3 (section 270). This is a client-side fetch/replace path; no explicit transaction ID or server-side timing is known.
+
+
+- **Outer +11 mob-resource request suppression and LRU, section 384, same APK SHA-256:** `b0/u.n()` only loads/requests when `Z/x.f` is null; it creates `m/f` before local lookup and sends +11/[signed-short C] only when `/Mob/{C}` is absent. It tracks IDs in `b0/u.s0`; before appending, if size >15 it clears the oldest `Z/x.f` and removes that entry, so steady-state capacity is 16. Inbound +11 dereferences `Z/x.f` without recreating it, so a response after eviction may fail through the enclosing exception path; this is a static edge-case risk, not a demonstrated live failure.
