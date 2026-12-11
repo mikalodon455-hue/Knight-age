@@ -18830,3 +18830,13 @@ A continued read of M/a.S shows the outer-0x7F family has two more recognized su
 - **Subcommand 4:** reads a 32-bit entity/player ID and a signed short. It resolves the ID to the local player when it matches b0/e.y, otherwise through b0/l.D(id). If a player object is found, the short is stored in b0/e.d4 and one following signed byte (widened to short) is stored in b0/e.h4.
 
 No user-facing names are assigned to these fields. In particular, subcommand 4 is part of the same outer-0x7F parser but updates a b0/e player object rather than a b0/r collection row; its relationship to the Collection Book remains unclear. The parser recognizes no further explicit subcommand branches after 4. This is a client-side dispatch observation, not proof that the server never sends other values.
+
+
+## 425. Billing reconciliation trigger and inbound consumption acknowledgement opcode
+
+The purchase-recovery call sites can now be tied to their outer packet dispatchers:
+
+- In the inbound dispatcher M/a.V(LY/a;), outer **0x72** reaches MainActivity.b(LY/a;). That callback reads one modified-UTF SKU, consumes the next two signed bytes without storing them, and calls InapV3.consumePurchase(SKU). This resolves the inbound outer ID that section 420 previously left open. The meaning of the two bytes remains unknown.
+- In the separate inbound dispatcher a0/a.n(LY/a;), outer **-0x1E** (signed byte -30; wire byte 0xE2) reaches a0/a.k(LY/a;). After the handler reads and stores the final player/session fields in this path, it calls MainActivity.a(), which calls InapV3.handleAllPurchases(). That routine iterates the two five-SKU arrays and attempts to consume cached purchases for each SKU.
+
+This means the startup/re-entry recovery pass is invoked from the client’s outer -30 player/session initialization path, while a server-originated outer-0x72 message can request consumption of one named SKU. This is stronger than the previous call-site-only description, but it still does not establish server-side purchase validation, reward granting, or the meaning of the two bytes in outer 0x72. No purchase token is logged or reproduced here.
