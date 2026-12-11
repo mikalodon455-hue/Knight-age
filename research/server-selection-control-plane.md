@@ -18121,3 +18121,43 @@ The member renderer maps `La/e.g` to role labels:
 These labels confirm the role-byte enum used by the member list and the role gates in section 402. Other `La/e` numeric/string fields remain unresolved.
 
 **Compatibility consequence:** the -43 snapshot's count byte `La/a.g` is not an arbitrary list length; it is displayed as the current member count and controls the exact number of member records. `La/a.h` is displayed as the corresponding capacity value. Preserve both unsigned-byte reads.
+
+
+## 404. Outer -49 submits a one-byte choice against an inbound -51 mode-2 notification ID
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.T(byte,int)`; notification parser `a0/a.q()`; selector path `b0/y.v()`; `La/c` fields and localization `Z/Y.o1`, `x2`.
+
+### 404.1. Exact outbound schema
+
+`La0/b.T(action, notificationId)` constructs outer **-49 (0xCF)** and writes:
+1. int32 notification ID;
+2. signed byte action.
+
+The byte is written after the ID; this order is the reverse of some other action envelopes in the client.
+
+### 404.2. Trigger and action values
+
+The selector path uses the current notification object `b0/y.V:La/c`. It enters this branch only when:
+- `La/c.b == 2`;
+- the record's action-label array `La/c.l` is non-null.
+
+Then:
+- local selection state `y0 == 0` sends `[-49, int32 La/c.a, byte 1]`;
+- local selection state `y0 == 1` sends `[-49, int32 La/c.a, byte 0]`.
+
+The inbound -51 mode-2 parser creates the two-entry `La/c.l` array only when local role/state `b0/e.a0 == 0`. In the Indonesian locale, both referenced strings `Z/Y.o1` and `Z/Y.x2` resolve to **“Terima”** (“Accept”) in the recovered static initializer. Because the two visible labels are identical in this locale, their distinct server-side meanings cannot be inferred from text alone.
+
+### 404.3. Relationship to the -51 notification record
+
+The int32 sent by -49 is `La/c.a`, the record ID assigned by the inbound -51 parser. This gives a concrete chain:
+
+`inbound -51 / mode 2`
+→ create `La/c` with two action entries
+→ user selects entry 0 or 1
+→ `outbound -49 / [int32 notificationId, signed byte 1 or 0]`.
+
+This is distinct from outer -54, which sends only the notification ID for a different notification-record path (section 396).
+
+### 404.4. Limits
+
+No dedicated inbound -49 branch was found in the inspected `a0/a.n` or `M/a.V` dispatchers. The client proves the record ID and choice byte but does not identify what the server does with either choice or which push updates the notification afterward. Do not equate this with the -51 mode-2 join-clan request; the callback and data source are different.
