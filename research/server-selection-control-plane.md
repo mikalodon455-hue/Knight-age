@@ -17557,3 +17557,50 @@ The recovered path is:
 This is distinct from the -59 Challenge/Practice/Leave confirmation flow in sections 388–389. The first byte and payload shape differ, even though both flows use contextual dialogs.
 
 **Open questions:** exact server-side meaning of A and B; whether the Yes/No confirmation is always an invite-clan operation or whether `b0/l.u` is reused by other flows; and what server push follows a successful Yes response.
+
+
+## 391. Outer +114 relays a Google Play purchase record to the game server as three modified-UTF fields
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.x0(String,String,String)`; callers `com/android/vending/billing/InapV3.notifyPurchase(int,Intent)` and `InapV3.onProductPurchased(String,o/i)`; purchase wrapper `o/i`; Google Play purchase data classes `o/f`, `o/g`.
+
+### 391.1. Exact wire format
+
+`La0/b.x0(p1,p2,p3)` constructs outer **+114 (0x72)** and writes exactly three modified UTF strings, in order:
+1. p1;
+2. p2;
+3. p3.
+
+It then sends through the current `g0/b` connection wrapper. There is no explicit count, byte length, mode byte, or numeric transaction ID in this packet.
+
+### 391.2. Confirmed billing callback callers
+
+Two callbacks in `InapV3` call this sender after retrieving the purchase record corresponding to the current `productId`:
+- `notifyPurchase(int, Intent)`: only proceeds when the result code equals -1 (the Android success result); it resolves the product purchase record through `Lo/e.d(productId, billingStore)`.
+- `onProductPurchased(String, o/i)`: resolves the purchase record for the current product ID and calls the same sender.
+
+Both calls pass:
+- first field = `o/i.a`, derived from the Google Play product identifier;
+- second field = `o/i.c`, derived from the purchase record's token field;
+- third field = the empty string `""`.
+
+The purchase wrapper `o/i` derives these values from its nested billing record `o/g -> o/f`. Its `toString()` labels the nested fields as product/purchase metadata, token, and signature; however, this sender specifically transmits `a`, `c`, and an empty third field. It does **not** send the wrapper's separate `b` field or the signature field in the observed calls.
+
+### 391.3. What this proves—and what it does not
+
+The client has a post-purchase relay path:
+
+`Google Play billing callback`
+→ resolve purchase record for current product ID
+→ outer +114 / [UTF productId, UTF purchaseToken, UTF emptyString]
+→ current game connection.
+
+This proves only the client-side transmission of the product identifier and purchase token. It does not prove that the game server validates the token with Google, grants a particular item/currency, stores a receipt, or returns a dedicated acknowledgement.
+
+No matching outer +114 receive case was found in the inspected `a0/a.n` or `M/a.V` dispatch tables. Record that as bounded evidence from those two client dispatchers, not as proof that no response exists elsewhere.
+
+### 391.4. Security and compatibility notes
+
+- Treat the second field as purchase-token material: do not log real values or include them in public traces.
+- Do not invent a signature field: the two recovered call sites pass an empty third string.
+- Preserve Java modified-UTF framing for all three fields.
+- Keep this transaction separate from the gameplay action families and from any assumption about server-side purchase validation.
