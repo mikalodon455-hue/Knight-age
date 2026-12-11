@@ -16697,3 +16697,51 @@ The outer +11 response handler (section 372) copies `m/f.h` and `m/f.i` into eve
 - the dimensions of each currently instantiated scene actor that references that definition index.
 
 The exact semantic names of `Lm/k` fields, `LH/b` arrays, `m/f.d` indices, and the 16-slot matrix remain unresolved. Keep their primitive types, signedness, counts, and nested order exactly as observed.
+
+
+## 374. Outer -122 updates quest-giver actor sprite sequences and per-actor numeric state
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; gameplay dispatcher `M/a.V(Y/a)`; outer -122 branch `:pswitch_12`; `Z/z.m1(BI)`; `Z/z.c0(La0/b)`; registry `b0/l.H1`.
+
+### 374.1. Inbound payload and actor resolution
+
+The outer -122 branch reads:
+1. signed short definition ID;
+2. signed byte N;
+3. N signed shorts, stored as an int array `Z/z.o5`;
+4. signed byte selected sequence index;
+5. signed int32 numeric value.
+
+Before reading the sequence list, it searches `b0/l.H1` for the first `Z/z` whose `k5.a` definition ID matches the received short. It then writes the list and calls `Z/z.m1(selectedIndex,value)`.
+
+`m1` stores:
+- selected sequence index in `m5`;
+- current local timestamp in `q5`;
+- received int32 in `p5`.
+
+The packet is definition-keyed, not entity-ID-keyed. It targets the first currently registered `Z/z` instance with the matching quest-giver definition.
+
+### 374.2. Renderer consumes the sprite list and numeric value
+
+The `Z/z.c0(La0/b)` draw path:
+- selects `o5[m5]`;
+- uses that value as an index into `h0/h.c`, the `Z/P` sprite-definition array;
+- draws the associated bitmap when the `Z/P` entry and image exist;
+- formats `p5` through `LM/a.t(int)` and draws the resulting text near the actor.
+
+Thus outer -122 changes a quest-giver actor's displayed sprite/animation state and an associated numeric text value. It is not a spawn or coordinate update.
+
+### 374.3. Definition 0x33 has a one-second countdown behavior
+
+Inside `Z/z.c0`, when the actor definition ID `k5.a == 0x33`, the renderer checks elapsed time against 1000 ms. At each elapsed second it decrements `p5`, refreshes `q5`, and clamps `p5` to zero when it becomes negative.
+
+This is a confirmed per-actor countdown for definition 0x33. Do not generalize that timer meaning to every Z/z definition: other definitions simply display the formatted numeric value unless their own branches prove additional behavior.
+
+### 374.4. Connection to the quest-giver/map route system
+
+Sections 371–372 establish that:
+- `Z/A` supplies quest-giver definitions and names;
+- `Z/z` instances reference those definitions through `k5`;
+- the route prompt combines `Z/A.b` with an NRmap place name.
+
+Outer -122 adds a server-driven visual/state update to those same definition-backed actors. This is another part of the quest-giver lifecycle, separate from the Achievement quest reward-claim exchange on outer -76. The exact business meaning of each sprite ID and the numeric value for definitions other than 0x33 remain unresolved.
