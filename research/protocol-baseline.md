@@ -1258,3 +1258,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Collection Book packet subcommands (section 424, REA #37/#38):** outer 0x7F subcommand 3 updates b0/r fields b and c for a short record ID in lists c0/d0; subcommand 4 reads an entity ID and short, resolves a b0/e player object, then writes d4 and h4. The semantic labels and why subcommand 4 shares this packet family remain unresolved.
+
+
+- **Billing recovery and acknowledgement routing (section 425, REA #37/#38):** inbound outer 0x72 dispatches to MainActivity.b, which reads a UTF SKU, consumes two following bytes without storing them, then calls InapV3.consumePurchase(SKU). Inbound outer -30 (wire byte 0xE2) dispatches through a0/a.k; after player/session fields are parsed it calls MainActivity.a -> InapV3.handleAllPurchases(), which iterates the two SKU arrays and attempts to consume cached purchases. Meaning of the two acknowledgement bytes and server-side receipt/reward behavior remain unknown.
