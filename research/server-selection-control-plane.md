@@ -18214,3 +18214,14 @@ This yields the client-side flow:
 ### 405.4. Limits
 
 No dedicated inbound -118 branch was found in the inspected `a0/a.n` or `M/a.V` dispatchers. The client proves selection and exit payloads but not whether selecting an entry opens a profile, challenges the player, tracks a target, or triggers another server-side operation. The first byte in the -96 payload is consumed but ignored by `m1`; preserve it without assigning meaning.
+
+
+## 406. Outer -95 updates the displayed “Active point” value alongside the ranking UI
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x5F -> :pswitch_2d`; renderer in `b0/y`; localization `Z/Y.D1`.
+
+The inbound outer **-95 (0xA1)** handler reads exactly one signed int32, widens it to long, and assigns it to `b0/e.S`.
+
+The UI renderer reads that field and builds a line using localized `Z/Y.D1` = **“Active point”**, formatting the long through `LM/a.r(long)`. This confirms that -95 is a server-pushed update for the visible Active point value. It is adjacent to the -96 ranking-list handler in the same inbound dispatcher, but the client code does not establish that -95 is always sent with -96 or only while D=15 is open.
+
+**Compatibility note:** wire field is int32, although the destination is a long; do not silently change the on-wire width to int64. The display formatter is separate from the packet representation.
