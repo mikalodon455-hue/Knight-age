@@ -1217,3 +1217,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -94 skill timer sync, section 409, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound payload is repeated [signed-short skillId, signed-int32 timerValue] records until stream availability is exhausted; no count/mode prefix. Match `b0/e.m0` `Z/K.b`; when value < configured duration `Z/K.e` (ms), set `Z/K.f = now - (e - value)`. UI uses elapsed `now-f` vs `e` to render skill timer/cooldown overlay. Unknown IDs ignored. Exact server naming of timerValue remains unknown.
+
+
+- **Outer -93 background-cache fingerprint table, section 410, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound payload [signed short N, N signed bytes] replaces `h0/a.r`. Background loader compares cached raw bytes `length % 127` with `h0/a.r[resourceId]`; mismatch invalidates that cached path and can trigger outer -32 background-image retrieval. This is a modulo-127 length fingerprint, not a cryptographic checksum. -93 metadata and -32 image-byte transfer are separate channels.
