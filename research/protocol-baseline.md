@@ -1229,3 +1229,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -90 entity state/appearance toggle, section 413, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound [-90, signed byte mode, int32 entityId]; unless mode == -1, append three signed shorts and signed byte state flag. Resolves local/remote entity; non--1 sets `d=true`, `v3=flag`, updates e2/g2/f2 when each short != -1; mode -1 clears d and v3. Calls `Lm/e.a(entity)`. v3 feeds downstream skill/action/animation branches; exact gameplay label remains unknown.
+
+
+- **Outer -88 server return-to-selection push, section 414, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -88 has no payload; calls `f0/a.j()` and `b0/E.f()`. The latter clears all four timed scene-effect collections, resets world counters, rebuilds server/account UI, clears active overlay, checks `ResVersion`, and returns to server selection. No reason code or acknowledgement is present; server-side cause remains unknown.
