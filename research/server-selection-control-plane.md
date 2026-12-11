@@ -14977,3 +14977,51 @@ También usa tablas trigonométricas/angulares locales para orientar el dibujo s
 **Pendiente:** mapear cada callsite de `Lm/n.c` a su paquete o acción de escena; identificar las operaciones `m/o.d(80/81)`; comprobar si los valores HP/KI también llegan en un paquete de estado separado que confirma el resultado del proyectil.
 
 **Evidencia:** REA workflow #440, APK original, `m/n.c(IIJJLb0/e;I)`, `m/n.b()`, `m/n.a(La0/b)`, `b0/e.z(JJZZ)`, `b0/l` loops.
+
+
+## 318. Outer -30 subcommands 5/6: valores absolutos HP/KI y efecto visual desde objetos 0x138B/0x1389
+
+**Evidencia primaria:** APK original decodificado del artefacto GitHub Actions workflow #440; `a0/a.smali` método `k(LY/a;)` (outer -30), ramas `:pswitch_d` y `:pswitch_c`; campos `b0/e.L/K`; `b0/l.s0/t0`; `m/n.c`; definiciones `Z/q`.
+
+### 318.1. Subcommand 5: actualización absoluta de HP
+
+El handler lee un int64 signed con `readLong()` y lo asigna directamente a `b0/e.a0().L` (HP actual del singleton local). Conserva el valor anterior y calcula la diferencia en cliente:
+- si el valor nuevo es mayor, muestra texto flotante `+delta HP` usando `Z/Y.N4` y activa el feedback visual/sonoro;
+- si es menor, muestra `-delta HP`;
+- si es igual, no necesita representar diferencia.
+
+No se recibe un delta HP en el payload: el campo es el valor absoluto nuevo y el cliente deriva la diferencia restando el anterior. El estado auxiliar `b0/l.s0` se actualiza para el HUD.
+
+### 318.2. Subcommand 6: actualización absoluta de KI
+
+Lee un int64 signed y lo asigna directamente a `b0/e.a0().K` (KI actual). Igual que en HP, compara con el valor anterior:
+- incremento → texto flotante `+delta KI` con `Z/Y.O4` y feedback;
+- decremento → texto `-delta KI`;
+- sin cambio → no hay diferencia que mostrar.
+
+El estado auxiliar `b0/l.t0` conserva el valor actual para la UI.
+
+### 318.3. Efecto de recolección ligado al objeto activo
+
+En la rama de incremento, el handler comprueba el objeto `b0/e.a0().k:Z/z` asociado al jugador:
+- subcommand 5 (HP): si `Z/z.a == 0x138B`;
+- subcommand 6 (KI): si `Z/z.a == 0x1389`.
+
+Si coincide, crea un `Lm/n` con:
+- origen x = `Z/z.h + 15` cuando `Z/z.b == 1`, en otro caso `Z/z.h`;
+- origen y = `Z/z.e + 10`;
+- `hpDelta=-1`, `kiDelta=-1`;
+- actor destino = singleton local;
+- índice NR_dart = 29.
+
+Los dos sentinelas -1 hacen que el efecto sea solo visual al completarse: no vuelve a restar HP/KI. La actualización real ya ocurrió por el int64 absoluto del subcommand 5/6. Esto conecta el efecto NR_dart de la sección 317 con un objeto activo del mundo y con la actualización del HUD.
+
+### 318.4. Consecuencia para el protocolo
+
+Los subcommands 5 y 6 del outer -30 no son paquetes de daño incremental. Son actualizaciones absolutas del recurso actual del jugador. El delta y el texto flotante son cálculos locales. El efecto de índice 29 solo aparece en la rama de aumento y cuando el objeto adjunto tiene la definición correspondiente.
+
+No llamar a 0x1389/0x138B “fuente de KI/HP” de forma definitiva: el cliente los usa como guardas para activar el efecto, pero el significado del objeto requiere rastrear su definición Z/q y el flujo de interacción.
+
+**Pendiente:** identificar las definiciones Z/q 0x1389 y 0x138B; rastrear qué acción coloca el objeto en `b0/e.k`; comprobar si los valores absolutos se envían también en otra familia de estado para reconciliar HP/KI tras daño.
+
+**Evidencia:** REA workflow #440, APK original, `a0/a.k(LY/a;)` subcommands 5/6; `b0/e.L/K`; `b0/l.s0/t0`; `Lm/n.c`; `Z/q`.
