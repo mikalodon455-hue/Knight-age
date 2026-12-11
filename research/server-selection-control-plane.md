@@ -18225,3 +18225,30 @@ The inbound outer **-95 (0xA1)** handler reads exactly one signed int32, widens 
 The UI renderer reads that field and builds a line using localized `Z/Y.D1` = **“Active point”**, formatting the long through `LM/a.r(long)`. This confirms that -95 is a server-pushed update for the visible Active point value. It is adjacent to the -96 ranking-list handler in the same inbound dispatcher, but the client code does not establish that -95 is always sent with -96 or only while D=15 is open.
 
 **Compatibility note:** wire field is int32, although the destination is a long; do not silently change the on-wire width to int64. The display formatter is separate from the packet representation.
+
+
+## 407. Outer -98 can display a server-supplied Yes/No prompt, but both callbacks are null-throw stubs
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound `a0/a.n` packed-switch entry `-0x62 -> :pswitch_2e`; dialog builder `Lf0/a.D`; callback dispatcher `f0/a.e(ILjava/lang/Object;)`.
+
+### 407.1. Inbound payload
+
+Outer **-98 (0x9E)** first reads one signed byte mode and resets `b0/t.a=false`.
+- If mode is nonzero, this branch consumes no additional payload and returns through the common dispatcher path.
+- If mode is zero, it reads:
+  1. modified UTF -> dialog title/message;
+  2. modified UTF -> callback data for the Yes action.
+
+It then creates a Yes button using localized `Z/Y.g1` and callback ID `0xD8E4D`, passing the second UTF as callback data. The No button uses localized `Z/Y.h1`, callback ID `0xD8E4C`, and null callback data. The dialog is shown through `Lf0/a.D(title, yes, no)`.
+
+### 407.2. Callback behavior
+
+The central callback dispatcher maps:
+- `0xD8E4D` -> `:sswitch_0`;
+- `0xD8E4C` -> `:sswitch_1`.
+
+Both branches execute `throw null` (the local register is initialized to null). There is no packet construction or network send in either callback branch. This is a concrete client-side failure path if either button callback is invoked; do not model it as a valid Yes/No protocol reply.
+
+### 407.3. Limits
+
+The prompt's business meaning is not identified from the two UTF fields alone. The code proves only a server-originated dialog and the current callback implementation. There is no evidence here of a successful user response being transmitted back to the server.
