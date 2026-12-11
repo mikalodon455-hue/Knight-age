@@ -17385,3 +17385,33 @@ Thus the client sends a command index in outer -108 and later displays the serve
 - Preserve the z==1 condition that adds the sixth option.
 - Do not send byte 5 before the Yes confirmation.
 - The server-side meanings of the first four values beyond their localized menu labels, the exact fusion mechanics, and the timing/trigger of the -107 state refresh remain unverified.
+
+
+## 387. Outer -107 mode 2 rebuilds the D=21 student panel with Disciple, Status, and Inventory tabs
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `b0/y.j1()`, `J0()`, `K0()`, `H0(boolean)`; `Z/Y.I0`, `Z/Y.J0`; mode-2 refresh tail in `a0/a.n()`.
+
+### 387.1. Screen identity and tab labels
+
+`b0/y.j1()` explicitly sets the controller's screen-state field `D = 21`. It builds the tab-label matrix used at `P[21]` from locale strings:
+- `Disciple` (stored as split strings `Dis-` + `ciple`);
+- `Status`;
+- `Inventory` (stored as `Inven-` + `tory`).
+
+On a narrow/single-controller layout it installs `Z/Y.I0`, which has all three tabs. When the secondary `f0/a.d0` controller exists (wide/two-controller layout), it installs `Z/Y.J0`, which has the first two tabs. This is a concrete UI identification: the mode-2 outer -107 payload refreshes the student's Disciple/Status/Inventory panel.
+
+### 387.2. Tab state to backing arrays
+
+After building the labels, `j1()` calls `S0(2)` and chooses the page layout by `E`:
+- **E = 0:** calls `J0()`; row count = `b0/e.v0.length + b0/e.w0.length`; row spacing = 30 px. The two backing arrays are `Z/l[]` and `Z/K[]`.
+- **E = 1:** calls `K0()`; row count = `a1.length`; row spacing = 24 px. This is the student command/status list from section 386.
+- **E = 2:** calls `H0(true)`; row count is derived from `b0/e.v0.length + b0/e.t0.length`; row spacing = 24 px.
+
+The page setup also restores per-state scroll offsets and clamps the visible scroll range. These are three distinct client page layouts, not one generic list.
+
+### 387.3. Relation to outer -107 mode 2
+
+The mode-2 receive handler replaces `v0` and `w0`, updates the scalar state including `o`, then calls `j1()/n1()` on the active controller(s). The response therefore supplies data used by the Disciple and Status pages, while the Inventory page combines `v0` with the separately maintained `t0` array.
+
+The code does not establish that every array element is an equipped item or that every `Z/K` entry is a learned skill; those labels are plausible from the tab and class roles but the exact item/skill field semantics remain to be traced. The tab names and the backing-array counts are directly confirmed.
+
