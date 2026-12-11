@@ -16413,3 +16413,90 @@ Payload prefix: one signed byte key.
 The handler scans T0 for a Z/U whose retained field a equals the key. If a matching entry exists, it then reads one signed short and discards it. If no matching entry exists, it reads no short and performs no update. It does not remove the matching Z/U, change its key, or store the consumed short.
 
 **Parser consequence:** +97 has a state-dependent payload tail. Its actual shape is one byte when there is no matching key, or one byte plus one signed short when there is a matching record. Do not model the second short as unconditional and do not claim this packet clears the registry entry.
+
+
+## 370. Outer -76 (0xB4): server-fed quest list, completion/reward states, and reward-claim request
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; `a0/a.n(Y/a)` direct branch for outer -76; `b0/e.s0:[LZ/a;`; `Z/a`; `b0/y.U/U0/o1`; `La0/b.E(I)`; localized strings in `Z/S` and `Z/Q`.
+
+### 370.1. Inbound outer -76: mode 0 replaces the quest list
+
+Payload:
+1. signed byte mode;
+2. if mode is 0, signed byte record count N;
+3. if N <= 0, close the message and return without constructing a new list;
+4. for each record:
+   - modified UTF title;
+   - modified UTF description;
+   - signed short reward amount;
+   - boolean d;
+   - boolean e.
+
+The client allocates `b0/e.s0` as `Z/a[N]`. Each `Z/a` stores:
+- `a`: title, with a client-generated one-based prefix `"1. "`, `"2. "`, etc.;
+- `b`: description;
+- `c`: signed-short reward amount;
+- `d`: first server boolean;
+- `e`: second server boolean.
+
+After parsing, the handler calls `b0/y.U0()` and `b0/y.n1()`. This replaces the current list rather than appending records. Preserve the signed count and the exact field order.
+
+### 370.2. The destination screen is explicitly the quest screen
+
+The UI renderer `b0/y.U(La0/b)` reads the same `b0/e.s0` array and renders each `Z/a` record. When the array is empty, the localized empty-state string is:
+- English: `"You don't have quest"`;
+- Vietnamese: `"Không có nhiệm vụ"`;
+- Indonesian: `"Kamu tidak memiliki quest."`
+
+The localized completion/reward text is:
+- English: `"Complete, reward "`;
+- Vietnamese: `"Hoàn thành, thưởng "`;
+- Indonesian: `"Hadiah karena selesai"`.
+
+The reward amount `c` is displayed with the localized `w1` resource label (English/Indonesian locale uses `"ruby"`; Vietnamese locale uses the localized gem name). The action label `e2` is "Receive" in English and "Nhận" in Vietnamese. These strings, together with the renderer and the state-dependent action path, identify this as the quest list and reward-claim UI—not a generic selectable list.
+
+### 370.3. Boolean state interpretation from renderer behavior
+
+The renderer distinguishes the two booleans:
+- `d == false`: ordinary, not-yet-completed quest presentation; title, reward amount/resource, and description are shown.
+- `d == true && e == false`: completed/reward-available presentation; the completion/reward text is shown and the selected row exposes the "Receive" action.
+- `d == true && e == true`: completed-and-received presentation; the receive action is no longer offered and the row returns to its completed text presentation.
+
+Thus `d` is the completion state and `e` is the reward-received/claimed state, based on the client-visible strings and gating logic. The packet does not provide a separate named enum.
+
+### 370.4. Inbound mode 1: mark one quest reward as received
+
+If the first signed byte is 1, the handler reads one **unsigned byte** index. If the corresponding `b0/e.s0[index]` entry exists, it sets that record's `e` field to true. It does not change `d`, `c`, title, or description, and it reads no additional payload fields. This is the server-driven state update that removes the receive action for that row.
+
+Other mode values have no identified branch in this handler.
+
+### 370.5. Outbound outer -76: claim the selected quest reward
+
+The shared sender `La0/b.E(int)` constructs outer -76 and writes exactly one signed byte: the selected quest-list index. It then sends through the current `g0/b` connection wrapper.
+
+The only recovered caller is the `b0/y.o1()` interaction handler for screen state `D == 9`. Its action branch requires:
+- a nonnegative selected row index;
+- the selected `Z/a.d` flag to be true;
+- the selected `Z/a.e` flag to be false.
+
+For touch mode it also checks the pointer's horizontal position against the receive-action area before sending. This ties the one-byte outbound request specifically to claiming a completed quest's reward. The request index is the current zero-based array index; the display title prefix is one-based and is not sent.
+
+### 370.6. Screen initialization and layout connection
+
+`b0/y.U0()`:
+1. sets the row count from `b0/e.s0.length`;
+2. calls `S0(0)` to initialize the list geometry;
+3. sets UI state `D = 9`;
+4. computes scroll/content extent from `rowCount × rowHeight - viewportHeight`.
+
+`S0(0)` sets row height/spacing to 24 pixels and derives the list viewport from current screen dimensions. `n1()` resets the associated interaction/menu state and configures the screen controls. The renderer uses the same row height and current selection index, so this is a coherent server-fed quest-list screen rather than an unrelated data structure.
+
+### 370.7. Request trigger remains unresolved
+
+The inspected original client has a clear outbound -76 constructor only for the one-byte reward-claim action. No outbound -76 mode-0 list-fetch constructor was found in the recovered callsites. Therefore:
+- inbound -76/mode 0 is confirmed as a server-fed quest-list replacement;
+- inbound -76/mode 1 is confirmed as a server-fed claimed-state update;
+- outbound -76/[index] is confirmed as reward claim;
+- the event or other packet that causes the server to send mode 0 (initial quest-list delivery or refresh) remains unknown.
+
+Do not invent a separate quest-list request packet or assume that opening the screen itself sends one. Continue tracing navigation and quest lifecycle callsites for the missing trigger.
