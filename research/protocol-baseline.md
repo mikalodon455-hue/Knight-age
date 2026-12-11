@@ -1241,3 +1241,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -79 profile renderer refinement (section 418):** the D=13 screen displays the secondary line only when `m > 0`. It chooses server UTF `W0` when `f0=false`, or local `H()` formatting (`V0[G] + "+" + Q/100 + "." + Q%100 + "%"`) when `f0=true`. The Power line from `m` is separate. Exact subtitle semantics and Power units remain unresolved; REA #37/#38 relevant Smali files are byte-identical.
+
+
+- **Profile flag refinement (section 419):** the only writes to entity flag `f0` found in REA #38 set it true for singleton `Y4` via `b0/e.a0()` (the locally controlled player) and false for singleton `Z4` via `b0/e.b0()`. This explains why the profile renderer uses local `H()` formatting for the local-player singleton and server `W0` text for the other path. No gameplay label for either subtitle is inferred.
