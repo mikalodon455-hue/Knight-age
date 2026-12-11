@@ -17808,3 +17808,43 @@ The No button is callback `0xFA5`; no outer -51 send was found in that callback 
 - The outbound chat mode and invitation-accept mode are proven by separate UI call paths; do not treat every -51 packet as a chat message.
 
 **Compatibility notes:** preserve the signed-byte mode, conditional modified-UTF/int32 payloads, and common inbound record prefix. Keep notification timestamp offset handling and the distinction between local notification queue updates and actual network responses.
+
+
+## 396. Notification-record selection can emit outer -54 with the notification ID; it is separate from clan chat text
+
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; inbound record parser `a0/a.q(LY/a;I)`; notification model `La/c`; outbound `a0/b.k(int)`; call sites in `b0/y.e()` and `b0/y.v()`.
+
+### 396.1. Exact outbound packet
+
+`La0/b.k(int)` constructs outer **-54 (0xCA)** and writes exactly one signed int32. It does not write a mode byte, string, count, or entity ID separately.
+
+Two recovered call paths pass `La/c.a`, the ID field assigned by the inbound -51 notification parser:
+- callback `0x0FA6` in `b0/y.e()`;
+- selected-record path in `b0/y.v()`, after checking that the notification's related ID `La/c.c` is not the local player ID and that the local UI state gate `y0` is not 1.
+
+### 396.2. Relationship to inbound outer -51
+
+The -51 parser creates `La/c` records with:
+- `a`: int32 record ID;
+- `c`: int32 related entity/target ID;
+- `d`: UTF text/title;
+- `e`: time value;
+- mode-specific text/status/action fields.
+
+Those records are inserted or updated in the static notification collection `La/c.m`. The -54 sender then uses the record ID from that same model. This establishes a concrete data dependency:
+
+`inbound -51 notification record`
+→ local `La/c` entry
+→ user selection/callback
+→ `outbound -54 / [int32 La/c.a]`.
+
+### 396.3. Limits
+
+The packet and callback data source are confirmed, but the client code does not name the server-side operation represented by -54. It could be an acknowledgement or an action against the notification, but neither label is proven. No dedicated inbound -54 branch was found in the inspected `a0/a.n` or `M/a.V` dispatchers, so the subsequent server effect or acknowledgement remains unknown.
+
+Do not confuse -54 with:
+- outer -51 mode 0 clan-chat text;
+- outer -51 mode 2 clan invitation/menu action;
+- outer -56 member-role command.
+
+All three have distinct payloads and call paths.
