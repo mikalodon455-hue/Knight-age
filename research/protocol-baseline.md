@@ -1027,3 +1027,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outbound outer +21 (0x15), section 326, original APK REA #440:** `a0/b.i0(value)` writes exactly one signed byte. Three observed call paths: outer -60 target-resolution sends -1 once under c3/a3/b3 guards; `b0/y.o1()` sends UI selection index x0 when D==5; `Z/c.d()` sends a callback byte when map-state J.s!=0. A separate D==7 UI branch sends outer -91, not +21. Shared wire shape is confirmed; meanings of the byte values and server responses remain unknown.
+
+
+- **Outer -59 callback round-trip, section 327, original APK REA #440:** callback 0x7d0 sends outer -59 payload `[byte 1, byte 3, int32 entityId]`; callback 0x7d5 sends `[byte 1, byte 2, int32 entityId]`; callback 0x7d9 clears the modal locally without a packet. Inbound -59 remains `mode byte + entityId int32 + consumed int32 + UTF text`; outbound -59 is a different schema. Directional asymmetry is confirmed; business meanings of action bytes 2/3 remain unknown.
