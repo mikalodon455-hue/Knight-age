@@ -18878,3 +18878,33 @@ A precise reference search of Z/Y.j shows exactly one use outside the localizati
 ## 429. Precise renderer interpretation for the gem top-up label
 
 Further inspection of b0/y.T(La0/b;) clarifies that the values 26 and 14 in section 428 are branches in the renderer's option-row loop, not values of the screen-state field b0/y.D. The exact conclusion is therefore: the option-row branch identified by value 26 draws Z/Y.j (“Buy more gems”), while the branch identified by value 14 draws Z/Y.o5. It is not accurate to call these UI states. The renderer is drawing menu/option rows; the corresponding touch/click mapping for the value-26 row has not yet been resolved. No call to InapV3.Purchase(String) exists in the full decoded Smali search.
+
+## 430. Outer -32 background-image transfer: request/response pair and local blend-cache integration (REA #37/#38)
+
+### 430.1. Outbound request
+
+The only decoded Smali call sites for `La0/b.F(short)` are in `a0/a`, `b0/j`, and `b0/D`; all pass the resource ID from an `h0/a` background instance. The sender constructs outer message **-32 (wire byte 0xE0)** with exactly one signed short: the background resource ID. No filename, byte count, coordinates, or blend type is included in this request.
+
+Connection selection in `La0/b.F` is conditional: it uses secondary singleton `g0/b.u` only when that channel reports connected and its `f` flag is false; otherwise it uses primary `g0/b.t`. The request is sent through the selected wrapper. This establishes a resource-channel preference, but not that a second socket is always required.
+
+### 430.2. Inbound response
+
+The central `a0/a.n` dispatcher maps outer -32 to its dedicated branch. The response payload is read in this exact order:
+1. signed short background resource ID;
+2. signed int32 byte count;
+3. byte array allocated to that count;
+4. one call to `DataInputStream.read(bytes, 0, count)` (the returned number of bytes is not checked).
+
+The byte array is decoded as a `Ld0/a` image and placed in `h0/a.m`, keyed by the decimal resource ID. If decoding fails, the code stores a placeholder image entry for that ID rather than retrying the decode in this branch. This response is therefore distinct from the separate map/NR resource-table bundle and from the normal resource-file update path.
+
+### 430.3. Disk cache and blend generation
+
+When the decoded image is available and `La0/b.h > 1`, the raw bytes are also persisted under the app-private filename `{clientType}bgItem{resourceId}2.5.0` using the ordinary `LM/a.Y(name, bytes)` writer. For client types 0 or 1, this branch does not write that raw response file.
+
+The handler then calls `M/a.d(resourceId, decodedImage)`. That routine scans `b0/J.A` background instances with the matching resource ID, skips instances already resolved and types 2 or 4, and checks for a locally cached per-client blend layer. If the blend layer is absent, it derives a blended image from the received base image using the instance's blend type and stores the result in the background image cache. The resource ID, placed-instance coordinates, and blend type remain separate values.
+
+### 430.4. Reliability and limits
+
+The response handler makes a single `read(byte[],0,count)` call and ignores its return value; unlike the ordinary resource-file path, it does not use `readFully` here. Static code therefore does not guarantee that a fragmented TCP read fills the requested image buffer. The parser also has no explicit per-resource acknowledgement in this branch. The outer -32 frame itself belongs to the special three-byte-length framing family described in the protocol baseline.
+
+The relevant decoded Smali files `a0/a`, `a0/b`, `M/a`, `h0/a`, `b0/D`, and `b0/j` were compared between REA #37 and #38 and are byte-identical (SHA-256 equality per file). This is a class-level cross-check only. No live server behavior or server-side response policy is inferred.
