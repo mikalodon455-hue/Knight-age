@@ -18908,3 +18908,51 @@ The handler then calls `M/a.d(resourceId, decodedImage)`. That routine scans `b0
 The response handler makes a single `read(byte[],0,count)` call and ignores its return value; unlike the ordinary resource-file path, it does not use `readFully` here. Static code therefore does not guarantee that a fragmented TCP read fills the requested image buffer. The parser also has no explicit per-resource acknowledgement in this branch. The outer -32 frame itself belongs to the special three-byte-length framing family described in the protocol baseline.
 
 The relevant decoded Smali files `a0/a`, `a0/b`, `M/a`, `h0/a`, `b0/D`, and `b0/j` were compared between REA #37 and #38 and are byte-identical (SHA-256 equality per file). This is a class-level cross-check only. No live server behavior or server-side response policy is inferred.
+
+
+## 431. NR_skill is a structured skill-definition and animation catalogue; outer -87 subcommand 7 installs it (REA #37/#38)
+
+### 431.1. Delivery and persistence
+
+The existing outer **-87 (0xA9)** resource-table handler `a0/a.j(Y/a)` reads an inner signed-byte subcommand. Subcommand **7** follows this path:
+1. marks the input stream;
+2. parses the body with `a0/a.c(DataInputStream)`;
+3. resets to the mark and copies the complete body to `NR_skill`;
+4. stores the current skill-resource version byte as the one-byte file `NRskillVersion`;
+5. clears the resource-update flag and invokes the resource-table reload path `b0/l.y0()`.
+
+The reload path checks the saved version bytes for the data, map, skill and item tables. When they match the in-memory target versions, it rebuilds the local tables, including `b0/l.z0()` for `NR_skill`, and then notifies the resource connection wrapper. This is a local client resource/catalogue update; it does not by itself prove a skill purchase or a combat action.
+
+### 431.2. First parser: skill categories and skill metadata (`a0/a.c`)
+
+The parser consumes the NR_skill body in this order:
+- one signed byte saved as `b0/l.b2` (skill resource version);
+- one signed-byte count of `LE/h` entries; each entry consumes one modified UTF string (the current parser does not retain the string);
+- one signed-byte count of `LG/y` category/group entries;
+- for each category: one modified UTF string consumed but not retained, then a signed-byte count of `Z/N` records;
+- for each `Z/N` record: signed byte `a`, modified UTF `b`, signed bytes `c,d,e`, signed short `f`, modified UTF `i`, another modified UTF split into a localized string array `g`, then a signed-byte count of nested `Z/K` records;
+- each nested `Z/K` record reads, in order: signed short `b`; signed byte `c`; signed int64 `d`; signed short `i`; signed int32 `e`; signed shorts `g,h`; one consumed/discarded signed byte; signed short `k`; one consumed/discarded signed short; modified UTF `l`.
+
+Each `Z/K` is linked to its parent `Z/N` and inserted into `Z/O.a`, a lookup table keyed by its short `b` value. The parser also stores the category array in `b0/l.J1`. This confirms that the downloaded file contains structured skill/category definitions and nested skill records, not just images or opaque bytes. The exact user-facing meaning of each numeric field is not established by this parser alone.
+
+### 431.3. Second parser: per-skill animation sequences (`b0/l.z0`)
+
+The same saved `NR_skill` file is independently parsed into `b0/l.u1`, an indexed array of `Z/M` animation-definition objects:
+- signed-short definition count;
+- for each definition: signed-short index/key (special key `0x0457` is remapped to `count - 1`); signed-short field `b` (values <=0 are replaced with `0x50`); one consumed/discarded signed byte;
+- a signed-byte count and an array `c` of `Z/L` records;
+- a second signed-byte count and a second array `d` of `Z/L` records.
+
+Each `Z/L` record consists of one signed byte `a` followed by twelve signed shorts `b` through `m`. Preserve both counts and the complete 13-field record order. Negative signed-byte counts are not normalized by the parser and can fail allocation; a compatible parser must match the shipped behavior or deliberately document a safer validation layer.
+
+### 431.4. Runtime use: skill selection drives animation, not damage calculation
+
+The local player/entity carries a current skill reference `p0:Z/K`; its short `b` is used as the key into `Z/O.a`. The current skill's parent/metadata is available through `Z/K.a -> Z/N`. The skill UI and entity code use these records for selection and presentation.
+
+For animation, `b0/e.G0(Z/M, int)` installs a `Z/M` definition on the entity and initializes its animation state. `b0/e.H0()` chooses one of that definition's two `Z/L[]` sequences based on the entity's internal mode field `E2`. The entity update/draw paths consume the selected frame record fields to choose local sprite resources, offsets and timing/effect placement. This establishes that `NR_skill` supplies client-side skill-animation definitions. It does **not** establish that the client computes authoritative damage or hit outcomes.
+
+The earlier outer -94 timer handler remains a separate network update: it synchronizes per-skill timing/progress by skill ID. The catalogue supplies definitions/animation; the timer packet updates runtime timing state. Their complete relationship to the actual skill-use request and combat result is still open.
+
+### 431.5. Cross-check and limits
+
+The relevant decoded Smali files `a0/a.smali`, `b0/l.smali`, `b0/e.smali`, `Z/K.smali`, `Z/N.smali`, `Z/O.smali`, `Z/M.smali`, and `Z/L.smali` were compared between REA #37 and #38; all eight are byte-identical. This is a source-level client cross-check, not evidence of server implementation. Still unresolved: the semantic names of most numeric fields, the exact outbound skill-use packet, server-side cooldown validation, damage formula, hit/crit/resistance calculation, and the authoritative combat-result packet.
