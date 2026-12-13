@@ -19244,3 +19244,79 @@ This is an inventory of the central `a0/b` class only. It is not a claim that ev
 The complete decoded `a0/b.smali` file is byte-identical between REA #37 and #38 (SHA-256 `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`). Both REA artifacts identify original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 
 The inventory describes client construction only. It does not prove which serializers are reachable in every game mode, whether a server accepts them, or the server-side meaning of their fields. The next protocol pass should correlate each serializer with all call sites, then with the corresponding inbound parser branch and UI/entity state changes.
+
+
+## 436. Local-player movement transmission: outer -7 and relationship to inbound entity movement -3 (REA #37/#38)
+
+### 436.1. Outbound constructor
+
+The method `a0/b.i()` directly constructs outer message ID `-7 / 0xF9`. It does not use a generic serializer helper. Its payload is:
+
+1. signed byte `mapFlag`;
+2. signed short current local-player X coordinate;
+3. signed short current local-player Y coordinate, **only when Y differs from the previously transmitted Y coordinate**.
+
+The first byte is computed from the map cell at `(playerX / 24, playerY / 24)`:
+- writes `1` when `b0/J.o(tileX,tileY) == 0`;
+- writes `0` otherwise.
+
+This is the exact client-side condition. Its server-side interpretation and semantic name are unknown; do not call it a grounded/airborne flag, collision flag, or movement mode without more evidence.
+
+### 436.2. Send gate and local bookkeeping
+
+Before constructing the message, `a0/b.i()` requires all of the following:
+- static `b0/e.a5` is false;
+- at least one coordinate differs from the last transmitted pair `D1/E1`;
+- static `La0/a.d` is false;
+- local entity field `b0/e.e` is false;
+- current local Y coordinate `q` is greater than zero;
+- local entity flag `b0/e.M3` is false.
+
+If the gate passes:
+- it copies current X into `b0/e.D1`;
+- it copies current Y into `b0/e.E1`;
+- computes the map-cell flag described above;
+- writes X as a signed short;
+- writes Y as a signed short only if the pre-update Y delta was nonzero;
+- sends the message through the active `Lg0/b` connection;
+- increments `b0/l.M1`.
+
+Because `D1/E1` are updated before the send call completes, they represent the last locally submitted coordinates, not a confirmed server acknowledgement. No acknowledgement is proven by this method.
+
+### 436.3. Relationship to inbound outer -3
+
+Section 35 documented inbound outer `-3 / 0xFD`:
+- signed int32 entity ID;
+- signed short X;
+- signed short Y;
+- resolves the entity and calls its position update method `Z(x,y,0)`.
+
+Together, these establish two distinct client directions:
+- local controlled entity -> server: outer `-7`, conditional position update without an entity ID in the payload;
+- server -> client world entity: outer `-3`, entity ID plus both coordinates.
+
+The local entity ID is already initialized by outer `-30/0` (section 37), and its position fields are initialized by map-scene setup (section 39). This is consistent with the server knowing the sending connection's player identity, but the server-side binding is not visible in client code and remains an inference, not a proven server implementation.
+
+### 436.4. Movement is not simply a raw touch event
+
+The send method reads the current coordinates from the local entity controller and compares them against `D1/E1`. It also consults the 24-pixel map grid and suppresses sends under several local state gates. Therefore:
+- touch/joystick input and network transmission are separate stages;
+- the client can update local coordinates without immediately emitting a position packet;
+- vertical-only changes can produce a shorter payload than changes where Y also differs;
+- the client-side grid query influences the first payload byte, but its meaning is not identified.
+
+This section does not yet reconstruct the full touch/joystick input-to-velocity path, movement speed, jump/fall logic, server-side movement validation, or collision authority.
+
+### 436.5. Inbound -7 status
+
+The inspected central receive dispatchers do not establish an inbound handler for outer `-7`. The known receive-side position broadcast is outer `-3`. Treat `-7` as a confirmed outbound constructor in the examined code, and do not invent a symmetric response.
+
+### 436.6. Cross-check
+
+The decoded files `a0/b.smali`, `a0/a.smali`, `b0/e.smali`, and `M/a.smali` are byte-identical between REA #37 and #38:
+- `a0/b.smali`: `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`
+- `a0/a.smali`: `ca9b9816f90d964d914a7b834871005f51cda2cc0f39a34d254f9acea9ad970a`
+- `b0/e.smali`: `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`
+- `M/a.smali`: `280426a2773b7207132bfbf32ed8cf19d05395480c2a7c99e89ef2d31a711a64`
+
+Both artifacts correspond to the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. This is a cross-check of client code, not server behavior.
