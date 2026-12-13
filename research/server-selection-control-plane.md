@@ -19078,3 +19078,84 @@ The call sites pass values drawn from menu state, `La/d` records, entity IDs, or
 The decoded files `Z/c.smali`, `a0/b.smali`, `b0/y.smali`, and `b0/e.smali` were compared between REA #37 and #38; all four are byte-identical by SHA-256. Both decoded projects correspond to the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 
 This is a client-side code cross-check only. It does not establish server implementation, packet acceptance, or the meaning of undocumented callback values. Remaining work includes tracing the label/payload construction for each relevant menu, correlating outbound requests with inbound handlers, and locating the authoritative combat action/result path.
+
+
+## 434. Outer -95 effect-object lifecycle and outer -94 skill-timer correction/refinement (REA #37/#38)
+
+### 434.1. Dispatcher mapping
+
+In the central inbound dispatcher `a0/a.n(LaY/a;)`, the packed-switch table beginning at signed byte `-0x63` maps:
+- outer `-95 / 0xA1` to `:pswitch_2b`;
+- outer `-94 / 0xA2` to `:pswitch_2a`.
+
+This mapping was checked against the actual packed-switch base and entry order. The two handlers are adjacent but implement different data paths.
+
+### 434.2. Outer -95: mode-prefixed effect/object lifecycle
+
+The handler begins with one signed byte `mode`. It then uses independent mode comparisons. Preserve the following branch-specific body layouts:
+
+| Mode | Body after mode byte |
+|---|---|
+| 0 | int32 entity ID, signed short value, int64 value |
+| 1 | int32 entity ID, signed byte effect/object index |
+| 2 | int32 entity ID, int32 second entity ID, int64 value, int64 auxiliary value |
+| 3 | int32 entity ID, int32 effect/object index, int64 value, int64 auxiliary value |
+| 4 | int32 entity ID |
+| 5 | int32 entity ID |
+| 6 | int32 entity ID |
+| 7 | int32 entity ID |
+
+#### Mode 0: create/attach a b0/u instance
+
+- Resolves the addressed entity as the local singleton when IDs match, otherwise through the active entity registry.
+- Creates a `b0/u` instance using the entity ID, the signed-short input and the int64 input, plus fixed/default constructor fields.
+- If the entity exists, assigns the instance to its `F0` field, marks the instance's `J` flag true, creates an `m/e` visual/effect record using fixed constructor parameters, calls `m/c.a(m/e)`, sets entity field `G0=30`, and appends the `b0/u` instance to `b0/l.G1`.
+- If the entity is remote, it follows the remote entity lookup path. If no entity exists, it checks the `b0/l` effect/object lookup helpers and may create a fallback `b0/u` instance with placeholder coordinates `(-100,-100)`, still adding it to `G1`.
+- The exact meaning of the short and long values, and the gameplay name of this object/effect, remain unresolved.
+
+#### Mode 1: link an existing effect/object
+
+Reads an entity ID and signed byte index. It resolves the entity, looks up a `b0/u` object through `b0/l.I(index)`, and, when both exist, attaches/links it through `b0/u.h(b0/u)`. This is not a new-object constructor.
+
+#### Mode 2: cross-entity update
+
+Reads two int32 IDs and two int64 values. The code resolves the source/target entity and the relevant `b0/u` instance through the local singleton and registry helpers. Depending on which entity is local and on the instance's `Y` flag, it either calls an entity timed-state routine `b0/e.z(...)` or stores the int64 value in the effect/object's `E` field and calls `b0/u.z(entity)`. The second int64 is consumed but its exact semantic use is not consistently retained in all branches. Do not assign units or label either long as damage without further evidence.
+
+#### Mode 3: indexed animation/effect update
+
+Reads two int32 values and two int64 values. It resolves the entity and a `b0/u` instance, links the current object to the referenced object where present, stores the first long in `b0/u.h`, calls `b0/u.E()`, and applies an indexed animation definition from `b0/l.u1` through `b0/e.G0`. It updates entity/object state and may generate floating text through `b0/l.J0`. The branch uses a second long to choose between a localized text path and a numeric text path. Exact units/meaning of the displayed value remain unproven.
+
+#### Modes 4–7: terminate or remove
+
+- Mode 4: resolves one entity and calls `b0/u.C()` on its current `F0` object.
+- Mode 5: removes the matching `b0/u` object from `b0/l.G1` and clears the addressed entity's `F0` reference.
+- Mode 6: resolves the entity's current `F0` and calls `b0/u.C()`.
+- Mode 7: clears the entity's `F0` reference and removes matching `b0/u` instances from `G1`.
+
+The exact distinctions between the two stop/remove pairs are implemented in separate branches and should be preserved. The handler is an effect/object lifecycle family, but the client code alone does not establish a server-side buff, damage, summon, mount, or other gameplay label.
+
+### 434.3. Outer -94: skill timer/progress synchronization
+
+The `-94 / 0xA2` handler first checks `DataInputStream.available()`. If bytes remain, it reads:
+1. signed short skill ID;
+2. signed int32 remaining/progress value.
+
+It iterates the local controlled entity's `m0` vector of `Z/K` skill records. For each non-null record whose `Z/K.b` matches the received short:
+- compares the received int32 with the record's `Z/K.e` value;
+- when the received value is smaller, computes `currentTimeMillis - (Z/K.e - receivedValue)`;
+- stores that timestamp in `Z/K.f`.
+
+This updates the local client-side timing baseline for a matching skill record. The int32's unit and whether it is remaining cooldown, elapsed progress, or another timer scale are not established solely by this branch. This is distinct from the `NR_skill` animation catalogue and from outer `-45` animation events.
+
+### 434.4. Relation to the skill catalogue and world effects
+
+- Section 431 documents `NR_skill` definitions and per-skill animation sequences.
+- Section 432 documents outer `-45` entity animation/state events that can install those definitions.
+- This section documents outer `-94` timing updates for local skill records and outer `-95` effect/object creation, linking, update, and removal.
+- Together they show three separate client mechanisms: skill definitions/animations, per-skill timing state, and world effect/object lifecycle. They do not yet identify the actual outbound skill activation request, authoritative cooldown rules, damage formula, hit/critical/resistance calculation, or the authoritative combat-result payload.
+
+### 434.5. Cross-check and evidence limits
+
+The decoded Smali files `a0/a.smali`, `b0/u.smali`, `b0/e.smali`, `b0/l.smali`, `m/e.smali`, and `m/c.smali` were compared between REA #37 and #38; all six are byte-identical by SHA-256. Both decoded projects identify the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+This is a client-side source cross-check only. It does not prove the server's interpretation of the fields or the meaning of the long values. Preserve the signed short/byte, int32 and int64 widths and the exact per-mode order.
