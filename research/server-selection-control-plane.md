@@ -20708,3 +20708,44 @@ The following files are byte-identical between REA #37 and #38:
 - `Z/o.smali`
 
 This confirms the invitation, callback, state-13 tabs and transfer-list parser across both decoded artifacts. It does not prove server-side item validation or trade finalization.
+
+
+## 455. Outer -91 two-column relationship/contact list (state 14) (REA #37/#38)
+
+### 455.1. Inbound payload
+
+The main inbound dispatcher maps outer **-91 / 0xA5** to `:pswitch_27`. The handler:
+1. reads a signed byte count `N`;
+2. allocates `b0/y.K` and `b0/y.L` as two parallel `String[N]` arrays;
+3. for each entry, reads two modified UTF strings in order and stores them in `K[i]` and `L[i]`;
+4. calls `b0/y.g1()` and `b0/y.n1()`.
+
+The payload is therefore a simple paired-string list, not an entity-backed list or an item-definition list.
+
+### 455.2. State 14 presentation
+
+`b0/y.g1()` sets `D=14`, row spacing 24, row count from `K.length`, and computes/clamps scroll extent and selected row state.
+
+The shared renderer `b0/y.T(La0/b)` has a state-14 path that draws each row as a two-column pair:
+- first string from `K[i]`;
+- second string from `L[i]`.
+
+The selected row is highlighted and both strings are rendered in separate text styles/positions. This confirms a two-column server-provided list UI.
+
+### 455.3. Likely contact/friend context, not yet proven
+
+The same client localization table contains separate labels `Z/Y.E1 = "Teman"` (Friends), `Z/Y.F1 = "Musuh"` (Enemies), and `Z/Y.G1 = "Tidak ada teman"` (No friends). This makes a friend/enemy or relationship/contact list a plausible interpretation of state 14.
+
+However, the outer -91 parser itself supplies only two UTF strings per row and does not provide an explicit entity ID, online flag, or friend/enemy type. Until the list's request path and action callbacks are traced, classify it as a **two-column relationship/contact list (probable friend/enemy UI)** rather than a confirmed friend list.
+
+### 455.4. Limits and edge cases
+
+- Count is a signed byte, not unsigned; negative values can fail array allocation.
+- Each row has exactly two modified UTF strings in this handler.
+- Empty count creates zero-length arrays and still initializes state 14.
+- No entity IDs or numeric values are read in this packet branch.
+- The row-selection/action behavior and the outbound request that causes this list remain open.
+
+### 455.5. Cross-check
+
+`a0/a.smali`, `b0/y.smali`, and `Z/Y.smali` are byte-identical between REA #37 and #38. This confirms the paired-string parser, state-14 initializer and two-column renderer across both artifacts; it does not prove the list's server-side category.
