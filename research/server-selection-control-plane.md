@@ -20483,3 +20483,71 @@ Next screen-audit work:
 ### 451.5. Cross-check
 
 `b0/y.smali` is byte-identical between REA #37 and #38. This confirms the state initializer inventory across both decoded artifacts, but not that every state is reachable in the live game or that the current resource strings cover every locale.
+
+
+## 452. Outer -35 chest/inventory screen: item contents, open state, and quantity updates (REA #37/#38)
+
+### 452.1. Dispatcher and subcommand modes
+
+The main inbound dispatcher maps outer **-35 / 0xDD** to `:pswitch_e`. The handler begins with a signed-byte subcommand/mode and implements three distinct paths:
+
+- mode 0: replace the current item-content array;
+- mode 1: open/configure the tabbed screen;
+- mode 2: update one item's quantity and remove its slot when the new quantity is zero.
+
+Do not confuse this outer -35 family with outer -99 player-revenge list or outer -103 definition-backed list.
+
+### 452.2. Mode 0: item-content array
+
+Mode 0 reads an unsigned-byte count and allocates `b0/e.u0:[Z/l]` to that size. For each record:
+1. signed short item-definition ID;
+2. if ID is not -1, create a `Z/l` record and resolve the ID through `Z/r.a(short)` into its `Z/q` definition;
+3. signed int32 value stored in `Z/l.g`;
+4. two modified UTF strings are consumed (not retained by this handler);
+5. unsigned-byte nested count;
+6. if count is nonzero, allocate `Z/l.a:[Z/o]` and parse each nested entry with the shared `a0/a.u(LY/a)` parser.
+
+For a valid non-sentinel record, the world UI counter `b0/y.Q` is incremented. The parser preserves null slots for ID -1. The int32 field is used as the record's quantity/value in the UI update path; exact unit/currency semantics are not assigned here.
+
+### 452.3. Mode 1: open the tabbed screen
+
+Mode 1 attempts to read one signed byte. It treats the value as true only when it equals 1; read failure falls back to false. It then:
+- calls `b0/y.W0()`;
+- stores the boolean in `b0/y.w0`;
+- calls `b0/y.n1()` to configure the screen.
+
+`W0()` sets UI state `D=2`, builds tab-label arrays from localized resources, and selects the corresponding tab layout based on logical screen width. The Indonesian locale includes `Z/Y.T1 = "Peti"` (“Chest”) in one tab label. Together with the `u0` item-content array and the nested item-definition/part records, this identifies the screen as a chest/inventory-style item interface. The exact second tab label and all tab-specific actions still need tracing.
+
+### 452.4. Mode 2: update quantity/remove slot
+
+Mode 2 reads:
+1. signed byte item-slot index;
+2. signed int32 new value.
+
+It writes the int32 to `b0/e.u0[index].g`. If the resulting value is zero, it clears that array slot to null. The handler does not rebuild the full array in this branch.
+
+This is an incremental item-state update, not a complete inventory refresh. Preserve the signed-byte index and int32 value.
+
+### 452.5. UI state and rendering relationship
+
+The generic `b0/y` list/tab infrastructure supplies the screen layout, tab selection, scroll and row rendering. The actual item records are `Z/l` definitions with nested `Z/o` parts, not the `b0/p` player-revenge wrappers or the `Z/l` list entries used by outer -103 in the earlier flag-change flow; the shared class name is the same, but the record contexts differ.
+
+### 452.6. Error and edge cases
+
+- Item count and nested part count are unsigned bytes.
+- Item ID -1 leaves a null slot; later quantity updates assume the indexed slot is non-null and can fail if sent for a sentinel/empty slot.
+- Mode 1 treats only byte value 1 as true; other values are false.
+- Mode 2 has no visible bounds/null guard around the array index or slot before writing `g`; invalid server values can cause an exception.
+- The two UTF strings in mode 0 are consumed but not retained by this handler; do not insert them into the item display without another consumer trace.
+
+### 452.7. Cross-check
+
+The following files are byte-identical between REA #37 and #38:
+- `a0/a.smali`
+- `b0/y.smali`
+- `b0/e.smali`
+- `Z/Y.smali`
+- `Z/l.smali`
+- `Z/o.smali`
+
+This confirms the parser, state-2 initializer and item update path across both decoded artifacts. The server-side meaning of the int32 value and the exact semantics of the second tab remain open.
