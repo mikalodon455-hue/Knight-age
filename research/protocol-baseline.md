@@ -1316,3 +1316,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Inbound dispatch coverage index (section 444, REA #37/#38):** `a0/a.n` recognizes 113 distinct outer IDs across packed, sparse and direct branches; `M/a.V` recognizes 39. Grouped ranges and direct IDs are recorded in the detailed report. This is a coverage checklist only: branch presence does not mean payload semantics are fully known. `a0/a.smali` and `M/a.smali` are byte-identical across REA #37/#38.
+
+
+- **Outer -98 prompt callback defect (section 445, REA #37/#38):** inbound mode 0 reads prompt UTF plus a second UTF payload, then opens “Ya”/“Tidak” callbacks. Both callback IDs (`0xd8e4d`, `0xd8e4c`) explicitly throw a null reference in `f0/a.e` and emit no response packet. This is distinct from outer -43's functioning “Yes” response. Feature intent and whether a higher UI layer catches the exception remain unverified. Four relevant files are byte-identical across REA #37/#38.
