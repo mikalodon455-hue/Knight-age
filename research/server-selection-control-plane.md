@@ -20424,3 +20424,62 @@ The following files are byte-identical between REA #37 and #38:
 - `b0/e.smali`
 
 This confirms the list parser, state-16 UI, labels and callbacks across both artifacts. It does not establish server-side retaliation logic.
+
+
+## 451. Central UI controller state initializer index (b0/y.D) (REA #37/#38)
+
+### 451.1. Scope
+
+`b0/y` maintains an integer UI state field `D`. Multiple initializer methods assign literal values to this field; rendering and input methods then branch on the current controller state and selected-row/scroll fields. This section inventories the literal state assignments found in the decoded class so the remaining screen audit has a concrete checklist.
+
+A state number is not itself a screen name. Only states with a traced inbound packet, localized label, or renderer are given a semantic label below.
+
+### 451.2. Literal state-to-initializer map
+
+| State `D` | Initializer method | Current classification |
+|---:|---|---|
+| 0 | `e1()` | Reset/default state path |
+| 1 | `k1(int)` | Screen/state initializer; exact purpose open |
+| 2 | `W0()` | Screen/state initializer; exact purpose open |
+| 4 | `f1()` | Screen/state initializer; exact purpose open |
+| 7 | `V0()` | Screen/state initializer; exact purpose open |
+| 8 | `h1()` | Screen/state initializer; exact purpose open |
+| 9 | `U0()` | Screen/state initializer; exact purpose open |
+| 11 | `a1()` | Screen/state initializer; exact purpose open |
+| 12 | `X0()` | Screen/state initializer; exact purpose open |
+| 13 | `c1(b0/e)` | Entity-associated screen/state initializer; exact purpose open |
+| 14 | `g1()` | Screen/state initializer; exact purpose open |
+| 15 | `m1(byte)` | Parameterized screen/state initializer; exact purpose open |
+| 16 | `Y0()` | Player-revenge list (outer -99 mode 0; section 450) |
+| 17 | `d1()` | Screen/state initializer; exact purpose open |
+| 18 | `Z0()` | Definition-backed selection list (outer -103/subcommand 0; section 24–31) |
+| 19 | `i1()` | Screen/state initializer; exact purpose open |
+| 20 | `T0()` | Screen/state initializer; exact purpose open |
+| 21 | `j1()` | Screen/state initializer; exact purpose open |
+| 22 | `o1()` | Screen/state initializer; exact purpose open |
+| 23 | `b1()` | Screen/state initializer; exact purpose open |
+| 25 | `l1()` | Screen/state initializer; exact purpose open |
+
+Two additional writes assign `D` from a runtime value rather than a nearby literal: `c1(b0/e)` also copies a dynamic state into another controller, and `o1()` has a later dynamic assignment. These require call-site tracing before being mapped to additional state IDs.
+
+### 451.3. Confirmed list-state rendering/input infrastructure
+
+- `Y0()` initializes state 16, sets row spacing to 24, derives record count from `g0`, and computes scroll extent/selection bounds. Its records are `b0/p` player-revenge entries (section 450).
+- `Z0()` initializes state 18, sets row spacing to 24, derives record count from `h0`, and computes the corresponding scroll extent/selection bounds. Its records are `Z/l` definition-backed entries (sections 24–31).
+- `b0(La0/b)` and `d0(La0/b,boolean)` are generic list-row renderers using controller geometry, selected row, row arrays and scroll state. They are shared presentation infrastructure, not independent packet parsers.
+- `C()` handles selected-row actions and builds callback menus. The meaning of each menu is determined by the state-specific branch and callback IDs, not by the generic list renderer.
+
+### 451.4. Coverage status and next trace
+
+Confirmed screen labels currently include state 16 (revenge list) and state 18 (flag-change/definition-backed list). State 0 is a reset/default path. The remaining literal states are known to be initialized but are not yet semantically classified.
+
+Next screen-audit work:
+1. trace each initializer's caller and inbound/outbound trigger;
+2. identify its matching render method and localized heading/button strings;
+3. map input regions and callback IDs to the state;
+4. record empty-list, cancel/back, scroll-limit and malformed-response behavior;
+5. distinguish network-backed screens from local-only overlays.
+
+### 451.5. Cross-check
+
+`b0/y.smali` is byte-identical between REA #37 and #38. This confirms the state initializer inventory across both decoded artifacts, but not that every state is reachable in the live game or that the current resource strings cover every locale.
