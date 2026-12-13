@@ -19552,3 +19552,17 @@ The inspected touch method does not directly construct or send a network message
 2. Trace the complete producer of `b0/e.N1` (`Z/y` target) from screen/controller input.
 3. Identify the virtual joystick/action-button hit regions and their mapping to local entity state.
 4. Compare the relevant input/controller Smali files against REA #38 before treating this section as cross-verified.
+
+
+### 439.9. REA #38 cross-check update
+
+The relevant decoded files were then recovered from REA #38 and compared byte-for-byte with REA #37. These seven files are identical:
+- `g0/e.smali`
+- `f0/a.smali`
+- `b0/l.smali`
+- `b0/e.smali`
+- `h0/k.smali`
+- `Z/J.smali`
+- `b0/y.smali`
+
+This upgrades the touch-capture and gesture-controller code findings in this section to a source-level cross-check across the two decoded optimized artifacts. It does not extend that verification to live behavior or server interpretation.
