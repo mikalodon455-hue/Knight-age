@@ -1349,3 +1349,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -91 state-14 list (section 455, REA #37/#38):** inbound signed-byte count followed by two modified UTF strings per row; client stores parallel `K[]`/`L[]`, enters state 14, and renders a two-column list. Nearby locale strings “Teman” (Friends), “Musuh” (Enemies) and “Tidak ada teman” make a relationship/contact list plausible, but the packet itself carries no entity IDs/type, so friend/enemy semantics remain unconfirmed. Three files match byte-for-byte across REA #37/#38.
+
+
+- **Outer -76 numbered server-fed list (section 456, REA #37/#38):** mode 0 replaces a signed-byte-counted `Z/a[]` list; each record contains ordinal-prefixed UTF title, UTF detail, signed short, and two booleans, then opens UI state 9. A row action is gated by the first boolean true and second false; outbound outer -76 contains only the selected zero-based index byte. Inbound mode 1 sets the second boolean for an unsigned-byte index. Exact feature label/purpose remains unresolved. `a0/a`, `a0/b`, `b0/y`, and `Z/a` are byte-identical between REA #37/#38.
