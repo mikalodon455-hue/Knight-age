@@ -18956,3 +18956,52 @@ The earlier outer -94 timer handler remains a separate network update: it synchr
 ### 431.5. Cross-check and limits
 
 The relevant decoded Smali files `a0/a.smali`, `b0/l.smali`, `b0/e.smali`, `Z/K.smali`, `Z/N.smali`, `Z/O.smali`, `Z/M.smali`, and `Z/L.smali` were compared between REA #37 and #38; all eight are byte-identical. This is a source-level client cross-check, not evidence of server implementation. Still unresolved: the semantic names of most numeric fields, the exact outbound skill-use packet, server-side cooldown validation, damage formula, hit/crit/resistance calculation, and the authoritative combat-result packet.
+
+
+## 432. Outer -45: entity skill-animation events, animation-state controls, and structured action records (REA #37/#38)
+
+### 432.1. Dispatcher and common prefix
+
+The central inbound dispatcher `a0/a.n(LaY/a;)` maps outer **-45 (wire byte 0xD3)** to `:pswitch_15` (packed-switch base `-0x2f`). The branch begins with this common prefix:
+1. signed byte `mode`;
+2. signed int32 `entityId`;
+3. signed short `animationOrStateIndex`.
+
+The entity resolver compares `entityId` with the local singleton `b0/e.a0().y`; otherwise it searches the active entity registry through `b0/l.D(entityId)`. Preserve signedness and this distinction. The short is used as an index into `b0/l.u1` in the animation branches; it is not itself proof of a skill ID in every mode.
+
+### 432.2. Mode 0: animation-definition event plus two counted side lists
+
+Mode 0 is the clearest skill-animation event in this family:
+- If `entityId` identifies a remote registered entity, the handler obtains `b0/l.u1[animationOrStateIndex]` and invokes `b0/e.G0(definition, mode)`. The mode argument passed to `G0` is 0 when the entity's map-cell flag mask `0x02` is present; otherwise it is 1, and the latter path also sets `O1=20`. If the ID is the local singleton, this branch does not call `G0` on it.
+- It then reads a signed-byte count followed by that many pairs of signed bytes. For animation indices `0x2A..0x30`, the first byte indexes `b0/l.G1` and the handler marks that `b0/u` scene record active, stores the second byte as its state, and records the current time.
+- A second signed-byte count follows; each entry is [signed int32 entity ID, signed byte]. For animation indices `0x2A..0x30`, matching local/remote entities receive the associated transient action flags/timestamps, subject to the existing state guards.
+
+Thus mode 0 is not merely “play skill ID”: it is an entity animation event followed by two auxiliary, count-delimited update lists. The exact semantics of those lists and the meaning of the 0x02 map flag are not established.
+
+### 432.3. Other observed modes
+
+The same handler has additional branches after the common prefix:
+- Mode 1 sets `Y0=true` on the addressed non-local entity.
+- Mode 3 clears `Y0` on the addressed entity; for the local singleton it also resets the associated animation/UI helper.
+- Mode 4 updates the addressed entity's animation-duration field `Z0` and start timestamp `b1`. The local-entity path reads a short and subtracts 1000 before storing it; the remote path also applies entity-state-dependent handling before storing its timer.
+- Mode 5 calls `L0()` on the addressed entity, ending its current action/animation sequence.
+- Mode 6 selects `b0/l.u1[animationOrStateIndex]` and calls `v0(definition,0)` on the addressed entity. The remote path also closes the local animation helper.
+- Mode 7 updates the addressed entity's `Z0` duration and `b1` timestamp from another signed short.
+- Mode 20 reads additional byte/short/boolean fields (with one optional trailing byte guarded by an exception catch) and calls `b0/e.h(short, boolean, byte, byte, short, ...)` on the addressed entity.
+- Mode 21 constructs a `Z/F` record from signed shorts, then reads optional counted `Z/F` subrecords whose numeric payload width depends on each subrecord's leading byte (type 0 -> signed byte; other types -> int32). It passes the resulting structured data and further short/byte fields to `b0/e.i(...)`.
+
+The parser contains further defensive exception catches around optional fields. A compatible decoder must preserve the branch-specific read order and not flatten modes 20/21 into the simpler animation modes. The semantic names of most fields remain unresolved.
+
+### 432.4. Outbound outer -45 is a separate one-byte shape
+
+The client serializer `a0/b.C0(byte)` constructs outer **-45** with exactly one signed byte and sends it through the selected `g0/b` connection. Its call sites are in `b0/e` action/animation routines. Within `b0/e.G0(Z/M,int)`, it emits values 4 for definition group byte 10 or 11, 0 for group 6, 0/3 for group 8 depending on the local toggle, 6 for group 21, 8 for group 4, 4 for group 12, and 9 for group 19. Other calls occur in the entity's timed-action and state-transition methods.
+
+Do not treat this outbound one-byte form as a reply to the inbound [mode, entityId, short] form solely because the outer ID matches. No transaction/correlation field is present, and the client code does not establish a one-to-one acknowledgement relationship. The outbound byte values are client action/state signals; their server-side meanings are unknown.
+
+### 432.5. Relationship to NR_skill and combat results
+
+Mode 0 and mode 6 consume the indexed `b0/l.u1` animation catalogue built from `NR_skill` (section 431). This now connects the previously documented skill-animation definitions to a concrete inbound world-event packet. It still does not identify the outbound user skill-use request, authoritative cooldown validation, damage formula, hit/critical/resistance calculation, or the authoritative combat-result payload. The separate outer -95 floating-effect/result family and outer -94 timer synchronization remain distinct until a transaction relationship is proven.
+
+### 432.6. Cross-check and evidence limits
+
+The decoded Smali files `a0/a.smali`, `a0/b.smali`, `b0/e.smali`, `b0/l.smali`, `Z/F.smali`, `Z/K.smali`, `Z/L.smali`, `Z/M.smali`, and `Z/N.smali` were compared between REA #37 and #38; all nine are byte-identical (per-file SHA-256 equality). Both REA reports identify the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. This is a source-level client cross-check only; no server implementation or live server behavior is inferred.
