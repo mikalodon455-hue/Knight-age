@@ -1346,3 +1346,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -86 trade flow (section 454, REA #37/#38):** subcommand 0 prompts “[player] wants to trade with you, accept?”; Yes sends outer -86/1 plus entity int32, No closes locally. Inbound -86/1 opens state 13 and requests details via outer -79 + entity ID. State 13 has Inventory, Give and Receive tabs; wide screens use a secondary panel for Receive. Subcommands 2/6 update item-transfer lists and subcommand 7 closes/completes the local UI transition. Eight relevant files match byte-for-byte; server-side validation/finalization and the -79 response remain open.
+
+
+- **Outer -91 state-14 list (section 455, REA #37/#38):** inbound signed-byte count followed by two modified UTF strings per row; client stores parallel `K[]`/`L[]`, enters state 14, and renders a two-column list. Nearby locale strings “Teman” (Friends), “Musuh” (Enemies) and “Tidak ada teman” make a relationship/contact list plausible, but the packet itself carries no entity IDs/type, so friend/enemy semantics remain unconfirmed. Three files match byte-for-byte across REA #37/#38.
