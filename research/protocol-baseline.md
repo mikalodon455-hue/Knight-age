@@ -1298,3 +1298,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Android touch capture and gesture state (section 439, REA #37 decoded Smali):** `g0/e.onTouchEvent` normalizes coordinates by `La0/b.h`; single-pointer down/move/up update shared `f0/a` flags and coordinate fields, move classification uses a 10-logical-unit threshold, and a four-entry move-sample ring is maintained. Multi-pointer events take a separate branch, reset gesture state, store the primary point and return false; the inspected method does not compute pinch distance. `f0/a.y/E` implements a two-slot, five-update transient coordinate marker with fixed integer offsets. This is separate from local movement state, outbound -7, inbound -17, and entity broadcast -3. Touch-to-target production, joystick mapping and input-file cross-check against REA #38 remain open.
+
+
+- **REA #38 cross-check addendum for section 439:** `g0/e.smali`, `f0/a.smali`, `b0/l.smali`, `b0/e.smali`, `h0/k.smali`, `Z/J.smali`, and `b0/y.smali` were recovered from REA #38 and are byte-identical to REA #37. This confirms agreement of the inspected client source across both artifacts; it does not establish live gesture behavior or server semantics.
