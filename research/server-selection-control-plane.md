@@ -19005,3 +19005,10 @@ Mode 0 and mode 6 consume the indexed `b0/l.u1` animation catalogue built from `
 ### 432.6. Cross-check and evidence limits
 
 The decoded Smali files `a0/a.smali`, `a0/b.smali`, `b0/e.smali`, `b0/l.smali`, `Z/F.smali`, `Z/K.smali`, `Z/L.smali`, `Z/M.smali`, and `Z/N.smali` were compared between REA #37 and #38; all nine are byte-identical (per-file SHA-256 equality). Both REA reports identify the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. This is a source-level client cross-check only; no server implementation or live server behavior is inferred.
+
+### 432.7. Internal effects of modes 20 and 21
+
+The callees clarify what the two structured branches do without assigning undocumented gameplay names:
+- Mode 20 calls `b0/e.h(short, boolean, byte, byte, byte, short)`. That routine sets entity transient-state flag `q4`, sets an expiry timestamp `s4 = gameClock + 10000`, stores the short in `u4`, the boolean in `r4`, one byte in `t4`, and another byte in entity field `x`; it resets two counters and updates animation/timing state. This is a temporary entity-state/effect configuration, not a generic skill-ID update.
+- Mode 21 calls `b0/e.i(1, short, Z/F, short, short, byte, Z/F[], byte)`. The callee stores state selector `z4=1`, the short in `u4`, the first `Z/F` as `A4`, and a time deadline as `currentTimeMillis + firstShort`. Only when the short selector is 24, 25, or 26 does it invoke the corresponding `b0/l.m` / `b0/l.l` effect-construction paths using the additional short/byte fields and optional `Z/F[]` list. The structured payload therefore configures timed entity effects/animations; the exact visual/gameplay names of selectors 24–26 and the `Z/F` fields remain unresolved.
+
