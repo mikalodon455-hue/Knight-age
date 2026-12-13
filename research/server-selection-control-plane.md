@@ -19012,3 +19012,69 @@ The callees clarify what the two structured branches do without assigning undocu
 - Mode 20 calls `b0/e.h(short, boolean, byte, byte, byte, short)`. That routine sets entity transient-state flag `q4`, sets an expiry timestamp `s4 = gameClock + 10000`, stores the short in `u4`, the boolean in `r4`, one byte in `t4`, and another byte in entity field `x`; it resets two counters and updates animation/timing state. This is a temporary entity-state/effect configuration, not a generic skill-ID update.
 - Mode 21 calls `b0/e.i(1, short, Z/F, short, short, byte, Z/F[], byte)`. The callee stores state selector `z4=1`, the short in `u4`, the first `Z/F` as `A4`, and a time deadline as `currentTimeMillis + firstShort`. Only when the short selector is 24, 25, or 26 does it invoke the corresponding `b0/l.m` / `b0/l.l` effect-construction paths using the additional short/byte fields and optional `Z/F[]` list. The structured payload therefore configures timed entity effects/animations; the exact visual/gameplay names of selectors 24–26 and the `Z/F` fields remain unresolved.
 
+
+
+## 433. UI action-menu callback dispatcher and its outbound packet bridges (REA #37/#38)
+
+### 433.1. Role of Z/c
+
+`Z/c` is a reusable menu/action callback object, not a network packet class. Its instance fields include:
+- `b`: displayed label text;
+- `e`: numeric callback/action ID;
+- `n`: optional payload object delivered to the action;
+- `d`: optional `Z/i` listener;
+- `c`: optional array of displayed strings;
+- `f`, `a`, `m`, `p`, `q`: UI/state booleans;
+- `g`, `h`: image/resource handles;
+- `i`, `j`, `k`, `l`: layout/position values;
+- `o`: auxiliary string.
+
+The four constructors initialize the same core defaults and differ in whether they receive a listener, payload, and/or layout values. The callback ID is stored in `e`; it is not an outer packet ID.
+
+### 433.2. Dispatch order
+
+When `Z/c.d()` is invoked:
+1. it runs the common UI pre-action helper `f0/a.b()`;
+2. if a listener `d` exists, it calls `d.e(e,n)` and returns; this is the extensible callback path;
+3. otherwise it obtains the world/UI manager `b0/l.J()` and dispatches `e` through built-in packed and sparse switches;
+4. built-in branches may update local UI state, call another screen/controller, close an overlay, or invoke an outbound serializer.
+
+Therefore, the numeric IDs in this switch are local UI callback IDs. They must never be copied into a protocol table as packet IDs.
+
+### 433.3. Built-in callback ID ranges
+
+The decoded switch contains these explicit callback IDs:
+- packed range `0x7d3..0x7d7`;
+- sparse IDs `0x7d9`, `0x1f42`, `0x2b1e`, `0x2b31`, `0x2b33`, `0x2b3b`, `0x1adb1`, `0x1adb4`, `0x1af37`, `0xd8e1f`;
+- packed range `0x2af8..0x2afa`;
+- packed range `0x2b67..0x2b6b`;
+- packed range `0x2ee0..0x2ee6`;
+- packed range `0x1af2e..0x1af2f`.
+
+These ranges describe the callback dispatcher as compiled. They are not exhaustive of all callback IDs elsewhere in the client, because listener-backed callbacks bypass this switch.
+
+### 433.4. Confirmed outbound packet bridges reached from this dispatcher
+
+The following packet serializers are directly called by built-in callback branches. Their payload layouts are confirmed from the serializer bodies in `a0/b.smali`:
+
+| Outer ID | Serializer | Payload written |
+|---|---|---|
+| `-57 / 0xC7` | `a0/b.l(byte,int,int,int)` | signed byte selector; if selector is 0, one int32; if selector is 1 or 2, two int32 values; otherwise no additional fields |
+| `-46 / 0xD2` | `a0/b.G(byte,int,String)` | signed byte, signed short (the Java int is narrowed by `writeShort`), modified UTF string |
+| `-86 / 0xAA` | `a0/b.R(byte,int,byte,int)` | signed byte, int32, signed byte, int32 |
+| `-80 / 0xB0` | `a0/b.C(byte,int)` | signed byte, int32 |
+| `-103 / 0x99` | `a0/b.I(byte,byte)` | signed byte; second signed byte only when the first byte is nonzero |
+
+The callback dispatcher also directly constructs empty outer `-16` and `-15` messages in two branches. These are separate from the serializers above and have no payload bytes in the observed construction path.
+
+The call sites pass values drawn from menu state, `La/d` records, entity IDs, or selected UI state. The fact that a callback emits one of these packets does not by itself identify the server-side operation or prove the user-facing meaning of that menu item. In particular, this section does not identify the actual skill-use request or damage calculation.
+
+### 433.5. Relationship to the world UI and action menus
+
+`Z/c` instances are constructed across `b0/l`, `b0/y`, `a0/a`, `Z/X`, `Z/u`, and other UI/controller classes. This confirms a shared callback mechanism reused by multiple screens and world interactions, rather than one dedicated combat menu. The `b0/y` call sites additionally reach the `-86`, `-99`, `-46`, and `-80` serializers from its UI callbacks; their exact labels and gameplay meanings must be traced at each constructor/call site before assigning semantics.
+
+### 433.6. Cross-check and limits
+
+The decoded files `Z/c.smali`, `a0/b.smali`, `b0/y.smali`, and `b0/e.smali` were compared between REA #37 and #38; all four are byte-identical by SHA-256. Both decoded projects correspond to the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+This is a client-side code cross-check only. It does not establish server implementation, packet acceptance, or the meaning of undocumented callback values. Remaining work includes tracing the label/payload construction for each relevant menu, correlating outbound requests with inbound handlers, and locating the authoritative combat action/result path.
