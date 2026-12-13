@@ -19320,3 +19320,69 @@ The decoded files `a0/b.smali`, `a0/a.smali`, `b0/e.smali`, and `M/a.smali` are 
 - `M/a.smali`: `280426a2773b7207132bfbf32ed8cf19d05395480c2a7c99e89ef2d31a711a64`
 
 Both artifacts correspond to the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. This is a cross-check of client code, not server behavior.
+
+
+## 437. Server-directed movement target and client interpolation: outer -17 (REA #37/#38)
+
+### 437.1. Inbound payload
+
+The central inbound parser `a0/a.n(LaY/a;)` has a distinct branch for outer `-17 / 0xEF`. The branch:
+1. sets local entity flag `y3=true`;
+2. reads one signed byte into `b0/e.A0`;
+3. reads signed short target X;
+4. reads signed short target Y;
+5. calls `b0/e.J0(targetX,targetY)`;
+6. attempts to read one signed int64 into `b0/e.m`;
+7. calls `b0/e.n()` to recompute local progression/timing fields from that long value.
+
+The int64 read is in a guarded block: a failure there does not undo the already parsed byte and coordinates. Preserve this exception boundary. The signed byte's semantic meaning and the int64's unit/epoch are not established.
+
+### 437.2. Target setter J0
+
+`b0/e.J0(short,short)` does not directly overwrite the current position `p/q`. It:
+- resets `v3` and `x3`;
+- under certain local-state conditions, marks a transition and resets related entity/UI helper state;
+- sets movement state `w=5`;
+- stores the requested coordinates in target fields `u/v`;
+- resets movement counter `t=0`, timer `L=0`, and helper sentinels `O0/P0`;
+- may call `L0()` for a local controlled entity with an active skill record whose type byte is not 14;
+- clears `B0`.
+
+Thus the packet supplies a movement target; it is not simply an instantaneous coordinate assignment.
+
+### 437.3. Per-frame interpolation in O0/Q0
+
+The entity update method `b0/e.O0()` dispatches state `w=5` to `Q0()`. `Q0()` updates the current position each tick using helper `D/a.b(target,current,4,current)`, whose exact implementation is:
+
+`current + (target - current) / 4`
+
+using integer arithmetic and truncation toward zero.
+
+Per tick:
+- X is moved one quarter of the remaining X delta toward target `u`.
+- For the first seven ticks (`t <= 7` after increment), Y follows a staged offset: `q += t - 9` (increments -8 through -2).
+- After those first seven ticks, Y is also moved one quarter of the remaining delta toward target `v`.
+- When absolute X error is below 4 and absolute Y error is below 10, the client snaps `p/q` to exact `u/v` and changes `w=14`.
+- For a local controlled entity (`f0=true)), completion also calls the local scene/player update helper and the outbound movement sender `a0/b.i()`.
+
+This establishes client-side easing/trajectory behavior. The first-seven-tick vertical offsets are an observed numeric pattern; their intended animation name (jump, knockback, landing, etc.) is not proven.
+
+### 437.4. Combined movement protocol model
+
+The currently established client-side movement paths are:
+
+| Direction | Outer ID | Payload/behavior |
+|---|---|---|
+| Server -> local controlled entity | `-17 / 0xEF` | signed byte state, target X/Y shorts, optional guarded int64 timing/progression value; sets target and enters `w=5` |
+| Local controlled entity -> server | `-7 / 0xF9` | map-cell-derived byte, current X short, optional Y short when Y changed; gated by local state and coordinate delta |
+| Server -> world entity | `-3 / 0xFD` | entity ID int32 + X/Y shorts; applies entity position update |
+
+These are separate messages with different responsibilities. Do not merge their payloads or assume the server echoes -7 as -17. Outer -3 updates an entity by ID; outer -17 is handled against the local singleton and changes its movement target.
+
+### 437.5. Limits
+
+This does not yet explain the full joystick/touch input path, how the server decides when to send -17, the meaning of `A0`, the units of `m`, or which conditions choose this trajectory rather than other movement states. It also does not establish server-side collision or movement validation.
+
+### 437.6. Cross-check
+
+The parser `a0/a.smali` and entity controller `b0/e.smali` are byte-identical across REA #37/#38 (SHA-256 values recorded in section 436). The helper `D/a.smali` is part of the same decoded project and the interpolation arithmetic was verified directly from its method body. Both artifacts identify the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
