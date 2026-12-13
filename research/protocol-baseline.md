@@ -1313,3 +1313,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **TCP framing and transport key exchange (section 443, REA #37/#38):** two `g0/b` channels (primary and secondary); socket keepalive; empty outbound -27 trigger; inbound -27 carries a signed-byte key length, key bytes cumulatively XOR-decoded, modified UTF secondary host and int32 port. Keyed mode uses separate cyclic XOR indices for inbound/outbound. Normal frames are [ID byte, unsigned-short length, body]; eight inbound IDs use a three-byte 24-bit length with XOR-decoded bytes shifted by +128. Outbound writer uses two-byte length, FIFO queue, synchronized writes and flush. Writer waits for keyed mode; reader, writer and 20-second watchdog are separate threads. Seven key Smali files are byte-identical across REA #37/#38. This is client transport behavior only, not a server-side protocol implementation.
+
+
+- **Inbound dispatch coverage index (section 444, REA #37/#38):** `a0/a.n` recognizes 113 distinct outer IDs across packed, sparse and direct branches; `M/a.V` recognizes 39. Grouped ranges and direct IDs are recorded in the detailed report. This is a coverage checklist only: branch presence does not mean payload semantics are fully known. `a0/a.smali` and `M/a.smali` are byte-identical across REA #37/#38.
