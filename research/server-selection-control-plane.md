@@ -20551,3 +20551,68 @@ The following files are byte-identical between REA #37 and #38:
 - `Z/o.smali`
 
 This confirms the parser, state-2 initializer and item update path across both decoded artifacts. The server-side meaning of the int32 value and the exact semantics of the second tab remain open.
+
+
+## 453. Outer -44 server-defined category/item selection screen (state 1) (REA #37/#38)
+
+### 453.1. Inbound payload and state transition
+
+The main inbound dispatcher maps outer **-44 / 0xD4** to `:pswitch_14`. The handler:
+1. calculates a layout branch from logical screen width relative to `2 * b0/y.L2`;
+2. reads signed byte `mode`;
+3. reads unsigned-byte category count `N`;
+4. allocates `b0/e.x0` as `Z/l[N][]`;
+5. allocates `b0/y.M` as a two-column string array sized from the category count and screen-width branch;
+6. for mode 2, also allocates `b0/y.N` and `b0/y.O` integer arrays;
+7. reads each category's modified UTF label and parses it with `b0/C.n` into one or two display strings;
+8. for mode 2, reads an unsigned-byte category value into `N[i]`;
+9. reads each category's unsigned-byte item count and parses its `Z/l` item records;
+10. builds the category/item screen and calls `b0/y.k1(mode)`, which sets UI state `D=1`, resets selection/scroll state, and stores the mode in `n0`;
+11. calls `b0/y.n1()` to configure the screen.
+
+This is a server-defined category/item selection interface, separate from the chest/inventory screen in state 2 (section 452).
+
+### 453.2. Item record variants
+
+Each category contains an unsigned-byte number of item entries. For each entry:
+- signed short definition ID; -1 is a null/sentinel slot, otherwise resolve it through `Z/r.a(short)` into `Z/q`;
+- the following fields depend on the signed-byte `mode`:
+  - mode 8: three int32 values into `Z/l.j`, `k`, `g`;
+  - mode 4: modified UTF into `Z/l.q`;
+  - mode 0: two int32 values into `Z/l.j`, `k`;
+  - mode 6: int64 into `Z/l.i`;
+  - mode 2: signed short `d`, int32 `j`, int32 `k`, signed byte `o`, int32 `g`, signed byte `s`;
+  - mode 3: boolean `p=true`, signed short `n`, int32 `l`.
+
+After the mode-dependent fields, the parser reads an unsigned-byte nested-part count and parses each `Z/o` record using `a0/a.u(LY/a)`. It then reads a signed byte converted to boolean `t`. If a further signed byte equals 1, it reads four signed shorts into `u,v,w,x`. For mode 2, it additionally reads a modified UTF string into `Z/l.y`.
+
+The item records therefore share a definition/part structure but have mode-specific metadata tails. Preserve the conditional order; do not read all possible fields unconditionally.
+
+### 453.3. Auxiliary state on narrow screens
+
+When the width calculation selects the alternate layout branch, the handler creates a second `b0/y` controller in `f0/a.d0`. Depending on mode:
+- non-mode-2 creates the auxiliary controller and calls `V0()` (state 7);
+- mode 2 creates it and calls `d1()` (state 17).
+
+The auxiliary controller is then initialized with `n1()`. Thus the same inbound category/item data can produce a primary state-1 screen plus a secondary state-7 or state-17 controller in the narrow-layout path.
+
+### 453.4. What is known and what is not
+
+**Confirmed:** category labels come from server UTF strings; item definitions resolve through local `Z/q`; mode controls the exact item metadata fields; state 1 is initialized with the mode; narrow layouts can create a second UI controller in state 7 or 17.
+
+**Not confirmed:** whether this is a shop, quest reward list, NPC service, equipment exchange, or another category/item interface. The server-supplied labels and mode values are dynamic, and the inspected handler does not provide a fixed product name.
+
+The generic `b0/y.C()` selected-row handler contains several action branches and packet sends, but those branches also serve other controller states. Do not assign every `C()` action to this state-1 screen without matching the state/mode and caller.
+
+### 453.5. Edge cases
+
+- Category and item counts are unsigned bytes.
+- Category label splitting may yield one or two strings; the handler handles both shapes.
+- Item ID -1 preserves a null slot.
+- Mode-specific field layouts are conditional and can desynchronize parsing if the mode is wrong.
+- Nested part counts and the trailing flags are consumed per item, not per category.
+- Screen-width branch changes allocation sizes and whether an auxiliary controller is created.
+
+### 453.6. Cross-check
+
+`a0/a.smali`, `b0/y.smali`, `b0/e.smali`, `Z/Y.smali`, `Z/l.smali`, and `Z/o.smali` are byte-identical between REA #37 and #38. This confirms the category/item parser and state-1 initialization across both artifacts; it does not resolve the service's server-side purpose.
