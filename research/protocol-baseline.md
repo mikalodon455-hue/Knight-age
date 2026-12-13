@@ -1304,3 +1304,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **World-scene input dispatcher (section 440, REA #37/#38):** `b0/l.Q0()` consumes normalized `f0/a` touch state, applies inclusive rectangle hit tests via `f0/a.p/o`, handles layout-dependent world controls and a drag-vector controller `b0/l.S2`, and changes local UI/entity state. Selected branches emit outer -43/0xD5 via `K0(byte,byte,byte,short)`; a separate path emits outer -85/0xAB with one UTF-16 code unit via `writeChar`, not the full local string. These packet meanings and visible control labels remain unknown. Seven relevant Smali files are byte-identical between REA #37/#38; no live/server behavior is inferred.
+
+
+- **Outer -43 yes/no prompt (section 441, REA #37/#38):** inbound -43 payload is [signed byte mode, signed byte argB, signed byte argA, modified UTF prompt]. The client opens a modal with localized Indonesian labels “Ya” and “Tidak”. “Ya” sends another -43 with [mode 3 if inbound mode=0 else 1, argB, argA, signed short -1]; “Tidak” only closes the dialog in the inspected callback. Inbound and outbound schemas differ. This is separate from outer -98's other prompt path. Six relevant Smali files are byte-identical across REA #37/#38; server-side trigger and approved operation remain unknown.
