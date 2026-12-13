@@ -1319,3 +1319,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -98 prompt callback defect (section 445, REA #37/#38):** inbound mode 0 reads prompt UTF plus a second UTF payload, then opens “Ya”/“Tidak” callbacks. Both callback IDs (`0xd8e4d`, `0xd8e4c`) explicitly throw a null reference in `f0/a.e` and emit no response packet. This is distinct from outer -43's functioning “Yes” response. Feature intent and whether a higher UI layer catches the exception remain unverified. Four relevant files are byte-identical across REA #37/#38.
+
+
+- **Transport edge cases (section 446, REA #37/#38):** inbound parser can return zero-padded truncated payloads after EOF, can spin on repeated zero-byte reads, allocates declared 16-bit/24-bit lengths without a separate cap, and does not validate signed -27 key lengths (must be 1..127 for the XOR code to work). Outbound writer always emits a 16-bit length but still sends the full payload, so bodies >65535 can desynchronize framing. Receive byte counters overcount across partial reads. Safer server-side validation is recommended while preserving the valid wire format. `G/i.smali` and `g0/b.smali` match byte-for-byte across REA #37/#38.
