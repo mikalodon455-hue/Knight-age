@@ -1337,3 +1337,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **UI state initializer index (section 451, REA #37/#38):** `b0/y.D` has 21 literal initializer values observed (0,1,2,4,7,8,9,11,12,13,14,15,16,17,18,19,20,21,22,23,25), with methods mapped in the detailed report. State 16 is the outer -99 revenge list; state 18 is the outer -103 definition-backed list; state 0 is reset/default. Other states are not yet named. Generic row renderers and selected-row action handler are shared across screens. `b0/y.smali` matches byte-for-byte across REA #37/#38.
+
+
+- **Outer -35 chest/inventory screen (section 452, REA #37/#38):** inbound mode 0 replaces `b0/e.u0` with counted `Z/l` item records (definition short, int32 value, two consumed UTF strings, nested `Z/o` parts); mode 1 opens UI state 2 via `b0/y.W0()` and stores a boolean; mode 2 updates one slot's int32 quantity/value and clears it when zero. Indonesian locale confirms a “Peti” (Chest) tab, supporting a chest/inventory-style screen. Six relevant files match byte-for-byte; exact quantity unit and second tab purpose remain open.
