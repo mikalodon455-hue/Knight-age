@@ -20296,103 +20296,40 @@ The following files are byte-identical between REA #37 and #38:
 This confirms the client-side update sequence and parser prefix across both artifacts. It does not establish when the server chooses to send the bundle or whether every client version receives the same contents.
 
 
-## 449. Skill catalogue records, local skill-use gate, and outer -45 skill-event family (REA #37/#38)
+## 449. Local skill-use eligibility and automatic controller call site (supplement to sections 431, 432 and 438)
 
-### 449.1. Skill catalogue loaded from `NR_skill`
+### 449.1. Shared skill application path
 
-The `b0/l.z0()` loader reads `NR_skill` into `b0/l.u1:[Z/M]`:
-1. signed short total record count;
-2. for each record, signed short ID;
-3. signed short timing/cooldown-like field `Z/M.b`; values <=0 are replaced with 80;
-4. one signed byte is consumed;
-5. signed-byte count and an array `Z/M.c:[Z/L]`;
-6. for each first-array `Z/L` entry: signed byte `a`, followed by twelve signed shorts `b..m`;
-7. signed-byte count and a second array `Z/M.d:[Z/L]`;
-8. each second-array entry has the same signed-byte-plus-twelve-signed-shorts layout.
+The common method `b0/e.G0(Z/M,int)` is used by both local entity logic and server-directed entity animation paths (section 432). Beyond installing the selected `Z/M` animation definition, the method checks local entity/action eligibility before applying its effects.
 
-Special ID 0x457 is remapped to `count - 1` before storing. The top-level array is allocated using the size of the local `Z/O.a` definition table, so IDs are direct array indices rather than an arbitrary map key.
+Observed gates include:
+- entity status flags `N3`, `L3`, `f0`, `z2`, and related transient state;
+- the map/controller gate `b0/J.d()`;
+- whether a required target/attached entity is available for the selected action;
+- cooldown state held in a `Z/K` record, using `Z/K.e` as a configured interval and `Z/K.f` as the last-use timestamp;
+- energy/consumption values held in entity fields `K` and `N`.
 
-The `Z/M` records are used by entity action logic and render/animation helpers. Exact names for each `Z/L` numeric field remain unknown; preserve their types and order rather than assigning stat labels without a consumer trace.
+When the cooldown interval has not elapsed, the method sets the `Z/K.j` state and returns without applying the remainder of the action. On an accepted path it updates the last-use timestamp, applies the relevant energy/consumption behavior, and changes local animation/UI flags. The numeric meanings of the energy fields and status bits are not assigned here.
 
-### 449.2. Common skill-use method: `b0/e.G0(Z/M,int)`
+### 449.2. Timed controller call site
 
-`b0/e.G0` is the shared local/remote skill-action path. Before applying the skill, it checks:
-- entity status flags `N3`, `L3`, `f0`, `z2`, and related state;
-- map/controller gate `b0/J.d()`;
-- whether the entity has a valid target/attached entity for the selected action;
-- cooldown state stored in a `Z/K` object, comparing current time with `Z/K.f` and configured delay `Z/K.e`;
-- energy/consumption values held in the entity's `K` and `N` fields.
-
-If the cooldown has not elapsed, it sets the `Z/K.j` state and returns. Otherwise it updates the last-use time, applies the skill's configured energy/consumption behavior, and changes local animation/UI flags. Several skill record type bytes in `Z/N.a` select specialized local effects and action modes.
-
-This method is not merely a renderer: it applies state/cooldown/energy logic. However, the semantic names of all `Z/N.a` types and all numeric costs remain unresolved.
-
-### 449.3. Outbound outer -45 one-byte control codes from skill logic
-
-`a0/b.C0(byte)` constructs outer **-45 / 0xD3** with one signed byte payload. `b0/e.G0` invokes it for specific skill-record types. The observed mapping is:
-
-| `Z/N.a` type | Client behavior observed |
-|---:|---|
-| 10 or 11 | sends outer -45 payload byte 4 |
-| 6 | sends payload byte 0 and enables a local scene flag |
-| 8 | toggles a local mode; first path sends 1, alternate path sends 3 |
-| 13 | updates local state and sends payload byte 6 |
-| 1 | sends payload byte 8 |
-| 21 | sends payload byte 10 and returns from the method |
-| 12 | sends payload byte 4 |
-| 19 | sends payload byte 0 |
-
-Type 7 also triggers a local timer/visual update in this method but does not send an outer -45 byte at that branch.
-
-These are observed client action codes, not confirmed names such as attack, jump, teleport, or skill slot. The outbound body contains only one byte; it does not contain the `Z/M` skill ID in this serializer.
-
-### 449.4. Automatic call site in `b0/i`
-
-The singleton controller `b0/i` has timed/update branches that call:
+The singleton controller `b0/i` contains timed/update paths that call:
 `b0/e.G0(b0/l.u1[13], 1)`.
 
-The call is guarded by local timer/state conditions and a cooldown window generated through `b0/C.j(2000,3000)`. This confirms that at least one skill definition (array index 13) can be triggered by an internal controller path, not only a direct touch selection. The visible purpose of this timed controller is not assigned here.
+The call is guarded by local timer/state conditions. Its timing window is produced by `b0/C.j(2000,3000)`, and the controller stores/compares the resulting deadline against the game clock. This confirms that at least one skill-animation definition at array index 13 can be triggered by an internal timed controller, not only by a direct player tap.
 
-### 449.5. Inbound outer -45: server-directed skill/action events
+The visible gameplay purpose of this timed controller and the reason index 13 is selected remain unresolved. Do not label it auto-attack, auto-heal, or another named feature without a UI/resource trace.
 
-The main inbound dispatcher maps outer **-45 / 0xD3** to `:pswitch_15`. Its common prefix is:
-1. signed byte subtype;
-2. signed int32 entity ID;
-3. signed short skill/action index.
+### 449.3. Relationship to the already documented packet families
 
-The handler has at least three distinct subtype paths:
+This section supplements, and does not replace:
+- section 431: `NR_skill` delivery, category records, nested `Z/K` definitions and `Z/M` animation sequences;
+- section 432: inbound outer -45 entity skill-animation/state events and the distinct one-byte outbound outer -45 control form;
+- section 438: detailed `G0` animation-controller behavior and its control-byte emissions.
 
-**Subtype 20**
-- reads two signed bytes, one signed short, a byte converted to boolean, another signed byte, and attempts one additional signed byte under a local exception guard;
-- resolves the target entity by comparing the ID with the local singleton ID or looking it up in the world entity registry;
-- calls `b0/e.h(short,boolean,byte,byte,byte,short)` on that entity.
+The exact outbound user skill-use request is still not established. In particular, do not infer that the one-byte outer -45 values alone identify a skill slot or carry a skill ID. The authoritative server-side cooldown, damage, hit/critical/resistance and combat-result rules remain open.
 
-**Subtype 21**
-- creates a `Z/F` record and reads two initial signed shorts;
-- reads two further signed shorts;
-- resolves the target entity;
-- reads an additional signed byte and a signed-byte count;
-- parses a counted `Z/F[]` collection. Each record begins with a signed byte type; if type is 0, the following value is a signed byte, otherwise it is int32;
-- attempts one trailing signed byte, defaulting to -1 if unavailable;
-- calls `b0/e.i(...)` with the parsed structure.
-
-**Subtype 0**
-- if the target entity is not the local player, resolves it and obtains `b0/l.u1[skillIndex]`;
-- checks the map tile flags at the entity's current coordinates and calls `b0/e.G0(skillDefinition,0)` or `G0(skillDefinition,1)` depending on the tile test;
-- then reads additional byte-counted pairs and int32/byte records, updating scene-object/entity state in certain skill-index ranges.
-
-This is strong evidence that subtype 0 is the server broadcast/application of a skill action to a world entity. The precise semantic meaning of each subtype and each additional record is still being traced.
-
-### 449.6. Directional distinction
-
-Keep these paths separate:
-- client local skill logic calls outer -45 with one byte from `a0/b.C0`;
-- server-to-client outer -45 subtype 0 carries entity ID and skill index, then additional records;
-- server-to-client subtypes 20 and 21 carry different effect/action structures.
-
-The outer ID is shared, but the body schemas are not. A compatible server parser must branch on direction and inbound subtype, not treat every -45 packet as a one-byte command.
-
-### 449.7. Cross-check
+### 449.4. Cross-check
 
 The following files are byte-identical between REA #37 and #38:
 - `a0/a.smali`
@@ -20405,7 +20342,7 @@ The following files are byte-identical between REA #37 and #38:
 - `Z/K.smali`
 - `Z/F.smali`
 
-This confirms the skill catalogue loader, local action gate and outer -45 handler across both decoded artifacts. The server-side interpretation of the action bytes and numeric skill fields remains unproven.
+This confirms the inspected local gate and timed-controller call site across both decoded artifacts. It does not prove the server-side interpretation of any action byte.
 
 
 ## 450. Outer -99 player-revenge list, online status, details panel, and actions (REA #37/#38)
