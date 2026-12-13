@@ -1343,3 +1343,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -44 category/item screen (section 453, REA #37/#38):** inbound mode + unsigned-byte category count; each category has a server UTF label and counted `Z/l` items. Item fields vary by mode (0,2,3,4,6,8), followed by nested `Z/o` parts and flags. The client enters UI state 1; narrow layouts can also create a secondary state-7 or state-17 controller. The feature may be a shop/service/quest list, but no fixed label is proven. Six relevant files match byte-for-byte across REA #37/#38.
+
+
+- **Outer -86 trade flow (section 454, REA #37/#38):** subcommand 0 prompts “[player] wants to trade with you, accept?”; Yes sends outer -86/1 plus entity int32, No closes locally. Inbound -86/1 opens state 13 and requests details via outer -79 + entity ID. State 13 has Inventory, Give and Receive tabs; wide screens use a secondary panel for Receive. Subcommands 2/6 update item-transfer lists and subcommand 7 closes/completes the local UI transition. Eight relevant files match byte-for-byte; server-side validation/finalization and the -79 response remain open.
