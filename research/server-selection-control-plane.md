@@ -20193,3 +20193,104 @@ The following files are byte-identical between REA #37 and #38:
 - `b0/D.smali`
 
 This confirms the client-side request/response/cache paths across both artifacts. It does not establish server-side caching, retry policy, or the complete resource-channel routing matrix.
+
+
+## 448. Server-pushed client data bundle (-87) and skill-catalog refresh (-28/13) (REA #37/#38)
+
+### 448.1. Outer -87: versioned data bundle
+
+The main inbound dispatcher maps outer **-87 / 0xA9** to a handler that:
+1. records the current stream position using `mark(0x7a120)`;
+2. calls `a0/a.a(DataInputStream)` to parse and persist the bundle;
+3. resets the stream to the marked position;
+4. reads the remaining packet bytes fully into a temporary buffer (the buffer is not subsequently used in the inspected handler);
+5. stores the current `b0/l.Z1` version byte in local storage key `NRdataVersion`;
+6. clears `h0/d.E`;
+7. calls `b0/l.y0()` to refresh dependent client data when the version conditions permit.
+
+The packet therefore carries a versioned client data update, not a world entity or ordinary gameplay event.
+
+### 448.2. Bundle body parsed by `a0/a.a`
+
+The parser consumes and stores these six named byte arrays in order:
+1. `NR_dart`
+2. `NR_arrow`
+3. `NR_effect`
+4. `NR_image`
+5. `NR_part`
+6. `NR_skill`
+
+Before those arrays it reads one signed byte into `b0/l.Z1`, the bundle version byte.
+
+Each array is read by `LM/a.P(DataInputStream)`, which reads a signed int32 length, allocates that many bytes, and performs one `read(byte[])` call. The arrays are then persisted through `LM/a.Y(name,bytes)`. After all six, the parser attempts to delete a local file named `NRdata`.
+
+The nested length reader does not use `readFully` and does not verify the returned byte count. Negative lengths are caught as exceptions and return null; partial reads can leave zero-filled tails. A compatible implementation should validate lengths and read fully.
+
+### 448.3. Conditional local reload
+
+`b0/l.y0()` compares four pairs of local/current version bytes:
+- `d2` against `Z1`;
+- `e2` against `a2`;
+- `f2` against `b2`;
+- `g2` against `c2`.
+
+Only when all four comparisons match does it invoke the local loaders:
+- `w0()` reads `NR_dart`;
+- `v0()` reads `NR_arrow`;
+- `x0()` reads `NR_effect`;
+- `z0()` reads `NR_skill`.
+
+It then calls `La0/b.o()`, which enqueues outer **-28 / 0xE4** with inner subcommand byte **13** and no further request fields.
+
+This is a client data-refresh handshake: the pushed bundle is persisted, local data loaders run under the version gate, and a separate skill-data request follows.
+
+### 448.4. Outer -28, subcommand 13: skill data response
+
+The outer -28 handler routes to `a0/a.j(LY/a)`, which reads an inner signed-byte subcommand. Subcommand 13:
+1. marks the remaining input stream;
+2. calls `a0/a.c(DataInputStream)` to parse the skill data and update the version byte `b0/l.b2`;
+3. resets to the mark;
+4. reads the remaining subcommand body fully into a byte array;
+5. persists that raw body as `NR_skill`;
+6. stores `b0/l.b2` as one byte under `NRskillVersion`;
+7. clears `h0/d.G`;
+8. calls `b0/l.y0()` to reload the newly stored data.
+
+The response is therefore distinct from the map-grid subcommand 15 (section 39) and other outer -28 subcommands. It supplies the skill catalogue/resource data used by the local client.
+
+### 448.5. Skill data parser shape (confirmed prefix)
+
+`a0/a.c(DataInputStream)` begins by reading:
+- signed byte version -> `b0/l.b2`;
+- signed byte count -> allocates `b0/l.l` as an array of `LE/h` entries; each entry consumes one modified UTF string;
+- signed byte count -> allocates `b0/l.J1` as an array of `LG/y` entries.
+
+For each `LG/y` entry:
+- assigns its array index to `LG/y.b`;
+- consumes a modified UTF string;
+- reads signed-byte count and allocates nested `Z/N[]`;
+- each `Z/N` record begins with signed byte `a`, modified UTF `b`, signed byte `c`, signed byte `d`, signed byte `e`, signed short `f`, and modified UTF `i`.
+
+The parser continues with screen/layout-dependent assignments and additional fields. The complete remaining record schema and every UI consumer are still to be traced; this section deliberately records only the prefix that has been verified here.
+
+### 448.6. State and compatibility implications
+
+- `NRdataVersion` and `NRskillVersion` are separate persisted version keys.
+- `NR_skill` is both one of the six pushed bundle files and the body of the later skill-data response; the client may therefore refresh it through more than one update path.
+- Outer -87 uses a special extended inbound frame length (section 443).
+- Outer -28/13 and outer -28/15 are separate subcommands under the same outer ID and must not be conflated.
+- A server implementation must preserve the order of the six bundle arrays, the nested signed int32 lengths, the version bytes, and the subsequent skill-data response sequence.
+
+### 448.7. Cross-check
+
+The following files are byte-identical between REA #37 and #38:
+- `a0/a.smali`
+- `a0/b.smali`
+- `b0/l.smali`
+- `M/a.smali`
+- `h0/d.smali`
+- `E/h.smali`
+- `G/y.smali`
+- `Z/N.smali`
+
+This confirms the client-side update sequence and parser prefix across both artifacts. It does not establish when the server chooses to send the bundle or whether every client version receives the same contents.
