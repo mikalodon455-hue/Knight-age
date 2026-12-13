@@ -20116,3 +20116,80 @@ These recommendations are implementation hardening, not claims that the original
 ### 446.8. Evidence scope
 
 `G/i.smali` and `g0/b.smali` are byte-identical between REA #37 and #38. This section describes the client's observed edge-case behavior and does not rely on live malformed-packet tests.
+
+
+## 447. Remote asset request/response pairs: map backgrounds (-32) and animation definitions (-66) (REA #37/#38)
+
+### 447.1. Background image request: outer -32
+
+`a0/b.F(short resourceId)` constructs outer **-32 / 0xE0** with one signed short resource ID. Before enqueueing, it chooses the secondary connection `g0/b.u` if that connection is active and not in its connecting state; otherwise it falls back to primary `g0/b.t`. The facade's selected connection is reset to primary after enqueueing.
+
+The call sites include the placed-background rendering path in `h0/a` (section 42), where a missing local `/mapBackGround/{resourceId}.png` or alternate local background asset can trigger this request.
+
+### 447.2. Background image response: outer -32
+
+The inbound `a0/a.n` branch for outer -32 reads:
+1. signed short resource ID;
+2. signed int32 image-byte length;
+3. allocates that many bytes and performs one `DataInputStream.read(buffer,0,length)` call;
+4. decodes the bytes with `d0/a.a(byte[])`;
+5. stores the decoded image in `h0/a.m`, keyed by the decimal string form of the resource ID.
+
+If allocation/read/decode throws or decoding fails, the handler stores a generated fallback image under the same key. Thus the client has a concrete response/cache path for the -32 request; the previously open response pairing from section 42 is now closed.
+
+The single `read` call is not a full-read loop. A compatible server should send the full declared image body, and a compatible client implementation should use a full-read loop.
+
+### 447.3. Animation-definition request: outer -66
+
+`a0/b.H(short effectId)` constructs outer **-66 / 0xBE** with one signed short effect ID and enqueues it on the facade's current connection. Unlike `F(short)`, this method does not switch to the secondary connection itself.
+
+The request is made from the animation/effect definition manager `m/e` when the requested effect definition/image is not available through the local asset path. The manager creates/registers an `m/f` definition object in its pending/loaded collection and then requests the missing definition by its numeric ID.
+
+### 447.4. Animation-definition response: outer -66
+
+The inbound `a0/a.n` branch for outer -66 performs:
+1. signed short effect ID;
+2. first length-prefixed byte block via `LM/a.O(LY/a)`;
+3. signed byte `mode`;
+4. resolves the pending `m/f` object through `m/e.b(effectId)`;
+5. if `mode == 0`, wraps the first block in `ByteArrayInputStream/DataInputStream` and parses animation-definition records with `m/f.b(DataInputStream)`;
+6. otherwise calls `m/f.e(mode,firstBlock)`;
+7. reads a second length-prefixed byte block via `LM/a.O`;
+8. decodes that second block as an image and stores it in `m/f.a`;
+9. calls `LM/a.i()` to update the resource/timing state.
+
+The two byte blocks therefore have separate roles: the first is definition/update data; the second is image data. The exact internal semantics of every `m/k` animation record remain covered by the animation-resource trace and are not redefined here.
+
+### 447.5. Nested byte-block reader and failure behavior
+
+`LM/a.O(LY/a)` reads a signed int32 length. If the length is greater than 1, it allocates that many bytes and performs a single `read(byte[])` call; otherwise it returns null. It catches exceptions, prints the stack trace and returns null.
+
+Consequences:
+- lengths 0 or 1 produce null rather than an empty/single-byte array;
+- partial reads are not detected or retried;
+- negative lengths fail during allocation and are caught as null;
+- there is no explicit upper bound before allocation.
+
+For -66, a null first block can cause downstream parse failures; a null second block can cause image decoding failure. The pending `m/f` lookup also has no explicit null guard before the handler invokes methods on the result, so an unsolicited or unmatched effect ID is not a supported response path.
+
+### 447.6. Resource-channel distinction
+
+The observed routing rules are:
+- outer -32 background-image requests: prefer secondary if ready, otherwise primary;
+- outer -66 animation-definition requests: use the facade's currently selected connection (normally primary unless another path changed it).
+
+Both response handlers live in the main inbound dispatcher. The precise split of all remaining asset classes across primary and secondary is still open; do not assume every large resource uses the secondary channel.
+
+### 447.7. Cross-check
+
+The following files are byte-identical between REA #37 and #38:
+- `a0/a.smali`
+- `a0/b.smali`
+- `m/e.smali`
+- `m/f.smali`
+- `M/a.smali`
+- `h0/a.smali`
+- `b0/j.smali`
+- `b0/D.smali`
+
+This confirms the client-side request/response/cache paths across both artifacts. It does not establish server-side caching, retry policy, or the complete resource-channel routing matrix.
