@@ -20516,7 +20516,7 @@ Mode 1 attempts to read one signed byte. It treats the value as true only when i
 - stores the boolean in `b0/y.w0`;
 - calls `b0/y.n1()` to configure the screen.
 
-`W0()` sets UI state `D=2`, builds tab-label arrays from localized resources, and selects the corresponding tab layout based on logical screen width. The Indonesian locale includes `Z/Y.T1 = "Peti"` (“Chest”) in one tab label. Together with the `u0` item-content array and the nested item-definition/part records, this identifies the screen as a chest/inventory-style item interface. The exact second tab label and all tab-specific actions still need tracing.
+`W0()` sets UI state `D=2`, builds tab-label arrays from localized resources, and selects the corresponding tab layout based on logical screen width. The Indonesian locale confirms the two tab labels: `Peti` (“Chest”) and `Inventaris` (“Inventory”, assembled from the split strings `Inven-` + `taris`). Together with the `u0` item-content array and nested item-definition/part records, this identifies the screen as a chest/inventory interface. All tab-specific actions still need tracing.
 
 ### 452.4. Mode 2: update quantity/remove slot
 
