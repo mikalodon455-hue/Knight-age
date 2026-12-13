@@ -19386,3 +19386,80 @@ This does not yet explain the full joystick/touch input path, how the server dec
 ### 437.6. Cross-check
 
 The parser `a0/a.smali` and entity controller `b0/e.smali` are byte-identical across REA #37/#38 (SHA-256 values recorded in section 436). The helper `D/a.smali` is part of the same decoded project and the interpolation arithmetic was verified directly from its method body. Both artifacts identify the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+
+## 438. Skill-animation controller G0 and its outer -45 control-byte emissions (REA #37/#38)
+
+### 438.1. Method responsibility
+
+`b0/e.G0(Z/M skillDefinition, int mode)` is a client-side skill/animation-state controller. It does not construct a packet containing the selected skill ID. It:
+- rejects work when entity/controller flags such as `O3`, `N3`, `L3`, or active effect/animation constraints block the transition;
+- for the local controlled entity, checks the active `Z/K` record's timing fields and adjusts local counters/resources;
+- checks and updates related `b0/u` effect-object references and other entity state;
+- may emit a one-byte outer `-45` control message for selected local skill-type categories;
+- resolves/remaps the requested `Z/M` definition to a client animation variant and finally calls `v0(Z/M,int)` to install/reset the animation state.
+
+This is not proof that G0 is the server-authoritative skill activation operation. Its visible role is local animation/state setup plus a small control-message side channel.
+
+### 438.2. Outer -45 serializer
+
+`a0/b.C0(byte)` constructs outer `-45 / 0xD3` and writes exactly one signed byte. No skill ID, target ID, coordinates, or damage value is written by this serializer.
+
+Inside the local-entity branch of `G0`, the observed skill type byte `p0.a.N.a` selects these outbound values:
+
+| `Z/N.a` type | Outer -45 payload byte |
+|---:|---:|
+| 10 | 4 |
+| 11 | 4 |
+| 6 | 0 |
+| 8 | 0 or 3, depending on local toggle state `Y0` |
+| 13 | 6 |
+| 14 | 8 |
+| 15 | 1 |
+| 12 | 5 |
+| 19 | 2 |
+
+Type 7 updates a local effect/counter path in the inspected branch and does not send one of these bytes there. Other types do not receive a general-purpose default send in this part of the method.
+
+The values above are byte values passed to the outer -45 serializer, not names of skills or meanings of protocol subcommands. Their server-side meaning remains unknown.
+
+### 438.3. Local eligibility and state changes
+
+Before the type-specific control sends, `G0` has several gates:
+- returns when `O3` is set;
+- has a local skill-type-9 timing gate using `L` and `M`;
+- checks/updates current effect-object references `E0` and `I0`;
+- blocks selected cases when related entity/effect state is active;
+- blocks when `N3` is true, or when `L3` is true without the allowed companion state;
+- blocks if a local active auxiliary definition `z2` exists;
+- blocks if `b0/J.d()` says the relevant map/action condition is active;
+- checks `Z/K.f` and `Z/K.e` against current time and updates skill timing/resource counters when eligible.
+
+These gates show that the method is not a blind animation setter. However, the opaque fields are retained by their code names; no unsupported interpretation (e.g. cooldown, mana, stun, or invulnerability) is assigned beyond what the code directly computes.
+
+### 438.4. Animation variant remapping
+
+The final `v0(Z/M,int)` stores the requested definition in `B2`, selects a related definition into `C2` from the local `b0/l.u1` table for several ID ranges, stores the integer mode in `E2`, resets a collection of local animation counters, clears three auxiliary connection/helper references, and resets `s`.
+
+For example, the method maps ranges `0..6`, `14..20`, `28..34`, `63..69`, and `107..109` through related table ranges with clamping via `b0/C.j(0,value)`. The `28..34` range has an extra branch based on local byte `v3`. These are client-side animation variant selections, not wire IDs.
+
+### 438.5. Relationship to inbound outer -45 and skill data
+
+Section 432 documented inbound outer `-45` as a server-to-client animation/state event family. Section 431 documented `NR_skill` and the local skill definition/animation data. This section shows that the client also emits outer `-45` with a one-byte payload in selected local skill-type paths.
+
+The inbound and outbound uses share the outer ID but are not the same payload direction or necessarily the same semantics. Do not conflate:
+- `NR_skill` definition records;
+- `Z/K` per-skill local state/timing records;
+- `Z/M` animation definitions/variants;
+- inbound outer -45 animation/state events;
+- outbound outer -45 one-byte control messages.
+
+Most importantly, this does **not** identify the actual skill activation request, selected skill ID on the wire, target selection payload, authoritative cooldown update, hit/damage result, or damage formula. Those remain open and must be found through the remaining call sites and server response paths.
+
+### 438.6. Cross-check
+
+The `b0/e.smali` and `a0/b.smali` files used for this section are byte-identical between REA #37 and #38. Their SHA-256 values are respectively:
+- `be0f5bcca409ffe9272a9542ac22e08662e86fa8e1c437808db5a397a8e8aba5`
+- `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`
+
+Both artifacts correspond to original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Client code agreement does not prove server-side interpretation.
