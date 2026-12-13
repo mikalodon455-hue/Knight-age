@@ -19441,7 +19441,7 @@ These gates show that the method is not a blind animation setter. However, the o
 
 The final `v0(Z/M,int)` stores the requested definition in `B2`, selects a related definition into `C2` from the local `b0/l.u1` table for several ID ranges, stores the integer mode in `E2`, resets a collection of local animation counters, clears three auxiliary connection/helper references, and resets `s`.
 
-For example, the method maps ranges `0..6`, `14..20`, `28..34`, `63..69`, and `107..109` through related table ranges with clamping via `b0/C.j(0,value)`. The `28..34` range has an extra branch based on local byte `v3`. These are client-side animation variant selections, not wire IDs.
+For example, the method maps ranges `0..6`, `14..20`, `28..34`, `63..69`, and `107..109` through related table ranges. Where it selects an index with `b0/C.j(0,value)`, that helper is **random selection** (`Random.nextInt(max-min)+min`), not clamping; the result is then decremented and bounded to the valid `0..6` slot range. The `28..34` range has an extra branch based on local byte `v3`. These are client-side animation variant selections, not wire IDs.
 
 ### 438.5. Relationship to inbound outer -45 and skill data
 
