@@ -1289,3 +1289,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Local-player movement synchronization (section 436, REA #37/#38):** `a0/b.i()` sends outer -7 (0xF9): signed byte map-cell-derived flag, signed short X, and signed short Y only if Y changed since last submitted position. Sending is gated by coordinate changes and several local state flags; D1/E1 are updated before send, so they are not server acknowledgements. Inbound outer -3 (section 35) separately broadcasts int32 entity ID + signed-short X/Y. Four key Smali files are byte-identical across REA #37/#38. Exact meaning of the first byte and server-side validation remain unknown.
+
+
+- **Server-directed local movement (section 437, REA #37/#38):** inbound outer -17 (0xEF) reads a signed byte, target X/Y shorts, then optionally a guarded int64 timing/progression value; calls `J0`, which stores target `u/v` and enters state `w=5`. Per-frame `O0/Q0` eases X toward target by one quarter of remaining delta per tick; Y follows a first-seven-tick offset sequence then eases similarly; near target it snaps to exact coordinates and local entity can emit outer -7. Together with inbound outer -3, this distinguishes server target movement (-17), local position submission (-7), and entity movement broadcast (-3). Byte/time-field semantics and server-side validation remain unknown.
