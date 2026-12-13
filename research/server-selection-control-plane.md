@@ -20048,3 +20048,71 @@ A safe static test can validate parsing and callback construction without clicki
 ### 445.5. Cross-check
 
 `a0/a.smali`, `f0/a.smali`, `Z/Y.smali`, and `Z/c.smali` are byte-identical between REA #37 and #38.
+
+
+## 446. Transport parser boundary conditions, truncation behavior, and length hazards (REA #37/#38)
+
+### 446.1. Short reads and EOF
+
+Both ordinary and extended inbound frame paths allocate a byte array for the declared payload length and loop using `DataInputStream.read(buffer,offset,remaining)`.
+
+The loop stops when:
+- the cumulative number of bytes reaches the declared length; or
+- a read returns -1 (EOF).
+
+The parser then proceeds to XOR-decode the allocated array (when keyed) and constructs `LY/a` without checking that the cumulative byte count actually equals the declared length. If EOF arrives early, the unread tail remains zero-filled and the incomplete packet is still returned to the application dispatcher.
+
+If `read` returns 0 while bytes remain, the loop makes no progress and can spin until another read returns data or EOF. No explicit retry delay or zero-read limit is present in this method.
+
+### 446.2. Length validation and allocation
+
+- Ordinary frame length is an unsigned 16-bit value (0..65535); the parser allocates that exact size without an additional application-level cap.
+- The special inbound family uses a 24-bit length (0..16,777,215) and allocates that exact size without a separate upper-bound check.
+- The extended length can therefore request a very large allocation. An out-of-memory condition is not handled locally by a dedicated protocol error path in the inspected parser.
+- No checksum, message terminator, or secondary payload-length validation is visible in the common framing routine.
+
+### 446.3. Outbound length truncation risk
+
+The common outbound writer always calls `DataOutputStream.writeShort(bodyLength)`, even when the body byte array is longer than 65535 bytes. Java writes only the low 16 bits of that length, while the writer still sends the complete payload array.
+
+Therefore, a body larger than 65535 bytes would produce a length/payload mismatch and could desynchronize the receiver. The inspected writer does not reject or split such a packet before sending.
+
+This does not prove that ordinary game messages reach that size; it is a transport boundary hazard that a compatible implementation should avoid.
+
+### 446.4. Key-exchange key-length constraints
+
+The -27 key handler reads key length using `readByte()` (signed):
+- a negative length can cause array-allocation failure;
+- zero length creates an empty key array, after which the XOR helpers cannot read a key byte and cannot wrap modulo zero;
+- the signed-byte length representation can express only positive lengths up to 127 without becoming negative.
+
+The client does not validate these cases before enabling keyed mode. A compatible server should supply a non-empty key whose length is representable as a positive signed byte (1..127).
+
+### 446.5. Directional stream-state hazards
+
+The inbound and outbound XOR positions are stored as signed-byte fields and incremented before the next access. The client assumes the key length and counters remain valid for the duration of a connection. A compatible implementation must:
+- keep inbound and outbound counters independent;
+- advance them for every encoded byte, including message ID and length fields;
+- preserve state across packet boundaries;
+- reset both only when the connection is reset/re-keyed;
+- never apply a new key midway through a frame.
+
+### 446.6. Byte-counter accounting
+
+The receive loop updates its internal received-byte counter using the cumulative offset after each partial read, rather than the size of the most recent read. If one payload arrives in several chunks, this adds cumulative totals repeatedly and overcounts. The counter is diagnostic/accounting state, not part of the wire format.
+
+### 446.7. Compatibility recommendations
+
+For a server implementation, use safer behavior than the client parser while preserving the wire contract:
+1. enforce a configured maximum frame length before allocation;
+2. read exactly the declared number of bytes or close/reject the connection on EOF;
+3. do not spin indefinitely on zero-byte reads;
+4. reject invalid/empty key lengths;
+5. reject outbound payloads that exceed the supported 16-bit frame limit unless a separately confirmed extended outbound format is implemented;
+6. keep exact directional XOR state and packet-boundary continuity.
+
+These recommendations are implementation hardening, not claims that the original server behaved this way.
+
+### 446.8. Evidence scope
+
+`G/i.smali` and `g0/b.smali` are byte-identical between REA #37 and #38. This section describes the client's observed edge-case behavior and does not rely on live malformed-packet tests.
