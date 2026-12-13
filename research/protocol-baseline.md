@@ -1334,3 +1334,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -99 player-revenge list (section 450, REA #37/#38):** inbound mode 0 sends a counted list of entity-backed player records (ID, five appearance shorts, two UTF strings, boolean). The client enters UI state 16, displays entity name, Online/Offline and Power, and offers “Balas dendam” (Revenge) and “Clear”. Callbacks send outer -99 subcommand 1 or 2 plus the selected entity int32 ID. This is separate from the outer -103 definition-backed list. Seven relevant files match byte-for-byte across REA #37/#38.
+
+
+- **UI state initializer index (section 451, REA #37/#38):** `b0/y.D` has 21 literal initializer values observed (0,1,2,4,7,8,9,11,12,13,14,15,16,17,18,19,20,21,22,23,25), with methods mapped in the detailed report. State 16 is the outer -99 revenge list; state 18 is the outer -103 definition-backed list; state 0 is reset/default. Other states are not yet named. Generic row renderers and selected-row action handler are shared across screens. `b0/y.smali` matches byte-for-byte across REA #37/#38.
