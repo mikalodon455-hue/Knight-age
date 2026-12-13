@@ -19566,3 +19566,88 @@ The relevant decoded files were then recovered from REA #38 and compared byte-fo
 - `b0/y.smali`
 
 This upgrades the touch-capture and gesture-controller code findings in this section to a source-level cross-check across the two decoded optimized artifacts. It does not extend that verification to live behavior or server interpretation.
+
+
+## 440. World-scene touch dispatcher, hit-test geometry, drag controller, and action sends (REA #37/#38)
+
+### 440.1. Main dispatch method and dependencies
+
+The world scene's input dispatcher is `b0/l.Q0()`. It consumes the shared gesture state produced by `g0/e.onTouchEvent` and `f0/a`, performs screen-region hit tests, updates local UI/entity state, and in selected branches emits outbound packets. It is distinct from the Android event-capture method: the view records normalized input; `Q0()` interprets that state in the context of the active world scene.
+
+The method first exits when `b0/l.U()` reports the relevant scene/input gate active. Otherwise it resets `h0/k.g` to -1 and proceeds through multiple mode- and region-dependent branches. This reset is important: the value is a transient UI/input selection state, not a persistent packet opcode.
+
+### 440.2. Hit-test helper semantics
+
+The static helpers `f0/a.p(x,y,width,height)` and `f0/a.o(x,y,width,height)` both:
+1. require either gesture flag `A` or `C` to be true;
+2. read the current normalized pointer coordinate `F/G`;
+3. test the rectangle inclusively: `x <= F <= x+width` and `y <= G <= y+height`;
+4. return false otherwise.
+
+Therefore the rectangles used by `Q0()` are inclusive on all four boundaries. They operate in the normalized logical coordinate system described in section 439, not raw device pixels.
+
+### 440.3. Layout-dependent hit regions
+
+The input dispatcher does not use one fixed set of absolute touch coordinates. Its hit regions use fields such as `s3/t3` and `u3/v3`, which are assigned by the world UI layout setup using screen dimensions and the `f0/a.u` layout/config flag. The setup has separate branches for smaller and larger logical screen widths; for example, one coordinate is adjusted when the width is at or below 240, and additional offsets are applied at larger widths.
+
+The dispatcher also includes literal regions such as:
+- a rectangle at logical origin with width 60 and height 50, used in the `f0/a.v` branch;
+- a 34-by-34 rectangle around the configured `s3/t3` location;
+- 40-by-40 and 34-by-34 regions around other configured control coordinates.
+
+The code's exact hit tests and the order in which they are evaluated matter when regions overlap. Do not treat these as universal screen coordinates: reproduce the layout initialization first, then the hit tests.
+
+### 440.4. Menu and text-input interaction paths
+
+Within the alternate layout branch, a touch in the top-left 60-by-50 region can invoke the current local entity's attached `Z/c` callback menu, clear its queued `N1` movement target, reset gesture state, and set local scene flags/counters. This is a local menu interaction; it is not itself a server request.
+
+Other regions update `h0/k.g`, reset gesture flags, and interact with the shared text/input UI objects in `h0/b` and `h0/c`. These paths demonstrate that the world scene multiplexes gameplay controls and UI/text controls through the same coordinate dispatcher. Their exact visible labels and every branch-to-screen mapping still require a localization/resource and callback trace.
+
+### 440.5. Drag/virtual-control vector
+
+The world input method uses `b0/l.S2`, an `f0/b` controller object, for a drag vector:
+- initial pointer coordinates are captured as the controller's origin;
+- current pointer coordinates update horizontal and vertical deltas;
+- the deltas are converted into a direction/angle-like value through helpers in `b0/C`;
+- the controller checks a small dead-zone threshold before treating the drag as meaningful;
+- it computes a scaled endpoint and constrains that endpoint to the allowed control region.
+
+This is direct evidence of a drag-based directional control path in the world scene. The exact on-screen artwork, the player's perceived joystick style, and the final semantic meaning of each direction are not assigned from this method alone. The code also contains other hit regions and action buttons, so `Q0()` is not merely a joystick handler.
+
+### 440.6. Outbound outer -43 from world input
+
+Selected branches in `Q0()` call `La0/b.K0(byte,byte,byte,short)`, whose serializer constructs outer message **-43 / 0xD5** and writes, in order:
+1. signed byte;
+2. signed byte;
+3. signed byte;
+4. signed short.
+
+The inspected world-input branches include calls with all four arguments set to -1, and other calls with the first two arguments set to 0 and 1, a computed byte selector, and short -1. These sends are guarded by local scene flags and particular input branches. The code confirms the client-side packet emission and exact field widths, but does not prove the server-side operation or assign names such as attack, skill, jump, or interact to the values.
+
+### 440.7. Separate outer -85 one-character message path
+
+A separate branch in `Q0()` constructs outer message **-85 / 0xAB** directly. It obtains the first character from the local string field `l0`, writes it with Java `DataOutputStream.writeChar`, and sends the message through the active connection. The same branch transforms the contents of `r0` into an uppercase character sequence for local processing, but the observed network payload is the single character derived from `l0`, not the complete `r0` string.
+
+`writeChar` writes one UTF-16 code unit as a two-byte big-endian value. The client code inspected here does not establish the business meaning of this character, so it is recorded as a one-character input/action message rather than being labelled as chat, command, or another feature.
+
+### 440.8. Separation of input and protocol stages
+
+The confirmed chain is:
+1. `g0/e` receives Android touch events and normalizes coordinates.
+2. `f0/a` stores gesture flags, current/start coordinates, and drag samples.
+3. `b0/l.Q0()` applies the current world layout's hit tests and drag-control logic.
+4. Local UI/entity state is changed; selected branches send outer -43 or outer -85.
+5. The separate movement path from sections 436–437 handles local position submission and server-directed movement.
+
+Do not infer that every touch event sends a packet, that outer -43 is the skill activation request, or that outer -85 carries the entire typed string. Those relationships are not established by this code path.
+
+### 440.9. Evidence and limits
+
+The relevant files `b0/l.smali`, `f0/a.smali`, `b0/e.smali`, `g0/e.smali`, `a0/b.smali`, `h0/k.smali`, and `b0/y.smali` were compared between REA #37 and #38 and are byte-identical. This verifies the inspected client logic across both decoded artifacts. It does not establish server-side acceptance or live UI appearance.
+
+Open follow-ups:
+1. map each world hit region to its actual rendered control and localized label;
+2. trace every `K0` call site and correlate outer -43 with its inbound handlers;
+3. trace the source and lifecycle of `l0/r0` to identify the outer -85 feature without guessing;
+4. map the drag-vector direction outputs to local movement state and any corresponding network messages;
+5. inspect the remaining world-input branches for cancellation, pointer loss, overlapping regions, and orientation/screen-size edge cases.
