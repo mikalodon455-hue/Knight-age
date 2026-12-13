@@ -20758,3 +20758,55 @@ However, the outer -91 parser itself supplies only two UTF strings per row and d
 ### 455.5. Cross-check
 
 `a0/a.smali`, `b0/y.smali`, and `Z/Y.smali` are byte-identical between REA #37 and #38. This confirms the paired-string parser, state-14 initializer and two-column renderer across both artifacts; it does not prove the list's server-side category.
+
+
+## 456. Outer -76 numbered server-fed list: entry metadata, conditional action, and completion update (REA #37/#38)
+
+### 456.1. Inbound mode 0: replace the list
+
+The main inbound dispatcher `a0/a.n(Y/a)` handles outer **-76 / 0xB4**. When its first signed-byte mode is 0:
+1. reads a signed byte count;
+2. if the count is less than or equal to zero, closes/releases the message and returns without building a screen;
+3. otherwise replaces the local entity's `s0:[Z/a]` array with exactly that many entries;
+4. for each entry, creates `Z/a` and reads, in order:
+   - modified UTF string, stored in `Z/a.a` after prefixing a one-based ordinal and ". ";
+   - modified UTF string stored in `Z/a.b`;
+   - signed short stored in `Z/a.c`;
+   - boolean stored in `Z/a.d`;
+   - boolean stored in `Z/a.e`;
+5. calls `b0/y.U0()` and `b0/y.n1()`.
+
+### 456.2. State 9 presentation
+
+`b0/y.U0()` sets controller state `D=9`, derives row count from the local `s0` array, uses the shared 24-unit row spacing, and restores/clamps scroll and selection state.
+
+The state-9 renderer reads all five `Z/a` fields. It renders the numbered first string, the second/detail string, and the signed-short value combined with a localized unit/label. The two booleans select different display/highlight branches; their domain names are not established by the client code alone.
+
+### 456.3. Conditional row action and outbound schema
+
+The world/UI action handler checks the selected entry before sending anything. The actionable path requires `Z/a.d == true` and `Z/a.e == false`. On ordinary layout it invokes `La0/b.E(selectedIndex)`; on the alternate layout it additionally checks a screen-coordinate threshold before invoking the same method.
+
+`La0/b.E(int)` constructs outer **-76 / 0xB4** and writes exactly one signed byte: the selected zero-based row index. It does not write the strings, short value, entity ID, or either boolean. The action is therefore an index-based request against the currently displayed list.
+
+### 456.4. Inbound mode 1: per-entry state update
+
+For mode 1, the inbound handler reads one unsigned byte index, resolves `s0[index]`, and if the entry exists sets `Z/a.e=true`. No replacement strings or numeric value are read in this branch. This is a per-entry state mutation, not a full list refresh.
+
+### 456.5. Semantic limits and edge cases
+
+- The client proves a numbered list with two text fields, one signed-short value, two booleans, and a conditional index-based action.
+- The UI labels and flags do not justify naming it a quest, mission, achievement, reward, or claim screen yet. Keep the feature semantically unnamed until the request's caller/trigger and localized headings are tied together.
+- Mode 0's count is signed; zero and negative values take the early-return path rather than opening an empty state-9 screen.
+- Mode 1's index is unsigned byte and the inspected handler does not show a bounds check before array access; preserve the observed behavior when documenting malformed-input risk.
+- Outbound mode/body is not the same as the inbound list body: outbound is only `[selectedIndex: byte]`; inbound mode 0 and mode 1 have separate schemas.
+- No server-side acceptance, reward, or persistence behavior is inferred.
+
+### 456.6. Cross-check
+
+The following decoded files are byte-identical between REA #37 and #38:
+- `a0/a.smali`
+- `a0/b.smali`
+- `b0/y.smali`
+- `Z/a.smali`
+
+This confirms the parser, state-9 layout/action path, serializer, and record fields across both artifacts. It does not establish the feature's server-side purpose.
