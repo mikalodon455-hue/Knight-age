@@ -1301,3 +1301,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **REA #38 cross-check addendum for section 439:** `g0/e.smali`, `f0/a.smali`, `b0/l.smali`, `b0/e.smali`, `h0/k.smali`, `Z/J.smali`, and `b0/y.smali` were recovered from REA #38 and are byte-identical to REA #37. This confirms agreement of the inspected client source across both artifacts; it does not establish live gesture behavior or server semantics.
+
+
+- **World-scene input dispatcher (section 440, REA #37/#38):** `b0/l.Q0()` consumes normalized `f0/a` touch state, applies inclusive rectangle hit tests via `f0/a.p/o`, handles layout-dependent world controls and a drag-vector controller `b0/l.S2`, and changes local UI/entity state. Selected branches emit outer -43/0xD5 via `K0(byte,byte,byte,short)`; a separate path emits outer -85/0xAB with one UTF-16 code unit via `writeChar`, not the full local string. These packet meanings and visible control labels remain unknown. Seven relevant Smali files are byte-identical between REA #37/#38; no live/server behavior is inferred.
