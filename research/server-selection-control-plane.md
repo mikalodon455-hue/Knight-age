@@ -18910,48 +18910,50 @@ The response handler makes a single `read(byte[],0,count)` call and ignores its 
 The relevant decoded Smali files `a0/a`, `a0/b`, `M/a`, `h0/a`, `b0/D`, and `b0/j` were compared between REA #37 and #38 and are byte-identical (SHA-256 equality per file). This is a class-level cross-check only. No live server behavior or server-side response policy is inferred.
 
 
-## 431. NR_skill is a structured skill-definition and animation catalogue; outer -87 subcommand 7 installs it (REA #37/#38)
+## 431. Separate skill metadata catalogue (NRskill) and animation catalogue (NR_skill) (REA #37/#38)
 
-### 431.1. Delivery and persistence
+### 431.1. NRskill metadata delivery: outer -28, subcommand 7
 
-The existing outer **-87 (0xA9)** resource-table handler `a0/a.j(Y/a)` reads an inner signed-byte subcommand. Subcommand **7** follows this path:
+The main outer -28 / 0xE4 handler routes to `a0/a.j(LY/a)`, which reads a signed-byte inner subcommand. Subcommand **7** follows this path:
 1. marks the input stream;
 2. parses the body with `a0/a.c(DataInputStream)`;
-3. resets to the mark and copies the complete body to `NR_skill`;
-4. stores the current skill-resource version byte as the one-byte file `NRskillVersion`;
-5. clears the resource-update flag and invokes the resource-table reload path `b0/l.y0()`.
+3. resets to the mark and copies the complete body to the local file `NRskill` (no underscore);
+4. stores the current skill-metadata version byte as the one-byte file `NRskillVersion`;
+5. clears the resource-update flag and invokes `b0/l.y0()`.
 
-The reload path checks the saved version bytes for the data, map, skill and item tables. When they match the in-memory target versions, it rebuilds the local tables, including `b0/l.z0()` for `NR_skill`, and then notifies the resource connection wrapper. This is a local client resource/catalogue update; it does not by itself prove a skill purchase or a combat action.
+This is a distinct metadata catalogue from the `NR_skill` animation-sequence file described below. The separate outer -87 data bundle is documented in section 448.
 
-### 431.2. First parser: skill categories and skill metadata (`a0/a.c`)
+### 431.2. NRskill metadata parser: categories and nested skill records
 
-The parser consumes the NR_skill body in this order:
-- one signed byte saved as `b0/l.b2` (skill resource version);
+`a0/a.c(DataInputStream)` consumes the NRskill body in this order:
+- one signed byte saved as `b0/l.b2` (skill metadata version);
 - one signed-byte count of `LE/h` entries; each entry consumes one modified UTF string (the current parser does not retain the string);
 - one signed-byte count of `LG/y` category/group entries;
 - for each category: one modified UTF string consumed but not retained, then a signed-byte count of `Z/N` records;
 - for each `Z/N` record: signed byte `a`, modified UTF `b`, signed bytes `c,d,e`, signed short `f`, modified UTF `i`, another modified UTF split into a localized string array `g`, then a signed-byte count of nested `Z/K` records;
 - each nested `Z/K` record reads, in order: signed short `b`; signed byte `c`; signed int64 `d`; signed short `i`; signed int32 `e`; signed shorts `g,h`; one consumed/discarded signed byte; signed short `k`; one consumed/discarded signed short; modified UTF `l`.
 
-Each `Z/K` is linked to its parent `Z/N` and inserted into `Z/O.a`, a lookup table keyed by its short `b` value. The parser also stores the category array in `b0/l.J1`. This confirms that the downloaded file contains structured skill/category definitions and nested skill records, not just images or opaque bytes. The exact user-facing meaning of each numeric field is not established by this parser alone.
+Each `Z/K` is linked to its parent `Z/N` and inserted into `Z/O.a`, a lookup table keyed by its short `b` value. The parser also stores the category array in `b0/l.J1`. This confirms that `NRskill` contains structured skill/category metadata and nested skill records, not just images or opaque bytes. The exact user-facing meaning of each numeric field is not established by this parser alone.
 
-### 431.3. Second parser: per-skill animation sequences (`b0/l.z0`)
+### 431.3. Separate NR_skill animation catalogue: outer -87 data bundle
 
-The same saved `NR_skill` file is independently parsed into `b0/l.u1`, an indexed array of `Z/M` animation-definition objects:
+The file `NR_skill` (with underscore) is one of the six byte arrays delivered by the separate outer -87 / 0xA9 data-bundle handler (section 448). It is persisted by the bundle parser and independently parsed by `b0/l.z0()` into `b0/l.u1`, an indexed array of `Z/M` animation-definition objects:
 - signed-short definition count;
-- for each definition: signed-short index/key (special key `0x0457` is remapped to `count - 1`); signed-short field `b` (values <=0 are replaced with `0x50`); one consumed/discarded signed byte;
+- for each definition: signed-short index/key (special key `0x0457` is remapped to `count - 1`); signed-short field `b` (values <=0 are replaced by `0x50`); one consumed/discarded signed byte;
 - a signed-byte count and an array `c` of `Z/L` records;
 - a second signed-byte count and a second array `d` of `Z/L` records.
 
 Each `Z/L` record consists of one signed byte `a` followed by twelve signed shorts `b` through `m`. Preserve both counts and the complete 13-field record order. Negative signed-byte counts are not normalized by the parser and can fail allocation; a compatible parser must match the shipped behavior or deliberately document a safer validation layer.
 
-### 431.4. Runtime use: skill selection drives animation, not damage calculation
+### 431.4. Runtime relationship: metadata versus animation
 
-The local player/entity carries a current skill reference `p0:Z/K`; its short `b` is used as the key into `Z/O.a`. The current skill's parent/metadata is available through `Z/K.a -> Z/N`. The skill UI and entity code use these records for selection and presentation.
+The two files feed separate client structures:
+- `NRskill` (no underscore) builds `LG/y`, `Z/N`, nested `Z/K`, and the `Z/O.a` lookup used for skill metadata/selection.
+- `NR_skill` (underscore) builds `b0/l.u1` and the `Z/M`/`Z/L` animation sequences used by entity animation routines.
 
-For animation, `b0/e.G0(Z/M, int)` installs a `Z/M` definition on the entity and initializes its animation state. `b0/e.H0()` chooses one of that definition's two `Z/L[]` sequences based on the entity's internal mode field `E2`. The entity update/draw paths consume the selected frame record fields to choose local sprite resources, offsets and timing/effect placement. This establishes that `NR_skill` supplies client-side skill-animation definitions. It does **not** establish that the client computes authoritative damage or hit outcomes.
+The local entity's current skill reference `p0:Z/K` uses its short `b` as a key into `Z/O.a`; its parent/metadata is available through `Z/K.a -> Z/N`. Separately, `b0/e.G0(Z/M,int)` installs a `Z/M` animation definition on an entity, and `b0/e.H0()` chooses one of its two `Z/L[]` sequences based on the entity's internal mode field `E2`. The entity update/draw paths consume frame records for sprite resources, offsets and timing/effect placement.
 
-The earlier outer -94 timer handler remains a separate network update: it synchronizes per-skill timing/progress by skill ID. The catalogue supplies definitions/animation; the timer packet updates runtime timing state. Their complete relationship to the actual skill-use request and combat result is still open.
+This establishes separate metadata and animation catalogues. It does **not** establish that the client computes authoritative damage or hit outcomes.
 
 ### 431.5. Cross-check and limits
 
@@ -20195,7 +20197,7 @@ The following files are byte-identical between REA #37 and #38:
 This confirms the client-side request/response/cache paths across both artifacts. It does not establish server-side caching, retry policy, or the complete resource-channel routing matrix.
 
 
-## 448. Server-pushed client data bundle (-87) and skill-catalog refresh (-28/13) (REA #37/#38)
+## 448. Server-pushed client data bundle (-87) and separate NRskill metadata request/response path (REA #37/#38)
 
 ### 448.1. Outer -87: versioned data bundle
 
@@ -20208,7 +20210,7 @@ The main inbound dispatcher maps outer **-87 / 0xA9** to a handler that:
 6. clears `h0/d.E`;
 7. calls `b0/l.y0()` to refresh dependent client data when the version conditions permit.
 
-The packet therefore carries a versioned client data update, not a world entity or ordinary gameplay event.
+The packet carries a versioned client data update, not a world entity or ordinary gameplay event.
 
 ### 448.2. Bundle body parsed by `a0/a.a`
 
@@ -20218,7 +20220,7 @@ The parser consumes and stores these six named byte arrays in order:
 3. `NR_effect`
 4. `NR_image`
 5. `NR_part`
-6. `NR_skill`
+6. `NR_skill` (with underscore; animation catalogue)
 
 Before those arrays it reads one signed byte into `b0/l.Z1`, the bundle version byte.
 
@@ -20226,7 +20228,7 @@ Each array is read by `LM/a.P(DataInputStream)`, which reads a signed int32 leng
 
 The nested length reader does not use `readFully` and does not verify the returned byte count. Negative lengths are caught as exceptions and return null; partial reads can leave zero-filled tails. A compatible implementation should validate lengths and read fully.
 
-### 448.3. Conditional local reload
+### 448.3. Conditional local reload and outbound -28/13
 
 `b0/l.y0()` compares four pairs of local/current version bytes:
 - `d2` against `Z1`;
@@ -20238,27 +20240,27 @@ Only when all four comparisons match does it invoke the local loaders:
 - `w0()` reads `NR_dart`;
 - `v0()` reads `NR_arrow`;
 - `x0()` reads `NR_effect`;
-- `z0()` reads `NR_skill`.
+- `z0()` reads `NR_skill` (with underscore).
 
 It then calls `La0/b.o()`, which enqueues outer **-28 / 0xE4** with inner subcommand byte **13** and no further request fields.
 
-This is a client data-refresh handshake: the pushed bundle is persisted, local data loaders run under the version gate, and a separate skill-data request follows.
+This proves an outbound post-refresh message `-28/13`. The inspected `a0/a.j` inbound subcommand switch does not contain a matching subcommand-13 response branch; the purpose of this message and its corresponding server response remain unresolved. Do not label it as the NRskill metadata response.
 
-### 448.4. Outer -28, subcommand 13: skill data response
+### 448.4. Separate outer -28/7 NRskill metadata response
 
-The outer -28 handler routes to `a0/a.j(LY/a)`, which reads an inner signed-byte subcommand. Subcommand 13:
-1. marks the remaining input stream;
-2. calls `a0/a.c(DataInputStream)` to parse the skill data and update the version byte `b0/l.b2`;
+The separate metadata catalogue `NRskill` (no underscore) is delivered through outer **-28 / 0xE4**, inner subcommand **7**. The `a0/a.j` handler:
+1. marks the body stream;
+2. calls `a0/a.c(DataInputStream)` to parse the `NRskill` metadata and update `b0/l.b2`;
 3. resets to the mark;
 4. reads the remaining subcommand body fully into a byte array;
-5. persists that raw body as `NR_skill`;
+5. persists that raw body as `NRskill`;
 6. stores `b0/l.b2` as one byte under `NRskillVersion`;
 7. clears `h0/d.G`;
-8. calls `b0/l.y0()` to reload the newly stored data.
+8. calls `b0/l.y0()`.
 
-The response is therefore distinct from the map-grid subcommand 15 (section 39) and other outer -28 subcommands. It supplies the skill catalogue/resource data used by the local client.
+This is the structured metadata catalogue described in section 431.2, not the underscore animation file in the -87 bundle.
 
-### 448.5. Skill data parser shape (confirmed prefix)
+### 448.5. Skill metadata parser prefix
 
 `a0/a.c(DataInputStream)` begins by reading:
 - signed byte version -> `b0/l.b2`;
@@ -20275,11 +20277,11 @@ The parser continues with screen/layout-dependent assignments and additional fie
 
 ### 448.6. State and compatibility implications
 
-- `NRdataVersion` and `NRskillVersion` are separate persisted version keys.
-- `NR_skill` is both one of the six pushed bundle files and the body of the later skill-data response; the client may therefore refresh it through more than one update path.
-- Outer -87 uses a special extended inbound frame length (section 443).
-- Outer -28/13 and outer -28/15 are separate subcommands under the same outer ID and must not be conflated.
-- A server implementation must preserve the order of the six bundle arrays, the nested signed int32 lengths, the version bytes, and the subsequent skill-data response sequence.
+- `NRdataVersion` versions the six-file bundle; `NRskillVersion` versions the separate metadata catalogue.
+- `NR_skill` (underscore) is the animation catalogue in the -87 bundle and is parsed by `b0/l.z0()`.
+- `NRskill` (no underscore) is the metadata catalogue delivered by -28/7 and parsed by `a0/a.c()`.
+- Outer -87 and outer -28/7 are distinct deliveries; outer -28/13 is an observed outbound message whose response remains unpaired.
+- Outer -28/subcommand 15 remains the live map-grid setup (section 39); do not conflate any of these subcommands.
 
 ### 448.7. Cross-check
 
@@ -20293,7 +20295,7 @@ The following files are byte-identical between REA #37 and #38:
 - `G/y.smali`
 - `Z/N.smali`
 
-This confirms the client-side update sequence and parser prefix across both artifacts. It does not establish when the server chooses to send the bundle or whether every client version receives the same contents.
+This confirms the client-side bundle update, metadata parser prefix, and reload paths across both artifacts. It does not establish when the server chooses to send either data set or whether every client version receives the same contents.
 
 
 ## 449. Local skill-use eligibility and automatic controller call site (supplement to sections 431, 432 and 438)
