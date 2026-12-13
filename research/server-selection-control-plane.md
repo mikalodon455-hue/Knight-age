@@ -20406,3 +20406,82 @@ The following files are byte-identical between REA #37 and #38:
 - `Z/F.smali`
 
 This confirms the skill catalogue loader, local action gate and outer -45 handler across both decoded artifacts. The server-side interpretation of the action bytes and numeric skill fields remains unproven.
+
+
+## 450. Outer -99 player-revenge list, online status, details panel, and actions (REA #37/#38)
+
+### 450.1. Inbound list response
+
+The main inbound dispatcher maps outer **-99 / 0x9D** to `:pswitch_2f`. The handler first calls `b0/H.a()`, then reads a signed-byte mode. If mode is not 0, it exits this list-building branch.
+
+For mode 0 it:
+1. clears `b0/y.g0`;
+2. reads an unsigned-byte record count;
+3. for each record, creates a `b0/e` entity and reads:
+   - int32 entity ID -> `b0/e.y`;
+   - five signed shorts -> `e2,d2,g2,f2,h2`;
+   - modified UTF -> `X`;
+   - modified UTF -> passed to `b0/p(String)` as the display/power string;
+   - boolean -> `b0/p.e`;
+4. stores the entity in `b0/p.c` and appends the `b0/p` record to `b0/y.g0`;
+5. calls `b0/y.Y0()` and `b0/y.n1()`.
+
+The entity constructor and fields are the same world-entity structures used elsewhere; the list record wraps the entity with a display string and a boolean status.
+
+### 450.2. Screen state and visible information
+
+`b0/y.Y0()` sets UI state `D=16`, row spacing 24, record count from `g0.size()`, and calculates/clamps scroll extent and selected row state. The list is rendered using the `b0/p` records.
+
+When a row is selected, `b0/y.l(b0/p)` builds a details panel containing:
+- the wrapped entity's `X` string;
+- localized online/offline status selected from `b0/p.e` (`Z/Y.D2 = "Online"`, `Z/Y.E2 = "Offline"` in Indonesian);
+- localized `Z/Y.Q2 = "Power"` and the wrapped `b0/p.a` string.
+
+This is not the state-18 definition-backed object list from outer -103. It is a separate entity-backed player list.
+
+### 450.3. Confirmed list purpose: revenge list
+
+The row context menu is built with:
+- callback `0x2710`, localized `Z/Y.k1 = "Balas dendam"` (Revenge);
+- callback `0x2711`, localized `Z/Y.d1 = "Clear"`.
+
+The callback listener `b0/y.e` handles them:
+- **0x2710:** extracts the selected `b0/p.c` entity ID, sends `La0/b.w((byte)1, entityId)`, then calls `b0/y.N()` to close/reset the overlay.
+- **0x2711:** extracts the same entity ID, sends `La0/b.w((byte)2, entityId)`, then calls `b0/H.c()` to refresh/clear the local list-related state.
+
+These labels and callbacks support identifying state 16 as a player-revenge list with a clear action, rather than a generic friend list.
+
+### 450.4. Outbound outer -99 action schema
+
+`a0/b.w(byte,int)` constructs outer **-99 / 0x9D**:
+1. writes one signed byte subcommand;
+2. if subcommand is 1 or 2, writes one int32 entity ID;
+3. enqueues the packet on the facade's current connection.
+
+Thus the two confirmed action bodies are:
+- Revenge: `[byte 1][int32 entityId]`;
+- Clear: `[byte 2][int32 entityId]`.
+
+The inbound list response and outbound actions share outer -99 but have different direction-specific schemas. The server-side effect of “Revenge” is not inferred beyond the client label and request.
+
+### 450.5. Limits and edge cases
+
+- Record count is unsigned byte (0..255).
+- All five appearance shorts are read before the two UTF strings and boolean; preserve this exact order.
+- The boolean controls the displayed Online/Offline label; do not treat it as a generic “selected” flag.
+- An empty list still transitions into state 16 with count zero.
+- Nonzero mode does not enter the list-building path; its semantic meaning remains unknown.
+- The server sends full entity appearance fields even though this is a list/detail UI; this allows the client to reuse the entity renderer/metadata.
+
+### 450.6. Cross-check
+
+The following files are byte-identical between REA #37 and #38:
+- `a0/a.smali`
+- `a0/b.smali`
+- `b0/y.smali`
+- `b0/p.smali`
+- `Z/Y.smali`
+- `b0/H.smali`
+- `b0/e.smali`
+
+This confirms the list parser, state-16 UI, labels and callbacks across both artifacts. It does not establish server-side retaliation logic.
