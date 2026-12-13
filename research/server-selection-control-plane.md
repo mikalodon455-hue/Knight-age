@@ -19463,3 +19463,92 @@ The `b0/e.smali` and `a0/b.smali` files used for this section are byte-identical
 - `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`
 
 Both artifacts correspond to original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Client code agreement does not prove server-side interpretation.
+
+
+## 439. Android touch-event capture, gesture thresholds, and deferred pointer markers (REA #37 decoded Smali)
+
+### 439.1. Evidence scope
+
+This section follows the Android input path in `g0/e.onTouchEvent(MotionEvent)`, the shared pointer-state controller `f0/a`, and the world entity movement/update call sites that use its pointer-marker helper. It documents what the client stores and when. It does not claim that every stored coordinate becomes a movement command, nor that touch gestures have a particular user-facing meaning without tracing the relevant screen/controller.
+
+The decoded source inspected here is from REA #37's `decoded-project-optimized.zip`. Earlier packet and movement sections independently compare selected files between REA #37 and #38; this touch-input section has not yet been byte-for-byte cross-checked against #38.
+
+### 439.2. Coordinate normalization
+
+The main game surface class `g0/e` overrides Android `onTouchEvent`. For the paths described below, it:
+1. obtains the event's X and Y as floating-point view coordinates;
+2. converts each to integer;
+3. divides each by the static scale factor `La0/b.h`;
+4. stores the normalized coordinates in static fields of `f0/a`.
+
+Thus the values used by the game input controller are scaled logical coordinates, not necessarily raw Android physical pixels. Any reimplementation must preserve the division and integer truncation order.
+
+### 439.3. Single-pointer event state machine
+
+For a single pointer, the method branches on `MotionEvent.getAction()`:
+
+- **ACTION_DOWN (0):** clears/sets the gesture flags (`D=false`, `C=false`, `e1=true`, `A=true`, `B=false`, `E=false`); stores `currentTimeMillis()` in `Z0`; records the initial point in `H/I` and also initializes the previous/current coordinate pairs `J/K` and `F/G).
+- **ACTION_MOVE (2):** updates `F/G`; compares the new point with the original `J/K`; if the absolute horizontal or vertical difference reaches at least 10 logical units, it sets `B=false`, `A=true`, and `E=true`. It increments `l0`, wraps it to zero after index 3, and stores the current point in the four-element circular sample array `L` as a new `Z/I` record.
+- **ACTION_UP (1):** if `E` is still false, sets `D=true`; resets `A=false`, `C=true`, `E=false`, `B=true`; sets `h0/k.g=-1`; and stores the release coordinates in `F/G`.
+- **Other action values:** no matching state branch is shown in this method; it reaches the common return path.
+
+For the recognized single-pointer branches, the method returns true. The 10-unit threshold is a client-side gesture classification threshold in normalized coordinates; it is not a world-distance or map-tile threshold.
+
+### 439.4. Multi-pointer path
+
+When `getPointerCount() > 1`, the method takes a separate path before reading the single-pointer action:
+- it reads the event's primary `getX()`/`getY()` pair and normalizes them using the same scale factor;
+- if `f0/a.E` was false, it sets `f0/a.D=true`;
+- sets `A=false`, `C=true`, `E=false`, and `B=true`;
+- sets `h0/k.g=-1`;
+- stores the normalized point in `F/G`;
+- returns false.
+
+The inspected method does not enumerate individual pointer IDs or calculate a pinch-distance/scale delta in this branch. It therefore proves a distinct multi-pointer state-reset/coordinate path, but not a specific pinch-to-zoom feature. The false return also differs from the recognized single-pointer branches.
+
+### 439.5. Deferred pointer-marker helper
+
+The shared controller `f0/a.y(int selector,int x,int y)` stores a transient marker in one of two slots:
+- selector exactly 1 maps to slot 0;
+- every other selector maps to slot 1;
+- a slot is written only while its timer field `p[slot]` equals -1;
+- on acceptance, its timer is set to 0 and the coordinates are stored in `n[slot]` and `o[slot]`.
+
+The frame/update method `f0/a.E()`, called from the world update loop in `b0/l`, advances each active slot:
+- increments its timer;
+- clears the slot back to -1 once the timer reaches 5;
+- for slot 0, decrements X by one per update;
+- for slot 1, increments X by one per update;
+- decrements Y by one per update for either slot.
+
+This is a short-lived, two-slot coordinate animation/marker mechanism. The code establishes the timer and coordinate changes; its exact visual label or user-facing purpose is not assigned here.
+
+### 439.6. Relationship to movement and network transmission
+
+The local entity movement controller `b0/e.O0()` has separate state logic that consumes queued `Z/y` target points and updates local position, while section 436 documents the actual outbound position serializer (outer -7) and section 437 documents server-directed interpolation (outer -17). The marker helper is called from selected local movement branches to update transient coordinates, but it is not itself a packet serializer.
+
+Consequently, keep these layers separate:
+1. Android touch event capture and gesture classification (`g0/e`);
+2. transient pointer-marker state (`f0/a.y/E`);
+3. local entity movement state and target processing (`b0/e`);
+4. outbound network position submission (outer -7);
+5. server-directed target movement (outer -17) and world-entity movement broadcasts (outer -3).
+
+The inspected touch method does not directly construct or send a network message. The full touch-to-world-target path, virtual joystick/button mapping, and exact conditions that create each `Z/y` target remain open.
+
+### 439.7. Edge cases and implementation notes
+
+- Multi-pointer events are handled before the single-pointer action switch and return false.
+- The drag threshold is `>= 10` in normalized logical units; a value below 10 on both axes leaves the gesture in the non-drag branch.
+- The move-history array has four slots and wraps its index; it is not an unbounded event log.
+- The marker helper refuses to overwrite an active slot.
+- The marker lifetime is bounded by the fifth update tick, not by a wall-clock deadline.
+- The code uses integer coordinate conversion/division and integer increments; floating-point behavior should not be substituted.
+- No live app interaction was performed, no account/game state was changed, and no server was contacted.
+
+### 439.8. Remaining work from this input trace
+
+1. Trace the consumer of `f0/a` gesture flags and the four-sample history to identify tap, drag, and multi-touch screen behavior.
+2. Trace the complete producer of `b0/e.N1` (`Z/y` target) from screen/controller input.
+3. Identify the virtual joystick/action-button hit regions and their mapping to local entity state.
+4. Compare the relevant input/controller Smali files against REA #38 before treating this section as cross-verified.
