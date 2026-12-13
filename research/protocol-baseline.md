@@ -1286,3 +1286,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Central outbound serializer inventory (section 435, REA #37/#38):** inventoried all 52 `LY/a` constructors found in `a0/b.smali`, including signed outer IDs, wire hex values, method signatures and ordered primitive writes. Important caveats: outer -30 has two different serializers; several bodies are conditional; empty-body packets exist; array serializers loop; and other classes construct packets directly. `a0/b.smali` is byte-identical across REA #37/#38 (SHA-256 `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`). This is a client-construction index, not a semantic/server implementation map.
+
+
+- **Local-player movement synchronization (section 436, REA #37/#38):** `a0/b.i()` sends outer -7 (0xF9): signed byte map-cell-derived flag, signed short X, and signed short Y only if Y changed since last submitted position. Sending is gated by coordinate changes and several local state flags; D1/E1 are updated before send, so they are not server acknowledgements. Inbound outer -3 (section 35) separately broadcasts int32 entity ID + signed-short X/Y. Four key Smali files are byte-identical across REA #37/#38. Exact meaning of the first byte and server-side validation remain unknown.
