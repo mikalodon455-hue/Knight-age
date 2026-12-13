@@ -20000,3 +20000,51 @@ Unknown or partially traced handlers should remain marked pending rather than be
 ### 444.6. Cross-check
 
 `a0/a.smali` and `M/a.smali` are byte-identical between REA #37 and #38. This confirms that the dispatch structures listed here agree across the two decoded artifacts. It does not mean all 152 recognized IDs have been individually decoded or that no other dispatch path exists elsewhere in the client.
+
+
+## 445. Outer -98 yes/no prompt: payload and broken callback branches (REA #37/#38)
+
+### 445.1. Inbound parser
+
+The main inbound dispatcher `a0/a.n` maps outer **-98 / 0x9E** to `:pswitch_2e`. It:
+1. reads a signed byte `mode`;
+2. clears `b0/t.a`;
+3. if `mode == 0`, reads modified UTF `promptText`;
+4. reads a second modified UTF string `yesPayload`;
+5. creates two callbacks bound to `f0/a.x`:
+   - localized `Z/Y.g1` (“Ya”), callback ID `0xd8e4d`, payload `yesPayload`;
+   - localized `Z/Y.h1` (“Tidak”), callback ID `0xd8e4c`, null payload;
+6. calls `f0/a.D(promptText,yesCallback,noCallback)` to display the modal.
+
+If mode is nonzero, the prompt-construction branch is skipped after the state reset. No additional fields are consumed in this handler for that branch.
+
+### 445.2. Callback implementation defect
+
+The listener `f0/a.e(int,Object)` has explicit sparse-switch cases for both callback IDs:
+- `0xd8e4c` (No);
+- `0xd8e4d` (Yes).
+
+Both branches execute `throw v4`, where `v4` was initialized to null at method entry. This is an explicit null throw and therefore produces a `NullPointerException` if either callback reaches this method. Neither branch serializes an outbound response.
+
+The inspected callback implementation therefore does not implement a functional Yes or No action for this prompt. Whether the exception is caught by a higher UI layer or terminates the app process depends on the callback invocation path; the callback itself definitely throws.
+
+### 445.3. Contrast with outer -43
+
+Do not merge this prompt with the outer -43 dialog from section 441:
+- both use localized labels “Ya” and “Tidak”;
+- outer -43 “Ya” sends a defined outer -43 response and “Tidak” closes locally;
+- outer -98 binds to `f0/a.x`, and both callback IDs currently throw a null reference in `f0/a.e`.
+
+This distinction matters for server compatibility and for reproducing client behavior. Sending -98 with mode 0 causes a prompt whose visible choices do not have working callback implementations in the inspected code.
+
+### 445.4. Classification and test implications
+
+**Confirmed client defect:** both callback branches throw `NullPointerException` and send no packet from those branches.
+
+**Not confirmed:** whether the prompt is intended as a purchase confirmation, account warning, item use confirmation, or another approval dialog. The server-supplied text and second UTF payload are dynamic, so do not assign a feature label without a call-site trace or localization evidence.
+
+A safe static test can validate parsing and callback construction without clicking either option. A live UI test would be needed to determine whether the framework catches the exception, but no such interaction was performed here.
+
+### 445.5. Cross-check
+
+`a0/a.smali`, `f0/a.smali`, `Z/Y.smali`, and `Z/c.smali` are byte-identical between REA #37 and #38.
