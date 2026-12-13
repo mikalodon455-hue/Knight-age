@@ -19651,3 +19651,64 @@ Open follow-ups:
 3. trace the source and lifecycle of `l0/r0` to identify the outer -85 feature without guessing;
 4. map the drag-vector direction outputs to local movement state and any corresponding network messages;
 5. inspect the remaining world-input branches for cancellation, pointer loss, overlapping regions, and orientation/screen-size edge cases.
+
+
+## 441. Outer -43 yes/no prompt request-response flow (REA #37/#38)
+
+### 441.1. Inbound dispatcher and payload
+
+The central inbound dispatcher `a0/a.n(Y/a)` maps outer **-43 / 0xD5** to `:pswitch_13`. The handler reads exactly:
+1. signed byte `mode`;
+2. signed byte `argB`;
+3. signed byte `argA`;
+4. modified UTF string `promptText`.
+
+It passes these four values to `b0/y.S(mode,promptText,argB,argA)`. The inbound layout is therefore not the same as the outbound `a0/b.K0(byte,byte,byte,short)` layout; keep direction-specific schemas separate.
+
+### 441.2. Dialog construction and labels
+
+`b0/y.S`:
+- calls `f0/a.j()` to prepare/close the prior prompt state;
+- creates a `Z/n` data object and stores `mode`, `argB`, and `argA` in its fields;
+- creates two `Z/c` callback objects bound to the current `b0/y` listener:
+  - callback ID `0x7d4` (decimal 2004), localized label `Z/Y.g1`;
+  - callback ID `0xfa5` (decimal 4005), localized label `Z/Y.h1`;
+- passes the server-supplied `promptText` and both callbacks to `f0/a.D(...)` to display the modal.
+
+The Indonesian locale table assigns `Z/Y.g1 = "Ya"` (Yes) and `Z/Y.h1 = "Tidak"` (No). Thus outer -43 is confirmed as a server-supplied yes/no prompt in this handler, not merely a generic action notification.
+
+### 441.3. Yes callback: outbound answer
+
+The listener callback `b0/y.e(0x7d4, payload)`:
+1. calls `f0/a.j()` to close/clear the prompt;
+2. casts the payload to `Z/n`;
+3. narrows `Z/n.b` and `Z/n.a` to signed bytes;
+4. chooses response mode byte 3 when `Z/n.c == 0`, otherwise response mode byte 1;
+5. calls `La0/b.K0(responseMode,argB,argA,-1)`.
+
+That serializer emits a new outer **-43 / 0xD5** packet with payload:
+1. signed byte response mode (3 if inbound mode was 0, otherwise 1);
+2. signed byte copied from inbound `argB`;
+3. signed byte copied from inbound `argA`;
+4. signed short -1.
+
+This establishes a request/answer cycle using the same outer ID but different inbound and outbound body schemas.
+
+### 441.4. No callback
+
+The `0xfa5` callback branch calls `f0/a.j()` to close/clear the prompt. No outbound packet is constructed in that callback branch. The client therefore handles “No” locally in the inspected code; do not invent a negative-response packet.
+
+### 441.5. Separation from other prompt paths
+
+This outer -43 yes/no dialog is distinct from the outer -98 prompt path documented in section 407. The latter uses a separate parser/UI route and has its own callback limitations. Similar visible yes/no wording is not enough to merge their packet families.
+
+### 441.6. Compatibility and evidence notes
+
+- Preserve signed-byte interpretation for the three inbound bytes and the mode-dependent outbound mapping.
+- Preserve modified UTF framing for `promptText`.
+- Preserve the outbound short sentinel -1.
+- The inbound prompt string is server-supplied display text; do not treat it as a protocol token.
+- The “No” path is a local close in the inspected callback, not a confirmed server notification.
+- The following files are byte-identical between REA #37 and #38: `a0/a.smali`, `a0/b.smali`, `b0/y.smali`, `Z/Y.smali`, `f0/a.smali`, and `Z/c.smali`.
+
+This confirms the client-side prompt and answer behavior across both artifacts. It does not prove which server-side condition triggers the prompt or what server-side operation is approved by “Yes”.
