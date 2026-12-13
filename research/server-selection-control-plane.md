@@ -19159,3 +19159,88 @@ This updates the local client-side timing baseline for a matching skill record. 
 The decoded Smali files `a0/a.smali`, `b0/u.smali`, `b0/e.smali`, `b0/l.smali`, `m/e.smali`, and `m/c.smali` were compared between REA #37 and #38; all six are byte-identical by SHA-256. Both decoded projects identify the same original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 
 This is a client-side source cross-check only. It does not prove the server's interpretation of the fields or the meaning of the long values. Preserve the signed short/byte, int32 and int64 widths and the exact per-mode order.
+
+
+## 435. Central outbound serializer inventory in a0/b (REA #37/#38)
+
+### 435.1. Scope and method
+
+A full method-level inventory was made of every method in `a0/b.smali` that constructs a `LY/a` message. The outer ID is the signed byte passed to `LY/a.<init>(byte)`. Primitive write calls below are listed in the order encountered in the method body. Where a serializer contains conditional branches or loops, this compact index records the primitive write sequence but does not flatten branch conditions; the exact Smali remains authoritative.
+
+This is an inventory of the central `a0/b` class only. It is not a claim that every packet in the APK is constructed there: other classes, including `Z/c`, construct `LY/a` directly.
+
+### 435.2. Constructor index
+
+| Outer ID (signed / wire hex) | Method | Primitive write sequence |
+|---|---|---|
+| -29 / `0xE3` | `Z(byte)` | byte |
+| -28 / `0xE4` | `a0(byte)` | byte |
+| -38 / `0xDA` | `B()` | empty |
+| -80 / `0xB0` | `C(byte,int)` | byte, int32 |
+| -45 / `0xD3` | `C0(byte)` | byte |
+| -76 / `0xB4` | `E(int)` | byte |
+| -30 / `0xE2` | `E0(int,int)` | byte, byte, short |
+| -32 / `0xE0` | `F(short)` | short |
+| -41 / `0xD7` | `F0(byte)` | byte |
+| -46 / `0xD2` | `G(byte,int,String)` | byte, short, modified UTF |
+| -87 / `0xA9` | `G0()` | empty |
+| -66 / `0xBE` | `H(short)` | short |
+| -103 / `0x99` | `I(byte,byte)` | byte, byte (second write conditional) |
+| -43 / `0xD5` | `K0(byte,byte,byte,short)` | byte, byte, byte, short |
+| -40 / `0xD8` | `L(byte,byte)` | byte, byte |
+| -33 / `0xDF` | `M()` | empty |
+| -79 / `0xB1` | `N(int)` | int32 |
+| -74 / `0xB6` | `O(byte)` | byte |
+| -86 / `0xAA` | `R(byte,int,byte,int)` | byte, int32, byte, int32, byte |
+| -111 / `0x91` | `S(h0/g)` | short, modified UTF |
+| -49 / `0xCF` | `T(byte,int)` | int32, byte |
+| -100 / `0x9C` | `U(byte,int,byte,int,int)` | byte, short, byte, int32, int32, short, short, byte, int32, byte, byte, short |
+| -101 / `0x9B` | `W()` | modified UTF, byte |
+| -34 / `0xDE` | `X(byte)` | byte |
+| 22 / `0x16` | `Y(int,int,int)` | byte, byte, byte |
+| -30 / `0xE2` | `b0(int)` | byte, int32 |
+| -127 / `0x81` | `c(byte,byte)` | byte, byte |
+| 33 / `0x21` | `c0(int)` | short |
+| 127 / `0x7F` | `d(int,int)` | byte, short |
+| 29 / `0x1D` | `d0()` | empty |
+| 126 / `0x7E` | `e()` | modified UTF |
+| -108 / `0x94` | `e0(byte)` | byte |
+| -20 / `0xEC` | `f0(int)` | short |
+| 6 / `0x06` | `g(byte,int)` | byte, short |
+| -59 / `0xC5` | `g0(byte,byte,int)` | byte, byte, int32 |
+| -113 / `0x8F` | `h(byte[])` | byte |
+| -23 / `0xE9` | `h0()` | empty |
+| -7 / `0xF9` | `i()` | byte, byte, short, short |
+| 21 / `0x15` | `i0(int)` | byte |
+| -72 / `0xB8` | `j(int,String)` | int32, modified UTF |
+| -67 / `0xBD` | `j0(int)` | int32 |
+| -54 / `0xCA` | `k(int)` | int32 |
+| -57 / `0xC7` | `l(byte,int,int,int)` | byte, int32, int32, int32 (conditional by first byte) |
+| 11 / `0x0B` | `l0(int)` | short |
+| -51 / `0xCD` | `m(int,int,String)` | byte, modified UTF, int32 |
+| -56 / `0xC8` | `n(byte,int)` | int32, byte |
+| 7 / `0x07` | `o0(byte,byte,short)` | byte, byte, short |
+| -47 / `0xD1` | `q0(String)` | modified UTF |
+| 34 / `0x22` | `r0(int)` | short |
+| -120 / `0x88` | `s0()` | empty |
+| -121 / `0x87` | `t0()` | empty |
+| -125 / `0x83` | `u0(h0/i[])` | byte, modified UTF (repeated/conditional by array entries) |
+| -110 / `0x92` | `v0(int,byte[])` | byte, int32, short |
+| -99 / `0x9D` | `w(byte,int)` | byte, int32 (int32 conditional by first byte) |
+| -118 / `0x8A` | `w0(int)` | int32 |
+| 114 / `0x72` | `x0(String,String,String)` | modified UTF, modified UTF, modified UTF |
+
+### 435.3. Important structural observations
+
+1. **Outer IDs are not unique to one serializer shape.** Outer `-30 / 0xE2` is constructed by both `E0(int,int)` and `b0(int)`, with different body layouts. The parser must branch on its inner byte/subcommand and retain both shapes.
+2. **The same outer ID can have conditional body lengths.** Examples include `I(byte,byte)`, `l(byte,int,int,int)`, and `w(byte,int)`. Do not parse the trailing fields unconditionally.
+3. **Empty-body messages are real messages.** Methods `B`, `G0`, `M`, `d0`, `h0`, `s0`, and `t0` construct and send messages without primitive payload writes in their method bodies.
+4. **Array/string serializers need loop-aware decoding.** `S(h0/g)` and `u0(h0/i[])` serialize structured collections; the short/UTF writes are not necessarily the complete record definition.
+5. **This index does not assign gameplay meanings.** The method names are obfuscated or generic. Meaning must come from call sites and matching receive handlers, not from opcode numbers or argument types alone.
+6. **Direct packet builders remain outside this table.** The `Z/c` callback class, central inbound dispatcher, resource helpers, and other classes can instantiate `LY/a` independently. Section 433 already records direct empty `-16`/`-15` constructions in `Z/c`.
+
+### 435.4. Cross-check and limitations
+
+The complete decoded `a0/b.smali` file is byte-identical between REA #37 and #38 (SHA-256 `10e58bb269a7464dcbe18c8e111091a98fde87cab9b1f6ebf1558d164c9d16e4`). Both REA artifacts identify original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+The inventory describes client construction only. It does not prove which serializers are reachable in every game mode, whether a server accepts them, or the server-side meaning of their fields. The next protocol pass should correlate each serializer with all call sites, then with the corresponding inbound parser branch and UI/entity state changes.
