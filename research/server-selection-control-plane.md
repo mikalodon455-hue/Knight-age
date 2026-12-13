@@ -19712,3 +19712,69 @@ This outer -43 yes/no dialog is distinct from the outer -98 prompt path document
 - The following files are byte-identical between REA #37 and #38: `a0/a.smali`, `a0/b.smali`, `b0/y.smali`, `Z/Y.smali`, `f0/a.smali`, and `Z/c.smali`.
 
 This confirms the client-side prompt and answer behavior across both artifacts. It does not prove which server-side condition triggers the prompt or what server-side operation is approved by “Yes”.
+
+
+## 442. Outer -85 image-backed character-entry state and one-character outbound path (REA #37/#38)
+
+### 442.1. Inbound dispatch and subcommand 0
+
+The central inbound dispatcher `a0/a.n(Y/a)` maps outer **-85 / 0xAB** to `:pswitch_22`. Its payload begins with a signed-byte subcommand.
+
+For subcommand 0, the client reads:
+1. signed byte subcommand = 0;
+2. unsigned 16-bit byte length `N`;
+3. allocates `byte[N]` and performs one `DataInputStream.read(buffer,0,N)` call (the return count is not checked);
+4. decodes those bytes through `Ld0/a.a(byte[])` and stores the resulting image/resource in `b0/l.j3`;
+5. sets `b0/l.r0` to the literal placeholder `"-----"`;
+6. reads one modified UTF string into `b0/l.l0`;
+7. allocates `b0/l.q0` as an int array whose length equals `l0.length()`;
+8. creates a new `b0/u` instance in `b0/l.v`;
+9. clears the current `h0/k.c` callback reference.
+
+This is an image-plus-string initialization path. Because the single `read` is not guaranteed by Java to fill the requested length, a robust compatible parser should use a full-read loop rather than copying this client weakness.
+
+### 442.2. Inbound subcommands 1 and 2
+
+- Subcommand 1 sets `LZ/w.m=true`.
+- Subcommand 2 sets `LZ/w.h=true` and assigns the world's `b0/l.j` callback to `h0/k.c`.
+
+These branches do not read additional fields in the inspected handler. Their exact UI/business labels remain unknown.
+
+### 442.3. World rendering of the image/string state
+
+The world-scene draw method `b0/l.m0(La0/b)` draws the decoded `b0/l.j3` image and renders the associated `r0` string. It also iterates the characters of `l0` and the parallel `q0` array:
+- character positions are laid out across the logical screen width;
+- the `q0[i] == -1` branch draws one placeholder/slot image and renders the corresponding character;
+- the other branch draws a different slot image and renders the same character through a different text style.
+
+This confirms a character-by-character visual/input state associated with the server-supplied image and string. It is consistent with an image-backed verification or character-entry challenge, but the exact product label and server-side purpose are not established by the client code alone.
+
+### 442.4. Relationship to the outbound one-character message
+
+Section 440 recorded a direct outbound outer -85 construction in `b0/l.Q0()`. It:
+- obtains the first character from `b0/l.l0`;
+- writes it using `DataOutputStream.writeChar`;
+- sends the resulting outer -85 message.
+
+The same branch transforms `r0` into an uppercase character sequence for local processing. The observed wire body is still only one UTF-16 code unit (two big-endian bytes), not the full `r0` string and not the image bytes.
+
+The pairing between inbound subcommand 0's image/string state and the outbound single-character response is strongly supported by the shared fields and call path. The exact selection/verification algorithm, whether further characters are sent on later actions, and the server's validation rule remain open.
+
+### 442.5. Error and edge-case behavior
+
+- The image byte count is unsigned 16-bit, so values 0..65535 are representable.
+- The handler performs one `read` rather than `readFully`; short reads can leave zero-filled tail bytes in the allocated buffer.
+- Image decode is delegated to `d0/a.a`; malformed image bytes may fail or produce a null/invalid resource depending on that decoder's behavior.
+- `l0` length directly controls `q0` allocation and character-slot rendering.
+- Empty `l0` creates a zero-length state array; the inspected rendering loop then has no character slots.
+- The outbound path sends only the first UTF-16 code unit of `l0`; do not silently replace it with a UTF-8 byte or a whole-string serializer.
+
+### 442.6. Cross-check and confidence
+
+The decoded files `a0/a.smali`, `b0/l.smali`, `b0/u.smali`, `Z/w.smali`, `h0/k.smali`, `d0/a.smali`, and `b0/y.smali` are byte-identical between REA #37 and #38.
+
+**Confirmed:** image bytes, string, per-character state array, UI rendering, subcommands 1/2 flag changes, and outbound one-character `writeChar` packet construction.
+
+**Strongly supported:** inbound and outbound outer -85 belong to the same image-backed character-entry interaction because they share `l0/r0/q0/j3` state.
+
+**Unknown:** exact name/purpose (e.g. whether it is an anti-bot CAPTCHA), the semantic meaning of subcommands 1/2, and the server-side correctness/acceptance rules. Do not label it a CAPTCHA as a fact until localization or another independent call site confirms that name.
