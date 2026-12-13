@@ -1340,3 +1340,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -35 chest/inventory screen (section 452, REA #37/#38):** inbound mode 0 replaces `b0/e.u0` with counted `Z/l` item records (definition short, int32 value, two consumed UTF strings, nested `Z/o` parts); mode 1 opens UI state 2 via `b0/y.W0()` and stores a boolean; mode 2 updates one slot's int32 quantity/value and clears it when zero. Indonesian locale confirms a “Peti” (Chest) tab, confirming the Peti (Chest) and Inventaris (Inventory) tabs. Six relevant files match byte-for-byte; exact quantity unit and tab-specific actions remain open.
+
+
+- **Outer -44 category/item screen (section 453, REA #37/#38):** inbound mode + unsigned-byte category count; each category has a server UTF label and counted `Z/l` items. Item fields vary by mode (0,2,3,4,6,8), followed by nested `Z/o` parts and flags. The client enters UI state 1; narrow layouts can also create a secondary state-7 or state-17 controller. The feature may be a shop/service/quest list, but no fixed label is proven. Six relevant files match byte-for-byte across REA #37/#38.
