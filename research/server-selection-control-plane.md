@@ -20616,3 +20616,95 @@ The generic `b0/y.C()` selected-row handler contains several action branches and
 ### 453.6. Cross-check
 
 `a0/a.smali`, `b0/y.smali`, `b0/e.smali`, `Z/Y.smali`, `Z/l.smali`, and `Z/o.smali` are byte-identical between REA #37 and #38. This confirms the category/item parser and state-1 initialization across both artifacts; it does not resolve the service's server-side purpose.
+
+
+## 454. Outer -86 trade invitation, accept/decline, and three-tab transfer interface (REA #37/#38)
+
+### 454.1. Trade invitation: outer -86, subcommand 0
+
+The main inbound dispatcher maps outer **-86 / 0xAA** to `:pswitch_23`. When the first signed-byte subcommand is 0, the client reads an int32 entity ID and calls `b0/l.O(entityId)`.
+
+`b0/l.O` resolves the entity and opens a modal whose Indonesian text is assembled as:
+`entity.X + " ingin bertukar dengan kamu, terima?"`
+(“[player] wants to trade with you, accept?”).
+
+The modal has:
+- Yes callback ID `0x2b6a`, label `Ya`, carrying the entity object;
+- No callback ID `0x7d9`, label `Tidak`, carrying the same object.
+
+### 454.2. Accept and decline behavior
+
+The built-in callback dispatcher `Z/c.d()` maps callback ID `0x2b6a` to a branch that:
+1. obtains the entity ID from the callback payload;
+2. calls `a0/b.R((byte)1, entityId, ...)`.
+
+`a0/b.R(BIBI)` constructs outer **-86 / 0xAA** with:
+- signed byte subcommand 1;
+- int32 entity ID (for subcommands 0 and 1).
+
+Thus “Yes” sends outer -86 body `[byte 1][int32 entityId]`.
+
+The No callback `0x7d9` clears the active trade-prompt state in the callback dispatcher and does not construct an outbound packet in that branch. It is a local decline/close path in the inspected client code.
+
+### 454.3. Trade interface: state 13
+
+When the server sends outer -86 subcommand 1, the client:
+1. reads int32 entity ID;
+2. resolves that entity from the world registry;
+3. calls `b0/y.c1(entity)`;
+4. initializes the screen with `b0/y.n1()`;
+5. sends `a0/b.N(entityId)`, outer **-79 / 0xB1**, carrying the entity ID.
+
+`b0/y.c1(entity)` sets UI state `D=13`, stores the entity in `l0`, clears the item-transfer collections, and builds three localized tabs:
+- `Inventaris` (Inventory), split as `Inven-` + `taris`;
+- `memberikan` (Give);
+- `menerima` (Receive).
+
+On wide screens it creates a secondary `b0/y` controller in `f0/a.d0` for the Receive panel; the primary controller presents Inventory/Give. On narrower screens it uses the single controller path.
+
+This confirms that state 13 is a player-to-player item-trade/transfer interface, not a generic entity detail screen.
+
+### 454.4. Transfer-list updates
+
+Other outer -86 subcommands update the trade UI:
+
+- **Subcommand 2:** reads one signed byte item key and removes the matching `Z/l` entry (matching `Z/l.f`) from the current controller's `d0` vector.
+- **Subcommand 6:** sets transfer UI flags, clears the current `e0` item vector(s), reads an int32 state/value and a signed-byte item count, then reads that many `Z/l` records:
+  - signed short item-definition ID;
+  - int32 quantity/value stored in `Z/l.g`;
+  - unsigned-byte nested part count;
+  - nested `Z/o` parts parsed by `a0/a.u`.
+  It appends the records to the Receive-side `e0` vector (secondary controller if present, otherwise primary) and updates the controller's transfer-state field.
+- **Subcommand 7:** invokes `b0/H.a()`; if the current controller's trade state flag is active, it calls `b0/y.M()` to close/complete the local UI transition.
+
+The exact server-side transaction/commit rules and the meaning of the int32 state/value in subcommand 6 remain unknown.
+
+### 454.5. Related outbound request
+
+`a0/b.N(int)` constructs outer **-79 / 0xB1** with one int32 entity ID. It is sent immediately after the client opens state 13, requesting the selected entity's trade-related data. The matching inbound -79 response path is not yet paired in this section.
+
+### 454.6. Protocol and UI separation
+
+Keep these operations distinct:
+1. inbound -86/0: trade invitation prompt;
+2. outbound -86/1: accept trade invitation;
+3. inbound -86/1: open trade UI and request details through -79;
+4. inbound -86/2: remove one item from the local Give-side list;
+5. inbound -86/6: populate/update Receive-side items;
+6. inbound -86/7: close/complete local trade UI transition.
+
+The same outer ID is reused for different directions/stages. The UI labels are the evidence for the trade purpose; the numeric subcommands alone should not be given guessed names.
+
+### 454.7. Cross-check
+
+The following files are byte-identical between REA #37 and #38:
+- `a0/a.smali`
+- `a0/b.smali`
+- `b0/y.smali`
+- `b0/l.smali`
+- `Z/Y.smali`
+- `Z/c.smali`
+- `Z/l.smali`
+- `Z/o.smali`
+
+This confirms the invitation, callback, state-13 tabs and transfer-list parser across both decoded artifacts. It does not prove server-side item validation or trade finalization.
