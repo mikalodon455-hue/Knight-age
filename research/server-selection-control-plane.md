@@ -20430,29 +20430,27 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 
 ### 451.1. Scope
 
-`b0/y` maintains an integer UI state field `D`. Multiple initializer methods assign literal values to this field; rendering and input methods then branch on the current controller state and selected-row/scroll fields. This section inventories the literal state assignments found in the decoded class so the remaining screen audit has a concrete checklist.
-
-A state number is not itself a screen name. Only states with a traced inbound packet, localized label, or renderer are given a semantic label below.
+`b0/y` maintains integer UI state field `D`. Multiple initializer methods assign literal values; rendering and input methods branch on the current controller state and selected-row/scroll fields. This is the screen-audit index, not a claim that every numeric state is a distinct top-level screen.
 
 ### 451.2. Literal state-to-initializer map
 
-| State `D` | Initializer method | Current classification |
+| State `D` | Initializer method | Trigger / current classification |
 |---:|---|---|
-| 0 | `e1()` | Reset/default state path |
-| 1 | `k1(int)` | Screen/state initializer; exact purpose open |
-| 2 | `W0()` | Screen/state initializer; exact purpose open |
+| 0 | `e1()` | Reset/default path |
+| 1 | `k1(int)` | Outer -44 category/item selection screen (section 453) |
+| 2 | `W0()` | Outer -35 chest/inventory interface; tabs Peti and Inventaris (section 452) |
 | 4 | `f1()` | Screen/state initializer; exact purpose open |
-| 7 | `V0()` | Screen/state initializer; exact purpose open |
+| 7 | `V0()` | Auxiliary controller for narrow-layout outer -44 mode (section 453) |
 | 8 | `h1()` | Screen/state initializer; exact purpose open |
-| 9 | `U0()` | Screen/state initializer; exact purpose open |
+| 9 | `U0()` | Screen/state initializer using entity `s0:[Z/a]`; exact purpose open |
 | 11 | `a1()` | Screen/state initializer; exact purpose open |
 | 12 | `X0()` | Screen/state initializer; exact purpose open |
-| 13 | `c1(b0/e)` | Entity-associated screen/state initializer; exact purpose open |
-| 14 | `g1()` | Screen/state initializer; exact purpose open |
+| 13 | `c1(b0/e)` | Outer -86 trade interface with Inventory/Give/Receive tabs (section 454) |
+| 14 | `g1()` | Outer -91 two-column relationship/contact list (probable friend/enemy UI; section 455) |
 | 15 | `m1(byte)` | Parameterized screen/state initializer; exact purpose open |
-| 16 | `Y0()` | Player-revenge list (outer -99 mode 0; section 450) |
-| 17 | `d1()` | Screen/state initializer; exact purpose open |
-| 18 | `Z0()` | Definition-backed selection list (outer -103/subcommand 0; section 24–31) |
+| 16 | `Y0()` | Outer -99 player-revenge list (section 450) |
+| 17 | `d1()` | Auxiliary controller for narrow-layout outer -44 mode 2 (section 453) |
+| 18 | `Z0()` | Outer -103 definition-backed selection list (sections 24–31) |
 | 19 | `i1()` | Screen/state initializer; exact purpose open |
 | 20 | `T0()` | Screen/state initializer; exact purpose open |
 | 21 | `j1()` | Screen/state initializer; exact purpose open |
@@ -20460,29 +20458,40 @@ A state number is not itself a screen name. Only states with a traced inbound pa
 | 23 | `b1()` | Screen/state initializer; exact purpose open |
 | 25 | `l1()` | Screen/state initializer; exact purpose open |
 
-Two additional writes assign `D` from a runtime value rather than a nearby literal: `c1(b0/e)` also copies a dynamic state into another controller, and `o1()` has a later dynamic assignment. These require call-site tracing before being mapped to additional state IDs.
+Two additional writes assign `D` from runtime values rather than a nearby literal. They require call-site tracing before being mapped to further states. The absence of literal initializers for values 3, 5, 6, 10 and 24 does not prove those states are unused; they may be assigned dynamically or belong to other controllers.
 
-### 451.3. Confirmed list-state rendering/input infrastructure
+### 451.3. Confirmed shared list infrastructure
 
-- `Y0()` initializes state 16, sets row spacing to 24, derives record count from `g0`, and computes scroll extent/selection bounds. Its records are `b0/p` player-revenge entries (section 450).
-- `Z0()` initializes state 18, sets row spacing to 24, derives record count from `h0`, and computes the corresponding scroll extent/selection bounds. Its records are `Z/l` definition-backed entries (sections 24–31).
-- `b0(La0/b)` and `d0(La0/b,boolean)` are generic list-row renderers using controller geometry, selected row, row arrays and scroll state. They are shared presentation infrastructure, not independent packet parsers.
-- `C()` handles selected-row actions and builds callback menus. The meaning of each menu is determined by the state-specific branch and callback IDs, not by the generic list renderer.
+- `Y0()` initializes state 16, row spacing 24, count from `g0`, and scroll/selection bounds.
+- `Z0()` initializes state 18, row spacing 24, count from `h0`, and scroll/selection bounds.
+- `g1()` initializes state 14 with parallel `K[]`/`L[]` strings and 24-unit row spacing.
+- `W0()` initializes state 2 and its two inventory/chest tabs.
+- `b0(La0/b)` and `d0(La0/b,boolean)` provide generic row rendering and selected-row/scroll geometry. They are shared presentation infrastructure, not independent packet parsers.
+- `C()` handles selected-row actions and builds callback menus; each action must be matched to the active controller state and mode.
 
-### 451.4. Coverage status and next trace
+### 451.4. Coverage status
 
-Confirmed screen labels currently include state 16 (revenge list) and state 18 (flag-change/definition-backed list). State 0 is a reset/default path. The remaining literal states are known to be initialized but are not yet semantically classified.
+Semantically identified states now include:
+- state 1: server-defined category/item selection;
+- state 2: chest/inventory;
+- state 13: trade/transfer;
+- state 14: two-column relationship/contact list (friend/enemy likely, not confirmed);
+- state 16: revenge list;
+- state 18: definition-backed selection/flag-change list.
 
-Next screen-audit work:
-1. trace each initializer's caller and inbound/outbound trigger;
-2. identify its matching render method and localized heading/button strings;
-3. map input regions and callback IDs to the state;
+States 0, 7, 17 have reset or auxiliary-layout roles. Other literal states remain to be classified.
+
+### 451.5. Next screen-audit work
+
+1. trace each remaining initializer's caller and inbound/outbound trigger;
+2. identify matching render method and localized heading/button strings;
+3. map input regions and callback IDs to the state and mode;
 4. record empty-list, cancel/back, scroll-limit and malformed-response behavior;
 5. distinguish network-backed screens from local-only overlays.
 
-### 451.5. Cross-check
+### 451.6. Cross-check
 
-`b0/y.smali` is byte-identical between REA #37 and #38. This confirms the state initializer inventory across both decoded artifacts, but not that every state is reachable in the live game or that the current resource strings cover every locale.
+`b0/y.smali` is byte-identical between REA #37 and #38. This confirms the initializer inventory across both decoded artifacts, but not that every state is reachable in live play or that every locale contains the same strings.
 
 
 ## 452. Outer -35 chest/inventory screen: item contents, open state, and quantity updates (REA #37/#38)
