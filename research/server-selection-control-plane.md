@@ -19778,3 +19778,136 @@ The decoded files `a0/a.smali`, `b0/l.smali`, `b0/u.smali`, `Z/w.smali`, `h0/k.s
 **Strongly supported:** inbound and outbound outer -85 belong to the same image-backed character-entry interaction because they share `l0/r0/q0/j3` state.
 
 **Unknown:** exact name/purpose (e.g. whether it is an anti-bot CAPTCHA), the semantic meaning of subcommands 1/2, and the server-side correctness/acceptance rules. Do not label it a CAPTCHA as a fact until localization or another independent call site confirms that name.
+
+
+## 443. TCP transport framing, XOR stream key exchange, dual channels, and connection lifecycle (REA #37/#38)
+
+### 443.1. Connection objects and socket setup
+
+The client owns two singleton `g0/b` transport objects:
+- `g0/b.t`: primary connection (`r=true`);
+- `g0/b.u`: secondary connection (`r=false`).
+
+Connection startup runs on a worker thread. It constructs a Java `Socket(host,port)`, enables `Socket.setKeepAlive(true)`, and wraps its streams in `DataOutputStream` and `DataInputStream`. The inspected setup does not configure an explicit socket connect timeout or read timeout.
+
+After streams are installed, the client starts:
+- a queue-writer thread (`G/m`);
+- a receive-loop thread (`G/i`, mode 4);
+- a 20-second connection watchdog (`G/i`, mode 5).
+
+The watchdog waits 20 seconds and, if the connection is still marked as connecting, closes the socket and marks the attempt stopped. Connection setup exceptions are printed; the connection worker waits 500 ms and retries unless the shared stop flag has been set. The reconnect helper `g0/b.f(port,host)` refuses to start while the connection is already active/connecting and applies a 50 ms retry throttle.
+
+### 443.2. Initial key-exchange trigger
+
+Immediately after creating the socket streams and starting the threads, the client sends outer **-27 / 0xE5** with an empty body. This is a one-byte outer message ID followed by a zero-length frame body.
+
+The receive thread treats inbound outer -27 specially: it calls `G/i.a(LY/a)` rather than the ordinary application packet dispatcher.
+
+### 443.3. Inbound -27 key/secondary-endpoint payload
+
+The -27 handler reads:
+1. signed byte `N` = key length;
+2. exactly `N` signed bytes into `g0/b.n`;
+3. transforms the key array in place from index 1 onward using `key[i] = key[i] XOR key[i-1]` (the preceding array entry is already transformed);
+4. sets `g0/b.m=true`, enabling the keyed stream mode;
+5. reads modified UTF string into `LH/g.d`;
+6. reads int32 into `LH/g.e`.
+
+When this handler belongs to the primary connection (`r=true`) and the secondary connection is not active, it calls `g0/b.u.f(port,host)` using the received int32 and string. The secondary connection performs its own -27 exchange but does not recursively start a third channel because its `r=false`.
+
+This establishes that the primary server supplies the secondary channel endpoint as part of the key-exchange response. The code does not establish whether the two channels carry distinct semantic message classes beyond their routing/selection logic elsewhere.
+
+### 443.4. XOR byte stream
+
+Each `g0/b` connection maintains separate inbound and outbound key indices:
+- outbound index `p`, used by `g0/b.k(byte)`;
+- inbound index `o`, used by `g0/b.b(byte)`.
+
+Each helper:
+1. reads the current byte from the shared key array `n[index]`;
+2. XORs it with the supplied byte;
+3. increments its own index;
+4. wraps the index modulo `n.length`.
+
+The same directional index is advanced for every encoded header and payload byte, so a compatible implementation must preserve the exact byte order and must not reset the key index at packet boundaries.
+
+When a connection is reset, `g0/b.c()` clears the key array, resets both indices to zero, disables keyed mode, closes socket/streams, and interrupts its worker threads.
+
+### 443.5. Outbound frame format
+
+The common writer `g0/b.a(connection,packet)`:
+1. obtains the packet body bytes from `LY/a`;
+2. writes the one-byte outer message ID;
+3. writes the body length as a two-byte `writeShort(length)`;
+4. writes the body bytes;
+5. flushes the `DataOutputStream`.
+
+When keyed mode `m=true`, it XOR-transforms the outer ID, both length bytes, and every payload byte using the outbound key index `p`. When `m=false`, these bytes are written without XOR.
+
+The writer is synchronized on the connection object. Packet builders enqueue `LY/a` objects in the `G/m` vector; the writer thread removes them FIFO and sends them while the connection is active and keyed mode is enabled. It sleeps 10 ms between polling passes. Thus application packets can be queued before the key response, but are not drained by this writer until `m=true`.
+
+### 443.6. Inbound common frame format
+
+The receive parser `G/i.b()` first reads one signed byte outer ID. If keyed mode is active, it decodes that byte using the inbound key index `o`.
+
+For ordinary message IDs it then reads:
+- unsigned 16-bit body length (decoded byte-by-byte through the key stream when keyed);
+- exactly that many body bytes, looping over partial `read` results until the requested length is filled or EOF is reached;
+- body bytes are XOR-decoded when keyed;
+- returns a `LY/a` object containing the decoded ID and body.
+
+The application dispatcher receives this packet only after the framing and optional XOR layer have been removed.
+
+### 443.7. Extended inbound length family
+
+Eight inbound IDs take a distinct length path:
+- -32 (0xE0)
+- -66 (0xBE)
+- 11 (0x0B)
+- -67 (0xBD)
+- -74 (0xB6)
+- -87 (0xA9)
+- 66 (0x42)
+- 12 (0x0C)
+
+For these IDs, the receive parser reads three length bytes rather than a two-byte unsigned short. Each length byte is passed through the inbound XOR helper, then shifted from signed-byte representation by adding 128. It combines them as a 24-bit big-endian length:
+`length = ((b3 + 128) << 16) | ((b2 + 128) << 8) | (b1 + 128)`.
+
+The payload is then read using the same partial-read loop and is XOR-decoded if keyed mode is active. The parser's special length-byte decode is unconditional in the inspected branch, whereas ordinary ID/length/body decoding is gated by `m`. Preserve this asymmetry rather than normalizing it away.
+
+The observed common outbound writer always emits a two-byte body length; the inspected code does not show a matching 24-bit outbound writer path.
+
+### 443.8. Queueing, liveness, and failure handling
+
+- `g0/b.i()` reports connected only when the active flag is true, the socket wrapper exists and contains a socket, and the input stream exists.
+- The writer thread polls the FIFO queue; it only drains when both active and keyed flags are true.
+- The receive loop updates last-receive time as payload bytes are read and dispatches outer -27 to the key handler; other messages go to `a0/a.n(LY/a)`.
+- The receive-loop failure path checks elapsed time against 500 ms and delegates to `a0/a.m(primaryFlag)`; if the socket wrapper still exists, it resets/closes the transport.
+- The connect watchdog and reconnect worker are separate from application-level login/authentication retries.
+
+### 443.9. Bootstrap ordering and implications
+
+The observed primary connection sequence is:
+1. create TCP socket and streams;
+2. start writer, reader and watchdog threads;
+3. send empty outer -27 key-exchange trigger;
+4. receive outer -27 response, reconstruct XOR key, enable keyed mode and obtain secondary host/port;
+5. connect secondary channel and perform its own key exchange;
+6. queue/send the application bootstrap packets from `a0/a.l(primaryFlag)`, including outer -29 server-list setup and the separate outer 0x7E UTF message when configured.
+
+Because packets are queued before the writer begins draining, the application bootstrap may be constructed before the key exchange finishes but is transmitted only after the transport enables keyed mode.
+
+For a compatible server, the transport must be implemented before application message handlers: socket setup, -27 exchange, cumulative key transform, directional cyclic XOR indices, frame lengths, special 24-bit inbound IDs, FIFO ordering, and two-channel setup are all part of the wire contract.
+
+### 443.10. Evidence scope and limits
+
+The following files are byte-identical between REA #37 and #38:
+- `g0/b.smali`
+- `G/i.smali`
+- `G/m.smali`
+- `androidx/activity/a.smali`
+- `a0/a.smali`
+- `a0/b.smali`
+- `Y/a.smali`
+
+This section describes the client transport implementation. It does not claim that a real server has been contacted, that the received key is cryptographically secure, or that the secondary channel's complete application-level role is known.
