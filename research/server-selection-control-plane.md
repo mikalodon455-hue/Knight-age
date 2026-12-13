@@ -19911,3 +19911,92 @@ The following files are byte-identical between REA #37 and #38:
 - `Y/a.smali`
 
 This section describes the client transport implementation. It does not claim that a real server has been contacted, that the received key is cryptographically secure, or that the secondary channel's complete application-level role is known.
+
+
+## 444. Inbound outer-message dispatch coverage index (REA #37/#38)
+
+### 444.1. Why this index exists
+
+The client has more than one inbound application dispatcher. The main world/server dispatcher is `a0/a.n(LY/a)`; the gameplay/control dispatcher is `M/a.V(LY/a)`. Both receive a `LY/a` packet after the transport layer has removed framing and XOR encoding (section 443).
+
+This section inventories the outer IDs that the inspected switch/branch structures recognize. It is a coverage index, not a claim that every branch has been semantically reverse-engineered. A recognized branch may still have unknown fields, conditional tails, or only partial analysis.
+
+### 444.2. Main dispatcher: `a0/a.n`
+
+The dispatcher reads the outer ID as a signed byte and has 113 distinct recognized values across its packed switches, sparse switch and direct equality branches.
+
+**Packed-switch ranges:**
+- 4..15
+- 56..58
+- 61..63
+- 62..66 (overlaps 61..63)
+- 81..88
+- -99..-90
+- -88..-79
+- -53..-50
+- -47..-41
+- -37..-34
+- -32..-28
+- -26..-24
+- -22..-18
+- -13..-5
+- 95..97
+
+**Sparse-switch IDs:**
+- -112, -107, -74, -57, -14
+- 7, 20, 24, 27, 29, 43, 50, 54
+- 90, 92, 94, 112
+
+**Additional direct equality branches:**
+- -77, -76
+- 32, 33
+- 46, 47
+- 68, 69
+
+Values 6 and 12 also appear as direct comparisons but are already included in the packed ranges. The dispatcher includes other internal subcommand switches after reading a packet; those must not be confused with outer message IDs.
+
+### 444.3. Gameplay/control dispatcher: `M/a.V`
+
+This dispatcher recognizes 39 distinct outer IDs in the inspected switch and direct-comparison structures.
+
+**Packed-switch ranges:**
+- -128..-119
+- -117..-115
+- -103..-100
+- 100..102
+- 121..125
+
+**Additional direct equality branches:**
+- -111, -106, -105, -89
+- 0, 2, 10
+- 42, 48, 51, 93
+- 113, 114, 127
+
+### 444.4. Previously traced families within this index
+
+Examples of IDs already investigated in earlier sections include:
+- server list/login/auth: -29, -103, -102, -101, -100;
+- map/world setup and entities: -30, -28, -24, -17, -5, -4, -3;
+- resources and appearance: -63, -32;
+- world input/prompt flows: -43, -85;
+- combat/effects: -128, -127, -95, -94, -45;
+- movement synchronization: -7 and -17.
+
+The same outer ID can have distinct request and response body layouts; the index identifies dispatch destinations only and does not imply a single universal schema per ID.
+
+### 444.5. How to use this as a completion checklist
+
+For every recognized outer ID, the remaining audit must record:
+1. exact dispatcher and handler method;
+2. full ordered payload reads, including signedness and conditional branches;
+3. state objects/collections updated;
+4. renderer/UI consumer, if any;
+5. outbound request or callback relationship, if any;
+6. malformed/truncated-payload behavior and exception handling;
+7. whether the branch is confirmed in both REA artifacts.
+
+Unknown or partially traced handlers should remain marked pending rather than being assigned guessed names from their numeric IDs.
+
+### 444.6. Cross-check
+
+`a0/a.smali` and `M/a.smali` are byte-identical between REA #37 and #38. This confirms that the dispatch structures listed here agree across the two decoded artifacts. It does not mean all 152 recognized IDs have been individually decoded or that no other dispatch path exists elsewhere in the client.
