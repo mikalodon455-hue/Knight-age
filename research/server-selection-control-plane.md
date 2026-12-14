@@ -11613,7 +11613,7 @@ El método prepara una colección temporal de acciones Z/c. Las acciones se cond
 - En otra rama, cuando el campo de tipo/estado Z/l.j == 8, las opciones dependen de si Z/l.j y Z/l.k son positivos; los valores se presentan con Z/Y.m4 y cadenas localizadas distintas (Z/Y.u1 y Z/Y.v1).
 - Las ramas restantes también usan j/k y el estado n0 para decidir qué acciones agregar. No se asigna significado de dominio a esos campos únicamente por su uso en las condiciones.
 
-Los identificadores de callback de estas acciones son constantes locales de la interfaz. No se deben confundir con identificadores de paquete. El mapeo completo de cada callback a su handler y, desde allí, a los subcomandos salientes de outer -100 requiere una correlación adicional; no se presume que todos los callbacks construidos por A() terminen en el mismo método de envío.
+Los identificadores de callback de estas acciones son constantes locales de la interfaz. No se deben confundir con identificadores de paquete. Su correlación con los handlers y serializers queda distribuida en §§239.4, 240, 241 y 302; no todos terminan en el mismo método de envío ni en outer -100.
 
 ### 239.4. Correlación de callbacks construidos por A()
 
@@ -11630,6 +11630,7 @@ El handler b0/y.e() configura el diálogo:
 - 0x271D: si Z/l.g == 1, usa z5; si no, usa X3 + dos espacios.
 
 El procesamiento del texto y el posible envío no se producen en e(), sino en b0/y.b(String,String) y, para los caminos escalonados, en las siguientes pasadas de o1(). Véase §241.5. No se asigna significado de negocio a g/h ni al componente 0x57 solo por estas condiciones.
+
 ### 239.3. Implicaciones para el modelo de datos
 
 La respuesta outer -100 tiene tres niveles distintos:
