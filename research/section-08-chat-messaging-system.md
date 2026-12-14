@@ -164,7 +164,7 @@ El texto localizado LZ/Y.l3 es “Chat clan”. b0/y usa ese contexto para abrir
 3. Si el texto no está vacío, llama a a0/b.m(0,-1,texto).
 4. a0/b.m crea un paquete con opcode firmado -0x33 (-51).
 5. Para subopcode 0 escribe byte 0 y luego writeUTF(texto); no escribe ID de clan en este payload.
-6. Envía por la conexión activa.
+6. Envía por la conexión activa. El callback no inserta localmente el texto en La/c.m: la lista se actualiza por el paquete entrante -51.
 
 **Recepción**
 - En a0/a.n, el opcode -51 entra por pswitch_19 (la tabla packed-switch que comienza en -0x35).
@@ -318,7 +318,7 @@ El límite de 40 caracteres y la espera de un segundo son controles del cliente.
 2. El usuario envía texto no vacío.
 3. b0/y.b crea -71 y escribe UTF texto.
 4. El paquete se envía por la conexión actual; el coste indicado por la UI es 5 gemas, sin campo de coste visible en el payload.
-5. No se identificó una ruta entrante dedicada para -71.
+5. No hay eco local visible en el callback; no se identificó una ruta entrante dedicada para -71.
 
 ### Flujo privado desde mensajes recientes
 
