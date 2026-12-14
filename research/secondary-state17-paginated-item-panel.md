@@ -126,7 +126,11 @@ If callback `0x0BBC` is created from that other producer, its handler resolves `
 
 ## 6. Other branches in the shared builder are not D17 actions
 
-The shared `b0/y.A()` method also contains other branches with labels such as “Buy with” under `n0` modes 4 and 8. D17's `d1()` sets `n0=2`; only the branches described in §§4.1–4.3 are assigned to the D17 action menu. Do not attribute other branches to D17 merely because they occur in the same builder.
+The shared `b0/y.A()` method also contains other branches that are not D17 actions:
+- The `0x0BBD` “Buy with [value]” branch is guarded by `Z/l.p==true` and `Z/l.l>0`. The outer -44 **mode-3** parser sets `p=true`, reads `n` and `l`; the D17 mode-2 parser does not set `p/l`, so fresh D17 records retain `p=false` and `l=0`.
+- Other branches are guarded by `n0` modes 4 and 8. D17's `d1()` sets `n0=2`.
+
+Only the branches described in §§4.1–4.3 are assigned to the D17 action menu. Do not attribute other branches to D17 merely because they occur in the same builder.
 
 
 ## 7. Distinction from the separate skill-menu Learn/Upgrade actions
@@ -169,6 +173,7 @@ The following original decoded Smali files were hashed in artifact 16726140042:
 Key source ranges:
 - `a0/a.smali:23005–24025`: outer -44 parser, mode-dependent record schema and D17 secondary-controller creation;
 - `a0/a.smali:23425–23452`: sole writer to `Z/l.i:J`, inside mode 6;
+- `a0/a.smali:23595–23660`: mode-3-only `p=true`, `n` short and `l` int writes; D17 mode 2 does not execute this branch;
 - `a0/a.smali:23874–23914`: mode-2 optional shorts and `y` UTF;
 - `b0/y.smali:35381–35422`: D17 initializer `d1()`;
 - `b0/y.smali:19460–19505`: D17 renderer dispatch;
