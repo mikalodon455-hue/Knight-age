@@ -45,13 +45,13 @@ Por tanto, el código de UI pasa `String(id)` como clave lógica; el nombre fís
 
 ### `b0/y.C()` — entrada desde el menú padre
 
-`C()` (Smali 9737–10773) despacha la selección actual `x0` mediante dos tablas de selección, según la rama de estado que esté activa. En ambas tablas existe una rama para `x0 == 2` que llama a `b1()` (call sites aprox. 10224 y 10735). La llamada no construye un paquete outbound: configura el estado local de la lista.
+`C()` (Smali 9737–10829) despacha la selección actual `x0` mediante dos tablas de selección, según la rama de estado que esté activa. En ambas tablas existe una rama para `x0 == 2` que llama a `b1()` (call sites aprox. 10224 y 10735). La llamada no construye un paquete outbound: configura el estado local de la lista.
 
 No se atribuye aquí un nombre funcional al elemento padre únicamente por su índice.
 
 ### `b0/y.b1()` — configuración de la lista D=23
 
-`b1()` (31914–31972):
+`b1()` (31914–32044):
 1. lee el tamaño de `P2` y lo copia a `R`;
 2. fija `e = 24` como altura de fila;
 3. inicializa `x0` a `-1` si `Lf0/a.u` está activo, o a `0` si no lo está;
@@ -68,7 +68,7 @@ Esto demuestra la configuración de una lista con filas de 24 unidades y scroll 
 - si `D == 23`, llama a `e1()`: abandona el par de vistas y vuelve al estado padre;
 - los demás valores de `D` siguen ramas distintas, fuera del alcance de esta sección.
 
-`e1()` (42011–42059) restablece `D = 0`, llama a `S0(0)` y ejecuta la preparación de retorno condicionada por `E`. Por ello, salir desde D=23 no equivale a volver desde D=24: el primer retorno va a la lista; el segundo sale al estado superior.
+`e1()` (42011–42118) restablece `D = 0`, llama a `S0(0)` y ejecuta la preparación de retorno condicionada por `E`. Por ello, salir desde D=23 no equivale a volver desde D=24: el primer retorno va a la lista; el segundo sale al estado superior.
 
 ## 3. Renderer D=23: lista de títulos y estado de lectura
 
