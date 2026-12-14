@@ -193,7 +193,7 @@ The original file hashes were independently recalculated from the nested `decode
 2. The exact business meaning and unit of the fields `i/j/k/g/d/o/s` beyond their observed reads and guards.
 3. The exact semantic label for the additional UTF `Z/l.y`; the renderer displays it but the nearby equals result is unused.
 4. Whether live mode-6 payloads supply nonzero `i` values for the separate primary D=1 option, and what server-side effect outer +6/mode 3 has.
-5. The server-side acceptance, price validation, free-receive rules and response/refresh path for D17's outer -100/3 and outer +6/0 requests.
+5. The server-side acceptance, price validation, free-receive rules and request/response correlation for D17's outer -100/3 and outer +6/0 requests. The client has an outer -100 catalog refresh path in `M/a.V()`, but no direct inbound outer +6 branch was found in the main `a0/a.n()` or `M/a.V()` dispatch tables; a response under another opcode remains possible and unproven.
 5. Which inbound packet, if any, confirms or refreshes the D17 item/category data after selection.
 6. Runtime reachability of other action branches and behavior under malformed/truncated server payloads.
 
