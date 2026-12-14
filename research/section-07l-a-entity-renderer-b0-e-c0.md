@@ -260,9 +260,9 @@ La función no envía paquetes de movimiento ni calcula daño. La única operaci
 - Puede solicitar configuración de pieza adicional mediante opcode -63 con short ID.
 - Las capas `e0/f0/l0/o0/k0/g0` son helpers diferentes y no intercambiables.
 
-### Pendiente para cerrar c0()
-- Seguir los productores de `h2/c2/g4` para mapear todas las variantes de cuerpo/equipo sin inferir su significado. Los helpers `d0/h0/i0/m0/r` ya fueron inspeccionados y documentados en 5.9–5.11 y 5.8.
-- Contrastar cada índice de `X4/f5` con los datos de recursos reales; no se asigna un nombre de pieza por el índice.
-- Verificar la rama de `C4/M2` con el caller que activa esos flags.
+### Límites de interpretación
+- Los IDs de `X4/f5`, los atlas y los prefijos se mantienen como identificadores técnicos; no se asigna un nombre semántico a cada pieza sin correlacionar el recurso real.
+- `C4/U1` reciben escrituras desde el controlador de estados `Z/h`; `M2` se escribe en rutas de estado/paquete de `M/a`, `b0/s` y `a0/a`. `c0()` solo consume esos flags para elegir una ruta de render. No se infiere su significado de negocio a partir del nombre ofuscado.
+- El objeto `Z/l` que alimenta `C0(IIII)` queda bajo la frontera de Sección 09; 07L-A documenta únicamente el traspaso de cuatro valores al renderer.
 
-**Estado:** función `c0()` y helpers directos principales documentados; el bloque 07L-A permanece abierto hasta terminar los helpers de subparte y validar las variantes de atlas. No se ejecutó el juego ni se modificó el APK.
+**Estado:** función `c0()` y sus helpers directos relevantes están reconstruidos estáticamente de extremo a extremo. Se cierra la unidad 07L-A; las etiquetas exactas de cada atlas quedan deliberadamente sin inferir y no afectan al control de flujo demostrado. No se ejecutó el juego ni se modificó el APK.
