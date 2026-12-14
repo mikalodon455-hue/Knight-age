@@ -1,5 +1,9 @@
 # Sección 07L-N — Renderer multipropósito b0/l.m0(La0/b;)V
 
+**Estado:** COMPLETADO para el renderer y sus dependencias directas, con las fronteras de Sección 14 y Sección 09 respetadas.  
+**Fuente:** APK ORIGINAL Chú Bé Rồng Online 2.5.0, paquete `com.bluedragonss.boysss`, versionCode 292, SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.  
+**Método:** inspección estática del Smali decodificado. No se ejecutó el juego, no se capturaron paquetes en vivo y no se modificó el APK.
+
 ## Identidad y caller
 
 **Función:** `Lb0/l;->m0(La0/b;)V`  
@@ -99,11 +103,12 @@ El descriptor `Z/T` se crea en la rama `:pswitch_41` del dispatcher `a0/a.n()` (
 - Usa las posiciones `w3/x3` y los offsets del layout `C3`.
 - Con `Lf0/a.u==false`, elige `n2` cuando `h0/k.g==10` y `m2` en el otro caso; dibuja el icono short `0x21E`, el valor `t1` y la barra de progreso.
 - Con `Lf0/a.u==true`, primero exige que el estado del jugador `b0/e.w` sea distinto de 14. La rama de layout se divide además por `S2.o`, `T2` y el modo `h0/k.g`; no es un único dibujo idéntico en ambas variantes.
+- `S2.o` es un bucket de tamaño de pantalla fijado por `f0/b.<init>()): queda true si `Lf0/a.T<300`; para 300–380 se activa `p`, y por encima de 380 se activa `q`. Este renderer solo consulta `o` para elegir la rama de layout.
 - Dibuja el valor entero `t1` con el estilo de texto correspondiente y usa las texturas `m2/n2` según la variante de pantalla.
 - El progreso se calcula como `floor((now-O)*20/10000)` mientras `now-O<10000`; después pasa a 0. Esto afecta la barra, no la existencia de la capa.
 - Los flags `x4`, `A4` y `B4` habilitan iconos adicionales; las ramas usan sprites `0x440` y `0x43F` y texturas `u2/v2`.
 - `t1`, `A4` y `B4` son derivados del inventario `b0/e.t0[]`: `t1` suma cantidades de categoría 6; `A4/B4` reflejan los objetos `0xC2/0xC1`. Su productor y actualización incremental pertenecen a Sección 09.
-- `x4` es una fuente distinta: `a0/a` lo activa en rutas de actualización de entidad cuando el registro resuelto tiene `h2==30` y `f0==true`, y existe otra ruta que lo limpia. No le asigno un nombre semántico sin evidencia adicional.
+- `x4` es una fuente distinta: `a0/a` lo activa en rutas de actualización de entidad cuando el registro resuelto tiene `h2==30` y `f0==true` (por ejemplo, `a0/a.smali:29212` y `33835`), y existe otra ruta que lo limpia (`20430`). No le asigno un nombre semántico sin evidencia adicional.
 - No modifica el descriptor `Z/T` ni los flags de variante.
 
 ### 2.3 Origen del timestamp O
