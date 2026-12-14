@@ -83,7 +83,7 @@ After a mode-0 list replacement, a0/a calls b0/y.a1(). It sets D=11, resets the 
 
 F0() sets R to c0.size(), computes the scroll extent from R * e - r0, restores the saved scroll position for the current page and clamps it to the valid range.
 
-The D=11 heading uses localized Z/Y.E1, which resolves to “Friend”. When the list renderer has no rows, b0/y.c0(La0/b;)V draws localized Z/Y.G1, “No friends”. These two strings, together with the c0 data source and the outer -80 parser, establish the friend-list identity of this screen.
+The D=11 heading uses localized Z/Y.E1, which resolves to “Friend”. When the list renderer has no rows, b0/y.c0(La0/b;)V draws localized Z/Y.G1, “No friend”. These two strings, together with the c0 data source and the outer -80 parser, establish the friend-list identity of this screen.
 
 ### 3.3 Row rendering
 
@@ -106,7 +106,7 @@ The state-11 selected-row menu builder reads the selected b0/p from c0 and creat
 
 | Event ID | UI label | Client callback |
 |---:|---|---|
-| 0x1f41 | Chat player | opens the text-entry helper for the selected player |
+| 0x1f41 | Chat | opens the text-entry helper for the selected player |
 | 0x1f42 | Clear | sends outer -80 mode 0 + selected player ID |
 | 0x1f44 | Go to | sends outer 0x12 + selected player ID |
 
@@ -177,7 +177,7 @@ The Make friend menu action is available from that separate list and sends an ou
 1. Outer -80 mode 0 fully replaces the state-11 friend list.
 2. Each row wraps a b0/e player record and b0/p display metadata.
 3. The server supplies a boolean p.e and a UTF power value; the UI displays the latter with the localized “Power:” prefix.
-4. State D=11 is titled “Friend”; an empty list displays “No friends”.
+4. State D=11 is titled “Friend”; an empty list displays “No friend”.
 5. Mode 3 updates p.e for a matching player ID; mode 2 removes a matching player ID.
 6. The state-11 row menu offers Chat player, Clear and Go to.
 7. Clear sends -80 mode 0 + player ID; Make friend sends -80 mode 1 + player ID from a separate entity-list context.
