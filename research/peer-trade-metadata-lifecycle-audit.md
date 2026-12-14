@@ -189,3 +189,16 @@ Call-sites exactos:
 - false: b0/l.h():35041.
 
 Los fragmentos y hashes para verificar esta auditoría están en research/evidence/section-07j/x-boolean-callers.md. El significado de negocio del flag de h() y de cada Z/X sigue abierto.
+
+
+## 11. Outer -30/0x3F response association and list lifecycle
+
+The inbound -30/0x3F parser does not echo or read a peer ID. Its response body begins with a signed count, followed by records of UTF label, UTF description and signed short action code. For each record it binds the callback object and the target field B to the **current global b0/e.I0**. By contrast, the inbound -79 metadata response binds its values to the primary controller's **l0**. These two responses therefore use different current-state references; neither parser compares a response correlation ID with the original request target.
+
+The -30/0x3F parser also has no D=10 or l0 guard. For a positive count it clears i0 (the parallel action-code list), calls H.c(), but does not clear b0 (the visible callback list); H.c() only updates notice/loading state, and L0() recalculates layout. It then appends the new server callbacks to b0. For a non-positive signed count, it returns before clearing the lists.
+
+The selection code in o1() computes localCount = b0.size - i0.size. This works for one response: local rows precede the server rows, and i0 contains the server action IDs. If a second positive /3F response is processed before selection/cleanup, b0 retains the earlier server rows while i0 is replaced by the new codes. Earlier server rows are then included in localCount; selecting one can assign its row index to target B rather than its original action short before callback 0x2B6B sends /30/0x40. This is a **conditional stale-list/misindexing risk in static code**, not an observed runtime defect; it requires repeated /3F responses before the D=10 list is cleared.
+
+A delayed /3F response after D=10 selection is also not rejected by D/l0 state: the selection path clears b0, i0 and l0, but the parser still reads the current global I0, appends rows, sets I0.B, and calls L0(). This is another static late-response concern. Do not claim it occurs at runtime without packet timing evidence.
+
+Evidence and exact line ranges are in research/evidence/section-24/d10-response-correlation.md.
