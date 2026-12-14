@@ -964,7 +964,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -88 (0xA8), sección 288:** sin payload; llama f0/a.j y b0/E.f para refrescar pantalla de recursos.
 - **Outer -84 (0xAC), sección 289:** unsigned-byte índice en G1 + int64 totalValue → b0/u.i, denominador de barra h×100/i.
 - **Outer -82 (0xAE), sección 290:** signed-byte groupCount; por grupo signed-byte ruleCount; cada regla int32 flagMask + signed-byte tileCount + bytes tileValues. Recorre b0/J.g y OR-ea flagMask en b0/J.h cuando el valor de tile coincide.
-- **Outer -81 (0xAF), sección 291:** signed-byte mode. 0→dos UTF localizados a c1/d1; 1→signed-byte count + signed-byte slotKeys, selecciona Z/l de t0 con f==key y los agrega a b0/y.u; 2/3 cambian v1 y z0; 4/5 leen short U1 y llaman z0(1/2).
+- **Outer -81 (0xAF), sección 291:** selector de inventario/combinar D=12. Mode0 recibe dos UTF a c1/d1 y abre X0(); las pestañas estáticas son “Menggabungkan”/“Inventaris”. Mode1 reemplaza u por objetos Z/l de t0[] identificados mediante signed-byte slotKeys. Modes2–8 actualizan v1, U1/S1 y z0(0..4), con una cola final de shorts que ajusta x1/y1 y busca una entidad H1 por k5.a. En D=12, callbacks 0x1770/1771 agregan/quitan objetos de u; w() envía -81/1 con count + slotKeys. Separado de D=13/outer -86/2,/4. Sin inferir resultado/validación server-side.
 
 
 - **Outer -80 (0xB0), sección 292:** signed-byte mode. mode0 reemplaza y.c0 con count unsigned-byte registros (int32 entityId + cinco shorts + UTF name + boolean + UTF text) como b0/p; mode3 actualiza boolean por entityId; mode2 elimina por entityId. Diferente de -99/y.g0.
