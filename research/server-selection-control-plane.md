@@ -13660,47 +13660,75 @@ Las flags derivadas se incorporan a b0/J.h, el mismo array de bitfields document
 
 **Pendiente:** identificar qué mapa/versión solicita esta tabla, si reemplaza siempre reglas anteriores y el significado de cada máscara de flags.
 
-## 291. Outer -81 (0xAF): estados de pestaña y selección de objetos del inventario local
+## 291. Outer -81 (0xAF): selector de objetos de inventario y panel “Menggabungkan” (D=12)
 
-### 291.1. Cabecera y mode 0: dos textos de pestaña
+### 291.1. Dispatcher y mode 0: apertura/configuración del panel
 
-El packed-switch de a0/a.n asigna outer -81 a :pswitch_1e. Lee signed byte mode.
+El packed-switch de `a0/a.n(LY/a;)` asigna outer -81 a `:pswitch_1e` (valor signed -0x51). Lee el mode como signed byte.
 
-En mode 0:
-1. lee modified UTF labelA;
-2. lee modified UTF labelB;
-3. llama b0/y.X0() para reiniciar la vista;
-4. localiza labelA mediante h0/j.m y labelB mediante h0/j.v, usando el índice local b0/y.L2;
-5. guarda los arrays resultantes en b0/y.c1 y d1;
-6. llama n1().
+Mode 0 lee dos modified-UTF strings:
+1. labelA;
+2. labelB.
 
-### 291.2. mode 1: seleccionar filas del inventario
+Después llama `b0/y.X0()`, divide labelA con `h0/j.m` y labelB con `h0/j.v` usando `b0/y.L2`, guarda los arrays en `b0/y.c1` y `d1`, y llama `n1()`.
 
-- limpia b0/y.u;
-- lee signed byte count;
-- por cada entrada lee signed byte slotKey;
-- recorre el array local del jugador t0;
-- si un Z/l tiene f == slotKey, marca Z/l.e=true y agrega ese objeto a b0/y.u.
+`X0()` asigna D=12 y configura el panel. Las etiquetas localizadas estáticas de las pestañas son:
+- `Z/Y.W1 = ["mengga-", "bungkan"]` → “Menggabungkan” (Combinar);
+- `Z/Y.V1 = ["Inven-", "taris"]` → “Inventaris” (Inventario).
 
-Si el panel está visible, llama E0() para refrescarlo. El paquete selecciona objetos existentes del inventario local; no transmite definiciones ni cantidades.
+En layout estrecho, `P[12]` recibe las dos pestañas W1/V1. Cuando `Lf0/a.T > 2*L2`, `P[12]` conserva solo W1 y `X0()` crea un controlador secundario `Lf0/a.d0` con D=7 y su propia preparación `V0()`. El modo0 no debe confundirse con los textos c1/d1: esos dos UTF se dividen y almacenan aparte, mientras W1/V1 son los rótulos de pestaña.
 
-### 291.3. modes 2–5: navegación/selección de panel
+### 291.2. Renderer y datos mostrados
 
-- mode 2: establece b0/y.v1=0 y llama z0(0);
-- mode 3: establece v1=1 y llama z0(0);
-- mode 4: lee signed short → U1, establece v1=0 y llama z0(1);
-- mode 5: lee signed short → U1, establece v1=0 y llama z0(2).
+En `b0/y.T(canvas)`, D=12 despacha a `Y(canvas)` cuando E=0 y a `e0(canvas)` cuando E=1:
+- E=0 / pestaña “Menggabungkan”: `Y()` dibuja la colección seleccionada `b0/y.u` de objetos `Z/l`. Si está vacía, puede dibujar los textos partidos `c1`; si tiene entradas, dibuja los objetos seleccionados.
+- E=1 / pestaña “Inventaris”: `e0()` construye la cuadrícula a partir de los arrays locales `b0/e.v0` y `b0/e.t0`. No recibe definiciones de inventario nuevas en outer -81; representa objetos ya presentes en el estado local.
 
-Otros valores no tienen una rama adicional identificada.
+La lista `u` y el inventario fuente `v0/t0` son colecciones distintas: `u` contiene las selecciones del panel; los objetos fuente se resuelven desde los arrays locales.
 
-### 291.4. Clasificación
+### 291.3. Mode 1: reemplazo de la selección por slot keys
 
-Outer -81 combina configuración de dos etiquetas, selección de objetos del inventario por slot y cambios de modo/selección de panel. No es el mismo protocolo de pestañas outer -91 (arrays K/L) ni la lista agrupada outer +112.
+Mode 1:
+1. limpia `b0/y.u`;
+2. lee count como signed byte;
+3. lee count slotKeys, cada uno como signed byte;
+4. recorre `b0/e.t0[]`; cuando un `Z/l.f` coincide con slotKey, marca `Z/l.e=true` y agrega ese objeto a `u`;
+5. si el panel está visible, llama `E0()` para recalcular cantidad, geometría de fila, scroll y selección.
 
-**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_1e; b0/y.X0(), g1(), n1(), z0(), E0(); h0/j.f(); b0/e.t0.
+El cuerpo no transmite definiciones ni cantidades: las entradas se reconstruyen por coincidencia con el slot key del inventario local. Count negativo no entra al bucle. No se asigna significado adicional al flag `Z/l.e` fuera de los usos observados en esta UI.
 
-**Pendiente:** traducir labelA/labelB y resolver los modos 2–5 con los callbacks de navegación de la pantalla.
+### 291.4. Modes 2–8: cambios de modo, parámetros y posición
 
+- Mode 2: `v1=0`; llama `z0(0)`.
+- Mode 3: `v1=1`; llama `z0(0)`.
+- Mode 4: lee signed short → `U1`; fija `v1=0`; llama `z0(1)`.
+- Mode 5: lee signed short → `U1`; fija `v1=0`; llama `z0(2)`.
+- Mode 6: lee dos signed shorts → `S1/U1`; fija `v1=0`; llama `z0(3)`.
+- Mode 7: lee signed short → `U1`; fija `v1=0`; llama `z0(4)`.
+- Mode 8: fija `U1=-1`, `v1=1`; llama `z0(4)`.
+
+`z0(I)` configura el subpanel según los modos 0–4: geometría/contadores, arrays auxiliares de short/int y flags de estado. No se atribuye semántica de negocio a S1/U1 ni a los arrays derivados.
+
+Después de esos modos, la rama intenta leer tres signed shorts. El primero se usa como clave para buscar en `b0/l.H1` un `Z/z` cuyo `k5.a` coincida; si existe, la posición de esa entidad, relativa a `b0/l.h1/i1`, reemplaza `x1/y1` y la clave se guarda en `w1`. Los otros dos shorts alimentan las coordenadas relativas `x1/y1`. Las lecturas están protegidas por catches locales; si falla la primera, el código usa 0x15 como clave por defecto. Esto demuestra una asociación a clave/posición de objeto de escena, no el significado del objeto ni la operación final del panel.
+
+### 291.5. Input y callbacks locales: añadir/quitar objetos seleccionados
+
+La selección local se distribuye entre `b0/y.x()`, `w()` y el callback listener `e(int,Object)`:
+
+- En la pestaña Inventaris, `x()` crea un callback `0x1770` para el `Z/l` elegido cuando D=12.
+- Callback `0x1770`: compara `Z/l.b.a` con los objetos ya presentes en `u`; si no hay duplicado, marca `e=true`, agrega el objeto a `u` y llama `E0()` si E=0. Si detecta duplicado, muestra el aviso localizado `Z/Y.Z3` y no agrega otra copia.
+- En la pestaña Menggabungkan, `w()` sobre una fila ya seleccionada crea callback `0x1771`; al ejecutarse, pone `Z/l.e=false`, elimina el objeto de `u` y recalcula con `E0()` si E=0.
+- Si la selección actual apunta a la fila final (índice igual a `u.size()`), `w()` envía outer -81/subcmd 1: signed byte 1, signed-byte count `u.size()`, y un signed byte `Z/l.f` por cada elemento. El constructor se encuentra en `b0/y.w()`; es el único constructor outer -81 encontrado en la búsqueda global de Smali.
+
+**Separación crítica respecto de D=13:** los callbacks `0x1770/0x1771` modifican la colección `u` del selector D=12. Los callbacks `0x1B58/0x1B59` son distintos: `b0/y.x()` los crea cuando D=13; `0x1B58` prepara una copia de `Z/l` y envía outer -86/subcmd 2 con slot key/cantidad, y `0x1B59` quita una oferta y envía outer -86/subcmd 4. No deben describirse como callbacks de selección del panel D=12.
+
+### 291.6. Límites y clasificación
+
+Outer -81 configura y actualiza un selector de inventario/combinar, con pestañas localizadas “Menggabungkan” e “Inventaris”, una colección local de objetos seleccionados y un request outbound -81/1 con slot keys. La UI y los nombres localizados respaldan la clasificación como panel de combinación de objetos, pero el resultado de servidor, reglas de combinación, coste, validación y éxito/fracaso no quedan demostrados por este código.
+
+Este flujo no es el panel D=13 de intercambio outer -86, aunque comparte el modelo de objeto `Z/l` y existe un sender -86/2 distinto en D=13. Tampoco es el protocolo outer -91 de dos columnas ni el panel outer +112.
+
+**Evidencia:** APK original Chú Bé Rồng 2.5.0; `a0/a.n()` `:pswitch_1e`; `b0/y.X0()`, `T()`, `Y()`, `e0()`, `E0()`, `x()`, `w()`, `z0(I)`, `e(int,Object)`; `b0/e.v0/t0`; `b0/l.H1`; `Z/Y.smali` strings W1/V1. Análisis estático; no se afirma comportamiento runtime ni resultado server-side.
 
 ## 292. Outer -80 (0xB0): lista de entradas asociadas a entidades con actualización y eliminación incremental
 
