@@ -279,3 +279,15 @@ Evidence and SHA-256: `research/evidence/section-24/d14-list-selection-smali.md`
 - D11 also uses outer -72 for direct chat. No inbound -72 parser branch was found; do not pair 0x5C/0x2C as proven ACKs.
 
 Evidence: `research/evidence/section-24/d8-private-message-inbox-smali.md`.
+
+
+## 17. D4 Peta world-map viewer
+
+- Main-menu `P[4]` comes from `Z/Y.X1`, whose first string is `Peta`. The D=0 input path reaches `z()`; when E=0, `z()` calls `f1()`.
+- `f1()` guards `b0/J.q < 63` and `b0/y.O2`, sets D=4, takes P[4], and loads `/img/map{b0/J.w}.png` when the cached map ID differs. Resource bundles contain map0/map1/map2.
+- If `Z/v.d(2)` is true, `f1()` adds `Z/Y.g2` (“Pergi ke titik berkedip di peta untuk pencarian”) to E2; if `Z/v.d(3)` is true, it sets the other map/tutorial flag.
+- D4 renderer `h0()` draws `d2`, the player's map representation, and marker positions from static per-map arrays `I2/J2/K2`. Marker ID meanings remain unassigned.
+- D4 close path releases `d2`, invalidates map cache `b0/J.x`, calls local graphics cleanup and `e1()`; `e1()` sets D=0.
+- No packet constructor or network enqueue is present in f1(), h0(), e1() or the D4 close block. This proves only that opening/rendering/closing the map view is local; it does not identify packets that update map/location state elsewhere.
+
+Evidence: `research/evidence/section-24/d4-world-map-smali.md`.

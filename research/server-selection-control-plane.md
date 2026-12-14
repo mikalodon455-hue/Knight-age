@@ -20509,7 +20509,7 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 0 | `e1()` | Reset/default path |
 | 1 | `k1(int)` | Outer -44 category/item selection screen (section 453) |
 | 2 | `W0()` | Outer -35 chest/inventory interface; tabs Peti and Inventaris (section 452) |
-| 4 | `f1()` | Screen/state initializer; exact purpose open |
+| 4 | `f1()` | `Peta` world-map viewer; local map asset + quest marker; §459 |
 | 7 | `V0()` | Auxiliary controller for narrow-layout outer -44 mode (section 453) |
 | 8 | `h1()` | Recent private-message inbox (`Pesan`); feed from outer 0x5C, §458 |
 | 9 | `U0()` | Screen/state initializer using entity `s0:[Z/a]`; exact purpose open |
@@ -20545,6 +20545,7 @@ Two additional writes assign `D` from runtime values rather than a nearby litera
 Semantically identified states now include:
 - state 1: server-defined category/item selection;
 - state 2: chest/inventory;
+- state 4: `Peta` world-map viewer with local markers and quest/search hint; §459;
 - state 8: recent private-message inbox (`Pesan`), fed by outer 0x5C; §458;
 - state 11: friends list (outer -80; §457);
 - state 13: trade/transfer;
@@ -21103,3 +21104,42 @@ The same serializer is also used from D11 friends state, so -72 is a shared dire
 The three string tabs `Pesan`, `Teman`, and `Musuh` belong to states 8, 11, and 16 respectively. They are not evidence for the purpose of state 14.
 
 Exact excerpts and hashes: `research/evidence/section-24/d8-private-message-inbox-smali.md`.
+
+
+## 459. D=4 “Peta”: local world-map viewer and quest/search marker
+
+### 459.1. Main-menu entry and state initializer
+
+The main controller's tab/entry table `P[4]` is built from `Z/Y.X1`; its first label is `"Peta"` (“Map”). The input dispatcher for D=0 reaches `b0/y.z()`; when `E=0`, `z()` calls `f1()`. That initializer sets `D=4` and stores `P[4]` in `H`. The renderer dispatcher maps D=4 to `b0/y.h0(La0/b)`.
+
+The initializer has two early guards: it returns when `b0/J.q >= 63` or when static flag `b0/y.O2` is false. When allowed, it:
+- checks `Z/v.d(2)`; if true, sets `Z/v.n=true` and adds `Z/Y.g2` to `b0/l.E2`;
+- checks `Z/v.d(3)`; if true, sets `Z/v.m=true`;
+- selects `P[4]`, resets map offsets and computes the initial viewport;
+- compares current map ID `b0/J.w` with cached ID `b0/J.x`; if different, loads `/img/map{w}.png` through `LM/a.B()` into bitmap `b0/y.d2`, then updates the cached ID.
+
+The decoded resources contain `map0.png`, `map1.png`, and `map2.png` in the resource bundles. The map is therefore selected locally by the current map ID; opening D=4 does not itself fetch a map payload from the server.
+
+### 459.2. Renderer and map markers
+
+`b0/y.h0(La0/b)` draws the cached map bitmap `d2` into the map viewport, then draws the player's map representation and iterates the three static coordinate tables `I2`, `J2`, and `K2` for the current map ID. The tables are indexed by `b0/J.w`; the renderer compares map/location identifiers and uses the paired coordinates to position map markers. The exact business meaning of each marker ID is not assigned here.
+
+The tutorial string `Z/Y.g2` is exactly: **“Pergi ke titik berkedip di peta untuk pencarian”** (“Go to the blinking point on the map for the search/quest”). This confirms that at least one map marker is used as a quest/search destination. The renderer also uses a frame/modulo value to animate a marker; do not assume every coordinate-table entry is a quest marker.
+
+### 459.3. Close and cleanup
+
+The D=4 input/close branch in `b0/y.o1()`:
+1. clears the cached map bitmap `d2` if present;
+2. invalidates the cached map ID `b0/J.x`;
+3. runs the local graphics cleanup path (`System.gc()`, `h0/h.c()`);
+4. calls `b0/y.e1()`.
+
+`e1()` sets `D=0` and resets the main controller's scroll origin. No outer packet constructor or network enqueue is present in the D4 open initializer `f1()`, renderer `h0()`, or this close path. This screen is a local map viewer over already available map/location state, not a separately requested server list.
+
+### 459.4. Scope limits
+
+Confirmed: D=4 is the Peta/world-map screen; map images are local assets; map ID selects map0/1/2; static per-map coordinate tables drive markers; the tutorial hint identifies a blinking search/quest point.
+
+Not established: semantic names for each marker ID, whether every marker represents a quest, and the exact server packet(s) that update the underlying current-map/location state. No teleport/travel request is inferred from this viewer alone.
+
+Evidence: `research/evidence/section-24/d4-world-map-smali.md`.
