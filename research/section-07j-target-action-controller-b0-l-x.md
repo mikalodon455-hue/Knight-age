@@ -284,6 +284,26 @@ No etiqueto estos registros como “botones” ni asigno un significado de negoc
 - El flujo false puede retornar temprano por O/P o continuar a la lógica compartida; no se afirma que cada tick abra D=10.
 
 
+### 2.12. Follow-up D=11 desde outer -80 y callbacks listener-bound
+
+El callback 0x2B68 del menú D=10 llama a a0/b.C(1,peerId): outer -80 (0xB0), byte 1 + int32 peerId. El inbound outer -80 se despacha en a0/a.n() a :pswitch_1d. El parser lee un byte de modo y soporta:
+- modo 0: limpia/reemplaza c0.c0, lee count unsigned y crea registros b0/p con int peerId, cinco shorts, UTF, boolean y UTF adicional; después llama c0.a1() y c0.n1().
+- modo 3: lee int peerId y actualiza el booleano de la fila coincidente.
+- modo 2: lee int peerId y elimina la fila coincidente.
+No hay branch inbound modo 1 en ese handler; no asignar el resultado exacto del request /1 sin evidencia adicional.
+
+c0.a1() abre D=11. En b0/y.o1(), D=11 → :pswitch_9; con selección válida en c0.c0 crea un popup de tres Z/c con listener p0=b0/y, IDs 0x1F41, 0x1F42 y 0x1F44, y el objeto b0/p seleccionado.
+
+Como el listener existe, Z/c.d() deriva a b0/y.e(id,obj), no al switch interno:
+- 0x1F41 → a0/b.C(1,peerId): outer -80/1.
+- 0x1F42 → a0/b.C(2,peerId): outer -80/2; coincide con la rama inbound modo 2 que elimina por peerId.
+- 0x1F44 → crea LY/a outer 0x12, escribe int32 peerId y lo añade a la cola mediante g0/b.j(); j() solo agrega el mensaje a la Vector, no añade más campos.
+
+El mismo ID 0x1F42 tiene otro destino si el Z/c fue creado sin listener: b0/l.s0() crea esa variante y Z/c.d():sswitch_8 llama x(true), pudiendo reentrar en D=10/-79/-30. Por tanto el ID aislado no basta para deducir acción; hay que inspeccionar el campo listener de cada instancia.
+
+El renderer D=11 T()→U() lee e.s0[] (objetos b0/d), mientras el input o1() consulta c0.c0 (objetos b0/p). No afirmo que sean la misma colección; la separación entre fuente visual y colección de selección queda como límite estático.
+
+
 ---
 
 ## 3. Paquetes de red observados en el flujo
