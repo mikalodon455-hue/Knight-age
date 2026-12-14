@@ -59,11 +59,9 @@ This is not a flat list. The page controls and page label are part of the D17 pr
 
 ## 4. Input path and the “learn with potential” action
 
-The input/update dispatcher `b0/y.o1()` uses a packed-switch base of 7. D=17 maps to `:pswitch_e`, which obtains the selected `Z/l` item and calls the shared `b0/y.A()` action builder.
+The input/update dispatcher `b0/y.o1()` uses a packed-switch base of 7. D=17 maps to `:pswitch_e`, which obtains the selected `Z/l` item and calls the shared `b0/y.A()` action builder. IA_Buenita's global caller audit found one `A()` call-site in `o1()`; that same call-site serves both D=1 and D=17, so the active state and `n0` guards must be preserved when interpreting its menu branches.
 
-One D17-eligible branch is guarded by:
-
-`Z/l.j == 0 && Z/l.k == 0 && Z/l.i != 0`.
+One D17-eligible branch is guarded by the selected record path's `j == 0`, `k == 0`, and `i != 0` values. The field owner/value derivation for `i` is not renamed here; in particular, do not conflate an instance-side `i` read with the separate template field `Z/q.i` documented by Section 09.
 
 For that branch, `A()` creates a local action labelled from:
 - `Z/Y.l4` = “Belajar dengan” (“Learn with”);
@@ -129,7 +127,7 @@ Key source ranges preserved in the compact evidence note:
 ## 8. Unresolved boundaries
 
 1. The domain name/purpose of the outer -44 mode-2 catalog and each category.
-2. The exact business meaning and unit of the fields `i/j/k/g/d/o/s` beyond their observed reads and guards.
+2. The exact business meaning and unit of the fields `i/j/k/g/d/o/s` beyond their observed reads and guards; the `i` value used in the eligibility/label path is not yet assigned to a specific semantic owner here.
 3. Whether outer +6/mode 3 is accepted, rejected, charged, or changes any player record server-side.
 4. Which inbound packet, if any, confirms or refreshes the D17 item/category data after the request.
 5. Runtime reachability of each eligibility branch and the exact behavior under malformed/truncated server payloads.
