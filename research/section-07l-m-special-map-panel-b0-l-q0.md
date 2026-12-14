@@ -32,7 +32,8 @@ El parámetro X que recibe es `Lf0/a.T/2` (centro horizontal de pantalla). Si `q
 | `w4` | número de filas dibujadas; inicializado estáticamente en 2 |
 
 Recursos:
-- `n4/m4`: texturas usadas para calcular dimensiones y límites del panel;
+- `n4`: textura usada para fijar el límite horizontal mínimo del panel;
+- `m4`: se consulta con `La0/b.J(m4)`, pero el resultado se descarta en este método;
 - `j4/k4`: atlas `Lg0/a` usados para dimensiones y bordes;
 - `U2`: textura repetida para componer el panel;
 - sprites `0x915` y `0x913`: iconos junto a los valores numéricos.
@@ -43,7 +44,7 @@ Recursos:
 
 1. Limita X a `screenWidth-0x55`.
 2. Obtiene el ancho útil de `n4`; si X queda demasiado a la izquierda, lo eleva a `width(n4)/frameCount + 0x5F`.
-3. Calcula el alto y ancho del panel desde `j4/k4`.
+3. Calcula el alto y ancho del panel desde `j4/k4`; también consulta `La0/b.J(m4)`, pero no conserva el resultado.
 4. Calcula cuántos segmentos de `U2` hacen falta para cubrir el ancho.
 5. Dibuja los segmentos centrales repetidos y los extremos izquierdo/derecho con `La0/b.t(...)`.
 6. Usa los márgenes de 15 px y segmentos de 20 px de alto para construir el marco.
