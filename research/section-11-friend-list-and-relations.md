@@ -114,7 +114,7 @@ The callback b0/y.e(int,Object) resolves the selected player ID from the associa
 
 ### 4.2 Clear
 
-Event 0x1f42 calls a0/b.C(0, playerId). The serializer writes outer -80, mode byte 0 and the int player ID.
+Event 0x1f42 is a listener-bound callback created by the D=11 row menu. It calls a0/b.C(2, playerId), so the serializer writes outer -80, mode byte 2 and the int player ID.
 
 This is a server-directed Clear request. The client does not immediately remove the b0/p from c0. The inbound mode-2 parser is the observed path that actually removes a matching record.
 
@@ -144,7 +144,7 @@ a0/b.C(BI) is the serializer used by the friend actions:
 - writes the supplied int only when the ID is not -1;
 - sends through the current g0/b connection wrapper and closes the LY/a message.
 
-The two state-11 friend actions use explicit player IDs: Clear uses mode 0; Make friend uses mode 1.
+The state-11 row-menu Clear action uses mode 2 with an explicit player ID. The separate D=8 “Make friend” action uses mode 1. Mode 0 is the full-list replacement/update path in the inbound parser, not the D=11 Clear request.
 
 The serializer also has call sites outside the friend list:
 - b0/y.o1() contains a separate mode-0 / integer-0 call in the D=20 “Auto reborn” option flow. It is not evidence of a friend-list fetch or a per-player Clear operation.
@@ -180,7 +180,7 @@ The D=16 / outer -99 screen remains separate and is not the source of the Make f
 4. State D=11 is titled “Friend”; an empty list displays “No friend”.
 5. Mode 3 updates p.e for a matching player ID; mode 2 removes a matching player ID.
 6. The state-11 row menu offers Chat player, Clear and Go to.
-7. Clear sends -80 mode 0 + player ID; Make friend sends -80 mode 1 + player ID from a separate entity-list context.
+7. Clear sends -80 mode 2 + player ID; Make friend sends -80 mode 1 + player ID from a separate D=8 entity-list context.
 8. Chat uses the Section 08 private-message flow; Go to uses outer 0x12 + player ID.
 
 ### Unresolved / not claimed
@@ -219,7 +219,7 @@ UI/actions:
   D=11 renderer -> b0/y.c0() -> c0 Vector rows
   friend row menu -> Chat player / Clear / Go to
     Chat player -> h0/b input -> Section 08 private message
-    Clear       -> a0/b.C(0, playerId) -> outer -80
+    Clear       -> a0/b.C(2, playerId) -> outer -80
     Go to       -> outer 0x12 + playerId
 
   separate D=8 a0 entity-list menu -> Make friend
