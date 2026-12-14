@@ -20531,26 +20531,28 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 0 | `e1()` | Reset/default path |
 | 1 | `k1(int)` | Outer -44 category/item selection screen (section 453) |
 | 2 | `W0()` | Outer -35 chest/inventory interface; tabs Peti and Inventaris (section 452) |
+| 3 | dynamic assignment in `b0/l.c0()` | Outer +29 notification table; renderer `w0()`; §270 |
 | 4 | `f1()` | `Peta` world-map viewer; local map asset + quest marker; §459 |
 | 7 | `V0()` | Auxiliary controller for narrow-layout outer -44 mode (section 453) |
 | 8 | `h1()` | Recent private-message inbox (`Pesan`); feed from outer 0x5C, §458 |
-| 9 | `U0()` | Screen/state initializer using entity `s0:[Z/a]`; exact purpose open |
+| 9 | `U0()` | Outer -76 server-fed quest/numbered list with `Z/a` records; §456 |
 | 11 | `a1()` | Outer -80 friends list (`Teman`); §457 |
-| 12 | `X0()` | Screen/state initializer; exact purpose open |
+| 12 | `X0()` | Outer -81 inventory-combination selector; “Menggabungkan/Inventaris”; §291 |
 | 13 | `c1(b0/e)` | Outer -86 trade interface with Inventory/Give/Receive tabs (section 454) |
 | 14 | `g1()` | Outer -91 two-column server-text list; category unknown (section 455) |
-| 15 | `m1(byte)` | Parameterized screen/state initializer; exact purpose open |
+| 15 | `m1(byte)` | Outer -96 ranking list; §405 |
 | 16 | `Y0()` | Outer -99 player-revenge list (section 450) |
 | 17 | `d1()` | Auxiliary controller for narrow-layout outer -44 mode 2 (section 453) |
 | 18 | `Z0()` | Outer -103 definition-backed selection list (sections 24–31) |
-| 19 | `i1()` | Screen/state initializer; exact purpose open |
-| 20 | `T0()` | Screen/state initializer; exact purpose open |
-| 21 | `j1()` | Screen/state initializer; exact purpose open |
-| 22 | `o1()` | Screen/state initializer; exact purpose open |
-| 23 | `b1()` | Screen/state initializer; exact purpose open |
-| 25 | `l1()` | Screen/state initializer; exact purpose open |
+| 19 | `i1()` | Local settings menu; §16 |
+| 20 | `T0()` | Local context menu; §17 |
+| 21 | `j1()` | Outer -107 student panel: Disciple/Status/Inventory; §387 |
+| 22 | inline branch in `o1()` | Auto function → “Auto reborn” subpanel from D=20; §17 |
+| 23 | `b1()` | Outer +50 P2 catalog title list; §18 |
+| 24 | inline branch in `o1()` | D=23 P2 catalog selection → body detail D=24; §18 |
+| 25 | `l1()` | Outer -70 tabbed panel state 25; §19 |
 
-Two additional writes assign `D` from runtime values rather than a nearby literal. They require call-site tracing before being mapped to further states. The absence of literal initializers for values 3, 5, 6, 10 and 24 does not prove those states are unused; they may be assigned dynamically or belong to other controllers.
+A global write scan across the original Smali finds two dynamically assigned states without a dedicated literal initializer in `b0/y`: D=3 is assigned by `b0/l.c0()` after inbound outer +29; D=10 is assigned at two external call sites (`b0/l.x()` and `Z/c.d()`) for the peer-detail/target-action flow (§07J). D=22 and D=24 are inline transitions inside `b0/y.o1()` rather than standalone initializer methods. No write to D=5 or D=6 was found in the recovered tree; that negative result is limited to the inspected APK and does not prove those values are impossible in another controller/version.
 
 ### 451.3. Confirmed shared list infrastructure
 
@@ -20565,17 +20567,28 @@ Two additional writes assign `D` from runtime values rather than a nearby litera
 ### 451.4. Coverage status
 
 Semantically identified states now include:
-- state 1: server-defined category/item selection;
-- state 2: chest/inventory;
+- state 1: server-defined category/item selection (§453);
+- state 2: chest/inventory (§452);
+- state 3: Notification table, inbound outer +29; §270;
 - state 4: `Peta` world-map viewer with local markers and quest/search hint; §459;
 - state 8: recent private-message inbox (`Pesan`), fed by outer 0x5C; §458;
+- state 9: outer -76 server-fed numbered quest list; §456;
+- state 10: peer-detail/target-action context reached from external callers; §07J;
 - state 11: friends list (outer -80; §457);
-- state 13: trade/transfer;
-- state 14: two-column server-text list, category unknown;
-- state 16: enemy/revenge list;
-- state 18: definition-backed selection/flag-change list.
+- state 12: inventory-combination selector (outer -81; §291);
+- state 13: trade/transfer (outer -86; §454);
+- state 14: two-column server-text list, category unknown (§455);
+- state 15: ranking list (outer -96; §405);
+- state 16: enemy/revenge list (outer -99; §450);
+- state 18: definition-backed selection/flag-change list (§§24–31);
+- state 19: local settings menu (§16);
+- state 20: local context menu (§17);
+- state 21: student/Disciple panel (§387);
+- state 22: Auto function / Auto reborn subpanel reached from D=20 (§17);
+- states 23/24: P2 catalog title/detail views (§18);
+- state 25: tabbed panel from outer -70 mode 1 (§19).
 
-States 0, 7, 17 have reset or auxiliary-layout roles. Other literal states remain to be classified.
+States 0, 7, 17 have reset or auxiliary-layout roles. D=5 and D=6 have no writes identified in the recovered Smali scan; they remain unclassified rather than being assumed active.
 
 ### 451.5. Next screen-audit work
 
