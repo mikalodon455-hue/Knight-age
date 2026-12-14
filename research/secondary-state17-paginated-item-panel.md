@@ -135,6 +135,20 @@ The skill detail menu documented in `research/section-14-skill-menu-and-shortcut
 
 The shared `A()` builder's `0x0BBC` branch is a different callback and has a different packet sender, but its presence alone does not make it a D17 action. The D17 mode-2 record parser leaves the required `Z/l.i` value at zero, so the callback's guard is not satisfied by fresh D17 records. Do not merge these distinct paths under a generic “Learn button” label.
 
+## 7. Additional catalog-refresh path: outer -100 pre-dispatch
+
+The main inbound handler `a0/a.n(LY/a;)` calls `M/a.V(LY/a;)` before its own opcode dispatcher. Inside `M/a.V()`, the `:pswitch_8` entry belongs to a packed-switch with base `-0x67`; its index is 3, so this is signed outer **-100**.
+
+That branch is a second server-fed catalog path:
+- It derives a width flag from the same `Lf0/a.T > 2 * b0/y.L2` threshold.
+- It reads a signed category index and returns early if negative.
+- It reads per-category values into `b0/y.N[category]` and `O[category]`.
+- It sets the shared heading `b0/y.N2` to `Z/Y.i4` (“What do you want to buy?”).
+- It reads an unsigned-byte item count and replaces that category's `b0/e.x0[category]` array with newly constructed `Z/l` records. The records resolve their template short through `Z/r.a`, then read `d`, `j`, `k`, `o`, `g`, `s`, nested `Z/o` parts, an optional `u/v/w/x` tail, and `y` UTF.
+- After parsing, it calls secondary `d0.I0()` when the width flag is true, calls primary `c0.M0()`, and resets the primary controller's `h/i` scroll fields.
+
+This branch also writes `Z/l.y`, but it does not write `Z/l.i`; the whole-tree writer scan still finds only the outer -44/mode-6 `iput-wide` for `i:J`. The branch refreshes shared catalog arrays/controllers; it does not itself assign D=17. Its existence does not establish that it is an ACK for a particular outer -100/subcommand-3 purchase request, nor does it prove a completed purchase or item delivery.
+
 ## 7. Evidence and hashes
 
 The following original decoded Smali files were hashed in artifact 16726140042:
@@ -169,7 +183,7 @@ Key source ranges:
 - `a0/b.smali:4144–4314`: outer -100 serializer `U(BIBII)`;
 - `a0/b.smali:5854–5910`: outer +6 serializer `g(BI)`;
 - `Z/S.smali:2047–2063, 2955–3023`: fallback English strings “Receive”, “Receive All”, “Free”, “Buy with”, “gold”, “gem”, “Learn with”; `Z/S.smali:2987–2999` sets the buy/learn headings;
-- `M/a.smali:5520–5953`: separate outer -100 pre-dispatch path that also writes `Z/l.y`.
+- `M/a.smali:5467–5998`: outer -100 pre-dispatch catalog refresh, including the second `Z/l.y` writer and calls to `d0.I0()` / `c0.M0()`.
 
 The original file hashes were independently recalculated from the nested `decoded-project-original.zip` in artifact 16726140042 and match the table above.
 
