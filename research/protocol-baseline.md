@@ -669,7 +669,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **w0 UI (sección 155):** outer -107/subcmd2 `w0:[Z/K]` se dibuja en pantalla D=30 junto con `v0:[Z/l]`. Muestra nombre `Z/N.b`, nivel `Z/K.c`, icono `Z/N.f`; placeholders usan `Z/K.l`. Es lista de habilidades, separada de m0/n0, V2/W2 y p0. REA #38/#37.
 
 
-- **Outer 112 / 0x70 (sección 156):** subcmd0 short + UTF para panel; subcmd1 groupCount byte, por grupo UTF label (posible split en dos) + optionCount byte y pares short optionValue + UTF optionLabel. Crea arrays y muestra menú D=24 con scroll y opciones. La semántica de cada opción y el callback outbound siguen pendientes. REA #38/#37.
+- **Outer 112 / 0x70 (sección 156):** subcmd0 signed short + UTF → `b0/y.f2/e2`; su renderer consumidor `b0/y.q0()` se ejecuta en D=0/E=2 (detalle en Sección 20). subcmd1 recibe groupCount byte, por grupo UTF label (posible split en dos) + optionCount byte y pares short optionValue + UTF optionLabel; esa ruta está separada en Sección 19 y no se amplía aquí. REA #38/#37.
 
 
 - **Outer 94 / 0x5E (sección 157):** un UTF; se añade al canal de sistema de chat (tipo 0), con deduplicación del último mensaje y límite de historial.
@@ -909,7 +909,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -68/-69 (0xBC/0xBB), sección 261, original REA workflow #440:** cada uno lee un signed short: -68→b0/e.U0 (int), -69→b0/e.t3 (short). b0/y muestra barra solo si t3>0; ancho = width(J2)×U0/t3 y etiqueta Z/Y.R4. Se documenta como numerador/denominador de progreso, significado de dominio sin resolver.
 
 
-- **Outer +112 (0x70), sección 262, original REA workflow #440:** signed byte subcommand. 0→signed short b0/y.f2 + UTF b0/y.e2. 1→signed byte groupCount; por grupo UTF heading dividido en 1/2 columnas, signed-byte itemCount y filas (signed short rowKey + UTF rowText); guarda en b0/e.y0, z0, b0/y.W1, página P[25], refresca l1/n1.
+- **Outer +112 (0x70), sección 262, original REA workflow #440:** signed byte subcommand. 0→signed short `b0/y.f2` + UTF `b0/y.e2`; su consumo UI en `b0/y.q0()` (D=0/E=2) está documentado en Sección 20. 1→signed byte groupCount; por grupo UTF heading dividido en 1/2 columnas, signed-byte itemCount y filas (signed short rowKey + UTF rowText); guarda en `b0/e.y0`, `z0`, `b0/y.W1`, página `P[25]` y refresca `l1/n1` (ruta de modo 1 reservada por Sección 19).
 - **Outer +94 (0x5E), sección 263, original REA workflow #440:** un modified UTF; añade texto general al feed mundial mediante b0/q.a(type0,text). Deduplica si coincide con el último, cuando hay >10 elimina los primeros 5, crea registro Lb0/p sin entidad y posiciona el primer mensaje respecto al jugador local. No es modal -70 ni chat atribuido a emisor.
 
 
