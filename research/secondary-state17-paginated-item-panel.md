@@ -29,6 +29,8 @@ The outer -44 parser allocates:
 - `b0/y.M` as the parallel category-label presentation data;
 - mode-2-specific category arrays `b0/y.N` and `b0/y.O`.
 
+It also sets the panel heading field `b0/y.N2` to `Z/Y.i4` (“What do you want to buy?”). Only mode 1 overwrites that heading with `Z/Y.j4` (“What do you want to learn?”). Since D17 is created exclusively by mode 2, its heading is explicitly the buy prompt; this independently confirms the catalog/purchase classification.
+
 Category labels arrive as modified UTF and are split through `b0/C.n` into one or two display strings according to the active width/layout branch. Mode 2 also reads the category value/flags used by the primary category view.
 
 For each item in a category, the mode-2 record parser consumes the following fields in order:
@@ -157,6 +159,7 @@ Key source ranges:
 - `b0/y.smali:35381–35422`: D17 initializer `d1()`;
 - `b0/y.smali:19460–19505`: D17 renderer dispatch;
 - `b0/y.smali:55201 onward`: paginated renderer `p0()`, including `y` display;
+- `b0/y.smali:74395 onward`: renderer `v0()` draws `N2` heading; outer -44 mode 2 sets it to “What do you want to buy?”;
 - `b0/y.smali:55035–55050`: D17 input branch;
 - `b0/y.smali:4633–5205`: shared `A()` action builder and the `i` guard;
 - `b0/y.smali:5087–5141`: “Receive Free” option construction (`0x0BB8`);
@@ -165,7 +168,7 @@ Key source ranges:
 - `b0/y.smali:39727–39820`: `0x2720/0x2721` purchase callback senders;
 - `a0/b.smali:4144–4314`: outer -100 serializer `U(BIBII)`;
 - `a0/b.smali:5854–5910`: outer +6 serializer `g(BI)`;
-- `Z/S.smali:2047–2063, 2955–3023`: fallback English strings “Receive”, “Receive All”, “Free”, “Buy with”, “gold”, “gem”, “Learn with”;
+- `Z/S.smali:2047–2063, 2955–3023`: fallback English strings “Receive”, “Receive All”, “Free”, “Buy with”, “gold”, “gem”, “Learn with”; `Z/S.smali:2987–2999` sets the buy/learn headings;
 - `M/a.smali:5520–5953`: separate outer -100 pre-dispatch path that also writes `Z/l.y`.
 
 The original file hashes were independently recalculated from the nested `decoded-project-original.zip` in artifact 16726140042 and match the table above.
