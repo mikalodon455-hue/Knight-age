@@ -40,7 +40,7 @@ The D=13 renderer uses `m` beside the localized “Power” label. The secondary
 
 ### Lifecycle limit (static only)
 
-The complete field-reference audit reported no explicit null assignment to `b0/y.l0`; `b0/y.M()` does not clear it. Thus the previous target reference can remain readable after a panel closes. If another UI context replaces `l0` before an inbound -79 response is processed, this handler has no visible ID/D guard to reject an association with the then-current target.
+The field audit found one explicit null write in `b0/y.o1()` after D=10 callback dispatch; `b0/y.M()` itself does not clear `l0`. Therefore lifetime is state-specific: a D=13 close through M() leaves the previous target readable, while D=10 selection cleanup clears `l0` and a later -79 takes the null-return branch. If another UI context replaces `l0` before a response, the handler has no visible ID/D guard to reject an association with the then-current target.
 
 This is a **static association limitation**, not proof that a late response, race, or incorrect UI update occurs at runtime. No runtime packet timing was tested.
 
@@ -99,7 +99,7 @@ The following statements are superseded or narrowed by the integrated evidence:
 
 1. Reconstruct D=10 end-to-end: all entry callers, renderer/input branches, exit paths and callback dispatch.
 2. Follow outer -30 from the D=10 target-action flow, including its response handler and any relation to events created by `t0()` (especially `0x2EE4`).
-3. Reconcile all D=10 callers with the target reference `l0`, including whether any context replaces it before a -79 response.
+3. D=10 callers, l0 replacement/nulling, and the -79 response lifetime are reconciled in §8; no runtime timing claim is made.
 4. Keep server-side trade validation, finalization, and actual transaction outcome explicitly unknown until server evidence exists.
 5. Runtime-test only if a suitable test environment is available; do not convert the static conditional /7→M()→/3 path into a claimed observed runtime behavior.
 
