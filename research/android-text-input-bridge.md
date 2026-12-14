@@ -1,6 +1,6 @@
 # Android text-input bridge — Chú Bé Rồng 2.5.0
 
-**Status:** static Smali trace of the original APK; initial scope completed, with one activation-path question still open.  
+**Status:** corrected and expanded static Smali trace of the original APK. The activation path is now resolved: h0/i.c() calls MainActivity.c(1, view), which reaches the Handler add/focus/IME path. No runtime execution was performed.  
 **Artifact:** package `com.bluedragonss.boysss`, version 2.5.0 / versionCode 292.  
 **Original APK SHA-256:** `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.  
 **Evidence:** original decoded project from Actions artifact `chube-rong-2.5.0-optimized-test`, run `49079229427`, commit `13af558afd5a691b02c5b122c2d936c41b23c2f5`. This trace was performed directly against the original Smali; it does not claim a new REA execution in this session.
@@ -128,3 +128,84 @@ This is a separate Activity-level touch interception path; it is not the same as
 - `smali/h0/b.smali`, `smali/b0/y.smali`, and other direct call sites: callers of `h0/i.c()` observed during cross-reference search.
 
 No game code was modified. No credentials or entered text values were collected or copied into this report.
+
+
+## 10. Model registration, identity and lifecycle
+
+### 10.1 Registration
+
+MainActivity static initialization creates MainActivity.k as an La0/b wrapper around a java.util.Vector and initializes the monotonically incremented counter MainActivity.l to zero.
+
+Every h0/i constructor:
+1. Initializes its text and cursor/configuration defaults.
+2. Creates its game-side callback object Z/c with event ID 0x3e8, targeting the model.
+3. Adds itself to the Vector held by MainActivity.k.
+4. Increments MainActivity.l and stores that value as its immutable model ID h0/i.s.
+
+The native view stores the same ID in g0/g.a. The bridge therefore resolves model/view pairs by integer identity, not by text or position.
+
+### 10.2 Removal and Activity teardown
+
+The only global-list removal found in the scanned source is MainActivity.onDestroy(): it calls removeAllElements() on the Vector, then invokes Process.killProcess(myPid()), followed by the superclass destroy call and billing cleanup. No per-field unregister/remove operation was found in the inspected h0/i paths. Do not infer that individual screen transitions remove models from the registry.
+
+The active native view is tracked separately in static MainActivity.j; its state is tracked in static MainActivity.i. These are single global slots, not a per-model map.
+
+### 10.3 Direct integration points
+
+The original Smali contains direct new-instance h0/i sites in b0/B, b0/g, b0/j, b0/v, h0/b and h0/d. Those callers belong to other screen/helper domains; this report records them only as bridge clients and does not repeat their business logic. Direct h0/i.c() activation calls occur in h0/b, multiple b0/y paths, and the model's own update path h0/i.j(). The b0/y inventory callers are covered by Section 09; login and character-form semantics remain with their respective sections.
+
+h0/i.j() can reopen the native view by calling c() when the shared touch/update flags are active and the model rectangle passes Lf0/a.p(a,b,c,d). This establishes a second activation route through the game-side component update, without requiring the screen-specific caller to create a new model.
+
+## 11. Corrected activation and dispatch sequence
+
+The complete source-level open path is:
+
+1. A screen/helper or the model's own update path calls h0/i.c().
+2. h0/i.c() clears the current model text with b(), sets h0/i.e=true, sets the global g0/g.f=true, constructs/configures the native g0/g view, marks it visible and enabled, and assigns the model ID to g0/g.a.
+3. It calls MainActivity.c(1, view). MainActivity.c writes static MainActivity.i=1 and MainActivity.j=view, then starts p/a.
+4. Both p/a discriminator branches call Looper.prepare() and send an empty message to the Activity's p/b Handler. The worker does not call Looper.loop(); it posts to the already-created Handler.
+5. p/b.handleMessage() reads the shared state. For state 1 it adds MainActivity.j to root MainActivity.d, resets i=0, requests focus, sets focusable/focusable-in-touch-mode, and calls InputMethodManager.showSoftInput(view,0).
+6. For state 2 it removes the current view from MainActivity.d, resets i=0 and clears MainActivity.j. State 0 performs no add/remove action; other values fall through without a state-specific operation.
+
+Because the Handler reads shared static i/j when its message is handled, not immutable values carried by the message, overlapping open/close requests share one mutable dispatch slot. This is a code-structure observation only; whether it produces a race on a particular device requires runtime testing.
+
+## 12. Additional close and cleanup paths
+
+- g0/f.onEditorAction() closes for IME action IDs 4, 5 or 6. It hides the IME, finds the model by g0/g.a, copies the native text through h0/i.i(), clears h0/i.e, and requests state 2. It also clears the active h0/b helper and applicable b0/y helper input state.
+- g0/g.onKeyDown() applies the same synchronization/close path to key codes 66 (Enter) and 4 (Back). Key code 0xB0 is consumed by a dedicated return-true branch; other keys delegate to the superclass.
+- g0/g.onFocusChanged(false,...) hides the keyboard, syncs the matching model, requests state 2 and sets the view invisible. On focus gain, it requests the soft keyboard unless Lf0/a.g0 is non-null.
+- MainActivity.dispatchTouchEvent() checks global g0/g.f. It matches the active view ID against MainActivity.k, compares event Y with g0/g.d - g0/g.e, and on the qualifying side of that threshold clears the global flag and schedules state 2. It also clears active flags on h0/b and current b0/y input helpers before delegating to Activity.dispatchTouchEvent().
+- g0/g.onTouchEvent() scans the registered models and checks a rectangular region associated with the matching field. When the hit test succeeds, it clears the model via h0/i.b() and sets the native EditText text to the empty string. This is a field-local clear path, not a general close.
+- M/a.m() is another explicit cleanup path: if a current native view exists, it hides the IME, finds the matching model, copies an empty string into it, clears its active flag, and requests state 2. It then schedules the handler cleanup when a current view remains.
+- h0/i.e(0x3e8, ...) invokes h0/i.a(), which deletes the character immediately before the model caret and recalculates the display/cursor state. This is the model callback associated with the constructor-created Z/c object.
+
+## 13. Corrected findings and remaining limits
+
+### Confirmed from original Smali
+
+- h0/i.c() does call MainActivity.c(1, view). The earlier statement in this file that it passed state 0 was incorrect and is superseded by the corrected sequence above.
+- The complete client-side add/focus/show-keyboard path is identified through MainActivity.c, p/a and p/b.
+- Each h0/i model registers in a global Vector and receives an incrementing ID; the native g0/g view carries the same ID.
+- The model registry is cleared in MainActivity.onDestroy(); no per-model removal was found in the inspected paths.
+- Several independent paths synchronize text and request state-2 removal.
+- The bridge has a global active view and a global state integer, so it supports one active native EditText slot at a time in this implementation.
+
+### Not established
+
+- Actual native text painting behavior, because g0/g.onDraw() omits a superclass call and no runtime inspection was performed.
+- Whether every IME action ID corresponds to a distinct user-visible action; the code treats 4, 5 and 6 alike.
+- Whether overlapping activation/close calls cause a visible race on device.
+- Whether the model Vector grows substantially during a long session; the code shows registration and Activity teardown clearing, but no runtime lifecycle measurements.
+- Any behavior of the remote server: this bridge is a local Android/UI integration and the text's eventual business meaning belongs to the calling screen.
+
+## 14. Source paths and evidence scope
+
+In addition to the paths listed above, the corrected cross-reference includes:
+- smali/h0/i.smali: constructor registration, native view creation/activation, model callbacks, update-triggered reopen and display/cursor synchronization.
+- smali/com/blue/dragonball/MainActivity.smali: static registry, c(int,g0/g), Activity touch dispatch and onDestroy.
+- smali/p/a.smali and smali/p/b.smali: worker-to-Handler dispatch and state 0/1/2 behavior.
+- smali/g0/g.smali and smali/g0/f.smali: native view text synchronization, focus, touch, key and IME callbacks.
+- smali/M/a.smali: explicit native-input cleanup path.
+- smali/h0/b.smali, smali/b0/y.smali, smali/b0/B.smali, smali/b0/g.smali, smali/b0/j.smali, smali/b0/v.smali and smali/h0/d.smali: direct model creation/activation integration points; their screen-specific semantics are outside this section.
+
+Evidence remains static Smali from the original APK with SHA-256 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448. No runtime execution, live input testing, packet capture or APK modification was performed.
