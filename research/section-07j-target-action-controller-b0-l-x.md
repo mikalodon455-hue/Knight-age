@@ -15,7 +15,7 @@ Es el despachador central de acción sobre el objetivo actual. No es únicamente
 
 También consulta los triggers `O()/P()` de `b0/e` y la skill seleccionada `p0:LZ/K`.
 
-El parámetro booleano `p1` tiene un efecto concreto: cuando es false ejecuta primero una comprobación/limpieza de botones de los triggers cercanos `O()/P()`; cuando es true salta esa limpieza y continúa con el despacho. No se asigna un nombre semántico más fuerte al parámetro.
+El parámetro booleano `p1` tiene un efecto concreto: cuando es false ejecuta primero una comprobación/limpieza de botones de los triggers cercanos `O()/P()`; cuando es true salta esa limpieza y continúa con el despacho. No se asigna un nombre semántico más fuerte al parámetro. La búsqueda global de invocaciones directas de x(Z) encontró diez call-sites en Smali y todos pasan true: seis desde h(), uno desde w(), uno desde y(), uno desde A() y uno desde Z/c.d(). No se encontró un caller directo que pase false; por tanto la rama p1=false existe en el método, pero queda sin invocación estática desde los callers decodificados revisados (sin excluir reflexión/código externo no observado).
 
 ---
 
@@ -267,7 +267,7 @@ El flujo completo es, por tanto, selección `w` → validación `T/q` → despac
 2. Seguir el opcode 33 para confirmar las acciones remotas de cada plantilla `Z/A`.
 3. Seguir el opcode -20 y la respuesta para confirmar el resultado de recoger cada ID `Z/q`.
 4. Los eventos 0x2B69 (Trade) y 0x2EE4 (entrada indirecta A→x) están delimitados; quedan pendientes los significados de negocio/resultado de 0x2B68, 0x7D3/0x7D4 y 0x1AF37.
-5. Seguir los callers de `x(true)` y `x(false)` para cerrar el significado del booleano.
+5. Callers de x(Z) contrastados: diez invocaciones directas, todas con true; no se encontró call-site false. La rama false queda sin caller estático conocido.
 6. La ruta de skill se conecta con `b0/e.G0()`, `v0()`, `e1()` y `u0()`, ya documentados en Sección 07A; falta integrar los productores de cada skill y sus tablas de datos.
 7. El render/input de D=10 y la dispatch path de Z/c están cubiertos en §2.10; quedan fuera otros menús genéricos que reutilizan el framework LZ/c.
 
