@@ -55,7 +55,7 @@ The localized pagination resources are:
 - `Z/Y.G5` and `Z/Y.H5`: previous/next page prompts;
 - `Z/Y.F5`: page indicator/label.
 
-For each visible record, `p0()` draws the item template text and nested option/quantity information. It also reads `Z/l.y`, compares it to the local player's name, and then draws the string. The boolean result of `String.equals()` is not captured or used, so no filtering or special ownership styling can be attributed to that comparison. The exact domain meaning of the UTF field `y` remains unknown.
+For each visible record, `p0()` draws the item template text and nested option/quantity information. It also reads `Z/l.y`, compares it to the local player's name, and then draws the string. The boolean result of `String.equals()` is not captured or used, so no filtering or special ownership styling can be attributed to that comparison. The exact domain meaning of the UTF field `y` remains unknown. A separate pre-dispatch branch in `M/a.V()` for outer signed -100 also writes `Z/l.y` (the `:pswitch_8` entry in its packed-switch base -0x67); this is another producer of the same auxiliary text field, not evidence that the field means seller, owner or player name.
 
 ## 4. Shared action builder and the important reachability correction
 
