@@ -126,7 +126,7 @@ Si `v4` tiene menos de dos elementos o algún registro no contiene dos campos, `
 
 ## 7. Origen de los datos — a0/a.y() y opcode 0x18
 
-El dispatcher de paquetes `La0/a.n(LY/a;)` enruta el opcode `0x18` a `La0/a.y(LY/a;)`. Los subcomandos que alimentan el panel son:
+El dispatcher de paquetes `La0/a.n(LY/a;)` enruta el opcode `0x18` a `La0/a.y(LY/a;)` (`a0/a.smali:15871–16709`). `LM/a.i()` devuelve directamente `System.currentTimeMillis()`. Los subcomandos que alimentan el panel son:
 
 ### Subcomando 0
 - lee un String UTF que no usa el renderer;
