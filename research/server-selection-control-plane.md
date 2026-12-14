@@ -11729,6 +11729,8 @@ Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7
 | 0xFA0 | La/a.a | -51: byte 2 + UTF vacío + int32 |
 | 0xFA1 | La/a.a | -50: int32 |
 
+La tabla documenta el enlace de cliente entre callback y serializer, no la operación server-side ni su resultado.
+
 ### 241.5. Callbacks 0x271C/0x271D: entrada numérica y outer -100 mode 0
 
 Estos dos callbacks del constructor A() no envían inmediatamente. e() abre un diálogo de texto y b0/y.b(String,String) interpreta el valor según el modo local que dejó el callback.
