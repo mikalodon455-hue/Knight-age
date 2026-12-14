@@ -239,6 +239,12 @@ La selección de un callback 0x2B6B envía outer -30 con byte 0x40, int32 peer I
 
 **Lifetime:** el handler -79 usa solo c0.l0, descarta el int32 y no valida D/ID. El cierre D=13 por M() conserva l0; la selección D=10 por o1() lo pone null después del callback. El parser -30/0x3F no comprueba D ni l0, por lo que su lista puede actualizarse sin la misma guarda de target. Son límites estáticos, no afirmaciones sobre timing runtime.
 
+**Respuestas/handlers de los otros callbacks (solo estructura de cliente):**
+- Outer -80 (0xB0), usado por 0x2B68 como byte 1 + int32 peerId: inbound a0/a.n() → :pswitch_1d lee un byte de modo. El modo 0 reemplaza c0.c0 con count unsigned y registros (int peerId, cinco shorts, UTF X, boolean, UTF adicional); el modo 3 lee int peerId y actualiza el booleano de la fila coincidente; el modo 2 lee int peerId y elimina la fila coincidente. No existe rama inbound modo 1 en este handler, así que no afirmo qué respuesta exacta sigue al request 1.
+- Outer -59 (0xC5), usado por 0x7D3/0x7D4 como byte0 + byte3/4 + int peerId: inbound M/a.V reconoce outer -59 y lee un solo byte; asigna Lf0/a.n1 = (byte == 1). El handler no lee peerId ni submodo, por lo que no demuestra correlación con un peer o con el byte 3/4.
+- Callback 0x1AF37 crea un submenú local con IDs 0x1AF2D, 0x1AF2E y 0x1AF2F. En Z/c.d(), el packed-switch 0x1AF2E mapea 0x1AF2E a outer -15 sin payload y 0x1AF2F a outer -16 sin payload; 0x1AF2D no tiene branch en el dispatcher Z/c.d() inspeccionado. No se asigna nombre de negocio a estos comandos.
+
+
 ---
 
 ## 3. Paquetes de red observados en el flujo
@@ -274,7 +280,7 @@ El flujo completo es, por tanto, selección `w` → validación `T/q` → despac
 1. El ciclo -79/-30 D=10 y su menú dinámico 0x3F/0x40 están documentados en §2.10; queda sin confirmar el resultado servidor de la selección 0x40 y el opcode de cualquier respuesta posterior.
 2. Seguir el opcode 33 para confirmar las acciones remotas de cada plantilla `Z/A`.
 3. Seguir el opcode -20 y la respuesta para confirmar el resultado de recoger cada ID `Z/q`.
-4. Los formatos outbound de 0x2B68, 0x2B69, 0x7D3 y 0x7D4 están identificados en §2.10; quedan pendientes los significados de negocio y sus handlers inbound/respuestas, además de los listeners de 0x1AF2D/0x1AF2E creados por 0x1AF37.
+4. Los formatos outbound y handlers inbound del cliente para 0x2B68, 0x2B69, 0x7D3/0x7D4 y 0x1AF37 están mapeados en §2.10; quedan pendientes los significados de negocio y la correlación/resultado del servidor (el cliente no tiene rama inbound -80/1 ni correlación peer en -59).
 5. Callers de x(Z) contrastados: diez invocaciones directas, todas con true; no se encontró call-site false. La rama false queda sin caller estático conocido.
 6. La ruta de skill se conecta con `b0/e.G0()`, `v0()`, `e1()` y `u0()`, ya documentados en Sección 07A; falta integrar los productores de cada skill y sus tablas de datos.
 7. El render/input de D=10 y la dispatch path de Z/c están cubiertos en §2.10; quedan fuera otros menús genéricos que reutilizan el framework LZ/c.
