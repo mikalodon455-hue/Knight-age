@@ -315,3 +315,33 @@ The `:pswitch_14` handler belongs to the outer -44 packed-switch entry (packed-s
 D17 renders `b0/e.x0` category arrays of `Z/l` records through `b0/y.p0()`, with page hints G5/H5 and page label F5. The D17 input slot calls `A()` on the selected item. When `j==0`, `k==0`, and `i!=0`, it creates the local label “Belajar dengan [formatted i] potential” (Z/Y.l4 + Y4), callback 0x0BBC. The callback calls `a0/b.g(3,itemDefinitionId)`, outer +6 with byte 3 and short item-definition ID.
 
 The A() method's other generic actions (Beli dengan; Terima item) are guarded by other record flags or n0 modes 8/4 and should not be attributed to D17's n0=2 branch. The semantic category of the Z/l catalog and the server-side effect of +6/3 remain open.
+
+
+## 19. Cross-state reconciliation: D8 inbox, D11 friends, D13 trade and D14 paired-string selector
+
+These nearby controllers share `b0/y` and some generic callback/render code, but they are separate data models and must not be collapsed into one “peer list” or one transaction flow.
+
+| State | Inbound family | Local collection/model | Confirmed user-facing role | Outbound action boundary |
+|---:|---|---|---|---|
+| D=8 | outer 0x5C; peer-history append 0x2C | `a0:Vector<b0/p>` plus per-peer `Z/j` history | Recent private-message inbox (“Pesan”) | Chat sends -72 [peerId:int32][modified UTF]; friend request callback sends -80/1 |
+| D=11 | outer -80 modes 0/2/3 | `c0:Vector<b0/p>`, each wrapper points to `b0/e` | Friends (“Teman”), with name, online/offline and Power text | Row-menu Clear is listener-bound 0x1F42 → `b0/y.e()` → -80/2 + peerId; Chat → -72; “bergeser ke” → 0x12 + peerId |
+| D=13 | outer -86, with shared peer metadata -79 | primary Give `d0`, Receive `e0`, shared peer object in `l0) | Trade/transfer panel | Offer -86/2; local ready -86/7; /4 handler exists but callback producer 0x1B59 was not found |
+| D=14 | outer -91 | parallel `K[]/L[]` strings | Two-column server-fed selector; category unknown | selected row index as one signed byte under outer -91 |
+
+### D11 correction: Clear is mode 2, not mode 0
+
+The first version of `research/section-11-friend-list-and-relations.md` incorrectly stated that the D=11 Clear row action sends -80/mode 0. The evidence file `research/evidence/section-24/d11-friend-list-smali.md` and the central baseline §457.6 establish the actual route:
+
+`o1()` builds callback 0x1F42 with listener `b0/y` → `Z/c.d()` prioritizes the listener → `b0/y.e(0x1F42, b0/p)` → `a0/b.C(2, peerId)` → outer -80 body `[mode 2][peerId:int32]`.
+
+Inbound -80/mode 2 removes the matching `b0/p` from `c0`. Inbound mode 0 is the full-list replacement parser and is **not** the Clear request. The standalone section-11 report has been corrected accordingly (commit `b896f06323316ace9455151f7276401f4c4e6372`). The similarly numbered callback 0x1F42 constructed without a listener in `b0/l.s0()` has a different destination (`b0/l.x(true)`); callback IDs must always be interpreted with their constructor/listener context.
+
+### D8/D11 relationship and non-equivalence
+
+D8's global recent-message inbox is populated by entity-backed 0x5C notifications. Its per-peer history is appended through the 0x2C handler; this is not proven to be an ACK for outbound -72. D11's `c0` is a separate friend list updated by outer -80. The D8 “Make friend” action sends -80/1; D11 row-menu Clear sends -80/2. Neither request is optimistically applied to the local collection, and the inspected -80 parser has no inbound mode-1 branch.
+
+### D14 isolation
+
+D14 does not use `b0/p`, peer IDs or the friend/revenge labels. It replaces two parallel UTF arrays and sends only the selected index. The adjacent “Teman”, “Musuh” and “Tidak ada teman” localization strings are confirmed to belong to D11/D16, not D14.
+
+References: `research/evidence/section-24/d8-private-message-inbox-smali.md`, `d11-friend-list-smali.md`, `d13-trade-ui-smali.md`, `d14-list-selection-smali.md`; full screen reports §§08, 11, 10 and central baseline §§454, 457–459.
