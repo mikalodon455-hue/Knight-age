@@ -1948,6 +1948,9 @@ These IDs are the first numeric argument passed to `b0/l.m()`; they are client e
 
 ## 65. Outer -86 (0xAA): player trade request and acceptance flow
 
+**Estado documental:** reconstrucción preliminar del protocolo de invitación. Para el ciclo integrado de intercambio y sus límites de cierre, usar como referencia canónica §454; esta sección conserva evidencia inicial de callbacks y dirección de subcomandos.
+
+
 **Evidence scope:** REA #37 decoded Smali only. Outbound serializer: `a0/b.R(BIBI)`; menu callbacks: `Z/c.d()`; menu builders: `b0/l.O(I)` and `b0/l.O0()`; inbound dispatcher: `a0/a.n(LY/a;)`, handler for outer -86.
 
 ### Outbound wire schema
@@ -2019,6 +2022,9 @@ The same subcommand number is directionally asymmetric. The server response to a
 
 ## 66. Outer -86 trade panel: item offers, removal, cancel, and final action
 
+**Nota de integración/cierre:** §454 es la descripción consolidada del estado D=13. El handler inbound /7 invoca M() solo en el controlador primario cuando su flag de actividad está activo. M() no es un cierre trade-exclusivo: si D=13 y z=false puede emitir outbound /3; el handler /7 establece y=true, pero no z=true. No asumir que /7 suprime /3.
+
+
 **Evidence scope:** REA #37 decoded Smali only. Main methods: `b0/y.c1(Lb0/e;)` (trade-panel setup), `b0/y.e(ILjava/lang/Object;)` (panel callbacks), `b0/y.M()` (panel close), and the outer -86 handler in `a0/a.n()`.
 
 ### Trade-panel entry and two-pane state
@@ -2074,46 +2080,51 @@ The inbound parser does not expose a subcommand-3 or subcommand-4 branch in this
 - `smali/b0/y.smali`: trade-panel setup `c1()`, callback `e()`, layout `G0()`, and close `M()`.
 
 
-## 67. Outer -79: peer metadata request used when entering the trade panel
+## 67. Outer -79: peer metadata request/response shared by multiple UI contexts
 
-**Evidence scope:** REA #37 decoded Smali only. Outbound serializer: `a0/b.N(I)`; inbound handler: `a0/a.n()` case for outer -79; call site: outer -86/subcommand-1 handling; UI consumer: `b0/y.W(La0/b;Lb0/e;)`.
+**Evidence scope:** APK original 2.5.0, Smali estático. Sender `a0/b.N(I)`; inbound handler `a0/a.n()` case `:pswitch_1c`; target slot `b0/y.l0`.
 
-### Outbound request
+### Outbound request and exhaustive callers
 
-After inbound outer -86 subcommand 1 resolves the peer, calls `b0/y.c1(peer)` to enter trade screen state 13, and rebuilds the UI, the client sends outer **-79 (0xB1)** with one int32: the peer entity ID.
+`a0/b.N(int)` constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID. La búsqueda global de `La0/b;->N(I)V` en el Smali completo devuelve tres call-sites:
+
+| Caller | Contexto que prepara | Estado | Secuencia demostrada |
+|---|---|---:|---|
+| `a0/a.n(LY/a;)V`, aprox. línea 28630 | inbound outer -86/subcmd 1 | D=13 | resuelve peer → `c1(peer)` → `n1()` → `N(peerId)` |
+| `b0/l.x(Z)V`, aprox. línea 51901 | interacción desde `b0/l` | D=10 | asigna D=10, guarda `b0/e.I0` en `l0`, `n1()` → `N(peerId)` |
+| `Z/c.d()V`, aprox. línea 2296 | callback/contexto de `Z/c` | D=10 | asigna D=10, guarda `b0/e.I0` en `l0`, `n1()` → `N(peerId)` |
+
+La búsqueda global de `Lb0/y;->c1(Lb0/e;)V` devuelve un solo caller: `a0/a.n()` en la ruta inbound -86/1. Por tanto, D=13 es la interfaz de intercambio documentada en §454; los otros dos callers de -79 preparan D=10 y no llaman a `c1()`.
 
 ### Inbound response
 
-The outer -79 handler:
-1. calls the client loading/progress helper `b0/H.a()`;
-2. reads one int32 and consumes it without storing or comparing it in this branch;
-3. resolves the peer from the trade UI's `b0/y.l0` field;
-4. if that peer exists, reads an int64 into entity field `m` and a modified UTF string into entity field `W0`.
+El packed-switch de `a0/a.n()` asigna outer **-79** a `:pswitch_1c` (base `-0x58`, décima entrada). La rama:
+1. llama `b0/H.a()`;
+2. lee un int32 y descarta su valor;
+3. consulta únicamente `Lf0/a.c0.l0`;
+4. si `c0.l0` es null, cierra el mensaje y retorna sin consumir la cola;
+5. si existe, lee int64 → `b0/e.m` y modified UTF → `b0/e.W0`.
 
-If the peer reference is absent, the handler returns after the first int32; it does not read the long/string tail in that branch.
+No compara el int32 recibido con el peer seleccionado ni comprueba el valor de D. La asociación observada es con el objeto apuntado por el `l0` actual del controlador primario. No hay correlación explícita demostrada por ID en este handler.
 
-### UI meaning established by the consumer
+En D=13 con pantalla ancha, `c1(peer)` asigna la misma referencia `peer` a `l0` del controlador primario y del secundario `Lf0/a.d0`; el handler -79 consulta solo `c0.l0`. Como ambas referencias apuntan al mismo objeto `b0/e`, la respuesta modifica ese objeto compartido, no busca ni actualiza una entidad por medio de la instancia secundaria.
 
-The trade-panel renderer `b0/y.W(La0/b;Lb0/e;)` checks whether the peer's `m` value is positive. When it is, it displays the peer name (local entity name via `H()`, otherwise `W0`) and formats `m` beside localization string `Z/Y.Q2`. The Indonesian string table assigns `Q2` the literal **“Power”**.
+### UI consumer and semantic limit
 
-Therefore this message supplies a peer display-name field and a numeric value presented by the client as **Power**. The formula/source of that Power value is not established here. Do not relabel it as currency, level, HP, or damage.
+El renderer de D=13 consume `b0/e.m` junto al texto localizado `Z/Y.Q2` (“Power”) y puede mostrar `b0/e.W0` como línea adicional. El significado de `m` como Power se apoya en esa etiqueta de UI; la fórmula/unidad del valor y el significado exacto de `W0` no quedan establecidos por el parser.
 
-### Relationship and boundaries
+La reutilización del mismo sender y de los campos `m/W0` por callers D=10 impide clasificar outer -79 como exclusivamente “trade” o exclusivamente “profile”. La función confirmada a nivel de protocolo es una consulta/respuesta de metadatos de peer asociada al target UI actual.
 
-- The request is issued as part of the trade-panel entry path after the trade request has been accepted/processed.
-- The first int32 in the response is consumed but not used to resolve the peer in this handler; the peer association comes from the already-populated `l0` UI field.
-- The int64 and UTF tail are conditional on that peer reference being non-null.
-- The code shows the UI meaning of the numeric value, but not how the server calculates it or whether it is authoritative.
-
-**Implementation consequence:** model outer -79 separately from outer -86. Preserve the request's int32 peer ID and the inbound conditional layout (discarded int32, then int64 + modified UTF only when the trade peer reference exists). Store the long/string on the peer entity and keep the displayed label “Power” without inventing a formula.
+**Implementation consequence:** mantener -79 separado de -86; preservar el int32 outbound, el int32 inbound consumido, y la cola condicional int64 + modified UTF cuando `c0.l0 != null`. No inventar validación/correlación por ID ni atribuir la respuesta solo a D=13.
 
 ## 67 source files inspected
 
-- `smali/a0/b.smali`: outbound outer -79 serializer `N(I)`.
-- `smali/a0/a.smali`: inbound outer -79 handler.
-- `smali/b0/y.smali`: trade entry and peer metadata renderer.
-- `smali/Z/Y.smali`: localization string `Q2` (“Power”).
-
+- `a0/b.smali`: outbound outer -79 serializer `N(I)`.
+- `a0/a.smali`: inbound outer -79 handler.
+- `b0/y.smali`: `c1()`, `l0`, D=13 rendering and peer metadata consumer.
+- `b0/l.smali`: D=10 caller `x(Z)`.
+- `Z/c.smali`: D=10 caller `d()`.
+- `b0/e.smali`: peer fields `m` and `W0`.
 
 ## 68. Outer -45 (0xD3): one-byte action-control commands from the entity action controller
 
@@ -13754,11 +13765,11 @@ b0/l.O busca la entidad activa. Si existe, abre un diálogo cuyo texto combina e
 
 Ambos callbacks reciben el objeto b0/e como dato.
 
-### 294.2. mode 1: abrir ficha de entidad
+### 294.2. mode 1: abrir el panel D=13 (interpretación anterior supersedida)
 
 Lee int32 entityId, busca la entidad mediante b0/l.D(entityId) y, si existe, llama b0/y.c1(entity).
 
-c1() configura la vista D=13, limpia colecciones de detalle, conserva la entidad en b0/y.l0 y puede crear una vista secundaria si el espacio de UI lo permite. Por tanto, mode1 abre la ficha de una entidad existente, no crea ni mueve esa entidad.
+La lectura antigua de este bloque como “ficha genérica de entidad” queda **supersedida** por la reconstrucción end-to-end de §454.3: c1() prepara D=13, la interfaz de intercambio con pestañas Inventory/Give/Receive. El mismo c1() solo tiene este caller inbound -86/1 en el Smali completo; los callers adicionales de outer -79 preparan D=10 y no abren D=13. No mantener dos interpretaciones de D=13.
 
 ### 294.3. Límites
 
@@ -18633,47 +18644,40 @@ The acknowledgement is conditional on the four version comparisons passing. The 
 - Send +13 only after the same version gate/reload sequence if reproducing observed client behavior.
 
 
-## 416. Outer -79 is the player-profile detail query/response; outer -86 mode 1 is one trigger that opens the profile
+## 416. Outer -79: peer metadata request/response reused by D=13 and D=10
 
-**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.N(int)`; inbound `a0/a.n` packed-switch entry `-0x4F -> :pswitch_1c`; profile initializer `b0/y.c1(entity)`; renderer in `b0/y`.
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.N(int)`; inbound parser `a0/a.n` packed-switch entry `-0x4F -> :pswitch_1c`; peer slot `b0/y.l0`.
 
-### 416.1. Outbound detail request
+### 416.1. Exhaustive outbound call-sites
 
-`La0/b.N(int)` constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID.
+The sender constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID. A global search of the decoded Smali finds exactly three invocations:
 
-Recovered callers include:
-- outer -86 mode 1: the server supplies a target entity ID, the client resolves it, opens its profile through `b0/y.c1(entity)`, then sends -79 with that entity's ID;
-- direct interaction paths in `Z/c` and `b0/l`, which send the ID of the current secondary/target entity `b0/e.I0`.
+- `a0/a.n(LY/a;)V`, approx. line 28630: inbound outer -86/subcommand 1 resolves the peer, calls `b0/y.c1(peer)`, initializes D=13, and sends -79 with the peer ID.
+- `b0/l.x(Z)V`, approx. line 51901: prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
+- `Z/c.d()V`, approx. line 2296: prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
 
-### 416.2. Inbound outer -79 detail payload
+A global search of `Lb0/y;->c1(Lb0/e;)V` finds only the first call-site. Thus D=13 is opened only by inbound -86/1; the two other -79 callers are D=10 and do not call `c1()`.
+
+### 416.2. Inbound outer -79 payload and association
 
 The receive parser:
-1. calls `b0/H.a()` to prepare/reset the relevant UI;
+1. calls `b0/H.a()`;
 2. reads one int32 and consumes it without storing or validating it;
-3. obtains the currently selected profile target `b0/y.l0`;
-4. if no target exists, closes the message and returns;
-5. otherwise reads:
-   - int64 -> `b0/e.m`;
-   - modified UTF -> `b0/e.W0`.
+3. obtains the current target from `Lf0/a.c0.l0`;
+4. if that reference is null, closes the message and returns without reading the remaining fields;
+5. otherwise reads int64 → `b0/e.m` and modified UTF → `b0/e.W0`.
 
-The response is therefore associated with the currently open profile object, not by an explicit client-side lookup using the consumed int32.
+This branch does not compare the consumed int32 with the selected peer and does not check the current screen state D. The association shown by the client is therefore the primary controller's current `l0` reference, not an explicit correlation-ID lookup. Do not claim a runtime race; the static limitation is simply that the handler has no visible ID match or D guard.
 
-### 416.3. Confirmed profile display
+### 416.3. Wide D=13 layout and shared peer object
 
-`b0/y.c1(entity)` sets screen state **D=13**, stores the target entity as `l0`, and configures the profile panel/tab layout.
+When the width condition in `b0/y.c1(peer)` is met, it creates `Lf0/a.d0` as a secondary D=13 controller and assigns the same peer object to both primary and secondary `l0` fields. The inbound -79 handler reads only `Lf0/a.c0.l0`; because both fields point to the same entity object, the metadata is stored on the shared `b0/e` object. The handler does not select the secondary controller or perform a second update through it.
 
-The D=13 renderer consumes:
-- `b0/e.m` under localized label `Z/Y.Q2` = **“Power”**, formatted through `LM/a.r(long)`;
-- `b0/e.W0` as an additional profile text line (its exact label/meaning is not assigned here).
+### 416.4. Meaning and correction of the older interpretation
 
-Thus -79 is a player-profile detail request/response carrying at least the displayed Power value and one additional text field.
+In D=13, the renderer presents `b0/e.m` with localization `Z/Y.Q2` (“Power”) and may show `b0/e.W0` as a second line. The parser and the shared sender do not establish the formula/unit of `m` or the semantic label of `W0`.
 
-### 416.4. Relation to outer -86 and limits
-
-Outer -86 mode 1 reads a target entity ID, resolves the entity, calls `c1(entity)`, and then sends -79/[int32 entityId]. This is a server-directed profile-open flow followed by a client detail query. Other direct UI paths also send -79 for `b0/e.I0`, so -86 is not the only trigger.
-
-The first int32 in the -79 response is consumed but not validated. Do not assume it is a correlation ID without server-side evidence. The int64 Power value's unit/scale and the UTF field's semantic label remain unknown.
-
+This section's older title “player-profile detail query/response” was too narrow and is superseded by the cross-context call-site audit: outer -79 is a peer-metadata request/response reused by D=13 and D=10. The D=13 view itself is the trade interface described canonically in §454.3, not a generic profile. §§65–67 remain earlier evidence notes; §454 is the consolidated trade-system account.
 
 ## 417. Outer -79 profile query/response independently cross-checked against REA #38
 
