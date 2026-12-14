@@ -252,3 +252,18 @@ The three direct `N(I)` callers found by a full Smali scan are:
 - `Z/c.d()` line 2296: D=10.
 
 The outer -86/subcommand-7 distinction remains: inbound /7 can call primary `M()` with `z` unchanged; local callback 0x1B5A sets `z=true` before outbound /7 and then calls `M()`. Only the former can reach the conditional /3 path when D=13, z=false and the v0 guard permits it.
+
+
+## 15. Outer -91 state-14 selected-index request
+
+The inbound outer -91 handler at `a0/a.smali:29323-29396` reads a signed-byte row count and two modified UTF strings per row, stores them in `b0/y.K[]` and `L[]`, then calls `g1()` (D=14) and `n1()`.
+
+A repository-wide scan of the 580 original Smali files found exactly one outer -91 packet constructor: `b0/y.o1()`:
+- `o1()` uses a packed-switch base of 7; D=14 maps to `:pswitch_6`.
+- The D=14 branch sets `r1=true` and calls `M()` when its row-selection guard passes (b0/y.smali:54138-54155).
+- A later `o1()` pass sends only when `r1` is set, local entity `L>0`, local entity `w!=14`, and scroll/edge guards `m>=q0-10`, `n>=q0-10`, `k0==0` pass.
+- It constructs outer -91 (`LY/a(-0x5b)`), writes the selected `x0` index as one byte, and enqueues it (b0/y.smali:52439-52578).
+
+This proves a selected-index response/request body, not the list's business purpose. The initial trigger that causes the server to send the two-column list remains unidentified. Do not label it as friends, enemies, contacts, rankings, or a quest list based on adjacent UI strings.
+
+Evidence and SHA-256: `research/evidence/section-24/d14-list-selection-smali.md`.

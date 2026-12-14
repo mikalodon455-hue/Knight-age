@@ -20843,7 +20843,7 @@ The nearby locale strings previously used to suggest a friend/enemy interpretati
 - `Z/Y.F1 = "Musuh"` is rendered as the tab label when `D=16` (the outer -99 enemy/revenge list; §450).
 - `Z/Y.G1 = "Tidak ada teman"` is the empty-state label inside the D=11 renderer `b0/y.c0()`; it is not used by state 14.
 
-Therefore those strings are not evidence for the meaning of state 14. The outer -91 parser supplies only two UTF strings per row and no explicit entity ID, online flag, or category/type. Keep state 14 classified strictly as a **two-column server-text list** until its request path, heading and row actions identify its purpose.
+Therefore those strings are not evidence for the meaning of state 14. The outer -91 parser supplies only two UTF strings per row and no explicit entity ID, online flag, or category/type. The client can report a selected row index back through outbound -91/0xA5, but only under the guarded D=14 selection/scroll path described in §455.6. Keep state 14 classified strictly as a **two-column server-text selector**; its business category and initial list-fetch request remain unknown.
 
 ### 455.4. Limits and edge cases
 
@@ -20857,6 +20857,14 @@ Therefore those strings are not evidence for the meaning of state 14. The outer 
 
 `a0/a.smali`, `b0/y.smali`, and `Z/Y.smali` are byte-identical between REA #37 and #38. This confirms the paired-string parser, state-14 initializer and two-column renderer across both artifacts; it does not prove the list's server-side category.
 
+
+### 455.6. Outbound selected-index packet and UI trigger
+
+A repository-wide scan of the 580 original Smali files found only one constructor of outer **-91 / 0xA5**: `b0/y.o1()` at lines 52558–52578. It writes exactly one signed byte, the current selected row index `x0`, then enqueues the packet. There is no entity ID or row text in this outbound body.
+
+The state-14 input branch is the `D=14` slot of `o1()`'s packed-switch (base 7; index 7 -> `:pswitch_6`). When its selection guard passes (`v7 != v11`), it sets `r1=true` and calls `M()` (lines 54138–54155). A later pass through `o1()` sends the -91 packet only when `r1` is set, the local entity has `L>0` and `w!=14`, and the scroll/edge guards also pass: `m >= q0-10`, `n >= q0-10`, `k0 == 0` (lines 52439–52578). In the D=14 branch it constructs `LY/a(-0x5b)`, writes `x0` with `writeByte`, and queues it through `g0/b.j()`.
+
+This confirms a server-fed, interactive two-column selector whose selected row is reported by zero-based byte index. It does **not** identify the list's business category or the request that initially obtains the rows. The only inbound -91 handler remains the count + two-UTF-per-row parser in §455.1; do not assume the outbound selection is the list-fetch request.
 
 ## 456. Outer -76 numbered server-fed list: entry metadata, conditional action, and completion update (REA #37/#38)
 
