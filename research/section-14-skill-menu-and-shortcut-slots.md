@@ -68,6 +68,10 @@ The callback likewise receives a Z/K record and checks its parent N.a().
 
 This branch also ends in the local message helper. It does not send a learning request or modify the learned-skill collections.
 
+### 3.4 Distinction from the secondary state-17 catalog
+
+The separate secondary panel created by outer -44/mode 2 is documented in `research/secondary-state17-learning-catalog-panel.md` and baseline §453.7. Its eligible “Belajar dengan [value] potential” action uses callback `0x0BBC` and sends outer +6/mode 3 with a short item-definition ID. That is a different controller, callback and packet from the information-only Learn/Upgrade options described in this section. The statement above applies only to callbacks `0x232C` and `0x232A` in this skill-detail menu; it must not be generalized to D17.
+
 ### 3.3 Network conclusion for Learn/Upgrade
 
 No direct client request for learning or upgrading is emitted by either menu callback. The menu labels are real, but these callbacks are guidance/information actions, not purchase or learn transactions.
