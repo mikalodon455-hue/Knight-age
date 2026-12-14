@@ -12957,7 +12957,29 @@ Después de parsear, establece `b0/y.D=3`, llama `S0(0)` y `Q0()`, reinicia índ
 
 **Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_7`; `b0/l.c0(LY/a;)`; `b0/y.S0(I)`, `Q0()`, `n1()`.
 
-**Pendiente:** identificar la pantalla D=3, las etiquetas de sus ocho arrays y el evento que solicita esta tabla.
+### 270.5. Identidad visible y renderer D=3
+
+El dispatcher de render b0/y.T(La0/b;) asigna D=3 a b0/y.w0(canvas). El encabezado genérico usa Z/Y.J1, localizado como “Notification” (inglés), “Thông báo” (vietnamita) y “Pemberitahuan” (indonesio). Por tanto, D=3 es una pantalla de notificaciones; esto identifica la pantalla, no el significado individual de cada campo.
+
+b0/y.Q0() fija altura de fila 24, R = b0/l.n.length, recalcula el máximo de scroll y establece la selección inicial (x0=-1 en el modo que usa Lf0/a.u, si no x0=0). w0() consume exclusivamente los arrays paralelos de b0/l:
+- recorre n/o para las filas; b1[o[i]] selecciona el color de la fila y x0 controla el resaltado;
+- si n[i] != -1, muestra ese valor numérico; el estilo tipográfico cambia cuando o[i] == 1;
+- muestra p[i]/q[i] como pareja;
+- si t[i] no es null, añade t[i] (Top r[i]) y u[i] (Top s[i]).
+
+La búsqueda global de referencias confirma que c0() es el único escritor de n/o/p/q/r/s/t/u, y w0() su único consumidor visual (aparte de Q0() que usa n.length). No renombro esos campos como ID, nivel, puntos o progreso: el código solo prueba su forma y presentación. w0() no contiene un texto de estado vacío específico para cero filas.
+
+### 270.6. Selección y salida desde D=3
+
+En b0/y.o1(), el branch D=3 ignora x0=-1; con una fila seleccionada marca r1=true y llama a M(). En D=3, M() no asigna D=0 ni limpia los arrays; cae en la ruta común que activa m1 para el siguiente ciclo de entrada.
+
+En una pasada posterior de o1(), el envío queda condicionado por las guardas de borde/scroll (m >= q0-10, n >= q0-10, k0 == 0), r1, b0/e.L > 0 y b0/e.w != 14. Si pasan, D=3 llama a La0/b.i0(x0). El helper i0(int) construye outer +21 (0x15) y escribe exactamente un signed byte con el índice seleccionado. Ese helper tiene otros dos callers fuera de D=3 (a0/a.n() y Z/c.d()); por tanto, +21 no es exclusivo de notificaciones ni se debe atribuir una semántica global a partir de este caller.
+
+No se encontró un branch inbound +21 en el sparse-switch de a0/a.n() ni en el dispatcher M/a.V() revisado. La salida +21 de este camino se registra como solicitud/acción cliente; no hay base para llamarla ACK ni para afirmar qué efecto server-side produce.
+
+**Evidencia adicional:** b0/y.T(La0/b;) 16346–19926; Q0() 15779–15814; w0(La0/b;) 80044–80815; o1() 51892–55123; M() 13022–13616; a0/b.i0(int) 6744–6771; traducciones Z/S, Z/Q, Z/Y.
+
+**Pendiente:** significado de dominio de los ocho campos paralelos, etiqueta/origen exacto de la fila seleccionada y efecto de outer +21 en el servidor.
 
 
 ## 271. Outer +43 (0x2B): actualización de contador Z/T y dos parámetros espaciales del jugador local
@@ -17258,7 +17280,7 @@ The inbound +29 handler from section 270:
 
 This supports a client-side fetch-and-replace workflow: user action → empty +29 request → server-delivered +29 row table → D=3 screen refresh. The parser does not expose a request ID, row cursor, or explicit correlation token; the pairing is by opcode and call context, not a proven server transaction identifier.
 
-**Open questions:** exact UI label for the selected row; source of callback 0x186A5; semantic names of the D=3 table fields; whether the server sends the table immediately or in response to a separate state transition not visible in this client trace.
+**Open questions:** source/origin of callback 0x186A5; semantic names of the D=3 table fields; whether the server sends the table immediately or in response to a separate state transition not visible in this client trace. The visible D=3 title is confirmed as “Notification” (section 270.5). A selected D=3 row can also lead, under the guards in section 270.6, to outer +21 with one signed-byte index; that sender is shared with two other call sites, and no matching inbound +21 case was found in the inspected dispatchers.
 
 
 ## 384. Outer +11 mob requests are suppressed by the Z/x cache object and an LRU of 16 definition indexes
