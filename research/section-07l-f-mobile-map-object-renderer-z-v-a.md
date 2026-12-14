@@ -5,7 +5,7 @@
 **Función:** `LZ/V;->a(La0/b;)V`  
 **Archivo:** `decoded-original/smali/Z/V.smali`  
 **Rango exacto:** líneas 554–1237 (684 líneas).  
-**Caller:** `b0/l.d(La0/b;)`, que recorre la colección estática `Z/V.u` y llama a este renderer para cada objeto.
+**Caller:** `b0/l.d(La0/b;)`, que recorre la colección estática `Z/V.u`; solo llama a este renderer cuando `i>2` y `s==true`.
 
 El update complementario `Z/V.b()` está descrito dentro de 07K. Aquí se estudia el render, no se repite el movimiento ni la lógica de interacción.
 
