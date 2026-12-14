@@ -161,11 +161,11 @@ El parser tiene catch de `Exception` y cierre del wrapper `LY/a`; no hay una tra
 | `b0/C.smali` | `n(ILjava/lang/String;Ljava/lang/String;)`, 3456–3494 | División recursiva de encabezados |
 | `b0/y.smali` | `l1()`, 47472–47496 | Entrada D=25 |
 | `b0/y.smali` | `S0(I)`, 15958–16129 | Pestañas, selección y layout general |
-| `b0/y.smali` | `O0()`, 14478–14540 | Filas/scroll de la categoría |
+| `b0/y.smali` | `O0()`, 14478–14615 | Filas/scroll de la categoría |
 | `b0/y.smali` | `T(La0/b;)`, 16346–19927; rama D=25 cerca de 18477 | Renderer de tabs y filas |
-| `b0/y.smali` | `q1()`, 62269–638xx | Interacción con pestañas; D=25 → O0 |
+| `b0/y.smali` | `q1()`, 62269–65393 | Interacción con pestañas; D=25 → O0 |
 | `b0/y.smali` | `o1()`, 51892–55120 | Ausencia de rama D=25 para acción de fila |
-| `b0/y.smali` | `n1()`, 51355–514xx | Refresh común después del parser |
+| `b0/y.smali` | `n1()`, 51355–51534 | Refresh común después del parser |
 | `b0/y.smali` | `q0(La0/b;)`, aprox. 59582–612xx | Reader de `e2/f2`, excluido como frontera D=24 |
 
 ## Estado
