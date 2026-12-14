@@ -20791,15 +20791,19 @@ The generic `b0/y.C()` selected-row handler contains several action branches and
 
 ### 453.7. Secondary state 17: paginated learning/catalog panel
 
-In the outer -44 response's mode-2 path, the narrow-layout branch creates the secondary `b0/y` controller in `f0/a.d0` and calls `d1()`. That initializer sets `D=17`, `n0=2`, `E=0`, and initializes the secondary layout. This is the state-17 panel listed in §451.2; it is not an independent outer -47 response.
+In the outer -44 response's mode-2 path, the narrow-layout branch creates the secondary `b0/y` controller in `f0/a.d0` and calls `d1()`. That initializer sets `D=17`, `n0=2`, `E=0`, and initializes the secondary layout. This is the state-17 panel listed in §451.2; it is **not** an independent outer -47 response. The packed-switch base is -0x2F and the `:pswitch_14` entry is index 3, giving signed outer -44 (0xD4).
 
-The D17 render slot maps to `b0/y.p0(La0/b)`. It reads the shared `b0/e.x0` arrays of `Z/l` records and renders the selected category's entries with page/navigation hints `Z/Y.G5` and `Z/Y.H5`; the page label is `Z/Y.F5`. The catalog is therefore paginated rather than a flat, one-screen list.
+The parser constructs the shared category/item arrays `b0/e.x0` (`Z/l` records) and category presentation arrays. In mode 2, each item record includes the definition short, `d` short, `j/k` int32 values, `o` signed byte, `g` int32, `s` signed byte, nested `Z/o` parts, a boolean `t`, an optional four-short tail `u/v/w/x`, and a final mode-2 UTF `y`. The optional tail is conditional; this is not a universal `Z/l` wire schema for other modes.
 
-D17 input maps to `:pswitch_e` in `b0/y.o1()`, which calls `A()` for the selected `Z/l` entry. One eligible-item branch (`j==0`, `k==0`, and `i!=0`) builds a local option labeled `Z/Y.l4 + formatted(i) + Z/Y.Y4`: **“Belajar dengan [value] potential”** (“Learn with [value] potential”). The option uses callback `0x0BBC`. Its callback branch calls `a0/b.g(3, itemDefinitionId)`; the serializer constructs outer **+6** with body `[byte 3][short itemDefinitionId]`.
+The D17 render slot maps to `b0/y.p0(La0/b)`. It reads the selected category's `Z/l` entries from `b0/e.x0` and renders a paginated panel with navigation hints `Z/Y.G5` and `Z/Y.H5` and page label `Z/Y.F5`.
 
-The generic `A()` method also contains other branches such as `Beli dengan` and `Terima item`, but those are guarded by other record flags or `n0` modes (8 and 4); do not automatically attribute them to D17, whose `d1()` sets `n0=2`. For D17, the clearest evidenced action is the conditional “learn with potential” option above.
+D17 input maps to `:pswitch_e` in `b0/y.o1()`, which calls the shared `A()` builder for the selected `Z/l` entry. One eligible-item branch (`j==0`, `k==0`, and `i!=0`) builds “Belajar dengan [formatted i] potential” from `Z/Y.l4` and `Z/Y.Y4`. Its callback is `0x0BBC`; `b0/y.e()` calls `a0/b.g(3, Z/l.b.a)`, where `Z/l.b.a` is the resolved item-definition short. The serializer constructs outer **+6** with body `[byte 3][short itemDefinitionId]`.
 
-The item-definition/category purpose and the server-side result of outer +6/mode 3 remain unconfirmed. Keep the classification as **secondary learning/catalog panel** rather than naming a skill tree, store, mailbox, or quest shop without further evidence.
+The generic `A()` method also contains branches such as `Beli dengan` and `Terima item`, but they are guarded by other record flags or `n0` modes 8 and 4. D17's `d1()` sets `n0=2`; do not attribute those other branches to D17 merely because they share the builder.
+
+This D17 action is distinct from the skill detail menu in Section 14: that menu's Learn/Upgrade callbacks `0x232C/0x232A` are information-only, whereas D17 callback `0x0BBC` sends outer +6/mode 3. Neither path proves server acceptance or a resulting skill change. The category/service purpose and the server-side result of +6/mode 3 remain unknown. Keep the classification as **secondary learning/catalog panel**, not a confirmed skill tree, store, mailbox, or quest shop.
+
+Full parser, record schema, pagination, callback reachability, wire body, hashes and unresolved boundaries: `research/secondary-state17-learning-catalog-panel.md`.
 
 ## 454. Outer -86 trade invitation, accept/decline, and three-tab transfer interface (REA #37/#38)
 
