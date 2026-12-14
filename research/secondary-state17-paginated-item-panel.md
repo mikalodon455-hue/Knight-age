@@ -70,7 +70,7 @@ Here `Z/l.i` is a **64-bit long** (descriptor `J`), not the separate `Z/q.i` tem
 
 **However, this callback is not established as reachable from fresh D17 mode-2 records.** The outer -44 mode-2 parser creates a new `Z/l` instance and reads `d/j/k/o/g/s`, nested parts, `t`, optional `u/v/w/x`, and `y`; it does **not** read or assign `Z/l.i`. The `Z/l` constructor leaves `i` at its Java default value of zero. A whole-tree scan of all 580 original Smali files found only one writer to `Z/l.i:J`: `a0/a.smali`'s outer -44 **mode-6** branch, which reads a long and stores it in `i`. No writer from the mode-2 path was found.
 
-Consequently, for the newly created records delivered by the D17 mode-2 path, `i==0`; the `i!=0` guard fails. The shared `A()` method contains a “learn with potential” callback branch, but its presence is **not evidence that D17 mode 2 displays or can trigger that option**. The mode-6 writer belongs to a different outer -44 mode and does not create D17 (the secondary D17 initializer is specific to mode 2).
+Consequently, for the newly created records delivered by the D17 mode-2 path, `i==0`; the `i!=0` guard fails. The shared `A()` method contains a “learn with potential” callback branch, but its presence is **not evidence that D17 mode 2 displays or can trigger that option**. The mode-6 writer belongs to a different outer -44 mode: that parser still initializes the primary D=1 controller, not D17. Because mode 6 reads `i` while leaving `j/k` at their default zero, the same `A()` guard can be satisfied by a primary D=1 mode-6 record when the server-supplied long is nonzero. This is the statically supported candidate context for the 0x0BBC option; the exact server payload/reachability in a live session was not tested.
 
 ### Callback and serializer, conditional on another reachable producer
 
@@ -82,7 +82,7 @@ byte 3
 short itemDefinitionId
 ```
 
-This establishes the callback's wire contract **if that callback is created and invoked**. It does not establish a D17 trigger, server acceptance, potential consumption, skill change, or any particular response.
+This establishes the callback's wire contract **if that callback is created and invoked**. It is not a D17 mode-2 trigger; the candidate producer is primary D=1 mode 6. The packet does not prove server acceptance, potential consumption, skill change, or any particular response.
 
 ## 5. Other branches in the shared builder are not D17 actions
 
@@ -130,7 +130,7 @@ The original file hashes were independently recalculated from the nested `decode
 1. The domain name/purpose of the outer -44 mode-2 catalog and each category.
 2. The exact business meaning and unit of the fields `i/j/k/g/d/o/s` beyond their observed reads and guards.
 3. The exact semantic label for the additional UTF `Z/l.y`; the renderer displays it but the nearby equals result is unused.
-4. Whether the outer +6/mode 3 callback is reachable from any other state/mode-6 producer and what server-side effect it has.
+4. Whether live mode-6 payloads supply nonzero `i` values for the primary D=1 option, and what server-side effect outer +6/mode 3 has.
 5. Which inbound packet, if any, confirms or refreshes the D17 item/category data after selection.
 6. Runtime reachability of other action branches and behavior under malformed/truncated server payloads.
 
