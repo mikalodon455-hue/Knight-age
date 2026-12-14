@@ -322,3 +322,59 @@ Archivo: `smali/b0/F.smali`.
 - `b0/F.e(ILjava/lang/Object;)V` (líneas 1131–1531) maneja la selección de una opción de servidor: cierra/reinicia el transporte, guarda el índice seleccionado en `b0/E.B` y `svselect`, aplica host/puerto con `b0/E.i()`, actualiza la lista con `b0/E.q()` y activa `b0/E.f()`.
 
 Esto confirma que el cliente marca visualmente qué servidores tienen un personaje y qué tipo de avatar está asociado. El siguiente paso de previsualización completa sigue siendo `b0/D.i(r[B])`. La interfaz de `b0/F` es un selector de región/tipo de servidor con iconos de personaje, no una lista de varios personajes dentro del mismo servidor.
+
+
+## Addendum: límite de login y entrada al mundo después de Select
+
+Esta parte enlaza el evento 100 de `b0/D` con los handlers de autenticación ya estudiados en Sección 04 y con la transición de mundo.
+
+### 1. Select inicia login, no envía el descriptor del personaje
+
+`b0/D.e(100,...)` llama a `b0/E.j()`. Esa rutina prepara `h0/d`, envía la inicialización de cliente `La0/b.y0()`, usa el servidor `B` y la clave de token `userAo+B`, y luego:
+
+- si hay cuenta/contraseña guardadas, `h0/d.j()` construye el login normal;
+- si no hay cuenta pero sí token por servidor, usa la ruta de token;
+- si no hay credenciales/token, envía `La0/b.W()` y deja disponible el formulario manual.
+
+El mensaje `La0/b.V(...)` escribe usuario/token, contraseña o cadena auxiliar, versión `2.5.0` y un byte de modo. No serializa `b0/e.z`, `X`, ni un ID de personaje. La elección visible del preview es, por tanto, el servidor `B`; el personaje se asocia a ese usuario+servidor del lado servidor.
+
+### 2. Opcode 1 no es la entrada al mundo
+
+En `a0/a.n(LY/a;)V`, la respuesta opcode `1` lee un booleano:
+
+- false: lee un UTF y lo presenta mediante `f0/a.A(String)`;
+- true: limpia `h0/d.y`, elimina `userAo+B`, llama `f0/a.j()` y vuelve a invocar `h0/d.j()`.
+
+La rama true no cambia directamente a `b0/l` ni abre el mundo. Su efecto visible es limpiar el token y reevaluar el login con las credenciales que queden. No debe describirse como confirmación definitiva de entrada al juego.
+
+### 3. Bootstrap de recursos: opcode -28 / subopcode 4
+
+En `a0/a.j(LY/a;)V`, la rama subopcode `4`:
+
+- llama a `h0/d.k()` para persistir el estado de credenciales;
+- actualiza flags de bootstrap/descarga;
+- lee cuatro bytes de versión de recursos;
+- compara la versión remota con la local;
+- solicita/coordina actualización de recursos cuando corresponde.
+
+Esto es un estado posterior al login en el protocolo, pero por sí solo no activa el mundo.
+
+### 4. Entrada efectiva al mundo: opcode -28 / subopcode 10
+
+En el mismo `a0/a.j(LY/a;)V`, la rama subopcode `10`:
+
+- lee dimensiones y datos de la estructura de mundo;
+- delega el parseo extenso a `a0/a.g(LY/a;)V`;
+- procesa el byte/estado final de la respuesta;
+- llama a `b0/l.f()` para activar la pantalla del mundo.
+
+Este es el punto de transición visible a la pantalla de juego. El parser `a0/a.g` y el estado de mundo quedan como siguiente bloque de gameplay; aquí solo se usa como frontera de entrada.
+
+### 5. Bifurcación que queda del lado servidor
+
+El cliente demuestra estos caminos:
+
+- **Hay registro para B:** preview `b0/D` → Select → login al servidor B → bootstrap `-28/4` → mundo `-28/10`.
+- **No hay registro para B:** `b0/E.j()` → login/formulario. Una respuesta opcode `2` abre el formulario de creación `b0/j`; su envío `-28/2` y respuesta posterior están siendo estudiados en el bloque complementario de otro agente.
+
+No hay evidencia estática suficiente para afirmar qué condición exacta del servidor decide entre `-28/4`, `-28/10` y opcode `2`; el APK solo muestra cómo reacciona el cliente a cada mensaje.
