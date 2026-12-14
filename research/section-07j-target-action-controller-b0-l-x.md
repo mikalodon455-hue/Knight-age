@@ -1,0 +1,254 @@
+# Sección 07J — Control de objetivo/acción del mundo: b0/l.x(boolean)
+
+## Función raíz y propósito observado
+
+**Función raíz:** `b0/l.x(Z)V`, `smali/b0/l.smali`, líneas aproximadas 47939–53249 (más de 5.300 líneas).
+
+Es el despachador central de acción sobre el objetivo actual. No es únicamente “autoataque”: coordina cuatro categorías de objetivo del jugador y una ruta de skill:
+
+| Campo del jugador principal | Tipo de referencia |
+|---|---|
+| `E0` | mob `b0/u` |
+| `H0` | objeto de mapa `Z/z` |
+| `I0` | otro jugador `b0/e` |
+| `J0` | objeto móvil/recogible `Z/m` |
+
+También consulta los triggers `O()/P()` de `b0/e` y la skill seleccionada `p0:LZ/K`.
+
+El parámetro booleano `p1` tiene un efecto concreto: cuando es false ejecuta primero una comprobación/limpieza de botones de los triggers cercanos `O()/P()`; cuando es true salta esa limpieza y continúa con el despacho. No se asigna un nombre semántico más fuerte al parámetro.
+
+---
+
+## 1. Flujo completo de x(Z)
+
+### 1.1 Guardas iniciales
+
+- Comprueba si hay un jugador objetivo `I0` y si la diferencia vertical es grande (48 px o más) junto con una condición de colisión del mapa.
+- En esa situación limpia referencias/ruta y flags del jugador, reinicia `P` y retorna.
+- Si `p1=false`, obtiene los triggers `O()` y `P()`; si hay uno visible pero no existe objetivo mob válido (o el mob tiene tipo 0), cierra el control `Z/c` asociado.
+- Si el mapa está en el ID especial 51 y hay un objeto `H0` seleccionado, puede salir sin ejecutar la acción general.
+- Comprueba estados de movimiento/acción del jugador y si hay una acción de habilidad ya en curso.
+
+### 1.2 Validación de objetivo y habilidad
+
+- Usa `q(Lb0/n;)` para comprobar obstrucción vertical/ruta al objetivo.
+- Usa `T(Lb0/u;)` para comprobar si el mob puede ser objetivo.
+- Usa `t()` para comprobar que la skill seleccionada tenga recursos disponibles.
+- Si el jugador está ocupado según `S()`, no inicia una nueva acción.
+- Limpia o conserva `N1` (waypoint) y `P` según el resultado.
+
+### 1.3 Objetivo mob E0
+
+Cuando `E0` está presente:
+
+1. Activa `b0/l.a3=true`, flag que el update global consume para autoacción/autoataque.
+2. Valida el mob mediante `T(E0)`.
+3. Revisa tipo/estado del mob y las condiciones de la entidad asociada.
+4. Calcula distancias X/Y y comprueba colisiones con `b0/J.q(II)` / `b0/J.p(III)`.
+5. Si el personaje ya está dentro del rango de la acción:
+   - orienta al jugador;
+   - valida la skill con `t()`;
+   - selecciona/activa mediante `y(LZ/K)` o `b0/e.G0(LZ/M;I)`.
+6. Si está fuera de rango:
+   - calcula un punto de aproximación;
+   - crea/actualiza `N1:LZ/y` como waypoint;
+   - configura el control contextual `l0:LZ/c` cuando corresponde;
+   - actualiza velocidad/dirección y envía movimiento mediante `La0/b.i()`.
+7. Para tipos especiales de mob y estados particulares puede limpiar el target o evitar el movimiento automático.
+
+Esta rama es el núcleo de autoaproximación y uso de skill contra mobs.
+
+### 1.4 Objetivo objeto de mapa H0
+
+Cuando `H0` existe:
+
+- obtiene la posición del objeto y compara distancia con el jugador;
+- si está dentro del rango de interacción (40 px en las comprobaciones observadas):
+  - comprueba flags de bloqueo y datos de plantilla `Z/A`;
+  - si la plantilla permite interacción, llama a `La0/b.c0(templateId)`;
+  - `c0(int)` crea paquete opcode `0x21` (33) y escribe el ID como short;
+  - actualiza el estado de movimiento/UI y limpia ruta previa.
+- si está fuera de rango:
+  - calcula una coordenada de aproximación evitando tiles bloqueados;
+  - crea `N1:LZ/y` con destino;
+  - crea `l0:LZ/c` con evento `0x1F42` (8002) cuando corresponde;
+  - envía el estado de movimiento mediante `La0/b.i()`.
+
+Esta ruta maneja la aproximación/interacción con objetos de mapa; el significado de cada ID de plantilla depende del objeto y de su handler remoto.
+
+### 1.5 Objetivo jugador I0
+
+Cuando `I0` está presente:
+
+- comprueba estados del jugador objetivo y las condiciones de visibilidad/acción;
+- si la distancia permite interactuar, llama a `t0()` para crear el menú contextual;
+- la ruta también puede emitir dos paquetes distintos:
+  - `La0/b.N(id)`: opcode firmado `-0x4F` (-79), payload int;
+  - `La0/b.b0(id)`: opcode firmado `-0x1E` (-30), payload byte `0x3F` seguido de int.
+- si está lejos, crea waypoint `N1`, calcula ruta y usa `La0/b.i()` para sincronizar movimiento.
+- la selección de jugador se mantiene en `I0` y se limpia cuando la entidad deja de ser válida.
+
+No se atribuye “trade”, “duelo” o “grupo” a esos opcodes sin seguir sus handlers de respuesta; el hecho comprobado es el payload y el menú que los precede.
+
+### 1.6 Objetivo objeto móvil J0
+
+Cuando `J0:LZ/m` está seleccionado:
+- si el objeto no está ya en posición de llegada, usa `s0()`;
+- `s0()` compara la distancia entre el jugador y el objeto;
+- dentro de 40 px:
+  - para el ID de configuración distinto de `0x2A1`, llama a `La0/b.f0(itemId)`;
+  - `f0(int)` crea paquete opcode firmado `-0x14` (-20) y escribe el ID como short;
+  - para el caso especial `0x2A1`, crea un objeto `Z/z` y un mensaje `m/b` con cadenas localizadas.
+- fuera de rango:
+  - establece `N1` con las coordenadas del objeto;
+  - crea un control `LZ/c` con evento `0x1F42`;
+  - prepara el desplazamiento del jugador.
+- al completar, limpia `J0` y la ruta.
+
+Esta es la ruta de recogida/alcance de objetos móviles; el significado de cada ID depende de la configuración `Z/q`.
+
+### 1.7 Acción de skill sin objetivo de mundo
+
+Al final, si no hay una ruta de interacción prioritaria:
+- valida la skill `p0:LZ/K`;
+- consulta el tipo `N.a`, el estado de acción y las condiciones de mapa;
+- puede llamar a `b0/e.G0(LZ/M;I)` para iniciar la secuencia de habilidad;
+- actualiza `O1`, `j0`, `P` y otros flags del jugador.
+
+---
+
+## 2. Helpers directos de x(Z)
+
+### 2.1 w(Lb0/n;) — seleccionar un objetivo
+
+Archivo `b0/l.smali`, aprox. líneas 47440–47937.
+
+- Evita cambiar a un objetivo si ya hay otro mob en el campo `v`, salvo si el objetivo es el objeto `H0`.
+- Llama a `q(target)` para validar obstrucción vertical.
+- Usa `s0` como cooldown de selección; si está activo, no repite.
+- Calcula distancia horizontal y la clasifica en cuatro bandas:
+  - hasta 80 px;
+  - 81–200 px;
+  - 201–400 px;
+  - más de 400 px.
+- Crea un efecto de selección `m/o.c(...)` con sprite `0x87` o `0x88`, según categoría del objetivo.
+- Limpia `N1`, reinicia velocidades del jugador y llama a `target.b()`.
+- Pone `P=1`, llama a `x(false)`, guarda coordenadas objetivo en `J/K` y ajusta flags `H/I`.
+
+Es el punto común de selección de objetivo antes de la acción.
+
+### 2.2 T(Lb0/u;) — validez de mob
+
+- false si el mob es null.
+- true si el estado `B0` del jugador principal es 5.
+- Si el jugador está en una condición `J()` y el mob no tiene el flag `J`, devuelve false.
+- Rechaza el mob que ya coincide con `F0`.
+- Busca una entidad remota por el ID `mob.w` mediante `D(int)`.
+- Si no existe esa entidad, devuelve true.
+- Si existe y su `B0==5`, devuelve true; en otro caso delega en `b0/e.S(entity)`.
+
+### 2.3 q(Lb0/n;) — obstrucción vertical
+
+- Devuelve false si el objetivo es null.
+- Obtiene `target.g()` (coordenada Y para `b0/u`, `b0/e` y `Z/m`).
+- Si el objetivo está por debajo del jugador, recorre Y en pasos de 5 px.
+- En cada paso llama a `b0/J.p(playerX,stepY,0x2000)`.
+- Si encuentra obstrucción, limpia `P` y `N1` y devuelve true.
+- Si no encuentra obstáculo, devuelve false.
+
+### 2.4 t() — gate de recursos de skill
+
+- Revisa `p0:LZ/K` y la categoría `p0.a.d`.
+- Para categorías que consumen recurso, compara el valor `K` del jugador con el coste `p0.i`.
+- Para la categoría con coste porcentual, compara `K` con `N * cost / 100`.
+- Si falta recurso, muestra `LZ/Y.z1`, limpia `P` y devuelve false.
+- Si no hay skill válida o el catálogo `q0:LZ/T` tiene `c<=1`, muestra `LZ/Y.M0` y devuelve false.
+- Devuelve true solo cuando pasa las guardas.
+
+### 2.5 t0() — menú contextual de jugador
+
+- Limpia `P` y reinicia estados de input.
+- Comprueba que `I0` sea válido y que no exista ya un menú activo en `Lf0/a.c0.b0`.
+- Crea botones `LZ/c` según los datos de `I0`, `q0:LZ/T` y el estado `Y/w` del jugador objetivo.
+- Se observan eventos `0x2B68`, `0x2B69`, `0x7D3`, `0x7D4`, `0x2EE4` y un evento `0x1AF37` en ciertas condiciones.
+- Los textos se obtienen de `LZ/Y`; los controles se agregan a `Lf0/a.c0.b0`.
+- Este helper construye el menú; los significados de cada opción deben seguirse desde los handlers de esos eventos.
+
+### 2.6 s0() — recogida de objeto móvil
+
+- Comprueba `J0:LZ/m`.
+- Si el jugador está a menos de 40 px en X e Y:
+  - si el ID de configuración no es `0x2A1`, envía `La0/b.f0(itemId)`;
+  - si es `0x2A1`, crea un objeto `Z/z` y un mensaje `m/b` con textos localizados.
+- Si está lejos, crea `N1:LZ/y` con las coordenadas del objeto y un control `LZ/c` de evento `0x1F42`.
+- Usa `Lf0/a.c/d()` para actualizar el estado de input y el panel.
+
+### 2.7 y(LZ/K;) — seleccionar/usar skill
+
+- Sale si `A2) está activo, si `S()` indica que el jugador está ocupado o si `q0.c<=1`.
+- Asigna `p0) a la skill seleccionada.
+- Si cambia la skill seleccionada:
+  - envía `La0/b.r0(skillId)`, opcode `0x22` (34) con short;
+  - llama a `B0()`;
+  - actualiza `k0), `j0) y `P`.
+- En la ruta de uso activo:
+  - construye paquete opcode `-0x2D` (-45);
+  - escribe subopcode byte `20`;
+  - escribe skill ID byte;
+  - escribe posición del jugador X/Y como shorts;
+  - escribe dirección como byte;
+  - escribe posición objetivo X/Y como shorts (mob o jugador);
+  - envía el paquete por `Lg0/b`.
+- Actualiza skill seleccionada y limpia `P).
+
+### 2.8 B(LZ/K;), B0() y S()
+
+- `B(skill)`: valida recursos mediante `t()`; si procede, envía `r0(skillId)`, limpia la selección anterior, asigna `p0), llama a `b0/e.i1()` y reinicia `P`.
+- `B0()`: desactiva el puente de input `b0/t.a`, limpia el texto del input compartido `h0/b`, limpia su flag y llama a `LM/a.m()`; también ajusta estados temporales del jugador.
+- `S()`: devuelve true cuando cualquiera de los flags de acción/ataque `H2/G2/I2/x3`, el flag `V` del controlador o `X0` del jugador indica que no se debe iniciar otra acción.
+
+### 2.9 D(int) — buscar jugador remoto
+
+Recorre `b0/l.D1` y devuelve la entidad `b0/e` cuyo ID `y` coincide con el argumento. Devuelve null si no hay coincidencia.
+
+---
+
+## 3. Paquetes de red observados en el flujo
+
+| Operación local | Helper de red | Opcode | Payload observado |
+|---|---|---:|---|
+| movimiento | `La0/b.i()` | -7 | posición/estado de movimiento |
+| interacción objeto mapa | `La0/b.c0(id)` | 0x21 (33) | short: ID de plantilla |
+| recogida objeto | `La0/b.f0(id)` | -0x14 (-20) | short: ID de objeto |
+| interacción jugador | `La0/b.N(id)` | -0x4F (-79) | int |
+| interacción jugador variante | `La0/b.b0(id)` | -0x1E (-30) | byte 0x3F + int |
+| selección de skill | `La0/b.r0(id)` | 0x22 (34) | short: ID de skill |
+| uso de skill | paquete de `y()` | -0x2D (-45) | byte 20, byte skill, short X/Y, byte dirección, short objetivo X/Y |
+
+Los nombres de negocio de los paquetes de jugador y de cada ID de objeto quedan pendientes de sus handlers entrantes; no se infieren solo por el nombre del botón.
+
+---
+
+## 4. Relación con el update global
+
+- `b0/l.g()` decide cuándo activar autoacción y puede llamar a `w(target)`.
+- `w(target)` marca el objetivo, crea el efecto de selección y llama a `x(false)`.
+- `x(true)` también es invocado desde rutas de skill/estado que necesitan forzar el despacho.
+- La rama mob activa `a3`, que vuelve a ser consumida por el update global.
+- `b0/e.O0()` procesa la animación/movimiento y la secuencia de habilidad después de que este controlador elija la acción.
+
+El flujo completo es, por tanto, selección `w` → validación `T/q` → despacho `x` → aproximación/interacción/skill `t/y/s0/t0` → update de entidad `b0/e.O0()`.
+
+---
+
+## 5. Límites y pendientes
+
+1. Seguir las respuestas de los opcodes -79 y -30 para nombrar las opciones del menú de jugador.
+2. Seguir el opcode 33 para confirmar las acciones remotas de cada plantilla `Z/A`.
+3. Seguir el opcode -20 y la respuesta para confirmar el resultado de recoger cada ID `Z/q`.
+4. Seguir los eventos `0x2B68/0x2B69/0x7D3/0x7D4/0x2EE4/0x1AF37` del menú contextual.
+5. Seguir los callers de `x(true)` y `x(false)` para cerrar el significado del booleano.
+6. La ruta de skill se conecta con `b0/e.G0()`, `v0()`, `e1()` y `u0()`, ya documentados en Sección 07A; falta integrar los productores de cada skill y sus tablas de datos.
+7. No se estudia aquí el render del menú ni el framework común `LZ/c`; solo su creación y eventos funcionales.
+
+Este bloque documenta el controlador de acción/objetivo y sus helpers directos. La Sección 07 sigue abierta: faltan helpers de cámara/input, la ruta `b0/l.x` aún debe contrastarse con todos sus callers, el draw global y la integración final del update `b0/l.g()`.
