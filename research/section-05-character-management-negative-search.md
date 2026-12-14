@@ -90,3 +90,6 @@ Búsqueda negativa completada para el flujo cliente de roster/preview:
 **Conclusión estricta:** el APK 2.5.0 inspeccionado expone un roster con una ranura por servidor, preview y entrada mediante login. No se encontró una interfaz cliente de gestión individual posterior del personaje. Esto no descarta comandos server-side o rutas ocultas; simplemente no están demostrados en el código cliente revisado.
 
 No se modificó el APK. No se ejecutó REA/runtime ni se validó ningún comando contra el servidor oficial.
+
+
+La acción separada `Delete account` ya está reconstruida hasta el límite de red en [`account-deletion-client-flow.md`](account-deletion-client-flow.md). El cliente la expone solo cuando el servidor activa `h0/c.c`, y al seleccionarla envía opcode `0x45` sin payload. No debe confundirse con borrar un personaje individual; el efecto final en servidor no está demostrado por el APK.
