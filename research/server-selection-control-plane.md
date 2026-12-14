@@ -11601,7 +11601,7 @@ El mismo identificador exterior se utiliza en ambos sentidos, pero los cuerpos n
 
 ### 239.1. Selección de la entrada activa
 
-El método b0/y.A() obtiene la entrada activa desde b0/e.x0[ E ][ x0 ] y la conserva en b0/y.T. Si el índice activo es negativo, no construye acciones. La entrada seleccionada es un objeto Z/l, no un ID de entidad del mundo.
+El método b0/y.A() obtiene la entrada activa desde b0/e.x0[E][x0] y la conserva en b0/y.T. Si el índice activo es negativo, no construye acciones. La entrada seleccionada es un objeto Z/l, no un ID de entidad del mundo. El único callsite directo está en b0/y.o1(): el flujo llega a A() tanto desde D=1 como desde D=21; por tanto, el constructor es compartido por la lista D=1 y el panel D=21, no una función exclusiva de una sola pantalla.
 
 El método prepara una colección temporal de acciones Z/c. Las acciones se condicionan por los campos del propio Z/l, por el modo local n0 y por el estado de la interfaz. Esto demuestra que los registros recibidos por outer -100 no son solo filas de presentación: alimentan un menú de operaciones asociado al registro seleccionado.
 
@@ -11615,6 +11615,21 @@ El método prepara una colección temporal de acciones Z/c. Las acciones se cond
 
 Los identificadores de callback de estas acciones son constantes locales de la interfaz. No se deben confundir con identificadores de paquete. El mapeo completo de cada callback a su handler y, desde allí, a los subcomandos salientes de outer -100 requiere una correlación adicional; no se presume que todos los callbacks construidos por A() terminen en el mismo método de envío.
 
+### 239.4. Correlación de callbacks construidos por A()
+
+La correlación completa del menú se distribuye entre los handlers ya documentados, no en un único sender:
+- 0x7531/0x7532/0x7533 → outer +6, actionCode 0/1/2 + índice x0 (sección 240).
+- 0xBB8/0xBB9/0xBBC/0xBBD → outer +6 sobre Z/q.a; 0xBBA → outer +7 (sección 241).
+- 0x271E/0x271F/0x2720/0x2721/0x2722 → subcommands 1/2/3/5 de outer -100 (sección 302).
+- 0x271C/0x271D → diálogo de entrada numérica; su ciclo se detalla en §241.5.
+
+A() construye 0x271C/0x271D en la rama Z/l.o == 0: recorre Z/l.a[] y busca un componente Z/o cuyo Z/p.a sea 0x57. Si lo encuentra, crea 0x271D; si termina el recorrido sin encontrarlo, crea 0x271C. Ambos callbacks reciben el mismo Z/l seleccionado como objeto.
+
+El handler b0/y.e() configura el diálogo:
+- 0x271C: si Z/l.g == 1, usa el modo de entrada y5; si no, usa X3 + un espacio.
+- 0x271D: si Z/l.g == 1, usa z5; si no, usa X3 + dos espacios.
+
+El procesamiento del texto y el posible envío no se producen en e(), sino en b0/y.b(String,String) y, para los caminos escalonados, en las siguientes pasadas de o1(). Véase §241.5. No se asigna significado de negocio a g/h ni al componente 0x57 solo por estas condiciones.
 ### 239.3. Implicaciones para el modelo de datos
 
 La respuesta outer -100 tiene tres niveles distintos:
@@ -11626,7 +11641,7 @@ Por tanto, el servidor entrega datos que condicionan las operaciones disponibles
 
 **Evidencia:** REA #440, APK original, b0/y.smali método A()V y M/a.smali método V(LY/a;)V. El método A()V de b0/y es idéntico byte a byte entre original y optimizado. No se infiere que la pantalla sea tienda, mercado, inventario ni sistema de intercambio.
 
-**Pendiente:** correlacionar cada callback Z/c con su handler efectivo; resolver las cadenas localizadas Z/Y y los consumidores de Z/l.j/k/i/l/p; determinar cuáles de las acciones generan outer -100 y qué respuestas reciben.
+**Pendiente:** resolver las cadenas localizadas Z/Y y los consumidores de Z/l.j/k/i/l/p; determinar el significado server-side de las operaciones y los resultados de las respuestas. La correlación de callbacks y los subcomandos cliente está completada en §§239.4, 240, 241 y 302.
 
 
 ## 240. Outer +6 (0x06): acciones indexadas del menú contextual y actualización de tres contadores
@@ -11683,7 +11698,7 @@ Outer +6 es bidireccional, con formatos independientes:
 
 El callback 0xBB8 recibe un Z/l y envía a0/b.g(0, Z/q.a): outer +6 con actionCode 0 y el short de la definición local.
 El callback 0xBB9 también toma Z/q.a y envía outer +6 con actionCode 1. Antes de enviarlo configura una confirmación visual usando la cadena localizada Z/Y.v0 y fija un vencimiento local de 5.000 ms en b0/w.h. El temporizador pertenece a la interfaz; no se transmite como campo del paquete.
-Los callbacks 0xBBC y 0xBBD también terminan en a0/b.g(byte, definitionId), pero el valor concreto del byte procede de un registro local reutilizado en el método; no se le asigna semántica sin reconstruir todas las ramas previas.
+Los callbacks 0xBBC y 0xBBD también terminan en a0/b.g(byte, definitionId). La variable local se carga con const/16 0xC2 antes de los tests de callback; en ambos caminos el byte enviado es 0xC2 (signed byte -62), seguido del short Z/q.a. Es un código cliente observado, no una semántica de negocio probada.
 
 ### 241.2. Outer +7 (0x07): operación con dos bytes y un short
 
@@ -11710,10 +11725,27 @@ Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7
 | 0xBB9 | Z/l → Z/q.a | +6: byte 1 + short definitionId, con confirmación local de 5 s |
 | 0xBBA | estado/índice en b0/e.v0 | +7: byte 0 + byte derivado de disponibilidad + short índice |
 | 0xBBB | Z/n | +7: byte 1 + byte Z/n.c + short Z/n.a |
-| 0xBBC / 0xBBD | Z/l → Z/q.a | +6: byte tomado de variable local + short definitionId |
+| 0xBBC / 0xBBD | Z/l → Z/q.a | +6: signed byte 0xC2 (-62) + short definitionId |
 | 0xFA0 | La/a.a | -51: byte 2 + UTF vacío + int32 |
 | 0xFA1 | La/a.a | -50: int32 |
 
+### 241.5. Callbacks 0x271C/0x271D: entrada numérica y outer -100 mode 0
+
+Estos dos callbacks del constructor A() no envían inmediatamente. e() abre un diálogo de texto y b0/y.b(String,String) interpreta el valor según el modo local que dejó el callback.
+
+**0x271C**
+- Si Z/l.g == 1, el diálogo usa el modo y5. Al confirmar, parsea el entero y llama U(0, Z/l.d, 0, parsedValue, 1): outer -100 con byte mode 0, short Z/l.d, byte 0, int32 del texto e int32 1.
+- Si Z/l.g != 1, el primer diálogo usa X3 + espacio. Al confirmar, parsea y guarda Z/l.h; si h > g muestra el error localizado Z/Y.Y3 y no activa el siguiente paso. Si pasa la validación, activa s1. En o1(), s1 cuenta 10 ciclos de entrada y después reabre el diálogo como y5 + espacio. La confirmación de ese segundo diálogo llama U(0, Z/l.d, 0, parsedValue, Z/l.h).
+
+**0x271D**
+- Si Z/l.g == 1, el diálogo usa z5; confirmar llama D(0) y no invoca U().
+- Si Z/l.g != 1, el primer diálogo usa X3 + dos espacios. Al confirmar, guarda Z/l.h, aplica la misma comparación h > g y activa t1. En o1(), t1 cuenta 10 ciclos y reabre z5 + dos espacios; confirmar llama D(1), sin U() en este camino.
+
+Los contadores s1/t1 son un retardo de ciclos de entrada, no milisegundos ni segundos. Los diálogos se limpian/reabren después de diez pasadas de o1(); no se transmite ese contador. El único envío outer -100 demostrado en estos dos callbacks es el de 0x271C: modo 0, con auxiliary int32 1 o Z/l.h. El camino 0x271D observado solo modifica/cierra estado de UI.
+
+El serializador U(BIBII) escribe, para mode 0, short + byte + int32 + int32; el parser de respuesta outer -100 está en M/a.V(): el branch -100 (:pswitch_8) usa el primer byte recibido como índice no negativo, lee N[index]/O[index], un count unsigned y reemplaza b0/e.x0[index] con registros Z/l. Después refresca el controlador primario y, si existe, el secundario. Es una actualización de lista, no un ACK con transaction ID explícito. El formato de registros y la dirección ya están resumidos en §237 y en el baseline.
+
+**Límite:** no inferir qué representan comercialmente los campos g/h ni el componente anidado con tipo 0x57. La traza prueba validación local, retardo de diez ciclos y forma del paquete, no el resultado del servidor.
 La tabla documenta el enlace de cliente entre callback y serializer, no la operación server-side ni su resultado.
 
 **Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
