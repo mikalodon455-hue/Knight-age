@@ -239,12 +239,12 @@ Exact line ranges and hashes: `research/evidence/section-24/d11-friend-list-smal
 
 ## 14. Corrected `l0` cleanup boundary for outer -79
 
-The earlier claim that `l0` has no null-write was incomplete. A full register-flow check in `b0/y.o1()` shows:
-- `v13` is initialized to null at line 52447;
-- on the normal path through `:cond_18`, line 52729 writes `v13` into `b0/y.l0`;
-- the only assignment of an object to `v13` in this method is in the exception path, which rethrows before reaching the normal write.
+The earlier claim that `l0` has no null-write was incomplete, but the null-write is guarded rather than unconditional. In `b0/y.o1()`, `v13` is initialized to null at line 52447. The block that reaches the write at 52729 is entered only when:
+- `m >= q0 - 10`;
+- `n >= q0 - 10`;
+- `k0 == 0`.
 
-Therefore `o1()` can clear `l0`; it is incorrect to say the reference is retained indefinitely after `M()`. `M()` itself still does not clear `l0`, and the inbound -79 handler still discards the response's int32, checks only the current primary `c0.l0` for null, and has no D/request-ID comparison. The response association remains mutable current-state association, but any stale-target window depends on when the input dispatch `o1()` runs. This is not proof of a delayed response or runtime race.
+Within that guarded branch the method clears `u` and its temporary selection collections, then writes `v13` (still null on the non-exception path) to `l0`. The assignment of an object to `v13` occurs only in an exception path that rethrows. Therefore `o1()` **can** clear `l0` at this scroll/edge condition; it does not clear it after every input dispatch. `M()` itself still does not clear `l0`. The inbound -79 handler still discards the response int32, checks only current primary `c0.l0` for null, and has no D/request-ID comparison. The association remains mutable current-state association; a stale-target window is conditional, not a proven delayed-response race or runtime misassociation.
 
 The three direct `N(I)` callers found by a full Smali scan are:
 - `a0/a.n()` line 28630: D=13 after inbound -86/1;
