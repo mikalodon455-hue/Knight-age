@@ -76,9 +76,9 @@ The related outer -30 subcommand 0x3e parser is inbound skill-state handling and
 
 Do not infer that the client cannot learn or upgrade skills by any means. The proven statement is narrower: **the Learn and Upgrade items in this particular catalog menu do not themselves send a learn/upgrade request.**
 
-### 3.4 Distinction from the secondary state-17 catalog
+### 3.4 Distinction from the secondary state-17 item panel
 
-The separate secondary panel created by outer -44/mode 2 is documented in `research/secondary-state17-learning-catalog-panel.md` and baseline §453.7. Its eligible “Belajar dengan [value] potential” action uses callback `0x0BBC` and sends outer +6/mode 3 with a short item-definition ID. That is a different controller, callback and packet from the information-only Learn/Upgrade options described in this section. The statement above applies only to callbacks `0x232C` and `0x232A` in this skill-detail menu; it must not be generalized to D17.
+The separate secondary panel created by outer -44/mode 2 is documented in `research/secondary-state17-paginated-item-panel.md` and baseline §453.7. The shared `b0/y.A()` builder contains a “Belajar dengan [value] potential” callback branch (`0x0BBC`) that can send outer +6/mode 3 when its guard is met. However, the D17 mode-2 parser does not populate the required `Z/l.i` long, so fresh D17 records leave it zero and do not satisfy that guard. The callback's existence must not be described as a visible D17 action. This remains a different callback path from the information-only Learn/Upgrade callbacks `0x232C` and `0x232A` covered here; neither menu's semantics should be generalized to the other.
 
 ## 4. Add Shortcut — slot-picker construction
 
