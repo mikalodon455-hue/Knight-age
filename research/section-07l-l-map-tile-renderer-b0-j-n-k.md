@@ -58,6 +58,7 @@ Para cada celda:
 7. Si `J.e==2`, el bit `0x200` está activo y el tile ID es válido:
    - llama a `m(canvas,tileId,x*24,y*24)`;
    - vuelve a llamar a `m` en Y+1.
+   - Esta rama cae después a las pruebas comunes: si `0x10` no está activo, la condición común `0x200` vuelve a dibujar dos pasadas. Por tanto, en `J.e==2` + `0x200` sin `0x10` se ejecutan cuatro llamadas `m` en total.
 8. Si está activo el bit `0x10`:
    - calcula X con parallax:
      [
