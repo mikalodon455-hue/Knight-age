@@ -20511,7 +20511,7 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 2 | `W0()` | Outer -35 chest/inventory interface; tabs Peti and Inventaris (section 452) |
 | 4 | `f1()` | Screen/state initializer; exact purpose open |
 | 7 | `V0()` | Auxiliary controller for narrow-layout outer -44 mode (section 453) |
-| 8 | `h1()` | Screen/state initializer; exact purpose open |
+| 8 | `h1()` | Recent private-message inbox (`Pesan`); feed from outer 0x5C, §458 |
 | 9 | `U0()` | Screen/state initializer using entity `s0:[Z/a]`; exact purpose open |
 | 11 | `a1()` | Outer -80 friends list (`Teman`); §457 |
 | 12 | `X0()` | Screen/state initializer; exact purpose open |
@@ -20545,6 +20545,7 @@ Two additional writes assign `D` from runtime values rather than a nearby litera
 Semantically identified states now include:
 - state 1: server-defined category/item selection;
 - state 2: chest/inventory;
+- state 8: recent private-message inbox (`Pesan`), fed by outer 0x5C; §458;
 - state 11: friends list (outer -80; §457);
 - state 13: trade/transfer;
 - state 14: two-column server-text list, category unknown;
@@ -21019,3 +21020,86 @@ The source archive `decoded-project-original.zip` was recovered from GitHub Acti
 `a0/a.smali` differs elsewhere because of the resource-download/cache optimization, but the complete `:pswitch_1d` outer -80 handler block is byte-identical between original and optimized. Thus the D11 list protocol and controller logic documented here also match the optimized APK's corresponding code. This is a static cross-check, not a live-server test.
 
 Exact excerpts and SHA-256 values are in `research/evidence/section-24/d11-friend-list-smali.md`.
+
+
+## 458. D=8 “Pesan”: recent private-message inbox, message records and peer actions (REA #37/#38)
+
+### 458.1. State 8 initializer and renderer
+
+`b0/y.h1()` sets `D=8`, resets the scroll origin, sets row spacing to 24, calls `P()`, selects the initial row according to desktop/mobile state, and sets `E=0`. `P()` calculates the visible row count as `a0.size()+1`; the extra row is the `viewchat` toggle.
+
+The render dispatcher `T()` maps state 8 to `b0/y.g0(La0/b)`. The renderer reads `b0/y.a0` as a vector of `b0/p` message records. If it is empty, it displays `Z/Y.b0 = "Tidak ada pesan"` (“No messages”). For each message row it renders the sender entity/portrait and `b0/e.X` as sender name, then extracts the message preview from the formatted `b0/p.a` string. The tab label `Z/Y.Z` is `"Pesan"` (“Messages”).
+
+This is a recent-message inbox/feed, not the D11 friends vector `c0` and not the D14 parallel text arrays `K[]/L[]`.
+
+### 458.2. Inbound outer 0x5C: private-message notification
+
+The nested inbound dispatch table in `a0/a.n()` maps outer **0x5C (92)** to `:sswitch_2`. Its body begins:
+1. modified UTF sender name;
+2. modified UTF message text, normalized through `b0/C.c()`.
+
+If sender name is nonempty, it then reads:
+- int32 peer ID;
+- five signed shorts, assigned to the entity's appearance fields;
+- one signed byte flag.
+
+It constructs a `b0/e` sender entity with that ID/name and calls `b0/l.F2.b(message, entity, flagDerivedBoolean)`. If sender name is empty, it routes the text to `b0/l.E2.a(0,message)` instead; that is the separate no-entity/system-channel path and does not create a private-message row.
+
+After a private message is inserted, if the primary controller is active and `D=8`, the parser calls `P()` to recalculate the inbox geometry.
+
+### 458.3. Message manager and retention boundaries
+
+`b0/q.b(String,b0/e,boolean)` stores the sender ID in its `o` field and calls `Z/j.a(message,3,entity,flag)`. For type 3, `Z/j.a()` stamps the message time/preview fields, wraps it in `b0/p`, and:
+- inserts it at index 0 of the global `b0/y.a0` inbox;
+- removes the last item when the global list exceeds 20 records.
+
+The same `Z/j` class also stores per-entity conversation history in its own `a` vector when the entity argument is null, or when the viewchat preference allows it. That vector trims its oldest record when its size is already greater than 10 before adding the next record; its steady-state ceiling is therefore 11 entries, not 10. Do not conflate this per-peer history with the global inbox cap of 20.
+
+### 458.4. Outer 0x2C: append to one peer's conversation history
+
+A separate inbound branch handles outer **0x2C (44)**. It reads:
+- int32 peer ID;
+- modified UTF message.
+
+It resolves the peer as the local entity when IDs match, otherwise through `b0/l.D(peerId)`. If no entity is found, the packet is consumed and the branch returns. Otherwise it calls `b0/e.m(message)`; that method creates/reuses the entity's own `LZ/j` and calls `Z/j.a(message,0,null,false)`. This appends to that peer's per-entity history and does not itself insert a global `a0` inbox row.
+
+The outer 0x2C path is therefore a peer-history append, distinct from the 0x5C notification path. Do not label it as a proven acknowledgment to outbound -72 without server-side packet traces.
+
+### 458.5. D8 row-zero toggle and selected-message actions
+
+The D8 input branch calls `b0/y.y()`:
+- when `x0==0`, it flips `o1` and logs preference/event key `"viewchat"`;
+- when `x0>0`, it selects `a0[x0-1]`, builds a popup, and stores the selected sender entity in `q1`.
+
+The selected-message popup creates listener-bound callbacks:
+- `0x1F41` = `Chat`;
+- `0x1F43` = `Berteman` (“Add friend”).
+
+Because both callbacks have listener `b0/y`, `Z/c.d()` routes them to `b0/y.e()` before its built-in switch:
+- `0x1F41` opens `h0/b` with title `"Chat dengan [senderName]"`;
+- `0x1F43` calls `a0/b.C(1,peerId)`, outer **-80/1** (same add-friend request as D10 callback `0x2B68`).
+
+The detail overlay also formats the selected message into an `Lm/b` view. This is a local presentation step; no separate server request is emitted by the overlay constructor.
+
+### 458.6. Outbound direct message: outer -72
+
+The chat dialog submission path enters `b0/y.b(String,String)`. For D=8 it obtains the selected `b0/p` from `a0`, resolves its sender entity ID, rejects sending to the local player's own ID, and calls `a0/b.j(peerId,message)`.
+
+The serializer creates outer **-72 / 0xB8** with exactly:
+- int32 peer ID;
+- modified UTF message.
+
+The same serializer is also used from D11 friends state, so -72 is a shared direct-message sender. A repository-wide scan did not find an inbound -72 handler in `a0/a.n()`; inbound 0x5C and 0x2C remain separately documented paths, not asserted as direct acknowledgments.
+
+### 458.7. Separation from the adjacent states
+
+| State | Collection | Confirmed role |
+|---:|---|---|
+| 8 | `a0:Vector<b0/p>` | Recent private-message inbox (“Pesan”); rows have sender + message preview |
+| 11 | `c0:Vector<b0/p>` | Friends (“Teman”); name, online/offline and Power |
+| 14 | `K[]/L[]` | Server-fed two-column selector; category unknown |
+| 16 | `g0:Vector<b0/p>` | Enemy/revenge (“Musuh”) list |
+
+The three string tabs `Pesan`, `Teman`, and `Musuh` belong to states 8, 11, and 16 respectively. They are not evidence for the purpose of state 14.
+
+Exact excerpts and hashes: `research/evidence/section-24/d8-private-message-inbox-smali.md`.

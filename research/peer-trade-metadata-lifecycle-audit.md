@@ -267,3 +267,15 @@ A repository-wide scan of the 580 original Smali files found exactly one outer -
 This proves a selected-index response/request body, not the list's business purpose. The initial trigger that causes the server to send the two-column list remains unidentified. Do not label it as friends, enemies, contacts, rankings, or a quest list based on adjacent UI strings.
 
 Evidence and SHA-256: `research/evidence/section-24/d14-list-selection-smali.md`.
+
+
+## 16. D8 private-message inbox and direct-message flow
+
+- `h1()` sets D=8; `P()` computes rows from `a0.size()+1`; `T()` maps D8 to `g0()`. Empty label: `Tidak ada pesan`; tab label: `Pesan`.
+- Inbound outer 0x5C (92) reads senderName UTF + message UTF. Nonempty senderName adds peerID int32, five shorts and a signed byte, constructs the sender entity, then calls `F2.b(message,entity,flag)`. Empty senderName routes to E2 as a no-entity/system message.
+- `F2.b` calls `Z/j.a(message,3,entity,flag)`; entity-backed type-3 messages are inserted at the head of global `b0/y.a0`, capped at 20. The per-entity `Z/j.a` history is a different vector, trimmed at >10 before append (steady-state maximum 11).
+- Inbound outer 0x2C (44) reads peerID int32 + UTF, resolves the entity and calls `b0/e.m(message)`; this appends to that entity's `Z/j` history and does not itself add a global inbox row.
+- D8 row zero toggles `o1` and logs `viewchat`; a selected message opens callbacks 1F41 Chat and 1F43 Berteman. Chat submission sends outer -72 [peerID:int32][modified UTF]; Berteman sends outer -80/1 [peerID].
+- D11 also uses outer -72 for direct chat. No inbound -72 parser branch was found; do not pair 0x5C/0x2C as proven ACKs.
+
+Evidence: `research/evidence/section-24/d8-private-message-inbox-smali.md`.
