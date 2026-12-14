@@ -7,7 +7,7 @@
 **Rango exacto:** líneas 24726–28417 (3.692 líneas).  
 **Parámetros:** canvas interno `La0/b`; retorno void.
 
-Este documento reconstruye el flujo y el orden de capas de la función. Se inspeccionaron sus helpers directos de `b0/l` y los renderers de efectos ambientales/configurables. Los renderers de entidades `b0/e.c0()` y sus subcapas son una dependencia grande y se mantienen expresamente abiertos en esta unidad: no se afirma que el bloque de dibujo esté cerrado hasta completar ese recorrido.
+Este documento reconstruye el flujo y el orden de capas de la función. Se inspeccionaron sus helpers directos de `b0/l` y los renderers de efectos ambientales/configurables. Los renderers de entidades `b0/e.c0()` y sus subcapas están cubiertos por 07L-A/07L-C/07L-D; la integración con el ciclo externo de render y los contratos mínimos de framework se completaron en `section-07l-integration-render-loop-and-state-callers.md`.
 
 ---
 
@@ -244,7 +244,7 @@ La función termina después de esas capas; no realiza envíos de paquetes de ju
 ### Pendiente para cerrar 07L
 1. ~~Reconstruir `b0/e.c0(La0/b;)` completo y sus helpers directos de render.~~ **COMPLETADO en 07L-A**.
 2. ~~Reconstruir `b0/e.n0/f0/l0/k0/j0` en la medida en que se usan desde el render global.~~ **COMPLETADO por subunidades 07L-A, 07L-C y 07L-D**, con referencias cruzadas a las demás capas.
-3. Revisar la composición de `h0/k.d(canvas)` y `Lf0/a.s/x(canvas)` solo hasta el contrato que afecta al mundo; no duplicar el framework UI genérico. **Pendiente de frontera con Sección 02.**
-4. Verificar el caller externo de `b0/l.d()` en el hilo de render y si existen estados donde el draw no sigue a `g()`. **Pendiente de frontera con Sección 02.**
+3. ~~Revisar el contrato mínimo de `h0/k.d(canvas)` y los call sites de `Lf0/a.s/x(canvas)`.~~ **COMPLETADO** en `section-07l-integration-render-loop-and-state-callers.md`.
+4. ~~Verificar el caller externo de `b0/l.d()` y su relación con el update `b0/l.g()`.~~ **COMPLETADO** en `section-07l-integration-render-loop-and-state-callers.md`; se documentaron las guardas y los cuatro wrappers de estado observados.
 
-**Estado:** los renderers específicos de entidad y las subunidades 07L-A…07L-N están documentados; **Sección 07L permanece ABIERTA únicamente para la integración con el ciclo externo de render y los contratos mínimos del framework**, sujetos a la coordinación de frontera con Sección 02. No se ha modificado el APK ni ejecutado el juego.
+**Estado: COMPLETADO.** Las subunidades específicas 07L-A…07L-N y la integración externa 07L-INTEGRATION están documentadas. La cobertura genérica de framework queda fuera de 07L y no se reabrió Sección 02. No se ha modificado el APK ni ejecutado el juego.
