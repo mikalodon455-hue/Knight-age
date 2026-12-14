@@ -20747,13 +20747,12 @@ This confirms the invitation, callback, state-13 tabs and transfer-list parser a
 
 ### 454.8. Shared close routine, inbound /7 ordering, and -79 target lifetime
 
-The inbound outer -86/subcommand 7 branch in `a0/a.n()` performs the following operations in order:
-1. sets flag `y=true` on the primary controller `Lf0/a.c0` and, if present, the secondary `Lf0/a.d0`;
-2. clears the `e0` vectors of both controllers;
-3. reads the int32 panel/state value and the signed-byte record count, parses the incoming item records, and stores the value in the primary or secondary controller as selected by the parser;
-4. after the records are processed, calls `M()` only on the primary controller, and only if its `a` active flag is true.
+The adjacent inbound branches must remain separate:
 
-The branch does **not** set `z=true`. In `b0/y.M()`, before the state-specific return handling, the client sends outer -86/subcommand **3** when `D==13 && z==false`. The method also returns early when its `v0` guard is positive. Consequently, the static instruction order permits this conditional chain: inbound /7 → primary `M()` → outbound /3, when the primary is active, D=13, z=false, and the early-return guard does not stop the method. The `y` flag written by inbound /7 is distinct from `z` and does not satisfy the `M()` guard. This is a code-path consequence, not a claim about server response or runtime frequency.
+- **Subcommand 6** (the branch immediately before /7) sets `y=true` on primary `Lf0/a.c0` and, if present, secondary `Lf0/a.d0`; clears both `e0` vectors; reads int32 state/value plus signed-byte record count; parses the item records; and updates the primary or secondary `w` field. These are /6 effects, not /7 effects.
+- **Subcommand 7** then compares separately. Its branch calls `b0/H.a()`, checks the primary controller's `a` active flag, and if true calls `M()` on `c0`. It does not set `y` or `z`, clear `e0`, or parse the /6 records.
+
+The /7 branch does **not** set `z=true`. In `b0/y.M()`, before state-specific return handling, the client sends outer -86/subcommand **3** when `D==13 && z==false`. The method also returns early when its `v0` guard is positive. Consequently, the static instruction order permits this conditional chain: inbound /7 → primary `M()` → outbound /3, when the primary is active, D=13, z=false, and the early-return guard does not stop the method. Do not attribute the `y=true` writes to /7; they belong to the immediately preceding /6 branch. This is a code-path consequence, not a claim about server response or runtime frequency.
 
 This differs from callback **0x1B5A**: that local callback sets `z=true` before sending outbound /7 and then calls `M()`, so its own close path does not emit /3. Do not merge the two paths under a generic “server close” label.
 
