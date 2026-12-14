@@ -202,12 +202,13 @@ Método `b0/D.i(Lb0/e;)V`, líneas aproximadas 759–1140.
 1. Crea un nuevo `b0/e` y lo guarda en `b0/D.h`.
 2. Copia desde el registro recibido `z`, `e2`, `d2`, `g2`, `f2`, `h2` y `X`.
 3. Copia `z` a `b0/D.i`; se usa como índice de tipo/modelo.
-4. Restablece el menú genérico `b0/t` y estado de mundo.
-5. Carga las tablas de modelo correspondientes a ese tipo desde `LZ/v` y prepara los campos estáticos de `b0/J`.
-6. Llama a `b0/J.i()` para cargar los sprites del personaje.
-7. Llama a `b0/l.R()` para preparar la tabla de partes `NR_part`.
-8. Llama a `b0/l.W(j,k)` para ajustar el viewport/cámara del preview.
-9. Crea/configura los controles de la pantalla y activa el estado `b0/D` mediante `super.f()`.
+4. Desactiva el menú genérico `b0/t`, llama a `f0/a.j()` y obtiene la instancia singleton de `b0/l`.
+5. Llama a `b0/l.R()` para cargar la tabla de partes `NR_part` en `b0/l.x1`.
+6. Activa `b0/D` como pantalla actual mediante `super.f()`.
+7. Carga las tablas de modelo correspondientes a `z` desde `LZ/v` y prepara los campos estáticos de `b0/J`.
+8. Llama a `b0/J.i()` para cargar la secuencia de sprites del personaje.
+9. Llama a `f0/a.q(m[z])` y a `b0/l.W(j,k)` para configurar el modo gráfico y el viewport/cámara del preview.
+10. Marca `b0/e.c5 = true` y crea los controles de pantalla: “Select” (evento 100), “Back” (101) y nombre del servidor (102).
 
 ### 5.2 Modelo y recursos gráficos
 
