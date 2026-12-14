@@ -2091,10 +2091,21 @@ The inbound parser does not expose a subcommand-3 or subcommand-4 branch in this
 | Caller | Contexto que prepara | Estado | Secuencia demostrada |
 |---|---|---:|---|
 | `a0/a.n(LY/a;)V`, aprox. línea 28630 | inbound outer -86/subcmd 1 | D=13 | resuelve peer → `c1(peer)` → `n1()` → `N(peerId)` |
-| `b0/l.x(Z)V`, aprox. línea 51901 | interacción desde `b0/l` | D=10 | asigna D=10, guarda `b0/e.I0` en `l0`, `n1()` → `N(peerId)` |
-| `Z/c.d()V`, aprox. línea 2296 | callback/contexto de `Z/c` | D=10 | asigna D=10, guarda `b0/e.I0` en `l0`, `n1()` → `N(peerId)` |
+| `b0/l.x(Z)V`, aprox. línea 51901 | interacción desde `b0/l` | D=10 | después de `t0()` y de sus guardas, asigna D=10, guarda `b0/e.I0` en `l0`, llama `n1()` → `N(peerId)` |
+| `Z/c.d()V`, aprox. línea 2296 | callback `0x2B67` (“Menu”) generado por `b0/e` | D=10 | asigna D=10, guarda `b0/e.I0` en `l0`, llama `n1()` → `N(peerId)` |
 
-La búsqueda global de `Lb0/y;->c1(Lb0/e;)V` devuelve un solo caller: `a0/a.n()` en la ruta inbound -86/1. Por tanto, D=13 es la interfaz de intercambio documentada en §454; los otros dos callers de -79 preparan D=10 y no llaman a `c1()`.
+La búsqueda global de `Lb0/y;->c1(Lb0/e;)V` devuelve un solo caller: `a0/a.n()` en la ruta inbound -86/1. Por tanto, D=13 es la interfaz de intercambio documentada en §454; los otros dos callers directos de -79 preparan D=10 y no llaman a `c1()`.
+
+### Indirect triggers into `b0/l.x(Z)`
+
+El sender directo dentro de `b0/l.x(Z)` se alcanza desde varios callbacks y rutas de interacción; el callback no siempre llama `N(I)` por sí mismo:
+
+- `b0/l.x(Z)` llama `t0()` primero (aprox. línea 51777). Después, bajo las guardas `Lf0/a.u == false`, `I0.y >= 0`, `Lb0/J.q != 1`, `Lb0/J.q != 0x34` y `b0/l.C0 == null`, asigna D=10, guarda `I0` en `c0.l0`, llama `n1()` y luego `N(I0.y)` (línea 51901). El envío es posterior a `t0()`.
+- `b0/e` crea callback `0x2B67` con texto `Z/Y.b1` (“Menu”). `Z/c.d()` mapea ese ID a `:pswitch_d`, que abre D=10 y llama directamente `N(I0.y)`.
+- `b0/l.t0()` crea callback `0x2EE4` para ciertos elementos de `k0`; `Z/c.d()` lo mapea a `:pswitch_4` y llama `b0/l.A(K,true)`. También `0x2B33` cae en `:sswitch_5` y llama `A(K,...)`. `A()` llama `x(true)` cuando `b0/e.W()` es false; esa ruta puede alcanzar el sender N bajo las guardas de `x()`.
+- `0x1F42` cae en `Z/c.d():sswitch_8` y llama `x(true)`; el callback se crea desde `b0/l.s0()`. Otros callers de `x(true)` incluyen `b0/l.h()`, `w(Lb0/n;)` y `y(LZ/K;)`.
+
+El callback `0x2EE4` no invoca N directamente; su ruta es `Z/c.d() → b0/l.A() → b0/l.x(true) → N(I)` de forma condicional. No confundirlo con `0x2B69`, que es el botón Trade y manda outer -86/0 de manera independiente. `0x2B68`/`0x2B69` son callbacks distintos del menú de proximidad.
 
 ### Inbound response
 
@@ -18655,10 +18666,12 @@ The acknowledgement is conditional on the four version comparisons passing. The 
 The sender constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID. A global search of the decoded Smali finds exactly three invocations:
 
 - `a0/a.n(LY/a;)V`, approx. line 28630: inbound outer -86/subcommand 1 resolves the peer, calls `b0/y.c1(peer)`, initializes D=13, and sends -79 with the peer ID.
-- `b0/l.x(Z)V`, approx. line 51901: prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
-- `Z/c.d()V`, approx. line 2296: prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
+- `b0/l.x(Z)V`, approx. line 51901: after calling `t0()` (line 51777) and passing the proximity/UI guards, prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
+- `Z/c.d()V`, approx. line 2296: callback `0x2B67` (“Menu”) from the proximity overlay created by `b0/e`; prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
 
-A global search of `Lb0/y;->c1(Lb0/e;)V` finds only the first call-site. Thus D=13 is opened only by inbound -86/1; the two other -79 callers are D=10 and do not call `c1()`.
+A global search of `Lb0/y;->c1(Lb0/e;)V` finds only the first call-site. Thus D=13 is opened only by inbound -86/1; the two other direct -79 callers are D=10 and do not call `c1()`.
+
+The `b0/l.x()` sender is reached indirectly by multiple UI events. `t0()` runs before the direct N call; callbacks `0x2EE4` and `0x2B33` route through `b0/l.A(K,boolean)` and then `x(true)` when `b0/e.W()` is false. Callback `0x1F42` routes directly to `x(true)`. These are conditional entry paths, not additional direct N call-sites. Callback `0x2EE4` is not the Trade button: the latter is `0x2B69` and independently emits outer -86/0. Callback `0x2B67` (“Menu”) is a separate direct D=10/N route from the proximity overlay.
 
 ### 416.2. Inbound outer -79 payload and association
 
