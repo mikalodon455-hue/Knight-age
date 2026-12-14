@@ -14,7 +14,7 @@ Se confirma una bifurcación importante del dispatcher de paquetes: la respuesta
 
 También se identificó el manejo del opcode `1` como una respuesta con booleano de resultado: en la rama falsa se lee un UTF y se entrega a `f0/a.A(String)`; en la rama verdadera se limpia el indicador `h0/d.y`, se borra la preferencia `userAo + B`, se actualiza el estado global y se vuelve a evaluar el flujo de credenciales mediante `h0/d.j()`. Eso es evidencia de aceptación de la operación de autenticación en esa ruta, pero **no demuestra por sí solo** que la lista de personajes haya sido recibida ni que el usuario haya entrado al mundo.
 
-El selector de personajes existentes sigue sin estar localizado de forma concluyente. No se inventa una semántica para paquetes que no se han trazado completamente.
+Se ha localizado además un **selector genérico de opciones enviado por el servidor** (opcode entrante y saliente `0x1B`). Es un candidato real para transportar una lista de personajes, pero el código cliente no identifica semánticamente sus elementos como personajes: solo recibe etiquetas y valores `short`. La sección permanece abierta hasta confirmar qué representa esa lista en el flujo de cuenta.
 
 ## 1. Dispatcher: dos respuestas distintas
 
@@ -64,37 +64,111 @@ Esto caracteriza `b0/j` como formulario de creación/configuración de un person
 
 Por tanto, el hecho de que opcode 2 lleve a `b0/j` no permite concluir que el servidor haya enviado cero personajes, salvo que se inspeccione el protocolo de aplicación de esa respuesta y se pruebe la condición del servidor. La conclusión comprobada es más estrecha: **el cliente abre la interfaz de creación**.
 
-## 3. Diferencia entre tres estados que no deben mezclarse
+## 3. Diferencia entre estados que no deben mezclarse
 
 | Estado | Evidencia | Lo que sí permite afirmar |
 |---|---|---|
 | Resultado positivo de opcode 1 | Booleano true; limpia `userAo+B`; llama `h0/d.j()` | La operación de autenticación de esa ruta fue aceptada por el servidor/dispatcher. |
 | Apertura de `b0/j` por opcode 2 | `b0/j.o=true`; factory `b0/j.j()`; `b0/j.f()` | El cliente entra en el formulario de creación de personaje. |
-| Selección de personaje existente | No localizada todavía | No se puede afirmar qué opcode entrega la lista, qué clase la dibuja ni qué paquete selecciona un elemento. |
+| Menú de opciones opcode `0x1B` | Lista de textos + identificadores `short`; selección devuelve el `short` | Existe un selector genérico de opciones controlado por el servidor; su semántica de personaje aún no está demostrada. |
+| Selección de personaje existente | No localizada de forma concluyente | No se puede afirmar todavía qué elementos del menú son personajes ni qué respuesta confirma la elección. |
 
-## 4. Evidencia y límites
+## 4. Ruta candidata: menú de opciones enviado por el servidor (opcode 0x1B)
 
-- `smali/a0/a.smali`: dispatcher `n(LY/a;)V`, cabecera del opcode en torno a 19239; rama opcode 2 en torno a 38548–38593; rama opcode 1 en torno a 38594–38620.
-- `smali/b0/j.smali`: clase de creación/configuración; factory `j()`, activación `f()`, dibujo `d()` y eventos `e(int,Object)`.
-- `smali/f0/a.smali`: destino de la respuesta negativa `A(String)` y transición auxiliar `j()`.
-- `smali/h0/d.smali`: método `j()` vuelve a evaluar credenciales guardadas; ya documentado en Sección 04.
+### 4.1 Entrada y construcción de opciones
 
-### No demostrado
+Archivo: `smali/a0/a.smali`, método `n(LY/a;)V`, rama `:sswitch_8`, alrededor de las líneas 35430–35495. La tabla `:sswitch_data_0` asigna el opcode `0x1B` a esa rama.
 
-1. Qué opcode o combinación de paquetes entrega la colección de personajes existentes.
-2. Si la respuesta positiva de opcode 1 precede siempre a la lista, o si hay rutas alternativas/auto-login.
-3. La estructura de cada registro de personaje (ID, nombre, clase, nivel u otros campos).
-4. La clase que presenta el selector real, los eventos de selección y el mensaje saliente que elige un personaje.
-5. La transición posterior a la selección y el punto exacto en que empieza el estado de mundo.
+Orden de lectura comprobado:
 
-No se atribuyen nombres de negocio a opcodes desconocidos ni se infiere el comportamiento del servidor a partir de una sola rama cliente.
+1. Lee un primer valor UTF. El resultado no se almacena ni se pasa a la interfaz.
+2. Lee un byte que determina el número de opciones.
+3. Por cada opción:
+   - lee un UTF, que se usa como etiqueta visible;
+   - lee un `short`, que se envuelve en `java.lang.Short`;
+   - crea `LZ/c(label, f0/a, 0x15af3, Short)`;
+   - agrega ese control a un `Lh0/g`.
+4. Entrega la colección a `Lf0/a.b0` mediante `Lb0/t.e(Lh0/g;)`.
+
+No se lee aquí un objeto de personaje, clase, nivel, apariencia ni otros campos. La estructura visible del paquete es una colección de pares **texto + identificador short**.
+
+### 4.2 Controlador de la lista: b0/t
+
+Archivo: `smali/b0/t.smali`. La instancia global se crea en `MainActivity` y se asigna a `Lf0/a.b0` (aproximadamente líneas 1068–1202). En esa inicialización también se crean los controles generales “Select” y “Close”; por tanto, `b0/t` es un componente de selección reutilizable, no una clase de datos de personaje.
+
+La función raíz de preparación es `c(Lh0/g;)V` (líneas 703–1286):
+
+- Si el componente ya está activo, retorna sin reemplazar la lista.
+- Reinicia flags de scroll/gesto y el contador de animación.
+- Si recibe una sola opción cuyo texto coincide con el sentinel `LZ/Y.u2`, ejecuta directamente su `LZ/c.d()`, desactiva el menú y limpia estado auxiliar; no presenta una lista normal.
+- Si la colección está vacía, prepara el estado inicial y retorna sin activar el menú.
+- Para una lista normal:
+  - guarda la colección en `b`;
+  - fija alto de fila `f=60` y alto de contenido `g=60`;
+  - calcula el texto multilínea de cada opción con `h0/j`;
+  - crea el arreglo estático `y[]` de posiciones verticales;
+  - calcula límites de scroll y coordenadas;
+  - activa `a=true`, selecciona inicialmente el índice 0 y reinicia desplazamientos.
+
+La envoltura `e(Lh0/g;)V` (líneas 1340–1357) llama a `c()` y después pone `j=true`. Ese flag diferencia esta entrada de servidor de otras listas creadas por llamadas directas a `c()`; el método de interacción tiene una rama específica cuando `j` está activo. No equivale por sí mismo a “selector de personaje”.
+
+### 4.3 Ciclo visual y de interacción
+
+Métodos de `b0/t`:
+
+- `a()Z` (114–187): comprueba si el desplazamiento puede seguir moviéndose respecto a los límites superior/inferior.
+- `b(La0/b;)V` (189–701): dibuja la lista. Recorre las opciones, dibuja el fondo normal o resaltado según el índice `c`, y representa las líneas de texto calculadas para cada `LZ/c`. Restaura la traslación del canvas al terminar.
+- `d(Lh0/g;II)V` (1288–1338): llama a `c()` y ajusta la geometría vertical para que el contenido quepa en la pantalla.
+- `f()V` (1359–2027): actualiza la inercia/animación del scroll, limita las posiciones a los extremos, gestiona temporizadores y, cuando se cumple la condición de activación, llama `LZ/c.d()` sobre la opción actual.
+- `g()V` (2029–3368): procesa navegación e interacción. Considera flags globales de entrada (teclas/gestos), cambia el índice seleccionado con límites circulares, actualiza el desplazamiento, reconoce la interacción sobre la zona del menú y prepara la activación. Al final limpia/actualiza el estado global de entrada mediante helpers de `f0/a`.
+
+El ciclo global confirma que no es una lista pasiva: cuando `b0/t.a` está activo, `f0/a.a()` llama a `b0/t.f()` y `b0/t.g()` (alrededor de 12090–12140); el dibujo del hilo de render llama a `b0/t.b(La0/b;)` cuando no hay una superposición prioritaria (`g0/e.smali`, alrededor de 387–410).
+
+### 4.4 De la opción elegida al paquete saliente
+
+El control `LZ/c` conserva:
+- `b`: texto visible;
+- `d`: destinatario de callback de tipo `LZ/i`;
+- `e`: identificador de evento;
+- `n`: payload, en este caso `Short`.
+
+Cuando se activa, `LZ/c.d()` (alrededor de líneas 1190–) invoca `LZ/i.e(event,payload)`. En esta ruta el destinatario es `f0/a`, que implementa el callback.
+
+Archivo: `smali/f0/a.smali`, método `e(ILjava/lang/Object;)V`, rama `0x15af3` / `:sswitch_1d`, líneas aproximadas 13775–13910:
+
+1. Convierte el payload a `Short` y obtiene su valor primitivo.
+2. Crea un paquete `LY/a` con opcode `0x1B`.
+3. Escribe únicamente ese `short` en el cuerpo.
+4. Lo envía mediante `Lg0/b.j(LY/a;)`.
+5. Cierra el paquete. Las excepciones se imprimen y se garantiza el cierre en las ramas de error.
+
+El callback **no envía el texto de la opción** ni un objeto de personaje: devuelve solo el identificador `short` que acompañaba a la etiqueta recibida.
+
+### 4.5 Qué significa y qué no significa esta ruta
+
+Hechos comprobados:
+
+- El servidor puede enviar una lista de opciones como texto + `short`.
+- El cliente la muestra en un menú modal reutilizable.
+- La selección devuelve el `short` al servidor con el mismo opcode `0x1B`.
+- El menú tiene un modo especial de entrada por servidor (`e()` pone `j=true`).
+- `Lb0/t.c()` también se usa desde otros contextos (formulario de login, selector de servidor y pantallas del mundo), lo que confirma que el controlador es genérico.
+
+No demostrado:
+
+- Que las etiquetas de una instancia concreta de opcode `0x1B` sean nombres de personajes.
+- Que el `short` sea un ID de personaje y no un ID de otra opción.
+- Que la respuesta posterior a seleccionar sea necesariamente opcode `-28`/subopcode `10`.
+- Que la lista contenga todos los personajes de la cuenta o que la selección sea el único camino de entrada.
+
+El parser del opcode `-28` estudiado en la Unidad 1 tiene una rama subopcode `10` que delega en el parser extenso de mundo y acaba activando `b0/l`; eso establece un camino de entrada a mundo, pero el código cliente estático no enlaza causalmente esa respuesta con el envío anterior de `0x1B`. La relación queda como hipótesis de secuencia servidor-cliente, no como hecho.
 
 ## 5. Próximo tramo de investigación
 
-Para cerrar esta sección hay que seguir, desde `a0/a.n(LY/a;)`, las demás ramas que modifican el estado de sesión después de la autenticación; localizar las clases que almacenan colecciones de personajes y los mensajes salientes relacionados con elegir/entrar; después enlazar esa elección con la inicialización de mundo. Este seguimiento debe excluir el gameplay propiamente dicho y coordinarse en PR #1 antes de reservar nuevas clases que puedan coincidir con el trabajo de otro agente.
+La ruta `0x1B` queda identificada como **candidato de selección de personaje, no confirmado**. Para cerrar la Sección 05 hay que correlacionar el momento en que el servidor envía esta lista con la respuesta de login; localizar otros modelos/colecciones de sesión/personaje y comparar sus IDs; seguir las respuestas que llegan después del `short` elegido; y determinar si se produce la transición a `b0/l` o a otro estado. Debe distinguirse la lista de opciones genérica de las colecciones de entidades que aparecen una vez cargado el mundo.
 
 ## Estado
 
-**PARCIAL — bifurcación autenticación → creación de personaje demostrada; selector de personajes existentes pendiente.**
+**PARCIAL — creación de personaje nuevo demostrada; localizado un selector genérico de opciones del servidor que puede transportar personajes, pero su semántica de personaje y su correlación con la entrada al mundo siguen sin demostrarse.**
 
 Este documento registra evidencia estática del APK original. No se modificó el código del juego ni se ejecutó REA/runtime en este bloque.
