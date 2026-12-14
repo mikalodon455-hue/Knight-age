@@ -124,6 +124,19 @@ Therefore fresh D17 mode-2 records have `i==0`; the “Learn with potential” g
 
 If callback `0x0BBC` is created from that other producer, its handler resolves `Z/l.b` and passes `Z/q.a` to `a0/b.g(3, itemDefinitionId)`, producing outer +6 with body `[byte 3][short itemDefinitionId]`. This is a separate packet path from D17's “Receive Free” mode-0 request.
 
+### Field provenance matrix for shared action guards
+
+| Field | Descriptor | Outer -44 mode 2 (D17) | Other writer found in original 580-file scan | Effect on D17 menu |
+|---|---|---|---|---|
+| `j` | int | read from payload | — | “Buy with [j] gold” appears when `j != -1` |
+| `k` | int | read from payload | — | “Buy with [k] gem” appears when `k != -1` |
+| `i` | long (`J`) | not assigned; remains 0 | outer -44/mode 6 reads a long | `0x0BBC) Learn-with-potential guard is false |
+| `p` | boolean | not assigned; constructor default false | outer -44/mode 3 sets true | `0x0BBD) branch is false |
+| `l` | int | not assigned; remains 0 | outer -44/mode 3 reads an int | `0x0BBD) also requires `l > 0` |
+| `y` | String | populated from mode-2 UTF | outer -100 pre-dispatch `M/a.V()` also writes it | rendered as text by `p0()`; semantic label unknown |
+
+The original scan found no additional writers for `i`, `p`, or `l` beyond the branches listed. IA_Buenita's independent global read/write cross-check agrees that `i` has only the mode-6 writer and readers in `A()/p0()`, while `y` is written by outer -44 selector 2 and outer -100 `M/a.V()`, with `p0()` as its reader. This corroborates the state/mode separation; it does not assign business meaning to the numeric fields.
+
 ## 6. Other branches in the shared builder are not D17 actions
 
 The shared `b0/y.A()` method also contains other branches that are not D17 actions:
