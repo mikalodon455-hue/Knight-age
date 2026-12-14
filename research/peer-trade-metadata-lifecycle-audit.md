@@ -121,7 +121,7 @@ In b0/y.T(canvas), D=10 dispatches to n0(canvas). T() also calls the common v0(c
 
 ### 8.3. D=10 input and callback dispatch
 
-b0/y.o1() packed-switch base 7 maps D=10 to :pswitch_a. On a valid selected row it sets Z0=true and calls M(). The common Z0 block computes the row offset against b0/i0, stores the selected short action ID in peer I0.B when the row belongs to the dynamic action list, invokes the selected Z/c.d(), then clears b0, i0, and l0. This is the explicit D=10 nulling of l0; M() itself does not null l0.
+b0/y.o1() packed-switch base 7 maps D=10 to :pswitch_a. On a valid selected row it sets Z0=true and calls M(). The common Z0 block computes the row offset against b0/i0, stores the selected short action ID in peer I0.B when the row belongs to the dynamic action list, invokes the selected Z/c.d(), then clears b0, i0, and l0. This is the explicit D=10 nulling of l0; M() itself does not null l0. The separate method C() is not dispatched by D=10: the per-frame z() routine calls C() only when E==3 and J.length==4, or when E==4 (b0/y.smali:82192–82231). The D=10 row-selection dispatcher is o1(). The D=10 setup calls S0(2), L0(), n1(); S0(2) writes k0=2, not E, so do not claim C() is impossible if E retains a prior value 3/4; only state that C() is not the D=10 branch.
 
 ### 8.4. Outer -30 inbound 0x3F and dynamic menu entries
 
