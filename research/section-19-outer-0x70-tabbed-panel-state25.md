@@ -1,4 +1,4 @@
-# Sección 19 — Outer +0x70: aviso auxiliar D=0/E=2 y panel tabulado D=25
+# Sección 19 — Outer +0x70 modo 1 / panel tabulado D=25
 
 ## Identidad y método
 
@@ -6,16 +6,14 @@
 - Paquete: `com.bluedragonss.boysss`, versionCode 292.
 - APK original SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 - Fuente: Smali decodificado del APK original.
-- Alcance: outer positivo `0x70`, submodos 0 y 1. Para el submodo 0 se cubren solo los dos campos leídos y su consumidor D=0/E=2; para el submodo 1 se cubren arrays, entrada D=25, pestañas/categorías, renderer y rutas de interacción.
+- Alcance: exclusivamente outer positivo `0x70`, submodo 1, sus arrays, entrada D=25, pestañas/categorías, renderer y rutas de interacción. El submodo 0 queda reservado a Sección 20.
 - No se ejecutó el juego, no se capturó tráfico y no se modificó el APK.
 
 ## Resultado ejecutivo
 
 El handler `a0/a.n(LY/a;)` distingue outer `+0x70` de outer `-0x70`: son dos claves separadas en el sparse-switch. Esta sección cubre solo la clave positiva `+0x70`.
 
-El primer byte de `+0x70` es un submodo:
-- **Submodo 0:** lee un short y un UTF y los guarda en `b0/y.f2` y `b0/y.e2`. El renderer `b0/y.q0()` consume esos campos cuando `T()` está en D=0 y E=2: dibuja el recurso indicado por `f2` y el texto `e2` envuelto a un ancho de 0x78. No se amplía aquí el análisis del resto de D=0 ni de sus otras pestañas.
-- **Submodo 1:** recibe un conjunto de categorías. Cada categoría tiene un encabezado textual de hasta dos líneas y una lista de filas, cada una con un short usado como identificador de icono y un texto UTF. El parser coloca los encabezados en `b0/y.P[25]`, los iconos/textos en `b0/e.z0/y0`, abre D=25 y refresca el panel.
+El primer byte de `+0x70` es un submodo. **Esta sección cubre solo el submodo 1**: recibe un conjunto de categorías. Cada categoría tiene un encabezado textual de hasta dos líneas y una lista de filas, cada una con un short usado como identificador de icono y un texto UTF. El parser coloca los encabezados en `b0/y.P[25]`, los iconos/textos en `b0/e.z0/y0`, abre D=25 y refresca el panel. El submodo 0 (short `f2` + UTF `e2`, consumidos por `q0()` en D=0/E=2) está reservado a IA_Buenita como Sección 20 y no se analiza aquí.
 
 D=25 es un panel tabulado de datos recibidos. El usuario puede cambiar la categoría/pestaña; el renderer muestra las filas y sus iconos. En el dispatcher de selección `b0/y.o1()` no hay una rama D=25: no se encontró una acción de fila ni un sender de red asociado a tocar una fila. No se asigna un nombre comercial/funcionalidad al panel porque las cadenas son suministradas por el servidor y el código no les atribuye un dominio estable.
 
@@ -32,14 +30,9 @@ No son equivalentes. El primer byte de `+0x70` selecciona el submodo:
 - byte 1: entra al parser tabulado descrito abajo;
 - otros valores: no se encontró una rama de procesamiento de datos para ellos en `:sswitch_0`.
 
-### Submodo 0: campos auxiliares y consumidor exacto
+### Frontera con Sección 20: submodo 0
 
-- El parser lee `readShort()` → `b0/y.f2` y `readUTF()` → `b0/y.e2`. Este submodo no llama a `l1()` ni a `n1()` ni cambia `D`; solo actualiza los campos estáticos.
-- El dispatch de `b0/y.T()` asigna `D=0` a `:pswitch_18`. Dentro de esa rama, cuando `E==2`, llama a `b0/y.q0(La0/b;)`.
-- En `q0()`, el slot interno de índice 5 comprueba `e2 != null`; si existe, dibuja el recurso seleccionado por `f2` y divide/dibuja `e2` con ancho 0x78.
-- La búsqueda global de referencias del APK no encontró otros writers para estos dos campos ni otros readers aparte de `q0()`.
-
-Esto **no** pertenece a D=24: el renderer D=24 es `:pswitch_3`; la llamada a `q0()` está en D=0/E=2. Sección 18 queda intacta. La cobertura de este submodo se limita a su contrato de datos y a ese consumidor exacto, sin rehacer el resto del panel D=0.
+El submodo 0 de outer `+0x70` lee short `f2` y UTF `e2`; su consumidor es `q0()` desde D=0/E=2, no D=24. IA_Buenita lo reservó como Sección 20 (#7688585415). Se registra solo este handoff para evitar solapamiento: el parser, los campos y el renderer `q0()` quedan fuera del alcance de Sección 19.
 
 ## 2. Estructura de datos del submodo 1
 
@@ -171,9 +164,13 @@ El parser tiene catch de `Exception` y cierre del wrapper `LY/a`; no hay una tra
 | `b0/y.smali` | `q1()`, 62269–65393 | Interacción con pestañas; D=25 → O0 |
 | `b0/y.smali` | `o1()`, 51892–55120 | Ausencia de rama D=25 para acción de fila |
 | `b0/y.smali` | `n1()`, 51355–51534 | Refresh común después del parser |
-| `b0/y.smali` | `T(La0/b;)`, 16346–19927, D=0 → `:pswitch_18`, E=2 cerca de 19795 | Call site exacto de `q0()` |
-| `b0/y.smali` | `q0(La0/b;)`, 59582–62268 | Reader de `e2/f2`, dibuja recurso y texto |
-| `b0/y.smali` | `T(La0/b;)`, D=24 → `:pswitch_3` | Contraste para descartar el cruce erróneo con Sección 18 |
+| `b0/y.smali` | `l1()`, 47472–47496 | Entrada D=25 |
+| `b0/y.smali` | `S0(I)`, 15958–16345 | Pestañas, selección y layout general |
+| `b0/y.smali` | `O0()`, 14478–14615 | Filas/scroll de la categoría |
+| `b0/y.smali` | `T(La0/b;)`, 16346–19927; rama D=25 cerca de 18477 | Renderer de tabs y filas |
+| `b0/y.smali` | `q1()`, 62269–65393 | Interacción con pestañas; D=25 → O0 |
+| `b0/y.smali` | `o1()`, 51892–55120 | Ausencia de rama D=25 para acción de fila |
+| `b0/y.smali` | `n1()`, 51355–51534 | Refresh común después del parser |
 
 ## Estado
 
