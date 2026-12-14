@@ -172,3 +172,12 @@ La ruta `0x1B` queda identificada como **candidato de selección de personaje, n
 **PARCIAL — creación de personaje nuevo demostrada; localizado un selector genérico de opciones del servidor que puede transportar personajes, pero su semántica de personaje y su correlación con la entrada al mundo siguen sin demostrarse.**
 
 Este documento registra evidencia estática del APK original. No se modificó el código del juego ni se ejecutó REA/runtime en este bloque.
+
+
+## Actualización: alcance del opcode 0x1B y descarte del widget como selector dedicado
+
+Se reconstruyó de extremo a extremo el subsistema global `b0/t` asociado al opcode entrante/saliente `0x1B`. El paquete contiene un UTF inicial descartado, un byte de cantidad y elementos `UTF + short`; el callback `0x15AF3` devuelve el `short` elegido mediante un paquete `0x1B` con ese único campo. El documento detallado es [`section-05-server-option-menu-subsystem.md`](section-05-server-option-menu-subsystem.md).
+
+La revisión transversal de referencias entrantes demuestra que `b0/t` es un widget global reutilizado por la selección de servidores (`b0/E`), otras opciones de UI (`b0/B`) y múltiples pantallas del mundo/juego (`b0/y`, `b0/l`). Por tanto, no es una pantalla dedicada a personajes. El opcode `0x1B` sigue siendo un candidato posible para transportar opciones que podrían representar personajes en cierto contexto, pero el cliente inspeccionado no etiqueta los elementos como personajes ni prueba que el `short` sea un ID de personaje. No se asigna esa semántica sin evidencia del flujo posterior o del servidor.
+
+Estado global de Sección 05: **EN CURSO**. La lista real de personajes existentes y su transición inequívoca al mundo siguen sin localizarse.
