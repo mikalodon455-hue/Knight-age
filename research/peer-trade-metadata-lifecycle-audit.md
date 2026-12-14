@@ -107,7 +107,7 @@ The following statements are superseded or narrowed by the integrated evidence:
 
 - The D=13 UI, outer -86 schemas, renderer use of `m/W0`, and the -79 receive branch are documented in the current research corpus.
 - The exact three-call-site count, line references, D=10 setup order, and /7→M() ordering are from IA_Buenita's stated global Smali audit in PR #1 comment 7689605108.
-- Minimal source excerpts and SHA-256 values for the APK/Smali are preserved in PR #1 comments 7689790571 and 7689884047, with exact method/offset ranges. The decoded project ZIP remains the source artifact; the comments provide the small relevant fragments without uploading the full 46 MB package.
+- Minimal source excerpts and SHA-256 values are preserved in PR #1 comments 7689790571 and 7689884047. A compact, independently hashed evidence file is now also stored at research/evidence/section-24/d10-trade-smali-excerpts.md; it was extracted from GitHub Actions artifact 16722836875 (workflow run 49224363174).
 
 ## 8. D=10 end-to-end: peer context menu and outer -30
 
@@ -146,3 +146,29 @@ The inbound -79 handler uses only c0.l0 and has no ID or D check. A D=13 close t
 - Dynamic action selection: Z/c.d() callback 0x2B6B around 1854–1975.
 - Local menu entries: b0/l.t0() lines 46595–47266; 0x2EE4 creation around 47234–47251.
 - Peer overlay entry: b0/e.O0() creates 0x2B67 around 13014–13027; b0/e.t() dispatches its Z/c callback around 40758–40783.
+
+
+## 9. Original-artifact verification and exact wire evidence
+
+The original Smali was independently extracted from GitHub Actions artifact 16722836875 (workflow run 49224363174), then searched across all 580 decoded Smali files. This confirms exactly three direct La0/b.N(I)V call-sites, exactly one Lb0/y.c1(Lb0/e;)V call-site, and exactly two La0/b.b0(I)V call-sites. The exact source-file hashes and compact excerpts are retained in research/evidence/section-24/d10-trade-smali-excerpts.md.
+
+### 9.1. Exact wire payload for callback 0x2B69
+
+The callback map in Z/c.d() routes 0x2B69 to :pswitch_b. Before the switch, event IDs other than 1 take the branch that sets register v4=0; v8 is set to -1. The branch calls R(v4, peerId, v8, v8), i.e. R(0, peerId, -1, -1).
+
+The R(BIBI) encoder creates outer -86. Its write conditions are decisive:
+- subcommand 0 writes the int32 p2 (peer ID);
+- subcommand 1 also writes the int32 p2;
+- subcommand 2 instead writes p3 as a byte and p4 as an int32.
+
+Therefore 0x2B69 serializes **outer -86, byte 0, int32 peerId**. The sentinel arguments are not serialized for subcommand 0. The Yes callback 0x2B6A uses subcommand 1 and likewise serializes byte 1 + int32 peerId. This confirms the trade direction already described in §3 and §8.5.
+
+### 9.2. D=10 l0 cleanup correction
+
+The D=10 selection path o1() initializes register v13 to null, and the common Z0 block ends with iput-object v13, b0/y.l0. Thus D=10 row selection explicitly clears l0 after invoking the callback. This is distinct from M(), which does not clear l0. The -79 response's null path and state-based association must be analyzed against those different exit routes.
+
+### 9.3. 0x2EE4 and menu-builder naming
+
+The 0x2EE4 row is added by b0/l.t0(), using a Z/K object. Its callback dispatches to b0/l.A(K,true); in the normal branch A() sends outer 0x22 with the selected Z/N.a short, stores the Z/K object, and calls x(true). That can re-enter the D=10 target-action path if x() guards pass. The exact semantic label of that Z/K row is not inferred.
+
+The “Bertukar” row is also created in b0/l.t0(). b0/l.O0() is not the menu builder; its body is unrelated countdown/housekeeping code. Keep the two method names separate in cross-document references.
