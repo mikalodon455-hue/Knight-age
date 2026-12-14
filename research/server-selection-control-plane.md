@@ -2117,6 +2117,8 @@ La reutilización del mismo sender y de los campos `m/W0` por callers D=10 impid
 
 **Implementation consequence:** mantener -79 separado de -86; preservar el int32 outbound, el int32 inbound consumido, y la cola condicional int64 + modified UTF cuando `c0.l0 != null`. No inventar validación/correlación por ID ni atribuir la respuesta solo a D=13.
 
+**Lifecycle de `l0`:** la búsqueda global de referencias al campo `b0/y.l0` muestra cuatro asignaciones, todas a referencias de entidad (en `c1()`, `b0/l.x()`, `Z/c.d()` y `o1()`); no aparece una asignación explícita de null. `b0/y.M()` tampoco limpia `l0`. Por eso, después de cerrar una vista, el handler -79 todavía puede encontrar el target anterior; si otro flujo reemplaza `l0` antes de que llegue la respuesta, el parser no tiene comparación de ID ni guarda D para detectar que el target actual cambió. Esto define un límite estático de asociación, no prueba que una respuesta tardía o una carrera ocurra en runtime.
+
 ## 67 source files inspected
 
 - `a0/b.smali`: outbound outer -79 serializer `N(I)`.
@@ -18667,7 +18669,7 @@ The receive parser:
 4. if that reference is null, closes the message and returns without reading the remaining fields;
 5. otherwise reads int64 → `b0/e.m` and modified UTF → `b0/e.W0`.
 
-This branch does not compare the consumed int32 with the selected peer and does not check the current screen state D. The association shown by the client is therefore the primary controller's current `l0` reference, not an explicit correlation-ID lookup. Do not claim a runtime race; the static limitation is simply that the handler has no visible ID match or D guard.
+This branch does not compare the consumed int32 with the selected peer and does not check the current screen state D. The association shown by the client is therefore the primary controller's current `l0` reference, not an explicit correlation-ID lookup. Do not claim a runtime race; the static limitation is simply that the handler has no visible ID match or D guard. `b0/y.M()` does not null `l0`, and the global field-reference audit found no explicit null assignment. Thus the previous target reference can remain readable after close; if a later context overwrites `l0` before the response is handled, this parser has no ID/D guard to reject the now-mismatched association. This is a static lifecycle limitation, not evidence that a late response or race actually occurs at runtime.
 
 ### 416.3. Wide D=13 layout and shared peer object
 
@@ -20727,6 +20729,26 @@ The following files are byte-identical between REA #37 and #38:
 - `Z/o.smali`
 
 This confirms the invitation, callback, state-13 tabs and transfer-list parser across both decoded artifacts. It does not prove server-side item validation or trade finalization.
+
+
+
+### 454.8. Shared close routine, inbound /7 ordering, and -79 target lifetime
+
+The inbound outer -86/subcommand 7 branch in `a0/a.n()` performs the following operations in order:
+1. sets flag `y=true` on the primary controller `Lf0/a.c0` and, if present, the secondary `Lf0/a.d0`;
+2. clears the `e0` vectors of both controllers;
+3. reads the int32 panel/state value and the signed-byte record count, parses the incoming item records, and stores the value in the primary or secondary controller as selected by the parser;
+4. after the records are processed, calls `M()` only on the primary controller, and only if its `a` active flag is true.
+
+The branch does **not** set `z=true`. In `b0/y.M()`, before the state-specific return handling, the client sends outer -86/subcommand **3** when `D==13 && z==false`. The method also returns early when its `v0` guard is positive. Consequently, the static instruction order permits this conditional chain: inbound /7 → primary `M()` → outbound /3, when the primary is active, D=13, z=false, and the early-return guard does not stop the method. The `y` flag written by inbound /7 is distinct from `z` and does not satisfy the `M()` guard. This is a code-path consequence, not a claim about server response or runtime frequency.
+
+This differs from callback **0x1B5A**: that local callback sets `z=true` before sending outbound /7 and then calls `M()`, so its own close path does not emit /3. Do not merge the two paths under a generic “server close” label.
+
+The /7 handler does not invoke `M()` on the secondary controller. The primary `M()` path later nulls the global `Lf0/a.d0` reference; it does not first call the secondary controller's `M()`. By contrast, the broader `b0/e.D0(SSB)` cleanup routine calls `M()` on `c0` and then on `d0` when present.
+
+`M()` is a shared screen-exit routine, not a trade-specific close method. Its outbound effects depend on the state at entry: D=13 can send outer -86/subcommand 3 when `z=false`; D=15 calls `a0/b.w0(-1)`, which is outer -118 with int32 -1; other states follow their own navigation/cleanup branches. Therefore every caller must be interpreted with the active D and flags rather than naming `M()` as “close trade” globally.
+
+Finally, `M()` does not clear `b0/y.l0`. The inbound -79 handler reads only primary `c0.l0`, does not compare the consumed int32, and does not check D. The target reference can therefore remain present after this close path; a later replacement of `l0` would change which entity receives a subsequent -79 metadata response. This is a static association boundary, not proof of a delayed packet or runtime race.
 
 
 ## 455. Outer -91 two-column relationship/contact list (state 14) (REA #37/#38)
