@@ -20597,7 +20597,7 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 14 | `g1()` | Outer -91 two-column server-text list; category unknown (section 455) |
 | 15 | `m1(byte)` | Outer -96 ranking list; §405 |
 | 16 | `Y0()` | Outer -99 player-revenge list (section 450) |
-| 17 | `d1()` | Outer -44 mode-2 secondary paginated item panel; §453.7 |
+| 17 | `d1()` | Outer -44 mode-2 secondary item catalog/purchase panel; §453.7 |
 | 18 | `Z0()` | Outer -103 definition-backed selection list (sections 24–31) |
 | 19 | `i1()` | Local settings menu; §16 |
 | 20 | `T0()` | Local context menu; §17 |
@@ -20643,7 +20643,7 @@ Semantically identified states now include:
 - states 23/24: P2 catalog title/detail views (§18);
 - state 25: tabbed panel from outer -70 mode 1 (§19).
 
-States 0 and 7 have reset or auxiliary-layout roles. State 17 is the secondary paginated item panel created by outer -44/mode 2 (§453.7; full reconstruction in `research/secondary-state17-paginated-item-panel.md`). D=5 and D=6 have no writes identified in the recovered Smali scan; they remain unclassified rather than being assumed active.
+States 0 and 7 have reset or auxiliary-layout roles. State 17 is the secondary item catalog/purchase panel created by outer -44/mode 2 (§453.7; full reconstruction in `research/secondary-state17-paginated-item-panel.md`). D=5 and D=6 have no writes identified in the recovered Smali scan; they remain unclassified rather than being assumed active.
 
 ### 451.5. Next screen-audit work
 
@@ -20791,17 +20791,23 @@ The generic `b0/y.C()` selected-row handler contains several action branches and
 `a0/a.smali`, `b0/y.smali`, `b0/e.smali`, `Z/Y.smali`, `Z/l.smali`, and `Z/o.smali` are byte-identical between REA #37 and #38. This confirms the category/item parser and state-1 initialization across both artifacts; it does not resolve the service's server-side purpose.
 
 
-### 453.7. Secondary state 17: outer -44 mode-2 paginated item panel
+### 453.7. Secondary state 17: outer -44 mode-2 paginated item catalog/purchase panel
 
 In the outer -44 response's mode-2 path, the narrow-layout branch creates the secondary `b0/y` controller in `f0/a.d0` and calls `d1()`. That initializer sets `D=17`, `n0=2`, `E=0`, and initializes the secondary layout. This is the state-17 panel listed in §451.2; it is **not** an independent outer -47 response. The packed-switch base is -0x2F and the `:pswitch_14` entry is index 3, giving signed outer -44 (0xD4).
 
-The parser constructs shared category/item arrays `b0/e.x0` (`Z/l` records) and category presentation arrays. Mode 2 records include the definition short, `d` short, `j/k` int32 values, `o` signed byte, `g` int32, `s` signed byte, nested `Z/o` parts, boolean `t`, an optional four-short tail `u/v/w/x`, and a final mode-2 UTF `y`. The optional tail is conditional; this is not a universal `Z/l` wire schema for other modes. The renderer `b0/y.p0()` draws the selected category as a paginated panel using `Z/Y.G5/H5` navigation prompts and `Z/Y.F5` page label. It also draws `Z/l.y`; a nearby comparison with the local player's name discards the `equals()` result, so no owner/highlight semantics are assigned to that comparison.
+The parser constructs shared category/item arrays `b0/e.x0` (`Z/l` records) and category presentation arrays. Mode-2 records include the definition short, `d` short, `j/k` int32 values, `o` signed byte, `g` int32, `s` signed byte, nested `Z/o` parts, boolean `t`, an optional four-short tail `u/v/w/x`, and a final mode-2 UTF `y`. The optional tail is conditional; this is not a universal `Z/l` wire schema for other modes. The renderer `b0/y.p0()` draws the selected category as a paginated panel using `Z/Y.G5/H5` navigation prompts and `Z/Y.F5` page label. It also draws `Z/l.y`; a nearby comparison with the local player's name discards the `equals()` result, so no owner/highlight semantics are assigned to that comparison.
 
-**Reachability correction:** D17 input maps to `:pswitch_e` in `b0/y.o1()`, which calls the shared `A()` builder. The single `A()` call-site serves both D=1 and D=17, so active state and `n0` guards matter. `A()` contains a “Belajar dengan [formatted value] potential” option guarded by `Z/l.j==0`, `Z/l.k==0`, and `Z/l.i!=0`. `Z/l.i` is a 64-bit long. However, the mode-2 parser creates fresh `Z/l` records and does not assign `i`; the constructor leaves it at Java's default zero. A whole-tree scan of all 580 original Smali files found only one writer to `Z/l.i:J`, in the outer -44 **mode-6** parser branch, not in mode 2. Therefore fresh D17 mode-2 records have `i==0` and do not satisfy the option guard. The presence of callback `0x0BBC` in the shared builder is **not evidence that D17 displays or can trigger it**.
+D17 input maps to `:pswitch_e` in `b0/y.o1()`, which calls the shared `A()` builder. The single `A()` call-site serves both D=1 and D=17, so active state and `n0` guards matter. D17's `d1()` sets `n0=2`; its action branches are:
 
-The mode-6 writer belongs to the primary D=1 path, not D17. It reads a long into `Z/l.i` while `j/k` remain at their default zero, so a nonzero server-supplied value can satisfy the shared `A()` guard in D=1 mode 6. If callback `0x0BBC` is created and invoked there, its handler resolves `Z/l.b` and passes the template short `Z/q.a` to `a0/b.g(3, itemDefinitionId)`. The conditional wire contract is outer **+6** with body `[byte 3][short itemDefinitionId]`; it is not a D17 mode-2 action, nor does it prove server acceptance or a skill/potential change. Other `A()` branches guarded by `n0` modes 4 and 8 must likewise not be attributed to D17, whose `d1()` sets `n0=2`.
+- **Receive Free**: when `j==0`, `k==0`, and `i==0`, callback `0x0BB8` is created from localized `Z/Y.e2` (“Receive”) + `Z/Y.e4` (“Free”). The handler calls `a0/b.g(0, Z/q.a)`; outer **+6** body is `[byte 0][short itemDefinitionId]`.
+- **Buy with [j] gold**: if `j != -1`, callback `0x2720` is created from `Z/Y.m4` (“Buy with”), formatted `j`, and `Z/Y.u1` (“gold”). It calls `a0/b.U(3, Z/l.d, 0, j, -1)`; outer **-100** subcommand 3 body is `[byte 3][short d][byte 0][int32 j]`.
+- **Buy with [k] gem**: if `k != -1`, callback `0x2721` is created from `Z/Y.m4`, formatted `k`, and `Z/Y.v1` (“gem”). It calls `a0/b.U(3, Z/l.d, 1, k, -1)`; outer **-100** subcommand 3 body is `[byte 3][short d][byte 1][int32 k]`.
 
-The category/service purpose and the meaning of `Z/l.y` remain unknown. Keep the classification neutral as **secondary paginated item panel**, not a confirmed skill tree, store, mailbox or quest shop. Full parser/schema, writer/readers, callback reachability, wire contract, hashes and unresolved boundaries: `research/secondary-state17-paginated-item-panel.md`.
+The outer -100 serializer `U(BIBII)` ignores the final `-1` argument for subcommand 3. The UI guard excludes a Buy option only when its respective field equals `-1`; zero is not excluded by that check. The localized labels and serializers establish free-receive and gold/gem purchase requests, not server acceptance, price validation, delivery, charging, or transaction success.
+
+**Important separation:** the shared `A()` method also contains a “Learn with [value] potential” branch guarded by `j==0`, `k==0`, and `Z/l.i!=0`. `Z/l.i` is a 64-bit long. The mode-2 parser creates fresh `Z/l` records but does not assign `i`, so D17 records keep the Java default zero and cannot satisfy that guard. The only writer found across all 580 original Smali files is `a0/a.smali:23450`, in outer -44 **mode 6**, which populates the primary D=1 path. That separate D=1/mode-6 candidate can satisfy the “Learn with potential” guard if the server supplies a nonzero long; it is not a D17 action. If created, callback `0x0BBC` sends outer +6 body `[byte 3][short itemDefinitionId]`.
+
+Other `A()` branches guarded by `n0` modes 4 and 8 must not be attributed to D17, whose `n0` is 2. The broader catalog domain and all server-side transaction outcomes remain unknown. Full parser/schema, reachability analysis, callback/send paths, hashes and source ranges: `research/secondary-state17-paginated-item-panel.md`.
 ## 454. Outer -86 trade invitation, accept/decline, and three-tab transfer interface (REA #37/#38)
 
 ### 454.1. Trade invitation: outer -86, subcommand 0
