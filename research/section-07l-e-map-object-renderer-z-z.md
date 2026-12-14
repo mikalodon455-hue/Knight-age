@@ -73,7 +73,7 @@ Si `o5[]` existe:
 - para el tipo 0x32, cuando `t5` está activo:
   - incrementa `u5`;
   - cada 3 frames crea una instancia `m/e` ID 0x13 en una posición X aleatoria alrededor de `p`, Y=`q`, con parámetros (2,1,-1);
-  - cada 4 frames crea `m/e` ID 0x12 con posición aleatoria X/Y alrededor de `p/q`;
+  - cada 10 frames crea `m/e` ID 0x12 con posición aleatoria X/Y alrededor de `p/q`;
   - al llegar `u5==100`, llama a `b0/l.J().j(p,q)` para iniciar la transición visual;
   - al llegar `u5==110`, limpia `t5` y cambia `k5.a=4`.
 - Obtiene el ID de sprite actual desde `o5[m5]`; consulta `h0/h.c[]` y, si el atlas existe, calcula su altura por frame.
