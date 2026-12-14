@@ -11852,7 +11852,7 @@ Esto confirma una cola/lista local de eventos o avisos tipados con deduplicació
 
 ### 243.5. Relación con el mensaje saliente
 
-El callback 0xFA0 envía outer -51 mediante a0/b.m(2, La/a.a, ""): byte 2, modified UTF vacío e int32 ID. La respuesta -51 tiene un formato tipado mucho más amplio; no es un eco de esa solicitud. La asociación funcional exacta entre La/a y La/c permanece abierta.
+El callback 0xFA0 envía outer -51 mediante a0/b.m(2, La/a.a, ""): byte 2 + int32 ID. Aunque el caller pasa un String vacío, el serializer solo escribe ese UTF cuando mode==0; en mode 2 no hay campo UTF. La respuesta -51 tiene un formato tipado mucho más amplio; no es un eco de esa solicitud. La asociación funcional exacta entre La/a y La/c permanece abierta.
 
 **Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V ramas :pswitch_19 y :pswitch_18; a0/a.q(LY/a;I)V; a/c.smali métodos a(La/c;IZ)V y render/interaction; b0/y callback e(ILjava/lang/Object;)V.
 
