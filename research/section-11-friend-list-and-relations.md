@@ -124,7 +124,7 @@ The UI label and client request are proven; the server's authorization, acceptan
 
 Event 0x1f43 is labelled “Make friend” and calls a0/b.C(1, playerId), producing outer -80, mode byte 1 and the int player ID.
 
-This action is exposed by a separate context menu built from the other b0/y.g0 entity list (the distinct outer -99/revenge-list area). The menu builder and action are recorded here only as an entry point into the friend subsystem; the g0 list and its outer -99 parser remain outside this section.
+This action is exposed by a separate context menu built from b0/y.a0 while the controller is in state D=8. That menu builder is an entry point into the friend subsystem; the a0 list's population semantics are outside this section. It is not the separate g0 / outer -99 revenge-list collection.
 
 The client has no inbound mode-1 handler in the outer -80 parser. It does not locally add a friend on send. Any later addition would have to arrive through a server update such as mode 0, but that response sequence is not proven.
 
@@ -168,7 +168,7 @@ There is no client-side ACK/retry/delivery state for Clear or Make friend in the
 
 The nearby D=16 screen uses localized Z/Y.F1 (“Enemy”) and a different b0/y.g0 collection with a separate incoming outer -99 parser. It is not the state-11 friend list and is not merged into c0.
 
-The Make friend menu action is available from that separate list and sends an outer -80 mode-1 request for the selected entity ID. This is the only cross-link included here; the outer -99/revenge flow remains documented separately.
+The D=16 / outer -99 screen remains separate and is not the source of the Make friend menu documented above. Make friend is exposed from the D=8 a0 list; this report records only that action's request into the friend subsystem.
 
 ## 8. Confirmed facts vs unresolved semantics
 
@@ -222,7 +222,7 @@ UI/actions:
     Clear       -> a0/b.C(0, playerId) -> outer -80
     Go to       -> outer 0x12 + playerId
 
-  separate g0 entity-list menu -> Make friend
+  separate D=8 a0 entity-list menu -> Make friend
     -> a0/b.C(1, playerId) -> outer -80
 
 ## 10. Source paths and evidence scope
