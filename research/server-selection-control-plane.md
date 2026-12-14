@@ -11878,31 +11878,32 @@ Después calcula el área desplazable con R × e - r0, restaura el scroll desde 
 
 Esto demuestra que la lista La/c es una vista distinta de la colección La/e, aunque ambas se administren desde el mismo controlador b0/y. La asociación de La/c con avisos/eventos se refuerza porque usa una cola limitada, deduplicada por ID, con tipos y textos; no se asigna un nombre de producto más específico.
 
-### 244.3. La/a: dos contextos distintos y puente B0 → D0 → C0
+### 244.3. La/a: resultados de búsqueda de clan y perfil de clan activo
 
-La/a es una clase reutilizada, pero los dos productores no construyen la misma colección:
+La/a es una clase reutilizada para dos contextos del mismo subsistema de clanes: el array de resultados de búsqueda b0/y.X y el singleton b0/e.Z. No son la misma colección ni se rellenan con el mismo esquema.
 
-**A. Array B0/X — outer -47 (0xD1)**
-- El branch a0/a.n :pswitch_17 lee un signed-byte count. Si es cero, deja b0/y.X=null; si es positivo, crea X[count].
-- Cada entrada se lee en este orden: int32 a, UTF c, UTF d, short b, UTF f, UTF i, unsigned byte g, unsigned byte h, int32 e.
-- Después activa B0=true, D0=false, C0=false y llama Q().
-- G() devuelve X[x0-2] solo cuando x0>=2 y el índice cae dentro del array. j(La/a) construye una ficha local con c/d/f/i, g/h, j, e y b; el método no envía paquetes. El parser outer -47 no escribe j/k, por lo que j queda en el valor por defecto de la clase en estos registros, salvo otro escritor externo.
-- En la rama B0 de v(), el cliente guarda G() en U, crea callbacks locales 0 y FA1 y presenta j(U). FA1 envía outer -50 con un único int32 U.a.
+**A. Resultados B0/X — outer -47 (0xD1), búsqueda de clan**
+- El texto de entrada `Masukkan nama clan` (“Enter clan name”) llega a b0/y.q0(String) y envía outer -47 con un único modified UTF.
+- El branch a0/a.n :pswitch_17 lee un signed-byte count. Si es cero, limpia b0/y.X y muestra Z/Y.y3 (“Tidak bisa menemukan clan”); si es positivo, crea X[count].
+- Cada registro lee: int32 a (clan ID), UTF c (nombre), UTF d (slogan/description), short b (icon/profile short), UTF f (Power points), UTF i (leader display name), unsigned byte g (member count), unsigned byte h (capacity), int32 e (date/birthday field). El mapeo se confirma con el renderer de perfil §403; j/k no se leen en este resultado de búsqueda.
+- El parser activa B0=true, D0=false, C0=false y llama Q(). X(La0/b) dibuja la lista: icon/profile lookup mediante b, nombre c, texto d y contador g/h. G() devuelve X[x0-2] para la selección válida.
+- j(La/a) arma una ficha local con c/d/i/f/g/h/j/e/b. No envía paquete; en los registros de búsqueda j no está poblado por el parser y conserva el valor inicial de la clase.
 
-**B. Singleton b0/e.Z — outer -53 (0xCB)**
-- El branch a0/a.n :pswitch_1b lee primero un int32 a. Si a==-1, limpia b0/e.Z y las colecciones asociadas; de otro modo crea el objeto si falta y lee UTF c, UTF d, short b, UTF f, UTF i, unsigned byte g, unsigned byte h, signed byte b0/e.a0, int32 k y signed byte j.
-- Esta rama también crea b0/y.Z y lee registros La/e asociados. No rellena b0/y.X.
-- El esquema es distinto del de X: este singleton usa k/j y el byte a0 del jugador, mientras los registros X usan e y no reciben j/k. La clase La/a comparte nombre/tipo, no una identidad funcional única.
+**B. Perfil de clan activo — outer -53 (0xCB), singleton b0/e.Z**
+- El branch a0/a.n :pswitch_1b lee primero int32 profileId. Si vale -1, limpia b0/e.Z, La/c.m, b0/y.Y y b0/y.Z; si no, crea el singleton cuando falta y lee a,c,d,b,f,i,g,h,k,j, en el orden: int32 ID, UTF nombre, UTF slogan, short icon/profile, UTF, UTF, unsigned-byte member count, unsigned-byte capacity, int32, signed byte.
+- Los nombres semánticos se confirman en §403: a clan ID, b icon/profile short ID, c nombre, d slogan, e birthday/date, f Power points, g miembros actuales, h capacidad, i nombre visible del líder, j Level y k Clan's Capsule. El parser -53 actualiza además b0/e.a0 con un signed byte de rol local.
+- El mismo paquete -53 reemplaza b0/y.Z con g registros La/e de miembros y consume después una cantidad unsigned-byte de entradas La/c mediante a0/a.q(packet,-1). Si las vistas B0/D0/C0 están activas, llama D0() para refrescar.
+- Consumidores de b0/e.Z.a comparan el clan ID con IDs de entidades en b0/l.d()/b0/l.t0() y en la ruta de render de b0/e.c0(). Es un dato compartido de perfil/relación, no el ID de una fila de X por posición.
 
-**C. Puente de navegación**
-- U solo se escribe desde G() en las ramas B0 de v(); no se encontró una asignación de b0/e.Z a U.
-- Si D0=true, x0==1 y U!=null, v() crea callbacks FA0 y FA5 con ese mismo U. FA0 llama m(2,U.a,""), que en el serializer significa outer -51: byte 2 + int32 U.a (el String se ignora en mode 2). FA5 solo llama Lf0/a.j() para refrescar estado local. FA1 se crea en la rama B0 sobre G() y envía outer -50 + int32 U.a.
-- El outer -50/mode0 llena Y con La/e y activa D0; el outer -51 actualiza La/c.m y activa C0. Así queda probado el puente cliente B0/X (selección La/a) → solicitud -50 (colección La/e/D0) → solicitud -51 (cola La/c/C0), sin asignar nombres de negocio a las operaciones.
-- El singleton b0/e.Z del outer -53 es un tercer contexto de La/a y no debe confundirse con U/X. Sus consumidores de HUD/interfaz están en b0/l y b0/y.
+**C. Puente de navegación y acciones**
+- En la rama B0 de v(), el cliente obtiene G(), guarda el registro seleccionado en U y construye los callbacks 0xFA0 y 0xFA1 con ese mismo objeto. 0xFA0 envía outer -51 mode 2 + int32 clan ID; 0xFA1 envía outer -50 + int32 clan ID.
+- El -50 de 0xFA1 es la consulta de solicitudes para unirse al clan; su respuesta mode0 llena Y con La/e (§400). El envío -51 mode2 queda descrito por su forma; no se atribuye semántica adicional sin una respuesta correlacionada.
+- Cuando D0 está activo, v() usa el U previamente seleccionado para crear callbacks 0xFA0 y 0xFA5; el primero vuelve a enviar -51 mode2 y el segundo solo refresca estado local mediante Lf0/a.j(). No confundir este par con los callbacks FA0/FA1 de la rama B0.
+- El singleton b0/e.Z de outer -53 es el perfil de clan activo y se mantiene separado de la selección temporal U/X. Outer -43 no es un productor de La/a: su handler lee tres signed bytes + UTF y llama b0/y.S(B,String,BB); véanse §§248/441.
 
-**Evidencia:** APK original, a0/a.smali :pswitch_17 (outer -47) y :pswitch_1b (outer -53); b0/y.G() 11749–11771; j(La/a) 45676–46146; v() 71829–74393, especialmente 72065–72274; e(ILjava/lang/Object;)V 37918–37961; a0/b.m(IILjava/lang/String;)V 7611–7655; b0/y.Q()V y a0/a branches outer -50/-51. Q() es lógica local de presentación, no un paquete de red.
+**Evidencia:** APK original, a0/a.smali :pswitch_17 (outer -47), :pswitch_1b (outer -53) y :pswitch_13 (outer -43); b0/y.G() 11749–11771, X(La0/b) 23558–24800, j(La/a) 45676–46146, v() 71829–74393, e(ILjava/lang/Object;)V 37918–37961; mapeo de campos del perfil §403, consulta de solicitudes §400 y entrada de búsqueda §397.
 
-**Pendiente:** propósito server-side de las operaciones y de La/e; traducir Z/Y.g3, V2 y Z; resolver Z/n y la configuración U0 de pestañas/acciones sin inferir nombres comerciales.
+**Pendiente:** semántica server-side de la consulta -51 mode2; el significado preciso de los textos/cadenas localizadas del menú; y el propósito de cada campo de La/e de la lista de miembros.
 
 
 ## 245. La/e: consumidor de detalle y campos visibles en la ficha local
