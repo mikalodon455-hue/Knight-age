@@ -786,7 +786,7 @@ Para el recorrido exacto dispatcher → parser, signedness del contador, asignac
 
 ### 33.3 Relevance to world entry
 
-These packets demonstrate that the gameplay dispatcher already handles entity-scoped state and a separate short-array subsystem. They are useful candidates for later world-state reconstruction, but neither handler alone proves the login-to-world transition or initial map/player spawn. Evidence scope: REA #37 decoded Smali only.
+These packets demonstrate that the gameplay dispatcher already handles entity-scoped effect state and a separate tiradas/recompensas panel. The -127 panel is reconstructed in §124; neither handler alone proves the login-to-world transition or initial map/player spawn. Evidence scope: REA #37 decoded Smali only.
 
 
 ### 34. Entity effect lifecycle and the -127 subsystem — deeper trace (REA #37)
@@ -810,7 +810,7 @@ La identificación anterior como subsistema visual/UI de propósito desconocido 
 
 #### 34.3 Implications for world-entry reconstruction
 
-We now have a concrete distinction: -128 carries per-entity animated-effect lifecycle operations, while -127 feeds a separate singleton visual/UI subsystem. Neither packet is sufficient evidence of the first world-entry message. The next trace should follow the actual scene/entity construction and the call that changes the active screen from the login/selection flow into the in-world renderer. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
+We now have a concrete distinction: -128 carries per-entity animated-effect lifecycle operations, while -127 feeds the tiradas/recompensas panel documented in §124. Neither packet is sufficient evidence of the first world-entry message. The next trace should follow the actual scene/entity construction and the call that changes the active screen from the login/selection flow into the in-world renderer. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
 
 
 ### 35. Active world-entity lifecycle: add, remove, and coordinate update (REA #37)
