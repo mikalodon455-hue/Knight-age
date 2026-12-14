@@ -249,7 +249,7 @@ La función no envía paquetes de movimiento ni calcula daño. La única operaci
 - Las capas `e0/f0/l0/o0/k0/g0` son helpers diferentes y no intercambiables.
 
 ### Pendiente para cerrar c0()
-- Completar la inspección de `d0()`, `h0()`, `i0()`, `m0()`, `r([I)` y de los productores de `h2/c2/g4` para mapear todas las variantes de cuerpo/equipo sin inferir su significado.
+- Seguir los productores de `h2/c2/g4` para mapear todas las variantes de cuerpo/equipo sin inferir su significado. Los helpers `d0/h0/i0/m0/r` ya fueron inspeccionados y documentados en 5.9–5.11 y 5.8.
 - Contrastar cada índice de `X4/f5` con los datos de recursos reales; no se asigna un nombre de pieza por el índice.
 - Verificar la rama de `C4/M2` con el caller que activa esos flags.
 
