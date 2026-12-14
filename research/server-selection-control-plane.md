@@ -11749,7 +11749,6 @@ Los contadores s1/t1 son un retardo de ciclos de entrada, no milisegundos ni seg
 El serializador U(BIBII) escribe, para mode 0, short + byte + int32 + int32; el parser de respuesta outer -100 está en M/a.V(): el branch -100 (:pswitch_8) usa el primer byte recibido como índice no negativo, lee N[index]/O[index], un count unsigned y reemplaza b0/e.x0[index] con registros Z/l. Después refresca el controlador primario y, si existe, el secundario. Es una actualización de lista, no un ACK con transaction ID explícito. El formato de registros y la dirección ya están resumidos en §237 y en el baseline.
 
 **Límite:** no inferir qué representan comercialmente los campos g/h ni el componente anidado con tipo 0x57. La traza prueba validación local, retardo de diez ciclos y forma del paquete, no el resultado del servidor.
-La tabla documenta el enlace de cliente entre callback y serializer, no la operación server-side ni su resultado.
 
 **Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
 
@@ -11890,14 +11889,14 @@ La/a es una clase reutilizada, pero los dos productores no construyen la misma c
 - G() devuelve X[x0-2] solo cuando x0>=2 y el índice cae dentro del array. j(La/a) construye una ficha local con c/d/f/i, g/h, j, e y b; el método no envía paquetes.
 - En la rama B0 de v(), el cliente guarda G() en U, crea callbacks locales 0 y FA1 y presenta j(U). FA1 envía outer -50 con un único int32 U.a.
 
-**B. Singleton b0/e.Z — outer -53 (0xCD)**
+**B. Singleton b0/e.Z — outer -53 (0xCB)**
 - El branch a0/a.n :pswitch_1b lee primero un int32 a. Si a==-1, limpia b0/e.Z y las colecciones asociadas; de otro modo crea el objeto si falta y lee UTF c, UTF d, short b, UTF f, UTF i, unsigned byte g, unsigned byte h, signed byte b0/e.a0, int32 k y signed byte j.
 - Esta rama también crea b0/y.Z y lee registros La/e asociados. No rellena b0/y.X.
 - El esquema es distinto del de X: este singleton usa k/j y el byte a0 del jugador, mientras los registros X usan e y no reciben j/k. La clase La/a comparte nombre/tipo, no una identidad funcional única.
 
 **C. Puente de navegación**
 - U solo se escribe desde G() en las ramas B0 de v(); no se encontró una asignación de b0/e.Z a U.
-- Si D0=true, x0==1 y U!=null, v() crea callbacks FA0 y FA5 con ese mismo U. FA0 llama m(2,U.a,""), que en el serializer significa outer -51: byte 2 + int32 U.a (el String se ignora en mode 2). FA5 solo llama Lf0/a.j() para refrescar estado local.
+- Si D0=true, x0==1 y U!=null, v() crea callbacks FA0 y FA5 con ese mismo U. FA0 llama m(2,U.a,""), que en el serializer significa outer -51: byte 2 + int32 U.a (el String se ignora en mode 2). FA5 solo llama Lf0/a.j() para refrescar estado local. FA1 se crea en la rama B0 sobre G() y envía outer -50 + int32 U.a.
 - El outer -50/mode0 llena Y con La/e y activa D0; el outer -51 actualiza La/c.m y activa C0. Así queda probado el puente cliente B0/X (selección La/a) → solicitud -50 (colección La/e/D0) → solicitud -51 (cola La/c/C0), sin asignar nombres de negocio a las operaciones.
 - El singleton b0/e.Z del outer -53 es un tercer contexto de La/a y no debe confundirse con U/X. Sus consumidores de HUD/interfaz están en b0/l y b0/y.
 
