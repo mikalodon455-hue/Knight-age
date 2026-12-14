@@ -63,7 +63,7 @@ Esto demuestra la configuración de una lista con filas de 24 unidades y scroll 
 
 ### `b0/y.M()` — botón/acción de retorno
 
-`M()` (13022–aprox. 13390) realiza primero limpieza y mantenimiento común del estado. Luego:
+`M()` (13022–13616) realiza primero limpieza y mantenimiento común del estado. Luego:
 - si `D == 24`, llama a `b1()`: vuelve de la descripción a la lista P2;
 - si `D == 23`, llama a `e1()`: abandona el par de vistas y vuelve al estado padre;
 - los demás valores de `D` siguen ramas distintas, fuera del alcance de esta sección.
