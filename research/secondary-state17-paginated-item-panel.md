@@ -200,7 +200,7 @@ Key source ranges:
 - `b0/y.smali:39727–39820`: `0x2720/0x2721` purchase callback senders;
 - `a0/b.smali:4144–4314`: outer -100 serializer `U(BIBII)`;
 - `a0/b.smali:5854–5910`: outer +6 serializer `g(BI)`;
-- `Z/S.smali:2047–2063, 2955–3023`: fallback English strings “Receive”, “Receive All”, “Free”, “Buy with”, “gold”, “gem”, “Learn with”; `Z/S.smali:2987–2999` sets the buy/learn headings;
+- `Z/S.smali:1755–1763`: fallback English “gold” and “gem”; `2007–2063`: “Receive”, “Receive item”, and “Receive All”; `2955–3023`: “Free”, “What do you want to buy?”, “What do you want to learn?”, “Learn with”, and “Buy with”;
 - `M/a.smali:5467–5998`: outer -100 pre-dispatch catalog refresh, including the second `Z/l.y` writer and calls to `d0.I0()` / `c0.M0()`.
 
 The original file hashes were independently recalculated from the nested `decoded-project-original.zip` in artifact 16726140042 and match the table above.
