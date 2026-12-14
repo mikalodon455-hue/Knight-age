@@ -40,7 +40,10 @@ An item instance is Z/l:
 - r is a derived value computed by b0/y.F(LZ/l;)I;
 - e is a mutable boolean used by UI/trade code. Its complete semantic meaning is not proven, so it is not renamed as “locked” or “reserved” here.
 
-Other fields on Z/l are used by market/listing and UI flows; their full semantics are not inferred from names alone.
+Other fields on `Z/l` are used by market/listing and UI flows; their full semantics are not inferred from names alone. Two cross-context fields now have a narrower, evidence-backed map:
+
+- `i:J` is a 64-bit auxiliary value. In the 580-file original Smali tree, the only writer found is the outer -44/mode-6 parser (`a0/a.smali:23450`), which reads a long. The shared `b0/y.A()` builder reads it when `j==0` and `k==0` to format a localized “Belajar dengan … potential” option. The outer -44/mode-2 D17 path does not populate it; see `research/secondary-state17-paginated-item-panel.md`. Its domain meaning remains unknown.
+- `y:String` is an auxiliary UTF field. Outer -44/mode 2 populates it (`a0/a.smali:23898`), and the D17 renderer draws it as text (`b0/y.p0())). The nearby comparison with the local player's name discards the `equals()` result, so no owner/highlight behavior is established. Its semantic label remains unknown.
 
 The template Z/q contains:
 - a:S: template/item ID;
