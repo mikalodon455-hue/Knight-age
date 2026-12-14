@@ -138,7 +138,7 @@ El opcode -63 es una solicitud de configuración de pieza adicional. La respuest
 `l0(La0/b;)`, líneas 36522–37890:
 - solo opera si `o1` cae dentro del viewport horizontal;
 - para entidad local y flags `x1/v1/w1`, usa el recurso `c2 + frame + "_1"`;
-- para entidad remota usa `b2[]` y el recurso `r0[]` correspondiente;
+- para entidad remota usa `b2[]` y los bytes de frame `j1[]` para elegir la variante;
 - las variantes `i1/h1/n1/g1` seleccionan los sprites `V4/N4/R4/T4`;
 - para la variante de transformación/armadura consulta `Z/x` (índice 50), obtiene su `m/f` y lo dibuja con `m/f.a()`; si falta, llama a `b0/e.E()` para cargar el recurso base `/Mob/50`;
 - retorna después de la capa superior para no dibujar sobre el resto del mundo cuando no está en viewport.
@@ -183,7 +183,7 @@ El opcode -63 es una solicitud de configuración de pieza adicional. La respuest
 ## 6. Ruta final de c0()
 
 Después de los efectos:
-1. llama a `l0(canvas)`;
+1. en las ramas de presentación de nombre/objetivo, llama a `k0(x,y,canvas)` para dibujar la barra de vida; luego llama a `l0(canvas)`;
 2. dibuja el sprite `f4` si está cargado o solicita el recurso derivado de `g4/h4`;
 3. llama a `o0(canvas)`;
 4. dibuja la segunda pasada de `V3` para `o==1`;
