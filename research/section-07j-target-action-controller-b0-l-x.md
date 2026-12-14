@@ -211,6 +211,26 @@ Es el punto común de selección de objetivo antes de la acción.
 
 Recorre `b0/l.D1` y devuelve la entidad `b0/e` cuyo ID `y` coincide con el argumento. Devuelve null si no hay coincidencia.
 
+### 2.10. D=10 — peer-context menu, renderer/input y ciclo -79/-30
+
+**Entradas D=10:** además de los callers internos de x(), hay dos call-sites directos que preparan D=10 y solicitan datos del peer:
+- b0/l.x(Z): después de t0() (aprox. línea 51777) y de las guardas de proximidad/estado/UI, asigna D=10, llama S0(2), L0(), guarda I0 en c0.l0, llama n1() y envía N(I0.y) (outer -79) seguido de b0(I0.y) (outer -30, byte 0x3F + int32).
+- Z/c.d() callback 0x2B67 (“Menu”), creado por b0/e como overlay de proximidad: asigna D=10, guarda el peer en c0.l0, llama n1() y envía la misma pareja -79 y -30/0x3F.
+
+El tercer call-site directo de N es la entrada D=13 por inbound -86/1; c1(peer) solo tiene ese caller. El grafo indirecto hacia x() incluye callbacks 0x2EE4 y 0x2B33 a través de A(K,...), y 0x1F42 directamente a x(true), todos sujetos a las guardas internas.
+
+**Renderer:** b0/y.T(canvas) despacha D=10 a n0(canvas). Antes del branch por D, T() llama v0(canvas) como header común. En v0(), D=10 exige l0 != null, dibuja el peer/portrait y llama W(canvas,l0). W() muestra m con etiqueta localizada Z/Y.Q2 (“Power”) y W0 cuando está disponible. n0() dibuja las filas de b0/y.b0 con Z/c.b como título y Z/c.o como descripción, resaltando x0. D=10 representa un menú contextual del peer con encabezado de metadata y lista de acciones.
+
+**Input:** b0/y.o1() tiene packed-switch base 7; D=10 cae en :pswitch_a. Para una fila válida pone Z0=true y llama M(). El bloque común Z0 calcula el offset entre b0 e i0, asigna el short action ID a I0.B cuando corresponde, invoca el Z/c.d() seleccionado y luego limpia b0, i0 y l0. Esta es la asignación explícita de null a l0 al cerrar por selección D=10; M() por sí mismo no lo limpia. El método C() no es el branch D=10 de ese dispatcher: z() lo llama cuando E==3 y J.length==4, o E==4. D=10 usa o1() para seleccionar sus filas; no afirmar que C() sea imposible si E conserva un valor previo.
+
+**Outer -30 y menú dinámico:** a0/b.b0(int) envía outer -30 con byte 0x3F + int32 peer ID, inmediatamente después de N(-79) en ambos callers D=10. Inbound a0/a.n() mapea outer -30 a a0/a.k(). El subtype 0x3F lee signed byte count; si es positivo limpia i0, llama b0/H.c() y lee por fila UTF label + UTF description + short actionId; agrega el ID a i0, lo copia a I0.B, crea Z/c(label,0x2B6B,I0) con descripción en Z/c.o, añade a c0.b0 y llama H.a()/L0(). Para count<=0 no reconstruye ni limpia. Para count>0 limpia i0 pero no elimina los elementos previos de b0, por lo que respuestas positivas repetidas antes de la limpieza D=10 podrían acumular filas.
+
+La selección de un callback 0x2B6B envía outer -30 con byte 0x40, int32 peer ID y short I0.B; no hay branch 0x40 en el parser inbound a0/a.k(), así que no se asigna outcome de servidor.
+
+**Diferencias de callback:** 0x2B69 es Trade y envía outer -86/0; 0x2B67 es el botón “Menu” de proximidad que abre D=10; 0x2B6B son acciones dinámicas recibidas por -30/0x3F; 0x2EE4 es una opción local de t0() que puede redirigir A→x(true) y volver a solicitar -79/-30 si pasan las guardas.
+
+**Lifetime:** el handler -79 usa solo c0.l0, descarta el int32 y no valida D/ID. El cierre D=13 por M() conserva l0; la selección D=10 por o1() lo pone null después del callback. El parser -30/0x3F no comprueba D ni l0, por lo que su lista puede actualizarse sin la misma guarda de target. Son límites estáticos, no afirmaciones sobre timing runtime.
+
 ---
 
 ## 3. Paquetes de red observados en el flujo
@@ -243,12 +263,12 @@ El flujo completo es, por tanto, selección `w` → validación `T/q` → despac
 
 ## 5. Límites y pendientes
 
-1. Seguir las respuestas de los opcodes -79 y -30 para nombrar las opciones del menú de jugador.
+1. El ciclo -79/-30 D=10 y su menú dinámico 0x3F/0x40 están documentados en §2.10; queda sin confirmar el resultado servidor de la selección 0x40 y el opcode de cualquier respuesta posterior.
 2. Seguir el opcode 33 para confirmar las acciones remotas de cada plantilla `Z/A`.
 3. Seguir el opcode -20 y la respuesta para confirmar el resultado de recoger cada ID `Z/q`.
-4. Seguir los eventos `0x2B68/0x2B69/0x7D3/0x7D4/0x2EE4/0x1AF37` del menú contextual.
+4. Los eventos 0x2B69 (Trade) y 0x2EE4 (entrada indirecta A→x) están delimitados; quedan pendientes los significados de negocio/resultado de 0x2B68, 0x7D3/0x7D4 y 0x1AF37.
 5. Seguir los callers de `x(true)` y `x(false)` para cerrar el significado del booleano.
 6. La ruta de skill se conecta con `b0/e.G0()`, `v0()`, `e1()` y `u0()`, ya documentados en Sección 07A; falta integrar los productores de cada skill y sus tablas de datos.
-7. No se estudia aquí el render del menú ni el framework común `LZ/c`; solo su creación y eventos funcionales.
+7. El render/input de D=10 y la dispatch path de Z/c están cubiertos en §2.10; quedan fuera otros menús genéricos que reutilizan el framework LZ/c.
 
 Este bloque documenta el controlador de acción/objetivo y sus helpers directos. La Sección 07 sigue abierta: faltan helpers de cámara/input, la ruta `b0/l.x` aún debe contrastarse con todos sus callers, el draw global y la integración final del update `b0/l.g()`.
