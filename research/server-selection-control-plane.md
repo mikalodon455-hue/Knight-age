@@ -2128,7 +2128,7 @@ La reutilización del mismo sender y de los campos `m/W0` por callers D=10 impid
 
 **Implementation consequence:** mantener -79 separado de -86; preservar el int32 outbound, el int32 inbound consumido, y la cola condicional int64 + modified UTF cuando `c0.l0 != null`. No inventar validación/correlación por ID ni atribuir la respuesta solo a D=13.
 
-**Lifecycle de `l0`:** la búsqueda global de referencias al campo `b0/y.l0` muestra cuatro asignaciones, todas a referencias de entidad (en `c1()`, `b0/l.x()`, `Z/c.d()` y `o1()`); no aparece una asignación explícita de null. `b0/y.M()` tampoco limpia `l0`. Por eso, después de cerrar una vista, el handler -79 todavía puede encontrar el target anterior; si otro flujo reemplaza `l0` antes de que llegue la respuesta, el parser no tiene comparación de ID ni guarda D para detectar que el target actual cambió. Esto define un límite estático de asociación, no prueba que una respuesta tardía o una carrera ocurra en runtime.
+**Lifecycle de `l0` (estado-específico):** `b0/y.M()` no limpia `l0`; el cierre D=13 por M() deja la referencia primaria al peer. Sin embargo, la ruta de selección D=10 en `b0/y.o1()` sí termina asignando null a `l0`: primero llama el callback seleccionado de `b0`, luego limpia `b0`/`i0` y ejecuta `iput-object null` sobre `l0`. Por ello, un -79 recibido después de cerrar D=13 todavía puede actualizar el peer retenido; un -79 recibido después de la selección/cierre D=10 encuentra `c0.l0 == null` y retorna sin leer int64/UTF. Si un nuevo contexto reemplaza `l0` antes de la respuesta, el handler no compara el int32 ni comprueba D y puede escribir sobre el target actual. Son límites estáticos de asociación, no prueba de una respuesta tardía o carrera en runtime.
 
 ## 67 source files inspected
 
@@ -18682,7 +18682,7 @@ The receive parser:
 4. if that reference is null, closes the message and returns without reading the remaining fields;
 5. otherwise reads int64 → `b0/e.m` and modified UTF → `b0/e.W0`.
 
-This branch does not compare the consumed int32 with the selected peer and does not check the current screen state D. The association shown by the client is therefore the primary controller's current `l0` reference, not an explicit correlation-ID lookup. Do not claim a runtime race; the static limitation is simply that the handler has no visible ID match or D guard. `b0/y.M()` does not null `l0`, and the global field-reference audit found no explicit null assignment. Thus the previous target reference can remain readable after close; if a later context overwrites `l0` before the response is handled, this parser has no ID/D guard to reject the now-mismatched association. This is a static lifecycle limitation, not evidence that a late response or race actually occurs at runtime.
+This branch does not compare the consumed int32 with the selected peer and does not check the current screen state D. The association shown by the client is therefore the primary controller's current `l0` reference, not an explicit correlation-ID lookup. `b0/y.M()` does not null `l0`, so a D=13 close through M() leaves the previous target reference readable. By contrast, the D=10 selection path in `b0/y.o1()` dispatches the selected callback, clears `b0`/`i0`, and explicitly assigns null to `l0`; a later -79 then takes the null branch and returns without reading the remaining fields. If a new context overwrites `l0` before the response is handled, this parser has no ID/D guard to reject the now-mismatched association. These are static lifecycle boundaries, not evidence that a late response or race actually occurs at runtime.
 
 ### 416.3. Wide D=13 layout and shared peer object
 
@@ -18693,6 +18693,21 @@ When the width condition in `b0/y.c1(peer)` is met, it creates `Lf0/a.d0` as a s
 In D=13, the renderer presents `b0/e.m` with localization `Z/Y.Q2` (“Power”) and may show `b0/e.W0` as a second line. The parser and the shared sender do not establish the formula/unit of `m` or the semantic label of `W0`.
 
 This section's older title “player-profile detail query/response” was too narrow and is superseded by the cross-context call-site audit: outer -79 is a peer-metadata request/response reused by D=13 and D=10. The D=13 view itself is the trade interface described canonically in §454.3, not a generic profile. §§65–67 remain earlier evidence notes; §454 is the consolidated trade-system account.
+
+### 416.5. D=10 renderer/input and outer -30 action-menu cycle
+
+**Renderer:** in `b0/y.T(canvas)`, the packed-switch base is 0 and D=10 dispatches to `:pswitch_10 → n0(canvas)`. Before that state-specific branch, T() calls `v0(canvas)` for the common header. In `b0/y.v0(canvas)`, D=10 maps to `:pswitch_d`: it requires `l0 != null`, draws the selected peer's portrait/header, then calls `W(canvas,l0)`. W() renders `m` with localized label `Z/Y.Q2` (“Power”) and, when positive, the peer's `W0` (or `H()` when `f0=true`). `n0()` then draws the action list from `b0/y.b0`; each `Z/c.b` is the row title and `Z/c.o` the description, with `x0` highlighting the selected row. Thus D=10 is a peer-context menu with peer header/metadata plus actions, not merely a generic list.
+
+**Input/dispatch:** `b0/y.o1()` uses a packed-switch base 7; D=10 maps to `:pswitch_a`. For a valid selected index it sets `Z0=true` and calls M(). The common `Z0` block then computes the offset between `b0` and `i0`, writes the chosen short action ID into the peer's `B` when the selected row corresponds to `i0`, invokes the selected `Z/c.d()`, and then clears `b0`, `i0`, and `l0`. This is the D=10 selection cleanup that explicitly nulls `l0` after callback dispatch.
+
+**Outer -30 request/response:** both direct D=10 entry paths send `N(peerId)` and immediately afterward `b0(peerId)`. `a0/b.b0(int)` constructs outer **-30 (0xE2)**, writes byte **0x3F**, then int32 peer ID. Inbound `a0/a.n()` maps outer -30 to `a0/a.k(LY/a;)V`; within k(), byte 0x3F maps to `:pswitch_0`. That branch reads a signed-byte count. If count is positive, it clears `c0.i0`, calls `b0/H.c()`, and for each entry reads modified UTF label, modified UTF description, and short action ID; it adds the short ID as a String to `i0`, writes it to peer `I0.B`, creates `Z/c(label, 0x2B6B, I0)`, stores description in `Z/c.o`, and appends the callback to `c0.b0`. It then calls `b0/H.a()` and `c0.L0()`. If count <= 0, the branch skips list reconstruction.
+
+**Selecting a dynamic action:** callback 0x2B6B in `Z/c.d()` sends outer -30 with byte **0x40**, int32 peer ID, and short `I0.B`. The inbound outer -30 parser has no 0x40 branch; no matching 0x40 response was found in that parser. Do not infer server-side action outcome from the client sender alone.
+
+**Local and server-provided menu items:** `b0/l.t0()` may add local entries 0x2B68, 0x2B69, 0x1AF37, 0x7D3/0x7D4 and 0x2EE4 to `c0.b0`, subject to their own guards. 0x2B68/0x2B69 are distinct local actions (Trade is 0x2B69, sending outer -86/0); 0x2B6B is the server-provided dynamic action returned by -30/0x3F. Callback 0x2EE4 calls `b0/l.A(K,true)`; when `b0/e.W()` is false, A() calls `x(true)`, which can re-enter D=10 and send -79 followed by -30/0x3F if its guards pass. Therefore 0x2EE4 is an indirect entry path to the D=10 request cycle, not the callback generated by the -30/0x3F response.
+
+**Association caveat:** the -30/0x3F parser updates the current primary controller's `b0`/`i0` and peer `I0.B`; it does not check D or `l0`. A response can therefore rebuild menu data without the -79 target guard. This is an instruction-level boundary only; no runtime late-response behavior is claimed.
+
 
 ## 417. Outer -79 profile query/response independently cross-checked against REA #38
 
