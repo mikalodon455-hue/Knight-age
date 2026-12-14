@@ -127,6 +127,17 @@ The -34 branch operates on market/listing data (including Z/u records and market
 - b0/e.x0() and b0/e.y0() set baseline values for g2 and f2 according to the player type/class field z. They are called around equipment replacement; they do not themselves parse items.
 - b0/e.B0() scans v0[] for equipped templates in categories 0x18 and 0x17. It updates several derived boolean/short flags and, where applicable, related player movement/animation state. It is an equipment consumer, not an inventory parser.
 - b0/e.C0(IIII) updates four player stat/display fields when supplied non-negative values; the inventory UI calls it while refreshing selected item/stat presentation.
+
+### 5.1 Item-to-avatar appearance handoff (Section 07L-A cross-reference)
+
+A later cross-check with the entity renderer found a concrete visual dependency that belongs at the boundary of this item model:
+
+- The selected item reference b0/y.T is read by three b0/y paths (around Smali lines 6280–6311, 70900–70930 and 81220–81250). Each path passes the item's Z/l.u, Z/l.v, Z/l.w and Z/l.x fields, in that order, to the current player entity's b0/e.C0(IIII).
+- b0/e.C0 copies non-sentinel values (anything other than -1) into b0/e.e2, g2, f2 and h2, respectively. A -1 input leaves the corresponding current field unchanged.
+- The item parser paths in a0/a.n(LY/a;)V and M/a.V(LY/a;)V populate Z/l.u/v/w/x from four consecutive signed-short values when the preceding marker byte equals 1. Z/l initializes all four fields to -1. The four values are retained as neutral appearance/configuration indices; this report does not assign individual semantic names to them.
+- Section 07L-A documents the downstream consumer: b0/e.e0() uses e2/f2/g2 to select body/atlas layers and uses h2 for an optional extra part, requesting it with opcode -63 if its descriptor is not yet available. See [Section 07L-A — entity renderer](section-07l-a-entity-renderer-b0-e-c0.md).
+
+This is a cross-system handoff, not a second inventory implementation: Section 09 owns the item record and the values carried by Z/l; Section 07L-A owns how the player renderer consumes the four mapped fields.
 - b0/e.v() is a cleanup helper: it clears a related temporary reference, removes category-8 items from t0[], and calls Z/z.k1(). Its call is in a separate inbound/resource-related path; it is not a general “discard item” operation.
 - b0/e.w() creates/copies an entity representation and copies the equipment array. Its callers are in entity/preview paths; it is a cross-boundary consumer, not a second player inventory store.
 
