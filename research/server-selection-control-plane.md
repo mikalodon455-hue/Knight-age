@@ -20688,7 +20688,7 @@ Mode 1 attempts to read one signed byte. It treats the value as true only when i
 - stores the boolean in `b0/y.w0`;
 - calls `b0/y.n1()` to configure the screen.
 
-`W0()` sets UI state `D=2`, builds tab-label arrays from localized resources, and selects the corresponding tab layout based on logical screen width. The Indonesian locale confirms the two tab labels: `Peti` (“Chest”) and `Inventaris` (“Inventory”, assembled from the split strings `Inven-` + `taris`). Together with the `u0` item-content array and nested item-definition/part records, this identifies the screen as a chest/inventory interface. All tab-specific actions still need tracing.
+`W0()` sets UI state `D=2`, builds tab-label arrays from localized resources, and selects the corresponding tab layout based on logical screen width. The Indonesian locale confirms the two tab labels: `Peti` (“Chest”) and `Inventaris` (“Inventory”, assembled from the split strings `Inven-` + `taris`). Together with the `u0` item-content array and nested item-definition/part records, this identifies the screen as a chest/inventory interface. The full inventory model, tab-specific rendering/actions, transfers, item use/removal/sale, market boundary and state-update graph are covered in `research/section-09-player-inventory-and-item-management.md`; this baseline entry is the compact outer -35 parser reference.
 
 ### 452.4. Mode 2: update quantity/remove slot
 
@@ -20702,7 +20702,7 @@ This is an incremental item-state update, not a complete inventory refresh. Pres
 
 ### 452.5. UI state and rendering relationship
 
-The generic `b0/y` list/tab infrastructure supplies the screen layout, tab selection, scroll and row rendering. The actual item records are `Z/l` definitions with nested `Z/o` parts, not the `b0/p` player-revenge wrappers or the `Z/l` list entries used by outer -103 in the earlier flag-change flow; the shared class name is the same, but the record contexts differ.
+The generic `b0/y` list/tab infrastructure supplies the screen layout, tab selection, scroll and row rendering. The actual item records are `Z/l` definitions with nested `Z/o` parts, not the `b0/p` player-revenge wrappers or the `Z/l` list entries used by outer -103 in the earlier flag-change flow; the shared class name is the same, but the record contexts differ. Section 09 owns the full player inventory/chest UI and action flow; see its sections 2–9 for the `v0[]/t0[]/u0[]` collections, D=2 tabs, outer -35 updates and outbound item actions. The D=2 screen is not an unassigned next-work item.
 
 ### 452.6. Error and edge cases
 
