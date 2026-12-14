@@ -20748,6 +20748,10 @@ The /7 handler does not invoke `M()` on the secondary controller. The primary `M
 
 `M()` is a shared screen-exit routine, not a trade-specific close method. Its outbound effects depend on the state at entry: D=13 can send outer -86/subcommand 3 when `z=false`; D=15 calls `a0/b.w0(-1)`, which is outer -118 with int32 -1; other states follow their own navigation/cleanup branches. Therefore every caller must be interpreted with the active D and flags rather than naming `M()` as “close trade” globally.
 
+A second local D=13 path is visible in `b0/y.o1()`: the packed-switch has base 7, so D=13 enters `:pswitch_7`. In the E=1 branch, when the selected index is `R-2`, `z=false`, and the `x` flag was already true, the code calls `M()`, then `Lb0/H.c()`, then explicitly sends outer -86/subcommand 3. Because `M()` itself also sends /3 when D=13, z=false and v0<=0, this path can contain two /3 sends when the guard permits. When v0>0, `M()` returns early and only the explicit send remains. This is a conditional static finding, not a claim about runtime frequency or server behavior.
+
+The `v0` guard has a visible initialization/decrement path: `c1()` calls `n1()`, which sets `v0=20`; `o1()` decrements it while positive; `M()` returns early while it remains positive. The Smali does not establish a wall-clock unit for these 20 steps, so do not translate them into seconds or milliseconds.
+
 Finally, `M()` does not clear `b0/y.l0`. The inbound -79 handler reads only primary `c0.l0`, does not compare the consumed int32, and does not check D. The target reference can therefore remain present after this close path; a later replacement of `l0` would change which entity receives a subsequent -79 metadata response. This is a static association boundary, not proof of a delayed packet or runtime race.
 
 
