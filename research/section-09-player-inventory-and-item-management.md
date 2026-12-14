@@ -201,6 +201,7 @@ The market UI is a distinct item-listing subsystem, not the same as the player's
 - b0/y.A() builds “Buy with” options and consignment actions.
 - The visible consignment labels include “Consign by gold”, “Consign by gem”, “Cancel consign”, “Get money” and “Up top”.
 - The visible buy actions distinguish gold and gem price fields on the market item.
+- The secondary outer -44/mode-2 D17 catalog reuses `b0/y.A()` with `n0=2`: callbacks `0x2720/0x2721` call the same outer -100/subcommand-3 serializer with `Z/l.d` plus currency selector 0/1 and `j/k` amount; its conditional “Receive Free” callback `0x0BB8` sends outer +6/mode 0 with the template ID. The D17 parser does not populate `Z/l.i`, so the separate “Learn with potential” callback `0x0BBC` is not reachable from fresh D17 records. Full D17 parser and reachability trace: `research/secondary-state17-paginated-item-panel.md`.
 - Outgoing market commands use a0/b.U(BIBII), outer message -100. The serializer supports subcommands 0–5 with different field layouts: subcommand 0 writes a short item ID, byte currency/type, int price and int quantity; subcommands 1, 2 and 5 write a short item ID; subcommand 3 writes short item ID, byte currency/type and int price; subcommand 4 writes two bytes.
 - The incoming outer message -34 branch parses market/listing records. It is separate from the -35/-36/-37 personal collection updates.
 
