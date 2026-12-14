@@ -222,6 +222,18 @@ Son dos capas de sprite independientes; el código no asigna nombres de dominio 
 - `T()Z`, 19126–19144: devuelve true cuando la coordenada horizontal `p` queda fuera de `[h1,h1+X0]`. `U()` usa esta prueba junto con el rango vertical.
 - `X()Z`, 21529–21553: devuelve true cuando `G2` es false, existe `p0` y el tipo de la skill `p0.a.N.a` es 10 u 11. Se usa como guarda para ciertas capas/efectos, no como prueba de que una acción se ejecutó.
 
+
+
+### 5.13 Origen de los cuatro índices de apariencia (frontera con inventario)
+
+- El constructor de `b0/e` inicializa `c2="mount_"`, `g4="set_eff_"`, `m4="hat_sau_"`, `n4="hat_truoc_"`, `o4="ngang_"`. No se encontró otro `iput-object` para estos cinco prefijos en el Smali inspeccionado.
+- `b0/e.C0(IIII)` (líneas 7817–7850) asigna cada argumento distinto de -1 a `e2/g2/f2/h2`.
+- En tres rutas de `b0/y`, los cuatro argumentos vienen de `Z/l.u/v/w/x`; la ruta se documenta como consumidor visual de un objeto de item, sin reinterpretar el modelo `Z/l` ni los handlers de inventario.
+- `b0/e.s0()` restaura los valores temporales `R3/S3/T3/U3` a `e2/g2/f2/h2` y los reinicia a -1.
+- `e0()` usa `e2/f2/g2` para elegir atlas y `h2` como ID de descriptor de pieza adicional; cuando el descriptor no está cargado, la solicitud es opcode -63 + short `h2`.
+
+La propiedad y semántica comercial del objeto siguen en Sección 09. Este documento solo fija la relación de datos con el renderer.
+
 ## 6. Ruta final de c0()
 
 Después de los efectos:
