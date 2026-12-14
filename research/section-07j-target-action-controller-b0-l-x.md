@@ -235,14 +235,14 @@ La selección de un callback 0x2B6B envía outer -30 con byte 0x40, int32 peer I
 - 0x7D3 llama a0/b.g0(0,3,peerId): outer -59 (0xC5), byte 0 + byte 3 + int32 peerId.
 - 0x7D4 llama a0/b.g0(0,4,peerId): outer -59, byte 0 + byte 4 + int32 peerId.
 - 0x2EE4 es una opción local de t0() que puede redirigir A→x(true) y volver a solicitar -79/-30 si pasan las guardas.
-- 0x1AF37 crea dos callbacks locales secundarios 0x1AF2D/0x1AF2E; no se asigna significado ni paquete de red hasta seguir esos IDs hasta su listener.
+- 0x1AF37 llama a a0/b.l(0,peerId,-1,-1): outer -57 (0xC7), byte 0 + int32 peerId. El submenú local con IDs 0x1AF2D/0x1AF2E/0x1AF2F lo crea el callback distinto 0x2B1E.
 
 **Lifetime:** el handler -79 usa solo c0.l0, descarta el int32 y no valida D/ID. El cierre D=13 por M() conserva l0; la selección D=10 por o1() lo pone null después del callback. El parser -30/0x3F no comprueba D ni l0, por lo que su lista puede actualizarse sin la misma guarda de target. Son límites estáticos, no afirmaciones sobre timing runtime.
 
 **Respuestas/handlers de los otros callbacks (solo estructura de cliente):**
 - Outer -80 (0xB0), usado por 0x2B68 como byte 1 + int32 peerId: inbound a0/a.n() → :pswitch_1d lee un byte de modo. El modo 0 reemplaza c0.c0 con count unsigned y registros (int peerId, cinco shorts, UTF X, boolean, UTF adicional); el modo 3 lee int peerId y actualiza el booleano de la fila coincidente; el modo 2 lee int peerId y elimina la fila coincidente. No existe rama inbound modo 1 en este handler, así que no afirmo qué respuesta exacta sigue al request 1.
 - Outer -59 (0xC5), usado por 0x7D3/0x7D4 como byte0 + byte3/4 + int peerId: inbound M/a.V reconoce outer -59 y lee un solo byte; asigna Lf0/a.n1 = (byte == 1). El handler no lee peerId ni submodo, por lo que no demuestra correlación con un peer o con el byte 3/4.
-- Callback 0x1AF37 crea un submenú local con IDs 0x1AF2D, 0x1AF2E y 0x1AF2F. En Z/c.d(), el packed-switch 0x1AF2E mapea 0x1AF2E a outer -15 sin payload y 0x1AF2F a outer -16 sin payload; 0x1AF2D no tiene branch en el dispatcher Z/c.d() inspeccionado. No se asigna nombre de negocio a estos comandos.
+- Callback 0x2B1E crea un submenú local con IDs 0x1AF2D, 0x1AF2E y 0x1AF2F. En Z/c.d(), el packed-switch 0x1AF2E mapea 0x1AF2E a outer -15 sin payload y 0x1AF2F a outer -16 sin payload; 0x1AF2D no tiene branch en el dispatcher Z/c.d() inspeccionado. Por separado, 0x1AF37 envía outer -57 (0xC7), byte 0 + int32 peerId. No se asigna nombre de negocio a estos comandos.
 
 
 ### 2.11. Auditoría del booleano x(Z) y ruta false desde el update global
