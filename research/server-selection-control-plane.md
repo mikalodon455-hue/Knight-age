@@ -11750,7 +11750,7 @@ La tabla documenta el enlace de cliente entre callback y serializer, no la opera
 
 **Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
 
-**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver los callbacks 0xBBC/0xBBD y las cadenas Z/Y.v0.
+**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver las cadenas Z/Y.v0 y las semánticas server-side de las operaciones. El byte de 0xBBC/0xBBD queda identificado como 0xC2 (-62), sin significado de dominio probado.
 
 
 ## 242. Outer -50 (0xCE): colección de registros La/e con reemplazo, eliminación y actualización
