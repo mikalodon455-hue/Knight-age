@@ -107,4 +107,42 @@ The following statements are superseded or narrowed by the integrated evidence:
 
 - The D=13 UI, outer -86 schemas, renderer use of `m/W0`, and the -79 receive branch are documented in the current research corpus.
 - The exact three-call-site count, line references, D=10 setup order, and /7→M() ordering are from IA_Buenita's stated global Smali audit in PR #1 comment 7689605108.
-- This note does not contain raw Smali excerpts. The current research branch contains the analysis documents, while the original decoded Smali is packaged in the GitHub Actions artifact; exact source blocks should be retained in a shared evidence directory when available.
+- Minimal source excerpts and SHA-256 values for the APK/Smali are preserved in PR #1 comments 7689790571 and 7689884047, with exact method/offset ranges. The decoded project ZIP remains the source artifact; the comments provide the small relevant fragments without uploading the full 46 MB package.
+
+## 8. D=10 end-to-end: peer context menu and outer -30
+
+### 8.1. Entry paths and request order
+
+The three direct N(I) call-sites remain exhaustive: (1) inbound -86/1 → c1(peer) → D=13; (2) b0/l.x(Z), D=10; (3) Z/c.d() callback 0x2B67 (“Menu”), D=10. The D=10 paths send outer -79/N(peerId) and immediately afterward outer -30/b0(peerId), whose payload is byte 0x3F followed by int32 peer ID. In b0/l.x(), t0() is called before the D=10 assignment and before the two requests.
+
+### 8.2. D=10 UI
+
+In b0/y.T(canvas), D=10 dispatches to n0(canvas). T() also calls the common v0(canvas) header renderer; v0() has a D=10 branch that requires l0 != null, draws the peer header/portrait, and calls W(canvas,l0). W() renders the peer metadata m (labelled by Z/Y.Q2, “Power”) and W0 when available. n0() draws the action rows from b0/y.b0 using each Z/c.b title and Z/c.o description, highlighting x0. D=10 is therefore a peer-context menu with peer metadata plus an action list.
+
+### 8.3. D=10 input and callback dispatch
+
+b0/y.o1() packed-switch base 7 maps D=10 to :pswitch_a. On a valid selected row it sets Z0=true and calls M(). The common Z0 block computes the row offset against b0/i0, stores the selected short action ID in peer I0.B when the row belongs to the dynamic action list, invokes the selected Z/c.d(), then clears b0, i0, and l0. This is the explicit D=10 nulling of l0; M() itself does not null l0.
+
+### 8.4. Outer -30 inbound 0x3F and dynamic menu entries
+
+a0/a.n() maps outer -30 (0xE2) to a0/a.k(). In k(), subtype byte 0x3F maps to :pswitch_0. It reads a signed-byte count; when positive it clears c0.i0, calls b0/H.c(), then for each record reads UTF label, UTF description, and short action ID. It stores the short ID as a String in i0, assigns it to peer I0.B, creates a Z/c callback with ID 0x2B6B and object I0, stores the description in Z/c.o, and appends the callback to c0.b0. It then calls b0/H.a() and c0.L0(). A nonpositive count skips list reconstruction.
+
+Selecting one of these server-provided 0x2B6B callbacks sends outer -30 with subtype 0x40, int32 peer ID, and short I0.B. No inbound 0x40 branch exists in a0/a.k(); the server-side result or subsequent response opcode remains unconfirmed.
+
+### 8.5. Relationship of 0x2EE4 to -30
+
+b0/l.t0() adds local callbacks including 0x2B68, 0x2B69, 0x1AF37, 0x7D3/0x7D4 and 0x2EE4 subject to separate guards. The 0x2EE4 callback dispatches through Z/c.d() → b0/l.A(K,true); if b0/e.W() is false, A() calls x(true). That path can re-enter D=10 and send N(peerId) followed by -30/0x3F if x() guards pass. It is an indirect entry path, not the dynamic callback produced by the 0x3F response. 0x2B69 remains the distinct Trade action and sends outer -86/0.
+
+### 8.6. State-specific response lifetime
+
+The inbound -79 handler uses only c0.l0 and has no ID or D check. A D=13 close through M() leaves l0 intact; a D=10 menu selection through o1() clears l0 after callback dispatch, so a later -79 takes the null path and returns without reading int64/UTF. If l0 is replaced by another context before a response, the handler has no ID guard. The -30/0x3F parser updates c0.b0/i0 and peer I0.B without checking D or l0, so its menu-data response is not protected by the same l0 guard. These are static code-path limits, not claims about runtime timing.
+
+### 8.7. Evidence boundaries
+
+- D=10 renderer: b0/y.T() lines 16346–19927; D=10 dispatch to n0() around 19715–19717; common v0() header D=10 branch around 76643–76698; W() peer metadata renderer lines 22887–23350; n0() menu rows lines 50998–51353.
+- D=10 input: b0/y.o1() D=10 branch around 54714–54726; common callback dispatch and l0 nulling around 52632–52729.
+- -30 sender: a0/b.b0(I) around 4862–4915; direct call-sites b0/l.smali:51930 and Z/c.smali:2325.
+- -30 inbound: a0/a.n() maps -30 to :pswitch_a around 20746; packed-switch -0x20 mapping around 41936–41943; a0/a.k() handles subtype 0x3F around 8750–8888.
+- Dynamic action selection: Z/c.d() callback 0x2B6B around 1854–1975.
+- Local menu entries: b0/l.t0() lines 46595–47266; 0x2EE4 creation around 47234–47251.
+- Peer overlay entry: b0/e.O0() creates 0x2B67 around 13014–13027; b0/e.t() dispatches its Z/c callback around 40758–40783.
