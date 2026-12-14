@@ -83,25 +83,42 @@ No se deduce el nombre de gameplay de cada ID: se conservan los nombres de recur
 
 ### 3.3 q = 3 y 4
 
-- q=3 es una rama de control global: activa `Lf0/a.N0` durante la inicialización; su rama de update no contiene un ciclo de partículas general comparable a lluvia.
-- q=4 usa la inicialización de estrellas y una rama de update específica que modifica sus arrays/contadores.
+- q=3 es una rama de control global: activa `Lf0/a.N0` durante la inicialización; en `k()` la rama no ejecuta un ciclo de partículas.
+- q=4 usa la inicialización de estrellas. La rama `:pswitch_6` recorre sus elementos, incrementa contadores individuales, cambia el frame/posición al alcanzar el umbral y reinicia la fase de cada estrella.
 
-### 3.4 q = 8 y 9
+### 3.4 q = 8 — barco/fuego
 
-- q=8 corresponde al conjunto de recursos de barco/fuego; la rama actualiza arrays de posición/temporización para ese conjunto.
-- q=9 corresponde a los recursos `cham-tron1/2`; la rama actualiza los elementos circulares con su propia cantidad y contadores.
+- Usa el conjunto de recursos `ship/fire1/fire2`.
+- Mantiene temporizadores `j/k` para alternar fases.
+- Según el estado de cada elemento (campos `h/n`), mueve las coordenadas del barco o de la llama mediante el desplazamiento `m`.
+- Cuando el elemento sale de su rango, llama a `j()` para reiniciar dirección, posición y velocidad.
+- No es un simple loop de frames: contiene un pequeño ciclo de movimiento y reinicio.
 
-### 3.5 q = 10
+### 3.5 q = 9 — círculos
+
+- Usa los recursos `cham-tron1/2`.
+- Actualiza arrays de posición y contadores propios.
+- Al alcanzar límites de pantalla/temporizador, reinicia las posiciones con valores aleatorios.
+- El movimiento se calcula respecto a los offsets de cámara.
+
+### 3.6 q = 10 — conjunto de 30 elementos
 
 - Trabaja con una colección de 30 elementos inicializados por el constructor.
 - Actualiza posiciones/contadores y reinicia valores al superar los umbrales.
 - Los elementos usan posiciones aleatorias dentro del área de juego y offsets de cámara.
+- La rama es independiente de los arrays de lluvia/hojas.
 
-### 3.6 q = 13 y 14 — niebla/flags globales
+### 3.7 q = 13 y 14 — niebla
 
-- Sus ramas modifican el estado global de niebla mediante `S/Q/R`.
-- Llaman a `m/a.c()` desde la inicialización para cargar o liberar `fog1/fog0`.
+- q=13 recorre el array de elementos de niebla y avanza/reinicia el índice/posición de cada elemento según los límites configurados.
+- q=14 actualiza el offset vertical global `W` cuando el flag `Q` está activo; desplaza el fondo de niebla por el paso `Y` y lo reinicia cuando supera el límite negativo.
+- Ambos tipos dependen de flags globales `S/Q/R` y de `m/a.c()`, que carga/libera `fog1/fog0`.
 - No deben tratarse como una simple lista de sprites independientes: parte del estado es estático y compartido.
+
+### 3.8 Helpers usados por k()
+
+- `j()`: reinicia el estado de una instancia de barco/fuego: selecciona dirección, reposiciona elementos en límites aleatorios, recalcula velocidad y limpia flags de fase.
+- `c()`: carga/libera las texturas estáticas de niebla según los flags y el estado de calidad.
 
 ---
 
