@@ -180,6 +180,39 @@ El opcode -63 es una solicitud de configuración de pieza adicional. La respuest
 
 ---
 
+
+
+### 5.9 d0(canvas,short[],x,y,orientation,mode) — secuencia de sprites auxiliar
+
+`d0(La0/b;[SIIIZ)`, líneas 27346–27840:
+- calcula el índice de frame según el estado `w`, subestado `g0`, contador `t`, flag `F2` y si existe una secuencia activa `B2/H0`;
+- para `w==1` usa un ciclo basado en `t%15`; para `w==2` usa `g0<=3`; para `w==3/9`, `w==4` y `w==10` selecciona índices/offsets distintos;
+- si el llamador pide `mode=false`, una secuencia de 2 frames usa siempre el segundo; una de 3 frames alterna entre índices 1 y 2 por `Lf0/a.M%10`;
+- si `mode=true`, usa `Y2` como contador cíclico y reinicia al superar 10.000;
+- aplica flip horizontal cuando el parámetro de orientación es 1 y dibuja el ID short elegido mediante `h0/h.b`.
+
+### 5.10 h0(x,y,canvas) e i0(x,y,canvas) — dos capas de sprite parametrizadas
+
+- `h0(I,I,La0/b;)`, líneas 34090–34445, usa prefijo `m4`, short `p4` y caches `i4/k4`.
+- `i0(I,I,La0/b;)`, líneas 34941–35296, usa prefijo `n4`, el mismo short `p4` y caches `j4/l4`.
+
+Ambos:
+1. retornan si `p4==-1`;
+2. llaman a `L(id)` para decidir qué variante de recurso corresponde al ID;
+3. si la cache elegida existe, dibujan el frame `(Lf0/a.M/4)%frameCount`, con offsets de `i5[][]` y flip según `x`;
+4. si no existe, construyen el nombre del recurso desde el prefijo, el posible sufijo `o4` y el ID `p4`, y lo solicitan mediante `LM/a.q(String)`;
+5. capturan excepciones para que una variante de sprite no interrumpa el resto del render.
+
+Son dos capas de sprite independientes; el código no asigna nombres de dominio a `m4/n4`.
+
+### 5.11 m0(x,y,orientation,frame,canvas) — efecto de ojos rojos
+
+`m0(IIIILa0/b;)`, líneas 37940–38096:
+- solo dibuja cuando `e2==0x3A6` y `w` es 1 o 6;
+- usa el cache `e5:Lg0/a`, frame `a4[W3]`, offsets horizontales de -8/+8 según orientación y posición vertical `y+15`;
+- si falta el recurso, carga `/redeye.png` y crea el atlas de 14×10;
+- no cambia el estado de red ni el objetivo.
+
 ## 6. Ruta final de c0()
 
 Después de los efectos:
