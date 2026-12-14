@@ -20596,7 +20596,7 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 14 | `g1()` | Outer -91 two-column server-text list; category unknown (section 455) |
 | 15 | `m1(byte)` | Outer -96 ranking list; §405 |
 | 16 | `Y0()` | Outer -99 player-revenge list (section 450) |
-| 17 | `d1()` | Outer -44 mode-2 secondary learning/catalog panel; paginated `Z/l` items; §453.7 |
+| 17 | `d1()` | Outer -44 mode-2 secondary paginated item panel; §453.7 |
 | 18 | `Z0()` | Outer -103 definition-backed selection list (sections 24–31) |
 | 19 | `i1()` | Local settings menu; §16 |
 | 20 | `T0()` | Local context menu; §17 |
@@ -20642,7 +20642,7 @@ Semantically identified states now include:
 - states 23/24: P2 catalog title/detail views (§18);
 - state 25: tabbed panel from outer -70 mode 1 (§19).
 
-States 0 and 7 have reset or auxiliary-layout roles. State 17 is the paginated secondary learning/catalog panel created by outer -44/mode 2 (§453.7; full reconstruction in `research/secondary-state17-learning-catalog-panel.md`). D=5 and D=6 have no writes identified in the recovered Smali scan; they remain unclassified rather than being assumed active.
+States 0 and 7 have reset or auxiliary-layout roles. State 17 is the secondary paginated item panel created by outer -44/mode 2 (§453.7; full reconstruction in `research/secondary-state17-paginated-item-panel.md`). D=5 and D=6 have no writes identified in the recovered Smali scan; they remain unclassified rather than being assumed active.
 
 ### 451.5. Next screen-audit work
 
