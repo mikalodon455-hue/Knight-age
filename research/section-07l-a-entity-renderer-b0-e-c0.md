@@ -213,6 +213,15 @@ Son dos capas de sprite independientes; el código no asigna nombres de dominio 
 - si falta el recurso, carga `/redeye.png` y crea el atlas de 14×10;
 - no cambia el estado de red ni el objetivo.
 
+
+
+### 5.12 Guardas de clasificación usadas por los renderers
+
+- `L(I)Z`, `b0/e.smali` 4314–4450: devuelve true para IDs `2,3,4,5,6,9,10,13,14,15,16,26,27,28,29`; false para el resto. `h0/i0` usan este resultado para elegir entre el cache con sufijo adicional `o4` y el cache base.
+- `N(I)Z`, 5134–5153: devuelve true si el ID aparece como primera columna de alguna fila de `f5[][]`; no traduce el ID, solo clasifica si pertenece a esa tabla.
+- `T()Z`, 19126–19144: devuelve true cuando la coordenada horizontal `p` queda fuera de `[h1,h1+X0]`. `U()` usa esta prueba junto con el rango vertical.
+- `X()Z`, 21529–21553: devuelve true cuando `G2` es false, existe `p0` y el tipo de la skill `p0.a.N.a` es 10 u 11. Se usa como guarda para ciertas capas/efectos, no como prueba de que una acción se ejecutó.
+
 ## 6. Ruta final de c0()
 
 Después de los efectos:
