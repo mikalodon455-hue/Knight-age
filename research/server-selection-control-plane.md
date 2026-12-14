@@ -20702,14 +20702,14 @@ The exact server-side transaction/commit rules and the meaning of the int32 stat
 
 ### 454.5. Related outbound request
 
-`a0/b.N(int)` constructs outer **-79 / 0xB1** with one int32 entity ID. It is sent immediately after the client opens state 13, requesting the selected entity's trade-related data. The matching inbound -79 response path is not yet paired in this section.
+`a0/b.N(int)` constructs outer **-79 / 0xB1** with one int32 entity ID. In this D=13 path it is sent immediately after the client opens state 13. The inbound response is paired in §§67 and 416: it consumes an int32, then writes int64 `m` and UTF `W0` to the current primary `l0` peer when non-null. The same sender is also called from two D=10 contexts, so -79 is a shared peer-metadata query rather than a trade-exclusive packet.
 
 ### 454.6. Protocol and UI separation
 
 Keep these operations distinct:
 1. inbound -86/0: trade invitation prompt;
 2. outbound -86/1: accept trade invitation;
-3. inbound -86/1: open trade UI and request details through -79;
+3. inbound -86/1: open trade UI and request peer metadata through -79 (response behavior and cross-context callers in §§67/416);
 4. inbound -86/2: remove one item from the local Give-side list;
 5. inbound -86/6: populate/update Receive-side items;
 6. inbound -86/7: close/complete local trade UI transition.
