@@ -192,6 +192,21 @@ Key source ranges:
 
 The original file hashes were independently recalculated from the nested `decoded-project-original.zip` in artifact 16726140042 and match the table above.
 
+### Original-versus-optimized cross-check
+
+The nested optimized decode was compared against the original artifact for the exact D17 paths:
+
+| Source | Original vs optimized |
+|---|---|
+| `a0/a.n(LY/a;)V` D17 parser slice (original lines 23005–24025) | byte-identical |
+| `M/a.V(LY/a;)V` pre-dispatch parser method | byte-identical |
+| `b0/y.smali` | byte-identical |
+| `a0/b.smali` | byte-identical |
+| `Z/l.smali`, `Z/q.smali`, `Z/o.smali`, `Z/Y.smali`, `Z/S.smali` | byte-identical |
+| `b0/e.smali` | file differs only by added player-sprite cache fields/methods and their renderer call sites; the singleton accessor and `x0:[[LZ/l;` field declaration are unchanged |
+
+The full `a0/a.n()` method differs elsewhere because the optimized build changes the resource-download path (complete `readFully`, local-resource comparison and delay skipping). That diff is outside the D17 parser slice above. `M/a.smali` has an added resource-comparison helper, but the complete `V(LY/a;)V` method is unchanged. Therefore the D17 parser, menu, callbacks and serializer conclusions above apply to both the original and optimized decoded client code for the inspected paths.
+
 ## 10. Unresolved boundaries
 
 1. The domain name/purpose of the outer -44 mode-2 catalog and each category.
