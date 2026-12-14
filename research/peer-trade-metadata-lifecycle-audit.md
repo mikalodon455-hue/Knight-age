@@ -223,3 +223,32 @@ La lista local creada por t0() mezcla acciones que usan protocolos distintos. No
 El ciclo 1AF37/-57 es separado: el inbound -57 entrega texto + dos int32 a/b; 2EE2 envía /57/1 + esos dos valores y 2EE3 envía /57/2 + los mismos valores. El callback 2EE3 no hardcodea el primer int32 a 1: lo recupera de La/d.a, que fue poblado por el inbound.
 
 El popup 2B1E/1AF2D-E-F también es separado: se asocia a y3 y a textos Q0 de muerte/respawn, no a D=10 ni a la invitación de clan.
+
+
+## 13. D11 friends-list closure from the original Smali
+
+Outer -80 is a distinct entity-backed friends-list protocol, not the state-14 outer -91 two-string list.
+
+- Inbound -80 mode 0 replaces primary `c0`, reads an unsigned-byte count, then records: int32 entity ID; five signed shorts `e2,d2,g2,f2,h2`; UTF name `X`; boolean `b0/p.e`; UTF Power value wrapped as `"Power: " + value`. It calls `a1()` and `n1()`.
+- `a1()` sets D=11; T() dispatches D11 to `c0(La0/b)`; the renderer reads `c0:Vector<b0/p>`. Empty label is `Tidak ada teman`, and the D11 tab is `Teman`.
+- `p.e` is online status: mode 3 updates it by peer ID; `l(p)` displays Online/Offline and Power. Mode 2 removes the matching row.
+- D10 `0x2B68` “Berteman” sends outer -80/1 + peer ID. D11 `0x1F42` Clear sends -80/2 + ID. D11 `0x1F41` Chat opens a text dialog; submit sends outer -72 with int32 peer ID + modified UTF message. D11 `0x1F44` queues outer 0x12 + int32 ID; its server semantics remain unknown.
+- Listener presence changes callback routing: D11 callbacks have listener `b0/y` and go through `b0/y.e()`; listenerless `0x1F42` elsewhere goes through the built-in `Z/c.d()` switch to `b0/l.x(true)`.
+
+Exact line ranges and hashes: `research/evidence/section-24/d11-friend-list-smali.md`.
+
+## 14. Corrected `l0` cleanup boundary for outer -79
+
+The earlier claim that `l0` has no null-write was incomplete. A full register-flow check in `b0/y.o1()` shows:
+- `v13` is initialized to null at line 52447;
+- on the normal path through `:cond_18`, line 52729 writes `v13` into `b0/y.l0`;
+- the only assignment of an object to `v13` in this method is in the exception path, which rethrows before reaching the normal write.
+
+Therefore `o1()` can clear `l0`; it is incorrect to say the reference is retained indefinitely after `M()`. `M()` itself still does not clear `l0`, and the inbound -79 handler still discards the response's int32, checks only the current primary `c0.l0` for null, and has no D/request-ID comparison. The response association remains mutable current-state association, but any stale-target window depends on when the input dispatch `o1()` runs. This is not proof of a delayed response or runtime race.
+
+The three direct `N(I)` callers found by a full Smali scan are:
+- `a0/a.n()` line 28630: D=13 after inbound -86/1;
+- `b0/l.x()` line 51901: D=10 (literal `0xA`, not D=7);
+- `Z/c.d()` line 2296: D=10.
+
+The outer -86/subcommand-7 distinction remains: inbound /7 can call primary `M()` with `z` unchanged; local callback 0x1B5A sets `z=true` before outbound /7 and then calls `M()`. Only the former can reach the conditional /3 path when D=13, z=false and the v0 guard permits it.

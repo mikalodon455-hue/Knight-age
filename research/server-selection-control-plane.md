@@ -20513,10 +20513,10 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 7 | `V0()` | Auxiliary controller for narrow-layout outer -44 mode (section 453) |
 | 8 | `h1()` | Screen/state initializer; exact purpose open |
 | 9 | `U0()` | Screen/state initializer using entity `s0:[Z/a]`; exact purpose open |
-| 11 | `a1()` | Screen/state initializer; exact purpose open |
+| 11 | `a1()` | Outer -80 friends list (`Teman`); §457 |
 | 12 | `X0()` | Screen/state initializer; exact purpose open |
 | 13 | `c1(b0/e)` | Outer -86 trade interface with Inventory/Give/Receive tabs (section 454) |
-| 14 | `g1()` | Outer -91 two-column relationship/contact list (probable friend/enemy UI; section 455) |
+| 14 | `g1()` | Outer -91 two-column server-text list; category unknown (section 455) |
 | 15 | `m1(byte)` | Parameterized screen/state initializer; exact purpose open |
 | 16 | `Y0()` | Outer -99 player-revenge list (section 450) |
 | 17 | `d1()` | Auxiliary controller for narrow-layout outer -44 mode 2 (section 453) |
@@ -20532,6 +20532,7 @@ Two additional writes assign `D` from runtime values rather than a nearby litera
 
 ### 451.3. Confirmed shared list infrastructure
 
+- `a1()` initializes state 11, row spacing 24, count from `c0` (the outer -80 friends list; §457).
 - `Y0()` initializes state 16, row spacing 24, count from `g0`, and scroll/selection bounds.
 - `Z0()` initializes state 18, row spacing 24, count from `h0`, and scroll/selection bounds.
 - `g1()` initializes state 14 with parallel `K[]`/`L[]` strings and 24-unit row spacing.
@@ -20544,9 +20545,10 @@ Two additional writes assign `D` from runtime values rather than a nearby litera
 Semantically identified states now include:
 - state 1: server-defined category/item selection;
 - state 2: chest/inventory;
+- state 11: friends list (outer -80; §457);
 - state 13: trade/transfer;
-- state 14: two-column relationship/contact list (friend/enemy likely, not confirmed);
-- state 16: revenge list;
+- state 14: two-column server-text list, category unknown;
+- state 16: enemy/revenge list;
 - state 18: definition-backed selection/flag-change list.
 
 States 0, 7, 17 have reset or auxiliary-layout roles. Other literal states remain to be classified.
@@ -20812,7 +20814,7 @@ The `v0` guard has a visible initialization/decrement path: `c1()` calls `n1()`,
 Finally, `M()` does not clear `b0/y.l0`. The inbound -79 handler reads only primary `c0.l0`, does not compare the consumed int32, and does not check D. The target reference can therefore remain present after this close path; a later replacement of `l0` would change which entity receives a subsequent -79 metadata response. This is a static association boundary, not proof of a delayed packet or runtime race.
 
 
-## 455. Outer -91 two-column relationship/contact list (state 14) (REA #37/#38)
+## 455. Outer -91 two-column server-text list (state 14) (REA #37/#38)
 
 ### 455.1. Inbound payload
 
@@ -20834,11 +20836,14 @@ The shared renderer `b0/y.T(La0/b)` has a state-14 path that draws each row as a
 
 The selected row is highlighted and both strings are rendered in separate text styles/positions. This confirms a two-column server-provided list UI.
 
-### 455.3. Likely contact/friend context, not yet proven
+### 455.3. Semantic classification remains unknown
 
-The same client localization table contains separate labels `Z/Y.E1 = "Teman"` (Friends), `Z/Y.F1 = "Musuh"` (Enemies), and `Z/Y.G1 = "Tidak ada teman"` (No friends). This makes a friend/enemy or relationship/contact list a plausible interpretation of state 14.
+The nearby locale strings previously used to suggest a friend/enemy interpretation are now attributed to other states:
+- `Z/Y.E1 = "Teman"` is rendered as the tab label when `D=11` (the outer -80 friends list; §457).
+- `Z/Y.F1 = "Musuh"` is rendered as the tab label when `D=16` (the outer -99 enemy/revenge list; §450).
+- `Z/Y.G1 = "Tidak ada teman"` is the empty-state label inside the D=11 renderer `b0/y.c0()`; it is not used by state 14.
 
-However, the outer -91 parser itself supplies only two UTF strings per row and does not provide an explicit entity ID, online flag, or friend/enemy type. Until the list's request path and action callbacks are traced, classify it as a **two-column relationship/contact list (probable friend/enemy UI)** rather than a confirmed friend list.
+Therefore those strings are not evidence for the meaning of state 14. The outer -91 parser supplies only two UTF strings per row and no explicit entity ID, online flag, or category/type. Keep state 14 classified strictly as a **two-column server-text list** until its request path, heading and row actions identify its purpose.
 
 ### 455.4. Limits and edge cases
 
@@ -20903,3 +20908,106 @@ The following decoded files are byte-identical between REA #37 and #38:
 - `Z/a.smali`
 
 This confirms the parser, state-9 layout/action path, serializer, and record fields across both artifacts. It does not establish the feature's server-side purpose.
+
+## 457. Outer -80 friends list: server records, state 11, status, chat and row actions (REA #37/#38)
+
+### 457.1. Inbound dispatcher and mode 0: replace the friend list
+
+The main inbound dispatcher `a0/a.n(LY/a)` maps outer **-80 / 0xB0** to `:pswitch_1d` (packed-switch base `-0x58`, value `-0x50`). The branch first reads a signed-byte mode.
+
+For mode 0, it:
+1. clears the primary controller's `b0/y.c0` vector;
+2. reads an **unsigned-byte** record count;
+3. for each record creates a `b0/e` entity and consumes, in order:
+   - int32 entity ID -> `b0/e.y`;
+   - five signed shorts -> `e2,d2,g2,f2,h2`;
+   - modified UTF -> `b0/e.X` (the displayed player name);
+   - boolean -> `b0/p.e`;
+   - modified UTF -> concatenated with localized `Power + ": "` and stored as `b0/p.a`;
+4. wraps the entity in `b0/p`, stores the entity in `b0/p.c), and appends the wrapper to `c0`;
+5. calls `b0/y.a1()` and `b0/y.n1()`.
+
+The record schema is entity-backed; the five shorts are retained on the entity but are not assigned domain names here. The boolean is the online-status flag, confirmed by the tooltip builder in §457.3.
+
+### 457.2. State 11 and the actual renderer
+
+`b0/y.a1()` explicitly sets `D=11`, calls `S0(0)`, sets row spacing to 24, selects the initial row according to the desktop/mobile branch, and calls `F0()`. `F0()` derives the visible row count and scroll extent from `c0.size()`.
+
+The render dispatcher `b0/y.T(La0/b)` switches on `D`; the state-11 slot dispatches to `b0/y.c0(La0/b)`. That renderer iterates `c0` as `Vector<b0/p>`, draws the wrapped entity, and displays:
+- `b0/p.c.b0/e.X` as the player name;
+- `b0/p.a` as the Power text;
+- a different text style branch according to `b0/p.e`.
+
+When the list is empty, the renderer uses `Z/Y.G1 = "Tidak ada teman"` (“No friends”). The tab renderer uses `Z/Y.E1 = "Teman"` (“Friends”) when `D=11`. Together with the `Berteman` action that requests this outer family, these strings confirm state 11 as the friends list.
+
+### 457.3. Online/offline status and selected-row detail
+
+`b0/y.l(b0/p)` builds the selected-row detail text from:
+- `b0/p.c.X` (player name);
+- `b0/p.e`: true -> `Z/Y.D2 = "Online"`, false -> `Z/Y.E2 = "Offline"`;
+- `Z/Y.Q2 = "Power"` and `b0/p.a`.
+
+This also confirms that the boolean in each mode-0 record is online/offline state, rather than a selection or generic enable flag.
+
+### 457.4. Inbound modes 3 and 2: status update and removal
+
+- **Mode 3:** reads int32 peer ID, searches `c0` for a `b0/p` whose `p.c.y` matches, then reads a boolean and stores it in `p.e`. This is a per-friend online/offline status update. The handler does not rebuild the whole list.
+- **Mode 2:** reads int32 peer ID, searches `c0`, and removes the matching `b0/p` wrapper. If the primary controller's `a` active flag is true, it calls `F0()` to recalculate the list geometry.
+- No mode-1 inbound branch exists in this handler. Do not invent a server acknowledgment for the outbound mode-1 request.
+
+### 457.5. How a player is added: D=10 -> outer -80/1
+
+The D=10 contextual menu builder `b0/l.t0()` creates callback `0x2B68` with localized label `Z/Y.F2 = "Berteman"` (“Add friend / befriend”) and the selected peer entity as payload. The built-in callback dispatcher `Z/c.d()` routes this callback to `a0/b.C((byte)1, peerId)`.
+
+`a0/b.C(BI)` constructs outer **-80 / 0xB0**, writes the subcommand byte and, when the ID is not -1, writes int32 peer ID. The resulting request body is `[mode 1][peerId:int32]`. The server's later mode-0 list response is what populates state 11; no client-side mode-1 response branch is present.
+
+### 457.6. State-11 row menu: listener-bound callbacks and outbound requests
+
+The state-11 input branch in `b0/y.o1()` takes the selected `b0/p` from `c0` and creates three `Z/c` callbacks with listener `p0=b0/y`:
+
+| Callback | Locale text | Listener action |
+|---|---|---|
+| `0x1F41` | `Chat` | Opens the chat text-entry dialog for the selected friend |
+| `0x1F42` | `Clear` | Sends outer -80 mode 2 + peer ID (remove friend) |
+| `0x1F44` | `bergeser ke` (“move to”) | Queues outer `0x12` + peer ID; server-side meaning remains unverified |
+
+The listener detail is essential. `Z/c.d()` checks `Z/c.d:LZ/i` first and invokes `listener.e(callbackId,payload)` when present; only listenerless callbacks reach the built-in ID switch. These three D=11 callbacks are listener-bound and therefore enter `b0/y.e()`.
+
+The same numeric ID `0x1F42` is used elsewhere without a listener (for example in `b0/l.s0()`); that listenerless instance takes the built-in `Z/c.d()` switch and calls `b0/l.x(true)`. Do not assign a universal meaning to a callback ID without checking the constructor/listener.
+
+### 457.7. Chat submission from the friends list: outer -72
+
+Callback `0x1F41` creates/uses `h0/b`, sets the dialog mode to localized `Z/Y.G2 = "Chat dengan pemain"` (“Chat with player”), and sets the input title to `Z/Y.H2 = "Chat dengan" + playerName`.
+
+On submission, `h0/b.e()` forwards the entered text through the `b0/m.b(String,String)` listener. In the D=11 branch, `b0/y.b(String,String)` obtains the selected `b0/p` from `c0`, refuses to send to the local player's own ID, and calls `a0/b.j(peerId,message)`. That serializer constructs outer **-72 / 0xB8** with exactly:
+- int32 peer ID;
+- modified UTF chat message.
+
+The dialog also enforces a one-second send interval before forwarding text. The packet proves a direct peer-targeted chat request; server delivery/receipt behavior is not inferred.
+
+### 457.8. Third row action: exact packet, unknown server semantics
+
+Callback `0x1F44` constructs `LY/a(0x12)`, writes only int32 peer ID, and enqueues it through `g0/b.j()`. The UI label is `"bergeser ke"`, but no matching server-side meaning or response has been established. Keep the action name literal (“move to”) and the packet's purpose open.
+
+### 457.9. Separation from state 14 and state 16
+
+- **State 11 / outer -80:** entity-backed friends list, with name, online/offline flag, Power text, Chat, Clear and “bergeser ke”.
+- **State 14 / outer -91:** two modified UTF strings per row, parallel `K[]`/`L[]`, no entity ID or online flag; its category is still unknown (§455).
+- **State 16 / outer -99:** entity-backed enemy/revenge list; the tab label is `Z/Y.F1 = "Musuh"` and the row action is `Balas dendam` (§450).
+
+The earlier use of `Teman`, `Musuh` and `Tidak ada teman` as evidence for state 14 was incorrect: these strings belong to states 11 and 16.
+
+### 457.10. Cross-check against the optimized APK artifact
+
+The source archive `decoded-project-original.zip` was recovered from GitHub Actions artifact **16726140042** (workflow run **49224363174**). The following D11-relevant files are byte-identical between the original and optimized decoded trees:
+- `b0/y.smali`
+- `a0/b.smali`
+- `b0/l.smali`
+- `Z/c.smali`
+- `Z/Y.smali`
+- `h0/b.smali`
+- `g0/b.smali`
+
+`a0/a.smali` differs elsewhere because of the resource-download/cache optimization, but the complete `:pswitch_1d` outer -80 handler block is byte-identical between original and optimized. Thus the D11 list protocol and controller logic documented here also match the optimized APK's corresponding code. This is a static cross-check, not a live-server test.
+
+Exact excerpts and SHA-256 values are in `research/evidence/section-24/d11-friend-list-smali.md`.
