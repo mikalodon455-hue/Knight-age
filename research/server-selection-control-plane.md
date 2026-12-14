@@ -20809,7 +20809,7 @@ A separate inbound pre-dispatch branch in `M/a.V()` also handles signed outer -1
 
 **Important separation:** the shared `A()` method also contains a “Learn with [value] potential” branch guarded by `j==0`, `k==0`, and `Z/l.i!=0`. `Z/l.i` is a 64-bit long. The mode-2 parser creates fresh `Z/l` records but does not assign `i`, so D17 records keep the Java default zero and cannot satisfy that guard. The only writer found across all 580 original Smali files is `a0/a.smali:23450`, in outer -44 **mode 6**, which populates the primary D=1 path. That separate D=1/mode-6 candidate can satisfy the “Learn with potential” guard if the server supplies a nonzero long; it is not a D17 action. If created, callback `0x0BBC` sends outer +6 body `[byte 3][short itemDefinitionId]`.
 
-Other `A()` branches guarded by `n0` modes 4 and 8 must not be attributed to D17, whose `n0` is 2. The broader catalog domain and all server-side transaction outcomes remain unknown. Full parser/schema, reachability analysis, callback/send paths, hashes and source ranges: `research/secondary-state17-paginated-item-panel.md`.
+The separate `0x0BBD` “Buy with [value]” branch is guarded by `Z/l.p==true && Z/l.l>0`; outer -44/mode 3 sets `p=true` and reads `l`, while D17/mode 2 does not. Other `A()` branches guarded by `n0` modes 4 and 8 likewise must not be attributed to D17, whose `n0` is 2. The broader catalog domain and all server-side transaction outcomes remain unknown. Full parser/schema, reachability analysis, callback/send paths, hashes and source ranges: `research/secondary-state17-paginated-item-panel.md`.
 ## 454. Outer -86 trade invitation, accept/decline, and three-tab transfer interface (REA #37/#38)
 
 ### 454.1. Trade invitation: outer -86, subcommand 0
