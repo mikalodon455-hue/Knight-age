@@ -11886,7 +11886,7 @@ La/a es una clase reutilizada, pero los dos productores no construyen la misma c
 - El branch a0/a.n :pswitch_17 lee un signed-byte count. Si es cero, deja b0/y.X=null; si es positivo, crea X[count].
 - Cada entrada se lee en este orden: int32 a, UTF c, UTF d, short b, UTF f, UTF i, unsigned byte g, unsigned byte h, int32 e.
 - Después activa B0=true, D0=false, C0=false y llama Q().
-- G() devuelve X[x0-2] solo cuando x0>=2 y el índice cae dentro del array. j(La/a) construye una ficha local con c/d/f/i, g/h, j, e y b; el método no envía paquetes.
+- G() devuelve X[x0-2] solo cuando x0>=2 y el índice cae dentro del array. j(La/a) construye una ficha local con c/d/f/i, g/h, j, e y b; el método no envía paquetes. El parser outer -47 no escribe j/k, por lo que j queda en el valor por defecto de la clase en estos registros, salvo otro escritor externo.
 - En la rama B0 de v(), el cliente guarda G() en U, crea callbacks locales 0 y FA1 y presenta j(U). FA1 envía outer -50 con un único int32 U.a.
 
 **B. Singleton b0/e.Z — outer -53 (0xCB)**
