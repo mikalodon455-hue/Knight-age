@@ -46,7 +46,7 @@ Después de la máscara:
 - si `n==1`, `q>0` y `Lf0/a.M%3==0`, retorna para ese frame (parpadeo intermitente);
 - si no, continúa.
 
-#### Helper completo: b0/u.r()Z — líneas 7513–7675
+#### Helper completo: b0/u.r()Z — líneas 7513–7646
 
 Devuelve false cuando:
 1. `j` está a la izquierda de `h1` o a la derecha de `h1+X0`;
@@ -98,7 +98,7 @@ Solo dibuja la barra cuando se cumplen todas:
 - establece el color blanco y dibuja el relleno con ancho `frameWidth*g0/100`;
 - dibuja el bitmap `h0` en el mismo punto con el frame de barra correspondiente.
 
-El constructor selecciona `h0` entre `b0/l.N2`, `O2` y `Q2` según el valor inicial de `f0`: menos de 30, de 30 a 59, o 60 o más. El código demuestra tres variantes visuales de barra por umbral; no hace falta inferir su nombre cromático.
+El helper `b0/u.E()V` (líneas 4596–4715) calcula `f0 = h*100/i`, copia el valor inicial a `g0` cuando llega a 100 o más, reinicia `i0` y selecciona `h0` entre `b0/l.N2`, `O2` y `Q2` según `f0`: menos de 30, de 30 a 59, o 60 o más. El código demuestra tres variantes visuales de barra por umbral; no hace falta inferir su nombre cromático. `E()` es llamado desde el update base y los overrides de mob, ya cubiertos en 07B/07C.
 
 ---
 
