@@ -241,8 +241,9 @@ La selección de un callback 0x2B6B envía outer -30 con byte 0x40, int32 peer I
 
 **Respuestas/handlers de los otros callbacks (solo estructura de cliente):**
 - Outer -80 (0xB0), usado por 0x2B68 como byte 1 + int32 peerId: inbound a0/a.n() → :pswitch_1d lee un byte de modo. El modo 0 reemplaza c0.c0 con count unsigned y registros (int peerId, cinco shorts, UTF X, boolean, UTF adicional); el modo 3 lee int peerId y actualiza el booleano de la fila coincidente; el modo 2 lee int peerId y elimina la fila coincidente. No existe rama inbound modo 1 en este handler, así que no afirmo qué respuesta exacta sigue al request 1.
-- Outer -59 (0xC5), usado por 0x7D3/0x7D4 como byte0 + byte3/4 + int peerId: inbound M/a.V reconoce outer -59 y lee un solo byte; asigna Lf0/a.n1 = (byte == 1). El handler no lee peerId ni submodo, por lo que no demuestra correlación con un peer o con el byte 3/4.
-- Callback 0x2B1E crea un submenú local con IDs 0x1AF2D, 0x1AF2E y 0x1AF2F. En Z/c.d(), el packed-switch 0x1AF2E mapea 0x1AF2E a outer -15 sin payload y 0x1AF2F a outer -16 sin payload; 0x1AF2D no tiene branch en el dispatcher Z/c.d() inspeccionado. Por separado, 0x1AF37 envía outer -57 (0xC7), byte 0 + int32 peerId. No se asigna nombre de negocio a estos comandos.
+- Outer -59 (0xC5), usado por 0x7D3/0x7D4 como byte0 + byte3/4 + int peerId: no se encontró branch inbound -59 en a0/a.n ni en M/a.V revisados. El const -0x59 de M/a.V es decimal -89, no -59; no atribuirlo a este sender. El request -59 queda sin handler inbound identificado.
+- Callback 0x2B1E crea un submenú local con IDs 0x1AF2D, 0x1AF2E y 0x1AF2F. En Z/c.d(), el packed-switch 0x1AF2E mapea 0x1AF2E a outer -15 sin payload y 0x1AF2F a outer -16 sin payload; 0x1AF2D no tiene branch en el dispatcher Z/c.d() inspeccionado.
+- Por separado, 0x1AF37 envía outer -57 (0xC7), byte 0 + int32 peerId. Inbound a0/a.n() mapea -0x39 a :sswitch_d, que lee UTF + int32 + int32 y llama b0/l.u(). u() crea un diálogo con callbacks 0x2EE2/0x2EE3; estos envían outer -57 con byte 1 o 2 y dos int32. No confundirlos con 0x2EE4, que es la opción local t0() → A() → x(true). No se asigna nombre de negocio a estos comandos.
 
 
 ### 2.11. Auditoría del booleano x(Z) y ruta false desde el update global
@@ -318,7 +319,7 @@ El flujo completo es, por tanto, selección `w` → validación `T/q` → despac
 1. El ciclo -79/-30 D=10 y su menú dinámico 0x3F/0x40 están documentados en §2.10; queda sin confirmar el resultado servidor de la selección 0x40 y el opcode de cualquier respuesta posterior.
 2. Seguir el opcode 33 para confirmar las acciones remotas de cada plantilla `Z/A`.
 3. Seguir el opcode -20 y la respuesta para confirmar el resultado de recoger cada ID `Z/q`.
-4. Los formatos outbound y handlers inbound del cliente para 0x2B68, 0x2B69, 0x7D3/0x7D4 y 0x1AF37 están mapeados en §2.10; quedan pendientes los significados de negocio y la correlación/resultado del servidor (el cliente no tiene rama inbound -80/1 ni correlación peer en -59).
+4. Los formatos outbound/inbound del cliente para 0x2B68, 0x2B69, 0x1AF37/-57 y el submenú 0x2B1E están mapeados en §2.10; 0x7D3/0x7D4 (-59) no tiene handler inbound identificado. Quedan pendientes los significados de negocio y la correlación/resultado del servidor (no hay rama inbound -80/1 ni correlación peer en -59).
 5. Callers de x(Z) contrastados en el Smali original: diez invocaciones directas, nueve con true y una con false en b0/l.h():35041. La llamada false se ejecuta desde el update global f0/a mediante Lh0/k.h(); ver §2.11.
 6. La ruta de skill se conecta con `b0/e.G0()`, `v0()`, `e1()` y `u0()`, ya documentados en Sección 07A; falta integrar los productores de cada skill y sus tablas de datos.
 7. El render/input de D=10 y la dispatch path de Z/c están cubiertos en §2.10; quedan fuera otros menús genéricos que reutilizan el framework LZ/c.
