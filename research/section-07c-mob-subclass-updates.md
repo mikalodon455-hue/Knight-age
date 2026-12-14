@@ -50,6 +50,10 @@ Estas clases no son nombres de mobs; son tipos de implementación observados en 
 - Actualiza dirección.
 - Al alcanzar el destino, pone `n=2`.
 
+### H()
+
+Es un método vacío (retorna inmediatamente); no añade comportamiento de update.
+
 ### Configuración de la acción
 
 - `I(short)` establece el destino `v0` y activa estado `n=5`.
@@ -87,6 +91,10 @@ Estas clases no son nombres de mobs; son tipos de implementación observados en 
 - Desplaza X hacia `v0` a pasos de 2 px, fija Y en `w0` y actualiza orientación.
 - Al llegar, cambia a `n=2`.
 
+### H()
+
+Es un método vacío (retorna inmediatamente).
+
 ### Configuración de la acción
 
 - `I(short)` establece destino y estado de movimiento.
@@ -116,7 +124,7 @@ Estas clases no son nombres de mobs; son tipos de implementación observados en 
 
 ### G() / H()
 
-En esta clase los helpers `G()` y `H()` no implementan el movimiento/chase general del mob base; el código observado no añade una rutina de movimiento equivalente a `b0/u.G()`.
+Ambos métodos están vacíos (retornan inmediatamente). Esta subclase no implementa aquí el movimiento/chase general del mob base.
 
 ### I() — carga de efecto especial
 
@@ -153,7 +161,7 @@ En esta clase los helpers `G()` y `H()` no implementan el movimiento/chase gener
 - Usa matrices `I0:[[I` y el selector `E0` para elegir la animación.
 - Avanza frames mediante `i(array)`.
 - Al llegar al frame indicado, recorre `C0:[Lb0/e;` y `D0:[J`, llama a `b0/e.z(...)` y genera efectos en las posiciones de los objetivos.
-- Puede cambiar `n) al estado 2 al completar la secuencia.
+- Puede cambiar `n` al estado 2 al completar la secuencia.
 
 ### G() — desplazamiento hacia destino
 
@@ -163,7 +171,7 @@ En esta clase los helpers `G()` y `H()` no implementan el movimiento/chase gener
 
 ### H()
 
-Mantiene una ruta de efectos periódicos para el subtipo, usando sus flags y la configuración de recursos.
+Es un método vacío (retorna inmediatamente).
 
 ---
 
