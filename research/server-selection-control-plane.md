@@ -20543,7 +20543,7 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 14 | `g1()` | Outer -91 two-column server-text list; category unknown (section 455) |
 | 15 | `m1(byte)` | Outer -96 ranking list; §405 |
 | 16 | `Y0()` | Outer -99 player-revenge list (section 450) |
-| 17 | `d1()` | Auxiliary controller for narrow-layout outer -44 mode 2 (section 453) |
+| 17 | `d1()` | Outer -44 mode-2 secondary learning/catalog panel; paginated `Z/l` items; §453.7 |
 | 18 | `Z0()` | Outer -103 definition-backed selection list (sections 24–31) |
 | 19 | `i1()` | Local settings menu; §16 |
 | 20 | `T0()` | Local context menu; §17 |
@@ -20736,6 +20736,18 @@ The generic `b0/y.C()` selected-row handler contains several action branches and
 
 `a0/a.smali`, `b0/y.smali`, `b0/e.smali`, `Z/Y.smali`, `Z/l.smali`, and `Z/o.smali` are byte-identical between REA #37 and #38. This confirms the category/item parser and state-1 initialization across both artifacts; it does not resolve the service's server-side purpose.
 
+
+### 453.7. Secondary state 17: paginated learning/catalog panel
+
+In the outer -44 response's mode-2 path, the narrow-layout branch creates the secondary `b0/y` controller in `f0/a.d0` and calls `d1()`. That initializer sets `D=17`, `n0=2`, `E=0`, and initializes the secondary layout. This is the state-17 panel listed in §451.2; it is not an independent outer -47 response.
+
+The D17 render slot maps to `b0/y.p0(La0/b)`. It reads the shared `b0/e.x0` arrays of `Z/l` records and renders the selected category's entries with page/navigation hints `Z/Y.G5` and `Z/Y.H5`; the page label is `Z/Y.F5`. The catalog is therefore paginated rather than a flat, one-screen list.
+
+D17 input maps to `:pswitch_e` in `b0/y.o1()`, which calls `A()` for the selected `Z/l` entry. One eligible-item branch (`j==0`, `k==0`, and `i!=0`) builds a local option labeled `Z/Y.l4 + formatted(i) + Z/Y.Y4`: **“Belajar dengan [value] potential”** (“Learn with [value] potential”). The option uses callback `0x0BBC`. Its callback branch calls `a0/b.g(3, itemDefinitionId)`; the serializer constructs outer **+6** with body `[byte 3][short itemDefinitionId]`.
+
+The generic `A()` method also contains other branches such as `Beli dengan` and `Terima item`, but those are guarded by other record flags or `n0` modes (8 and 4); do not automatically attribute them to D17, whose `d1()` sets `n0=2`. For D17, the clearest evidenced action is the conditional “learn with potential” option above.
+
+The item-definition/category purpose and the server-side result of outer +6/mode 3 remain unconfirmed. Keep the classification as **secondary learning/catalog panel** rather than naming a skill tree, store, mailbox, or quest shop without further evidence.
 
 ## 454. Outer -86 trade invitation, accept/decline, and three-tab transfer interface (REA #37/#38)
 

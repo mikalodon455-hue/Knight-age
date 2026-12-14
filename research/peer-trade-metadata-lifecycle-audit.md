@@ -291,3 +291,12 @@ Evidence: `research/evidence/section-24/d8-private-message-inbox-smali.md`.
 - No packet constructor or network enqueue is present in f1(), h0(), e1() or the D4 close block. This proves only that opening/rendering/closing the map view is local; it does not identify packets that update map/location state elsewhere.
 
 Evidence: `research/evidence/section-24/d4-world-map-smali.md`.
+
+
+## 18. Outer -44 mode-2 secondary state 17
+
+The `:pswitch_14` handler belongs to the outer -44 packed-switch entry (packed-switch base -0x2F plus index 3 = -44). In its mode-2 narrow-layout path, it creates `f0/a.d0`, calls `b0/y.d1()`, and initializes D=17, `n0=2`, E=0. This is not an outer -47 flow.
+
+D17 renders `b0/e.x0` category arrays of `Z/l` records through `b0/y.p0()`, with page hints G5/H5 and page label F5. The D17 input slot calls `A()` on the selected item. When `j==0`, `k==0`, and `i!=0`, it creates the local label “Belajar dengan [formatted i] potential” (Z/Y.l4 + Y4), callback 0x0BBC. The callback calls `a0/b.g(3,itemDefinitionId)`, outer +6 with byte 3 and short item-definition ID.
+
+The A() method's other generic actions (Beli dengan; Terima item) are guarded by other record flags or n0 modes 8/4 and should not be attributed to D17's n0=2 branch. The semantic category of the Z/l catalog and the server-side effect of +6/3 remain open.

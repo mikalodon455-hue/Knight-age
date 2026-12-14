@@ -1361,3 +1361,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **D=4 “Peta” world-map viewer (section 459, REA #37/#38):** main-menu `P[4]` label “Peta” enters D=4 through `f1()`; it loads local `/img/map{b0/J.w}.png` (map0/1/2) and renders the player's map representation plus per-map coordinate tables `I2/J2/K2`. The tutorial string directs the player to a blinking map point for a search/quest. D4 open/render/close emits no packet; underlying map/location updates remain outside this UI path.
+
+
+- **Outer -44 mode 2 / state 17 secondary panel (section 453.7, REA #37/#38):** narrow-layout branch creates `f0/a.d0` and calls `d1()` → D=17, `n0=2`. Renderer `p0()` pages through `b0/e.x0` `Z/l` records. An eligible row can offer “Belajar dengan [value] potential”; callback 0x0BBC sends outer +6, byte 3, short item-definition ID. The category and server-side effect remain unverified.
