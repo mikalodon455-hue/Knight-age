@@ -11899,7 +11899,7 @@ La/a es una clase reutilizada, pero los dos productores no construyen la misma c
 - U solo se escribe desde G() en las ramas B0 de v(); no se encontró una asignación de b0/e.Z a U.
 - Si D0=true, x0==1 y U!=null, v() crea callbacks FA0 y FA5 con ese mismo U. FA0 llama m(2,U.a,""), que en el serializer significa outer -51: byte 2 + int32 U.a (el String se ignora en mode 2). FA5 solo llama Lf0/a.j() para refrescar estado local.
 - El outer -50/mode0 llena Y con La/e y activa D0; el outer -51 actualiza La/c.m y activa C0. Así queda probado el puente cliente B0/X (selección La/a) → solicitud -50 (colección La/e/D0) → solicitud -51 (cola La/c/C0), sin asignar nombres de negocio a las operaciones.
-- El singleton b0/e.Z del outer -53 es un tercer contexto de La/a y no debe confundirse con U/X. Sus consumidores HUD/perfil están en b0/l y b0/y.
+- El singleton b0/e.Z del outer -53 es un tercer contexto de La/a y no debe confundirse con U/X. Sus consumidores de HUD/interfaz están en b0/l y b0/y.
 
 **Evidencia:** APK original, a0/a.smali :pswitch_17 (outer -47) y :pswitch_1b (outer -53); b0/y.G() 11749–11771; j(La/a) 45676–46146; v() 71829–74393, especialmente 72065–72274; e(ILjava/lang/Object;)V 37918–37961; a0/b.m(IILjava/lang/String;)V 7611–7655; b0/y.Q()V y a0/a branches outer -50/-51. Q() es lógica local de presentación, no un paquete de red.
 
