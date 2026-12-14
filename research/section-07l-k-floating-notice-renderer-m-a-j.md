@@ -30,7 +30,7 @@ El valor de `K3[i]` se usa únicamente como sentinel de slot activo; no se suma 
 
 ## 2. Culling: Lf0/a.n(x,y)
 
-`Lf0/a.n(II)Z`, `f0/a.smali` líneas 2664–2730:
+`Lf0/a.n(II)Z`, `f0/a.smali` líneas 2664–2733:
 - X debe ser mayor o igual que `b0/l.h1`;
 - X debe ser menor o igual que `b0/l.h1 + b0/l.X0`;
 - Y debe ser mayor o igual que `b0/l.i1`;
