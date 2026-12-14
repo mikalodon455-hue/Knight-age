@@ -52,10 +52,24 @@ The trade invitation and panel remain distinct stages:
 2. Yes callback `0x2B6A` sends outbound -86/subcommand 1 plus peer ID.
 3. Inbound -86/subcommand 1 resolves the peer, calls `c1(peer)`, initializes D=13, then sends -79/peer ID.
 4. D=13 presents Inventory/Give/Receive. Wide layout creates a secondary controller for Receive; narrow layout uses the primary path.
-5. Outbound -86/subcommand 2 adds an offered item (slot byte + quantity int32); subcommand 4 removes an offered slot (byte); subcommand 7 is the local final/ready action.
-6. Inbound -86/subcommand 2 removes a matching list record; subcommand 6 rebuilds the received-item pane(s); inbound subcommand 7 performs the close/refresh path.
+5. The Inventory selection path creates callback `0x1B58` (“Gunakan untuk bertukar”); a valid offer is copied into primary Give vector `d0` and sent as outer -86/2 `[slotKey:byte][quantity:int32]`. A handler branch for callback `0x1B59` removes from `d0` and sends /4, but no constructor for `0x1B59` was found in the complete original Smali tree, so a user-accessible remove action is not yet established. Callback `0x1B5A` sends /7 as a one-byte local ready action.
+6. Inbound -86/2 removes a matching Give row by slot key; /6 rebuilds the Receive pane(s); inbound /7 calls the primary shared exit routine when active. Inbound /7 and local callback /7 are different control paths.
 
 The meaning of the server-side transaction/commit and whether subcommand 7 means ready, lock, or final confirmation remain unknown.
+
+### Offer editing: Inventory → Give and Receive
+
+`b0/y.c1(peer)` sets D=13, resets the trade flags and clears `d0/e0`. If screen width `Lf0/a.T` is greater than `2 * b0/y.L2`, it creates a secondary D=13 controller in `f0/a.d0` for Receive; the primary controller carries Inventory/Give. Both controllers receive the same peer object in `l0`.
+
+The primary Inventory selection method `b0/y.x()` creates listener-bound callback `0x1B58` only in D=13. Its localized action label is `Z/Y.p4` (“Gunakan untuk bertukar”, Use for trade). The callback rejects locked items (`x=true`) with “Harap diunlock sebelum bertukar item ini”, and rejects an item whose slot key `Z/l.f` is already in `d0` with “Kamu telah memiliki item ini”.
+
+For a stack quantity greater than one, it opens a quantity input (“Masukkan jumlah yang hendak ditukarkan”); submission must parse as a positive integer no greater than the selected stack's `Z/l.g`. A valid amount is copied into a new `Z/l`, appended to `d0`, then sent through -86/2. A one-count item follows the same copy/add/send path without the quantity dialog. This is local optimistic list presentation, not proof that the server accepted the offer.
+
+The `0x1B59` listener branch clears/removes its `Z/l` from `d0` and invokes `R(4,...)`; the `R(BIBI)` encoder serializes /4 as only `[byte 4]`. However, an exact search of all 580 original Smali files found `0x1B59` only at the handler branch; unlike `0x1B58` and `0x1B5A`, no callback constructor with that ID was found. Keep the intended handler behavior separate from a confirmed visible UI path.
+
+The local ready callback `0x1B5A` sets `z=true`, calls `Lf0/a.j()`, sends `[byte 7]`, then calls `M()`. This order suppresses M()'s D=13 `/3` branch. Inbound -86/7 does not set `z`; it can call primary M() with `z` unchanged, as detailed below.
+
+Original Smali evidence and hashes: `research/evidence/section-24/d13-trade-ui-smali.md`.
 
 ### Inbound /7 ordering is not equivalent to the local ready callback
 
@@ -97,9 +111,9 @@ The following statements are superseded or narrowed by the integrated evidence:
 
 ## 6. Remaining work
 
-1. Reconstruct D=10 end-to-end: all entry callers, renderer/input branches, exit paths and callback dispatch.
-2. Follow outer -30 from the D=10 target-action flow, including its response handler and any relation to events created by `t0()` (especially `0x2EE4`).
-3. D=10 callers, l0 replacement/nulling, and the -79 response lifetime are reconciled in §8; no runtime timing claim is made.
+1. **D=10 end-to-end is now covered in §8:** entry callers, request order, renderer, input/callback dispatch, dynamic -30/0x3F menu rows, local actions, and response/list lifecycle.
+2. **The -79 cross-context and -30 response-association boundaries are documented in §§8, 11 and 14**, including the distinct current-state references and conditional stale-list risks. No runtime timing claim is made.
+3. Resolve the remaining visible-path question for -86/4 only if a dynamic construction path for callback `0x1B59` can be found; the handler exists, but no constructor was found in the original 580-file Smali tree.
 4. Keep server-side trade validation, finalization, and actual transaction outcome explicitly unknown until server evidence exists.
 5. Runtime-test only if a suitable test environment is available; do not convert the static conditional /7→M()→/3 path into a claimed observed runtime behavior.
 
@@ -107,6 +121,7 @@ The following statements are superseded or narrowed by the integrated evidence:
 
 - The D=13 UI, outer -86 schemas, renderer use of `m/W0`, and the -79 receive branch are documented in the current research corpus.
 - The exact three-call-site count, line references, D=10 setup order, and /7→M() ordering are from IA_Buenita's stated global Smali audit in PR #1 comment 7689605108.
+- D=13 Inventory→Give selection, quantity validation, /2 serialization, the /4 handler-only limitation, local /7 callback order, and inbound parser line ranges were independently checked against the original artifact and are excerpted with hashes in `research/evidence/section-24/d13-trade-ui-smali.md`.
 - Minimal source excerpts and SHA-256 values are preserved in PR #1 comments 7689790571 and 7689884047. A compact, independently hashed evidence file is now also stored at research/evidence/section-24/d10-trade-smali-excerpts.md; it was extracted from GitHub Actions artifact 16722836875 (workflow run 49224363174).
 
 ## 8. D=10 end-to-end: peer context menu and outer -30
