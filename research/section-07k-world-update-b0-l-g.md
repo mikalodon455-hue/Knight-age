@@ -79,7 +79,7 @@ Calcula el 20% de cada máximo. Si vida está por encima del 20% y energía tamb
    - incrementa el contador de la transición `D/a.d(12,0.5f)`.
 4. Si no encuentra entrada válida, muestra el texto localizado `LZ/Y.N0` mediante `b0/l.E2.a(0,text)`.
 
-El helper `La0/b.K0(B,B,B,S)` (archivo `a0/b.smali`, líneas 2782–2849) bloquea el envío si el jugador está en estado `w=14`; de lo contrario envía opcode `-0x2B` (-43) con tres bytes y un short. Para esta llamada concreta, el payload es byte 0, byte 1, byte -1, short ID del objeto. La función no decrementa localmente la cantidad del inventario.
+El helper `La0/b.K0(B,B,B,S)` (archivo `a0/b.smali`, líneas 2782–2959) bloquea el envío si el jugador está en estado `w=14`; de lo contrario envía opcode `-0x2B` (-43) con tres bytes y un short. Para esta llamada concreta, el payload es byte 0, byte 1, byte -1, short ID del objeto. La función no decrementa localmente la cantidad del inventario.
 
 ### 2.5 Mantener o reemplazar el mob objetivo
 
@@ -155,10 +155,10 @@ Entre las skills válidas conserva la de menor `K.e`. Si encuentra una:
 
 #### Helpers de skill utilizados por y()
 
-- `S()` (23767–23816) devuelve true si cualquiera de `H2/G2/I2/x3`, el flag `V` del controlador o `X0` del jugador principal bloquea una acción nueva.
+- `S()` (23767–23875) devuelve true si cualquiera de `H2/G2/I2/x3`, el flag `V` del controlador o `X0` del jugador principal bloquea una acción nueva.
 - `B0()` (19052–19294) desactiva el puente de input `b0/t.a`, limpia el texto del singleton `h0/b`, limpia su flag, llama a `LM/a.m()` y restablece flags/indicadores de skill.
-- `B(skill)` (18896–18970) valida mediante `t()`, envía el cambio de skill con `r0(id)`, asigna `p0`, llama a `b0/e.i1()` y reinicia `P`.
-- `t()` (46317–46594) valida coste de energía para la skill seleccionada; en insuficiencia muestra `LZ/Y.z1`, limpia `P` y devuelve false.
+- `B(skill)` (18896–19050) valida mediante `t()`, envía el cambio de skill con `r0(id)`, asigna `p0`, llama a `b0/e.i1()` y reinicia `P`.
+- `t()` (46317–46593) valida coste de energía para la skill seleccionada; en insuficiencia muestra `LZ/Y.z1`, limpia `P` y devuelve false.
 
 La ruta de movimiento/ataque posterior se delega en `x(false)`, ya descrita en 07J; no se vuelve a atribuir aquí un significado nuevo a sus opcodes.
 
@@ -176,7 +176,7 @@ Si `L0 != 0`, el método actualiza un conjunto de arrays `E0[]`, `F0[]`, `G0[]`,
   - en la ruta normal, cada 5 frames incrementa `G0[index]`;
   - para cada índice activo (`G0 != -1`) incrementa `H0`; al superar `G0 + I0`, reinicia `H0`, incrementa `F0` y reinicia el contador cuando alcanza 10.
 
-El método `G0(String,String)` (líneas 19492–19598) crea los cinco arrays desde la primera cadena UTF recibida, convierte cada carácter a short y establece `L0=100`, `J0=0`, `K0` y `e3`. Su caller localizado está en `M/a` al procesar dos cadenas UTF. Por falta de un nombre de dominio demostrado para el contenido, aquí se denomina **secuencia temporizada recibida**, no barra de carga ni animación de skill.
+El método `G0(String,String)` (líneas 19517–19723) crea los cinco arrays desde la primera cadena UTF recibida, convierte cada carácter a short y establece `L0=100`, `J0=0`, `K0` y `e3`. Su caller localizado está en `M/a` al procesar dos cadenas UTF. Por falta de un nombre de dominio demostrado para el contenido, aquí se denomina **secuencia temporizada recibida**, no barra de carga ni animación de skill.
 
 ---
 
@@ -235,8 +235,8 @@ Después de `M0()`:
 
 - `b0/e.O0()`: actualización de jugador/entidad, ya documentada en 07A.
 - `b0/u.D()`: actualización base de mob y sus overrides, 07B–07C.
-- `Z/V.b()`: actualiza objetos móviles de mundo de la lista estática `Z/V.u`. Avanza `b` hacia `f` mediante pasos/aceleración, alterna flags `j/k/m/n`, usa `o` y `r` como temporizadores y comprueba proximidad horizontal (<50 px) y colisión `b0/J.p(x,y,2)`. En los tipos `d==1` ajusta la posición/estado del jugador principal o de la entidad remota `g`, cambia `w` a 4, actualiza los offsets de viewport `l1/m1` y puede pausar/reanudar el reproductor de audio. En el cierre limpia el estado `e` de la entidad asociada y elimina la instancia de `Z/V.u` al completar su recorrido; si `m` está activo y está cerca, crea secuencias `m/e` de ID 0x13. Rango del método: `Z/V.smali` 1239–1967.
-- `Z/H.b()`: recoloca el control asociado según ancho de pantalla, decrementa `g` una vez por segundo y, al llegar a cero, limpia `b0/l.C0`. Rango: `Z/H.smali` 353–428.
+- `Z/V.b()`: actualiza objetos móviles de mundo de la lista estática `Z/V.u`. Avanza `b` hacia `f` mediante pasos/aceleración, alterna flags `j/k/m/n`, usa `o` y `r` como temporizadores y comprueba proximidad horizontal (<50 px) y colisión `b0/J.p(x,y,2)`. En los tipos `d==1` ajusta la posición/estado del jugador principal o de la entidad remota `g`, cambia `w` a 4, actualiza los offsets de viewport `l1/m1` y puede pausar/reanudar el reproductor de audio. En el cierre limpia el estado `e` de la entidad asociada y elimina la instancia de `Z/V.u` al completar su recorrido; si `m` está activo y está cerca, crea secuencias `m/e` de ID 0x13. Rango del método: `Z/V.smali` 1239–2767.
+- `Z/H.b()`: recoloca el control asociado según ancho de pantalla, decrementa `g` una vez por segundo y, al llegar a cero, limpia `b0/l.C0`. Rango: `Z/H.smali` 353–518.
 - `m/e.e()`: update de secuencias de efectos configurables; ya descrito en 07F.
 - `Z/z.O0()`, `Z/u.D()` y `Z/m.i()`: actualización de objetos/efectos de mapa, ya descrita en 07D. `Z/m.i()` interpola coordenadas hacia el destino, actualiza frames y elimina la instancia al alcanzar el punto final.
 
