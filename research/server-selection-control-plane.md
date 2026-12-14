@@ -11713,10 +11713,10 @@ La respuesta entrante outer +7 no queda emparejada aquí con un parser de datos 
 
 ### 241.3. Otras acciones del mismo manejador de UI
 
-- Callback 0xFA0 recibe La/a y llama a0/b.m(2, La/a.a, ""). El serializador genera outer -51 (0xCD) con byte 2, modified UTF vacío e int32 con el campo a.
+- Callback 0xFA0 recibe La/a y llama a0/b.m(2, La/a.a, ""). El serializador genera outer -51 (0xCD) con byte 2 + int32 La/a.a. Aunque se pasa una String vacía, m() solo escribe UTF cuando mode==0; en mode 2 la cadena se ignora.
 - Callback 0xFA1 recibe La/a, actualiza el estado de interfaz y construye outer -50 (0xCE) manualmente con un único int32 La/a.a.
 
-Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7. La semántica de La/a y de los valores enviados requiere rastrear sus definiciones y el origen de los objetos.
+Los dos callbacks se construyen en b0/y.v() sobre el registro U seleccionado de la lista B0/X; no reciben directamente el singleton b0/e.Z. El origen y el doble uso de La/a quedan delimitados en §244.3. Estas rutas no usan outer -100 ni deben fusionarse con +6/+7.
 
 ### 241.4. Mapa de callbacks confirmado
 
@@ -11727,7 +11727,7 @@ Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7
 | 0xBBA | estado/índice en b0/e.v0 | +7: byte 0 + byte derivado de disponibilidad + short índice |
 | 0xBBB | Z/n | +7: byte 1 + byte Z/n.c + short Z/n.a |
 | 0xBBC / 0xBBD | Z/l → Z/q.a | +6: byte 3 + short definitionId |
-| 0xFA0 | La/a.a | -51: byte 2 + UTF vacío + int32 |
+| 0xFA0 | La/a.a | -51: byte 2 + int32 (sin UTF en mode 2) |
 | 0xFA1 | La/a.a | -50: int32 |
 
 La tabla documenta el enlace de cliente entre callback y serializer, no la operación server-side ni su resultado.
@@ -11753,7 +11753,7 @@ La tabla documenta el enlace de cliente entre callback y serializer, no la opera
 
 **Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
 
-**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver las cadenas Z/Y.v0 y las semánticas server-side de las operaciones. El byte de 0xBBC/0xBBD queda identificado como 3, sin significado de dominio probado.
+**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar Z/n; resolver las cadenas Z/Y.v0 y las semánticas server-side de las operaciones. El doble uso de La/a y el puente de callbacks FA0/FA1 quedan trazados en §244.3. El byte de 0xBBC/0xBBD queda identificado como 3, sin significado de dominio probado.
 
 
 ## 242. Outer -50 (0xCE): colección de registros La/e con reemplazo, eliminación y actualización
@@ -11879,13 +11879,31 @@ Después calcula el área desplazable con R × e - r0, restaura el scroll desde 
 
 Esto demuestra que la lista La/c es una vista distinta de la colección La/e, aunque ambas se administren desde el mismo controlador b0/y. La asociación de La/c con avisos/eventos se refuerza porque usa una cola limitada, deduplicada por ID, con tipos y textos; no se asigna un nombre de producto más específico.
 
-### 244.3. Otros datos aún separados
+### 244.3. La/a: dos contextos distintos y puente B0 → D0 → C0
 
-La ruta B0/X usa un array de La/a y un título diferente. No se debe mezclar con La/e ni con La/c. La configuración U0 de pestañas/acciones también depende del estado local de la entidad y del tamaño de Z, por lo que la interfaz no se puede reconstruir únicamente a partir de la lista entrante.
+La/a es una clase reutilizada, pero los dos productores no construyen la misma colección:
 
-**Evidencia:** REA #440, APK original, b0/y.smali método Q()V; a0/a.smali ramas outer -50/-51. El método Q()V es lógica local de presentación y no constituye un paquete de red.
+**A. Array B0/X — outer -47 (0xD1)**
+- El branch a0/a.n :pswitch_17 lee un signed-byte count. Si es cero, deja b0/y.X=null; si es positivo, crea X[count].
+- Cada entrada se lee en este orden: int32 a, UTF c, UTF d, short b, UTF f, UTF i, unsigned byte g, unsigned byte h, int32 e.
+- Después activa B0=true, D0=false, C0=false y llama Q().
+- G() devuelve X[x0-2] solo cuando x0>=2 y el índice cae dentro del array. j(La/a) construye una ficha local con c/d/f/i, g/h, j, e y b; el método no envía paquetes.
+- En la rama B0 de v(), el cliente guarda G() en U, crea callbacks locales 0 y FA1 y presenta j(U). FA1 envía outer -50 con un único int32 U.a.
 
-**Pendiente:** identificar el propósito de La/e y La/a, localizar los callbacks de navegación entre B0/D0/C0, y rastrear las cadenas Z/Y.g3, V2 y Z.
+**B. Singleton b0/e.Z — outer -53 (0xCD)**
+- El branch a0/a.n :pswitch_1b lee primero un int32 a. Si a==-1, limpia b0/e.Z y las colecciones asociadas; de otro modo crea el objeto si falta y lee UTF c, UTF d, short b, UTF f, UTF i, unsigned byte g, unsigned byte h, signed byte b0/e.a0, int32 k y signed byte j.
+- Esta rama también crea b0/y.Z y lee registros La/e asociados. No rellena b0/y.X.
+- El esquema es distinto del de X: este singleton usa k/j y el byte a0 del jugador, mientras los registros X usan e y no reciben j/k. La clase La/a comparte nombre/tipo, no una identidad funcional única.
+
+**C. Puente de navegación**
+- U solo se escribe desde G() en las ramas B0 de v(); no se encontró una asignación de b0/e.Z a U.
+- Si D0=true, x0==1 y U!=null, v() crea callbacks FA0 y FA5 con ese mismo U. FA0 llama m(2,U.a,""), que en el serializer significa outer -51: byte 2 + int32 U.a (el String se ignora en mode 2). FA5 solo llama Lf0/a.j() para refrescar estado local.
+- El outer -50/mode0 llena Y con La/e y activa D0; el outer -51 actualiza La/c.m y activa C0. Así queda probado el puente cliente B0/X (selección La/a) → solicitud -50 (colección La/e/D0) → solicitud -51 (cola La/c/C0), sin asignar nombres de negocio a las operaciones.
+- El singleton b0/e.Z del outer -53 es un tercer contexto de La/a y no debe confundirse con U/X. Sus consumidores HUD/perfil están en b0/l y b0/y.
+
+**Evidencia:** APK original, a0/a.smali :pswitch_17 (outer -47) y :pswitch_1b (outer -53); b0/y.G() 11749–11771; j(La/a) 45676–46146; v() 71829–74393, especialmente 72065–72274; e(ILjava/lang/Object;)V 37918–37961; a0/b.m(IILjava/lang/String;)V 7611–7655; b0/y.Q()V y a0/a branches outer -50/-51. Q() es lógica local de presentación, no un paquete de red.
+
+**Pendiente:** propósito server-side de las operaciones y de La/e; traducir Z/Y.g3, V2 y Z; resolver Z/n y la configuración U0 de pestañas/acciones sin inferir nombres comerciales.
 
 
 ## 245. La/e: consumidor de detalle y campos visibles en la ficha local
