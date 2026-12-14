@@ -20974,7 +20974,7 @@ Therefore those strings are not evidence for the meaning of state 14. The outer 
 - Each row has exactly two modified UTF strings in this handler.
 - Empty count creates zero-length arrays and still initializes state 14.
 - No entity IDs or numeric values are read in this packet branch.
-- The row-selection/action behavior and the outbound request that causes this list remain open.
+- The row-selection/action path is reconstructed in §455.6; only the initial trigger/request that obtains the inbound list remains unknown.
 
 ### 455.5. Cross-check
 
