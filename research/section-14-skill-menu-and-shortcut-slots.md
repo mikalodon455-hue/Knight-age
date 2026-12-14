@@ -12,14 +12,14 @@ This section covers:
 - the slot picker and its 0x2b70 / 0x2b71 callbacks;
 - b0/l.V2 and b0/l.W2, their population and layout;
 - D0/E0 and the outer -113 serializer / inbound parser;
-- the skill-record insertion helper a0/a.B(Z/K);
+- the skill-record insertion helper a0/a.B(LZ/K;)V;
 - the V2/W2 portion of b0/l.m0() that renders the shortcut bar, plus F0() layout calculations.
 
 Explicit exclusions:
 - NRskill / Z/N / Z/K catalog parsing and versioning already covered in section 308;
 - the detailed skill replacement/update parser and cooldown/ficha semantics already covered in sections 307 and 309;
 - combat activation, hotkey dispatch, world update and cooldown/animation internals covered by section 07 and the related 431–449 reports;
-- the remainder of b0/l.m0() (unrelated world overlays and panels), which remains in IA_Buenita's 07L-N scope;
+- the remainder of b0/l.m0() (unrelated world overlays and panels), which remains in IA_Buenita's 07L-N scope; in particular, the separate m2/n2/t1 HUD stripe is inventory-derived (b0/e.t0 and item-category/ID fields), not V2/W2 skill-slot management;
 - generic menu/touch framework internals.
 
 ## 2. Skill-detail menu and action availability
@@ -193,7 +193,7 @@ The slot arrays are consumed by a dedicated branch inside b0/l.m0(La0/b;)V (the 
 - It selects W2 when Lf0/a.u is true and V2 otherwise.
 - It uses b0/l.A3 and B3 as per-slot coordinates.
 - In the u=false path, the renderer also draws the keyboard labels 7, 8, 9, 1 and 3. Since MainActivity initializes u=true in this APK, the normal path selects W2 and does not enter that five-label branch.
-- The renderer reads b0/e.p0 to highlight the current selected skill and consumes the Z/K icon/timer fields for the slot visuals. The detailed activation/cooldown behavior remains in the existing combat/render documentation.
+- The renderer uses the b0/l.i0 field as its loop bound when u is true; the writer belongs to the separately reserved b0/l.g() root cycle (Section 07K), so its update semantics are not re-documented here. It reads b0/e.p0 to highlight the current selected skill and consumes the Z/K icon/timer fields for the slot visuals. The detailed activation/cooldown behavior remains in the existing combat/render documentation.
 
 b0/l.F0() is the layout producer for A3/B3. It chooses the active array according to u, creates coordinate arrays with matching length, and calculates slot spacing and positions from screen dimensions. Arrays longer than five are laid out in two rows. It also adjusts the coordinates using the analog-control preference T2 and the S2 control-layout flags. F0() is called from the initial layout helper b0/l.W(II) and from the analog-control toggle in b0/y.o1(); the world-update caller in b0/l.g() remains part of the separately reserved Section 07K and is not re-documented here.
 
