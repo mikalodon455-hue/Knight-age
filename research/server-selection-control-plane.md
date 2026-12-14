@@ -11601,7 +11601,7 @@ El mismo identificador exterior se utiliza en ambos sentidos, pero los cuerpos n
 
 ### 239.1. Selección de la entrada activa
 
-El método b0/y.A() obtiene la entrada activa desde b0/e.x0[E][x0] y la conserva en b0/y.T. Si el índice activo es negativo, no construye acciones. La entrada seleccionada es un objeto Z/l, no un ID de entidad del mundo. El único callsite directo está en b0/y.o1(): el flujo llega a A() tanto desde D=1 como desde D=21; por tanto, el constructor es compartido por la lista D=1 y el panel D=21, no una función exclusiva de una sola pantalla.
+El método b0/y.A() obtiene la entrada activa desde b0/e.x0[E][x0] y la conserva en b0/y.T. Si el índice activo es negativo, no construye acciones. La entrada seleccionada es un objeto Z/l, no un ID de entidad del mundo. El único callsite directo está en b0/y.o1(): el flujo llega a A() tanto desde D=1 como desde D=17 (rama :pswitch_e); por tanto, el constructor es compartido por la lista D=1 y el panel D=17. D17 está documentado aparte en §453.
 
 El método prepara una colección temporal de acciones Z/c. Las acciones se condicionan por los campos del propio Z/l, por el modo local n0 y por el estado de la interfaz. Esto demuestra que los registros recibidos por outer -100 no son solo filas de presentación: alimentan un menú de operaciones asociado al registro seleccionado.
 
@@ -11699,7 +11699,7 @@ Outer +6 es bidireccional, con formatos independientes:
 
 El callback 0xBB8 recibe un Z/l y envía a0/b.g(0, Z/q.a): outer +6 con actionCode 0 y el short de la definición local.
 El callback 0xBB9 también toma Z/q.a y envía outer +6 con actionCode 1. Antes de enviarlo configura una confirmación visual usando la cadena localizada Z/Y.v0 y fija un vencimiento local de 5.000 ms en b0/w.h. El temporizador pertenece a la interfaz; no se transmite como campo del paquete.
-Los callbacks 0xBBC y 0xBBD también terminan en a0/b.g(byte, definitionId). La variable local se carga con const/16 0xC2 antes de los tests de callback; en ambos caminos el byte enviado es 0xC2 (signed byte -62), seguido del short Z/q.a. Es un código cliente observado, no una semántica de negocio probada.
+Los callbacks 0xBBC y 0xBBD también terminan en a0/b.g(byte, definitionId). Aunque el método carga antes una constante 0xC2, la sobrescribe con const/4 0x3 inmediatamente antes del bloque de callbacks 0x7D4/0x7D5 y antes de 0xBBC/0xBBD; en ambos caminos el byte efectivo es 3, seguido del short Z/q.a. No confundir la constante previa muerta con el valor enviado.
 
 ### 241.2. Outer +7 (0x07): operación con dos bytes y un short
 
@@ -11726,7 +11726,7 @@ Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7
 | 0xBB9 | Z/l → Z/q.a | +6: byte 1 + short definitionId, con confirmación local de 5 s |
 | 0xBBA | estado/índice en b0/e.v0 | +7: byte 0 + byte derivado de disponibilidad + short índice |
 | 0xBBB | Z/n | +7: byte 1 + byte Z/n.c + short Z/n.a |
-| 0xBBC / 0xBBD | Z/l → Z/q.a | +6: signed byte 0xC2 (-62) + short definitionId |
+| 0xBBC / 0xBBD | Z/l → Z/q.a | +6: byte 3 + short definitionId |
 | 0xFA0 | La/a.a | -51: byte 2 + UTF vacío + int32 |
 | 0xFA1 | La/a.a | -50: int32 |
 
@@ -11753,7 +11753,7 @@ La tabla documenta el enlace de cliente entre callback y serializer, no la opera
 
 **Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
 
-**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver las cadenas Z/Y.v0 y las semánticas server-side de las operaciones. El byte de 0xBBC/0xBBD queda identificado como 0xC2 (-62), sin significado de dominio probado.
+**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver las cadenas Z/Y.v0 y las semánticas server-side de las operaciones. El byte de 0xBBC/0xBBD queda identificado como 3, sin significado de dominio probado.
 
 
 ## 242. Outer -50 (0xCE): colección de registros La/e con reemplazo, eliminación y actualización
