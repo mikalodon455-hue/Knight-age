@@ -129,13 +129,13 @@ If callback `0x0BBC` is created from that other producer, its handler resolves `
 The shared `b0/y.A()` method also contains other branches with labels such as “Buy with” under `n0` modes 4 and 8. D17's `d1()` sets `n0=2`; only the branches described in §§4.1–4.3 are assigned to the D17 action menu. Do not attribute other branches to D17 merely because they occur in the same builder.
 
 
-## 6. Distinction from the separate skill-menu Learn/Upgrade actions
+## 7. Distinction from the separate skill-menu Learn/Upgrade actions
 
 The skill detail menu documented in `research/section-14-skill-menu-and-shortcut-slots.md` uses callbacks `0x232A`, `0x232B`, and `0x232C`. Its Learn and Upgrade callbacks are information-only in that particular menu and do not themselves emit a learn/upgrade packet.
 
 The shared `A()` builder's `0x0BBC` branch is a different callback and has a different packet sender, but its presence alone does not make it a D17 action. The D17 mode-2 record parser leaves the required `Z/l.i` value at zero, so the callback's guard is not satisfied by fresh D17 records. Do not merge these distinct paths under a generic “Learn button” label.
 
-## 7. Additional catalog-refresh path: outer -100 pre-dispatch
+## 8. Additional catalog-refresh path: outer -100 pre-dispatch
 
 The main inbound handler `a0/a.n(LY/a;)` calls `M/a.V(LY/a;)` before its own opcode dispatcher. Inside `M/a.V()`, the `:pswitch_8` entry belongs to a packed-switch with base `-0x67`; its index is 3, so this is signed outer **-100**.
 
@@ -149,7 +149,7 @@ That branch is a second server-fed catalog path:
 
 This branch also writes `Z/l.y`, but it does not write `Z/l.i`; the whole-tree writer scan still finds only the outer -44/mode-6 `iput-wide` for `i:J`. The branch refreshes shared catalog arrays/controllers; it does not itself assign D=17. Its existence does not establish that it is an ACK for a particular outer -100/subcommand-3 purchase request, nor does it prove a completed purchase or item delivery.
 
-## 7. Evidence and hashes
+## 9. Evidence and hashes
 
 The following original decoded Smali files were hashed in artifact 16726140042:
 
@@ -187,7 +187,7 @@ Key source ranges:
 
 The original file hashes were independently recalculated from the nested `decoded-project-original.zip` in artifact 16726140042 and match the table above.
 
-## 8. Unresolved boundaries
+## 10. Unresolved boundaries
 
 1. The domain name/purpose of the outer -44 mode-2 catalog and each category.
 2. The exact business meaning and unit of the fields `i/j/k/g/d/o/s` beyond their observed reads and guards.
