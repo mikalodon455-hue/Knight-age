@@ -778,15 +778,11 @@ The handler reads a signed-byte subtype followed by a signed 32-bit entity ID. I
 
 The data shape and storage prove this is an entity-scoped event/effect record family. The exact meanings of the five subtype-0 fields and the visual/gameplay meaning of the event are not yet established; preserve them as opaque typed fields.
 
-### 33.2 Outer -127 — short-array data routed to b0/i
+### 33.2 Outer -127 — panel de tiradas/recompensas (corregido en §124)
 
-The handler begins with a signed-byte subtype:
+El dispatcher `M/a.V(LY/a;)` deriva outer -127 (0x81) a `M/a.U(LY/a;)`; el parser lee el submodo y alimenta el singleton `b0/i`. La interpretación antigua de este bloque como subsistema visual de propósito desconocido queda **superada** por la reconstrucción end-to-end de §124: se trata del panel de tiradas/recompensas con gold/gem, slots y resultados.
 
-- Subtype 0: reads a signed-byte count, that many signed shorts, then a signed byte, signed int32, and signed short. It calls b0/i.i(shortArray, byte, int32, short).
-- Subtype 1: reads a signed-byte count and that many signed shorts, then stores the array in b0/i.H and sets b0/i.i = 3.
-- Other subtype values have no decoded branch in this method.
-
-The target b0/i.i(...) initializes internal arrays and screen-relative geometry before processing the supplied short array. This confirms a separate client subsystem/data stream, but its exact user-facing purpose and the semantic meaning of each array value remain unresolved. Do not label it as map/zone bootstrap without tracing its lifecycle and renderer.
+Para el recorrido exacto dispatcher → parser, signedness del contador, asignación de estado y manejo de excepciones, consultar §124.7. No mantener la hipótesis de mapa/zone/bootstrap de esta sección como interpretación vigente.
 
 ### 33.3 Relevance to world entry
 
@@ -808,14 +804,9 @@ The earlier subtype-0 parser creates an `m/e` instance and appends it to the tar
 
 This confirms outer -128 subtype 0 creates an entity-scoped animated effect; subtype 1 and subtype 2 operate on that same effect collection (update/remove by effect ID and clear-all respectively, as previously traced). The five payload fields read by subtype 0 still cannot be assigned reliable semantic names beyond their constructor destinations; do not infer damage, duration, or effect category from their primitive types alone.
 
-#### 34.2 Outer -127 and b0/i: dedicated visual/UI subsystem, purpose unresolved
+#### 34.2 Outer -127: interpretación corregida; ver §124
 
-The -127 receiver is not a generic world-map parser. The deeper trace confirms:
-
-- `b0/i.p()` lazily creates a singleton and initializes fixed UI/resource state, including `/e/e_1.png`, `/e/e_0.png`, and an optional `/e/e_2.png` resource; it also initializes screen-relative coordinate constants and internal byte/array state.
-- Subtype 0 calls `b0/i.i(shortArray, byte, int32, short)`. That method returns immediately for an empty short array; otherwise it derives geometry from current screen dimensions and the current `b0/e` scene dimensions, sets internal layout/scroll parameters, and allocates four integer work arrays of length 175 before processing the supplied short values.
-- Subtype 1 stores its short array in `b0/i.H` and sets the singleton state byte `b0/i.i` to 3.
-- The singleton has substantial drawing, update, and input/state methods, but the inspected packet handler and resource names do not establish its exact screen or gameplay purpose. Treat it as a dedicated client visual/UI subsystem fed by -127, not as confirmed map tiles, zone data, inventory, or spawn data.
+La identificación anterior como subsistema visual/UI de propósito desconocido también queda **superada**. El renderer, la lógica de saldo, el límite por ticket, las acciones outbound y la representación de resultados identifican `b0/i` como panel de tiradas/recompensas (§124). Los detalles de integración del parser y sus límites de entrada están añadidos en §124.7. Las observaciones de inicialización y geometría de `b0/i` siguen siendo evidencia de implementación, pero no justifican la antigua clasificación semántica.
 
 #### 34.3 Implications for world-entry reconstruction
 
@@ -5240,6 +5231,21 @@ No unificar esos pares como un solo significado. El primer byte de `g()` es el e
 - `smali/Z/Y.smali`: textos `gold`, `gem`, `Uang tidak`.
 - Proyecto decodificado #37/#38 idéntico.
 
+#### 124.7. Integración del dispatcher, parser y límites de entrada
+
+La arista de recepción queda precisada así:
+
+1. `M/a.V(LY/a;)` compara el outer firmado -127 (0x81), entra en `:pswitch_17` y llama a `M/a.U(LY/a;)` (Smali original `decoded/smali/M/a.smali`, aproximadamente líneas 7766–7770).
+2. `M/a.U()` lee el submodo como signed byte. Para los submodos 0 y 1, lee también el contador como signed byte y lo utiliza directamente como longitud de `new-array [S`; no hay conversión a unsigned ni validación explícita de rango antes de asignar.
+3. Submodo 0: después del array de shorts, lee signed byte (modo de moneda), int32 (coste) y signed short (ID de ticket), y solo entonces llama a `b0/i.i([SBIS)`. Por tanto, la configuración del panel se aplica después de completar la lectura de esos campos.
+4. Submodo 1: lee el array completo de shorts y, una vez terminada la lectura, asigna `b0/i.i = 3` y `b0/i.H = array`.
+5. Otros submodos no tienen una rama de lectura de payload en este método.
+
+El parser rodea la operación con un catch de `Exception` que ejecuta `printStackTrace()` y retorna. Un contador negativo puede provocar una excepción al crear el array; una lectura truncada puede provocar una excepción durante la lectura. Ambas quedan absorbidas por ese catch en vez de propagarse desde el handler. No se observa una rutina explícita de rollback/transacción. Para los submodos 0 y 1, sin embargo, las asignaciones principales al singleton ocurren después de completar sus lecturas, por lo que no debe afirmarse que una lectura truncada haya aplicado una configuración o lista parcial.
+
+**Alcance:** este suplemento documenta solo la conexión dispatcher→parser y los límites de entrada. La lógica funcional del panel, slots, coste, render, interacción, hilo automático y senders permanece en §§124.1–124.6. Es análisis estático del Smali; no implica pruebas runtime ni comportamiento del servidor.
+
+Fuentes adicionales: `decoded/smali/M/a.smali`, `V(LY/a;)` y `U(LY/a;)`; destino `b0/i.i([SBIS)`. El artefacto original del APK 2.5.0 usado para esta verificación tiene SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 
 ### 125. Inventario completo del dispatcher M/a.V: 40 outer IDs (REA #37/#38)
 
