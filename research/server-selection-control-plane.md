@@ -14179,7 +14179,7 @@ Los callbacks 0x2AF8 y 0x2AF9 usan mode 0:
 - 0x2AF8 añade int32 1;
 - 0x2AF9 añade int32 Z/l.h.
 
-Los IDs de callback son identificadores de UI, no subcomandos de red. Las etiquetas visibles de estas opciones no se asignan todavía.
+Los IDs de callback son identificadores de UI, no subcomandos de red. Las etiquetas visibles de estas opciones no se asignan todavía. Los callbacks 0x271C/0x271D, también construidos por A(), son un flujo de entrada numérica separado: solo 0x271C puede llegar a mode 0, según Z/l.g; véase §241.5.
 
 ### 302.3. mode 4: navegación de la lista
 
