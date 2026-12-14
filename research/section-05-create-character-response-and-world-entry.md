@@ -90,13 +90,13 @@ Entre otros reinicios de estado, este método:
 - reinicializa estado del modelo mediante `b0/J.i()`;
 - actualiza el estado de la escena/cámara a partir del byte recibido.
 
-El método forma parte del límite de inicialización de mapa/mundo; no es una respuesta dedicada a `-28/2`.
+El método forma parte del límite de inicialización de mapa/mundo; no es una respuesta dedicada a `-28/2`. La reconstrucción completa de `b0/l.f()` queda fuera de este documento y pertenece a Sección 06.
 
 ### 4.3 Consumo de la marca en la activación de mundo
 
-Método `b0/l.f()V`, aproximadamente líneas 28419–28695.
+Método `b0/l.f()V`, aproximadamente líneas 28419–28695. **Límite de alcance:** la Sección 06 está reservada a la otra IA para reconstruir este método completo y el primer ciclo de mundo. Aquí solo se registra el cruce puntual del flag `b0/j.o`; no se reanaliza el resto del método.
 
-En su tramo final:
+En el tramo relevante:
 1. llama a `b0/J.e()` para comprobar una condición de disponibilidad del modelo;
 2. si el resultado es true y `b0/j.o` sigue true:
    - pone `b0/j.o=false`;
@@ -107,7 +107,7 @@ La marca `b0/j.o` tiene solo dos usos de lectura/escritura localizados: se pone 
 
 ### 4.4 Relación con el parser de recursos/mapa
 
-El método `a0/a.j(LY/a;)V` procesa subcomandos del opcode externo `-28`. El subcomando de mapa/escena delega en `a0/a.g(LY/a;)V`; este parser actualiza el estado de mapa/entidad y activa `b0/l.f()`. El análisis detallado de los subcomandos y el parser de mapa ya está en `section-05-parser-a0-a-j.md`; este documento solo registra el borde que limpia `b0/j` y consume `b0/j.o`.
+El método `a0/a.j(LY/a;)V` procesa subcomandos del opcode externo `-28`. El subcomando de mapa/escena delega en `a0/a.g(LY/a;)V`; este parser llega al límite que activa `b0/l.f()`. **No se reconstruye aquí `a0/a.g` ni `b0/l.f`**: la Sección 06 los tiene reservados como sistema completo. El análisis previo de subcomandos está en `section-05-parser-a0-a-j.md`; este documento solo registra el borde de limpieza de `b0/j` y el consumo de `b0/j.o`.
 
 Por tanto, el camino local de transición estático es:
 
