@@ -116,3 +116,7 @@ The conditional inbound chain `-86/7 → primary M() → outbound -86/3` remains
 - No server-side validation, atomicity, item transfer success, or currency/fee rules are inferred.
 - The /4 removal handler is documented as code, but its visible callback constructor was not found in the complete original Smali tree.
 - The meaning of the int32 state/value in inbound /6 remains unknown.
+
+## 9. Original-versus-optimized cross-check
+
+The artifact also contains the decoded optimized project. Its `b0/y.smali` SHA-256 is byte-for-byte identical to the original file above (`e116912758c791358c1f184a677a7cbf122a9339e4cfe8d2d636a99b9681f714`). The optimized tree also has the same two `0x1B58` literals (handler + constructor) and the same single `0x1B59` literal (handler only). This cross-check does not prove that no ID can be synthesized at runtime, but it rules out a difference between the two decoded builds for this class.
