@@ -20524,7 +20524,7 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 
 `b0/y` maintains integer UI state field `D`. Multiple initializer methods assign literal values; rendering and input methods branch on the current controller state and selected-row/scroll fields. This is the screen-audit index, not a claim that every numeric state is a distinct top-level screen.
 
-### 451.2. Literal state-to-initializer map
+### 451.2. State-to-initializer and transition map
 
 | State `D` | Initializer method | Trigger / current classification |
 |---:|---|---|
@@ -20536,6 +20536,7 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 | 7 | `V0()` | Auxiliary controller for narrow-layout outer -44 mode (section 453) |
 | 8 | `h1()` | Recent private-message inbox (`Pesan`); feed from outer 0x5C, §458 |
 | 9 | `U0()` | Outer -76 server-fed quest/numbered list with `Z/a` records; §456 |
+| 10 | dynamic assignments in `b0/l.x()` / `Z/c.d()` | Peer-detail/target-action controller path; §07J |
 | 11 | `a1()` | Outer -80 friends list (`Teman`); §457 |
 | 12 | `X0()` | Outer -81 inventory-combination selector; “Menggabungkan/Inventaris”; §291 |
 | 13 | `c1(b0/e)` | Outer -86 trade interface with Inventory/Give/Receive tabs (section 454) |
