@@ -175,3 +175,19 @@ No se encontró esa prueba en este bloque. Se mantiene la posibilidad de reutili
 Este subsistema genérico queda documentado como infraestructura y como candidato no confirmado. **Sección 05 global sigue EN CURSO.** La lista real de personajes existentes, su modelo de cuenta, el mensaje inequívoco de selección y la transición posterior al mundo aún no están demostrados.
 
 No se modificó el APK ni el código del juego. No se ejecutó REA/runtime ni se infirió comportamiento del servidor.
+
+
+## 5A. Otros productores del mismo widget dentro del dispatcher
+
+La revisión transversal de `a0/a.n` encontró más rutas que alimentan el mismo `f0/a.b0`. Son importantes porque permiten probar que el widget es una infraestructura genérica y que las etiquetas/IDs adquieren significado por el productor:
+
+| Opcode/condición entrante | Construcción | Callback y salida | Contexto demostrado |
+|---|---|---|---|
+| `0x07`, subestado leído igual a 1 | Lee UTF repetidos mientras queden bytes disponibles; cada opción usa evento `0xD8E48`. Entrega la lista con `b0/t.c`. | `f0/a.e` evento `0xD8E48` llama `La0/b.Y(4, índice, 2)`; `La0/b.Y` serializa opcode `0x16` + tres bytes. | Menú de opciones asociado al estado `b0/l.w:LZ/u`; no se identifica como personaje. |
+| `0x21` | Construye opciones desde `b0/e.H0 → LZ/z.k5 → LZ/A.f[][]`; cada opción lleva su fila `String[]` como payload y evento `0x15AF4`. | `0x15AF4` abre una segunda lista con evento `0x15AF5` si la fila contiene subopciones. El callback final llama `La0/b.Y(entityId, índice, subíndice)`, que envía opcode `0x16` y tres bytes. | Interacción de diálogo/opciones de una entidad del mundo, explícitamente anclada a `b0/e.H0` y su tabla de opciones. |
+| `0x39` | Lee un UTF y crea una opción única con evento `0x15AF1`; la presenta mediante `b0/t.c`. | `0x15AF1` obtiene el ID de la entidad actual `b0/e.H0.k5.a` y llama `La0/b.Y(entityId, índice, 2)`; salida opcode `0x16` + tres bytes. | Acción contextual de entidad del mundo, no lista de personajes de cuenta. |
+| `0x1B` | Lee UTF inicial descartado, byte de cantidad y pares `UTF + short`; cada opción usa evento `0x15AF3`; se presenta mediante `b0/t.e`. | `0x15AF3` envía opcode `0x1B` + el `short` elegido. | Semántica de negocio no resuelta; es el candidato que todavía podría representar una selección contextual de personajes, pero el código cliente no lo confirma. |
+
+Referencias: `a0/a.smali` opcode `0x07` alrededor de líneas 21080–21320; opcode `0x21` alrededor de 37120–37240; opcode `0x39` alrededor de 32040–32080; opcode `0x1B` alrededor de 35422–35495. `f0/a.smali` callback `e` alrededor de 12853–15356, especialmente eventos `0xD8E48`, `0x15AF1`, `0x15AF4` y `0x15AF5`. `a0/b.smali` método `Y(III)` alrededor de 4646–4685 demuestra el formato de salida `opcode 0x16 + 3 bytes`.
+
+Esta comparación añade una distinción importante: las rutas `0x07`, `0x21` y `0x39` convergen en el mismo widget, pero sus callbacks terminan en acciones de mundo/entidad mediante opcode `0x16`. La ruta `0x1B` es diferente: usa un payload `short` y devuelve el mismo opcode `0x1B`. Eso conserva su condición de candidato, pero no basta para atribuirle selección de personajes.
