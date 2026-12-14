@@ -1,4 +1,4 @@
-# Secondary state 17 — outer -44 mode-2 paginated item panel
+# Secondary state 17 — outer -44 mode-2 paginated item catalog/purchase panel
 
 **Status:** corrected static reconstruction of the narrow-layout secondary panel created by the outer -44 mode-2 response.  
 **Target:** Chú Bé Rồng Online 2.5.0, package `com.bluedragonss.boysss`, versionCode 292.  
@@ -57,38 +57,75 @@ The localized pagination resources are:
 
 For each visible record, `p0()` draws the item template text and nested option/quantity information. It also reads `Z/l.y`, compares it to the local player's name, and then draws the string. The boolean result of `String.equals()` is not captured or used, so no filtering or special ownership styling can be attributed to that comparison. The exact domain meaning of the UTF field `y` remains unknown. A separate pre-dispatch branch in `M/a.V()` for outer signed -100 also writes `Z/l.y` (the `:pswitch_8` entry in its packed-switch base -0x67); this is another producer of the same auxiliary text field, not evidence that the field means seller, owner or player name.
 
-## 4. Shared action builder and the important reachability correction
+## 4. D17 mode-2 action menu: receive free, buy with gold, buy with gem
 
-The input/update dispatcher `b0/y.o1()` uses a packed-switch base of 7. D=17 maps to `:pswitch_e`, which obtains the selected `Z/l` item and calls the shared `b0/y.A()` action builder. IA_Buenita's global caller audit found one `A()` call-site in `o1()`; that same call-site serves both D=1 and D=17, so the active state and `n0` guards must be preserved when interpreting its menu branches.
+The input/update dispatcher `b0/y.o1()` maps D=17 to `:pswitch_e`, obtains the selected `Z/l` item, and calls the shared `b0/y.A()` action builder. The single `A()` call-site serves both D=1 and D=17, so active state and `n0` guards matter. D17's initializer `d1()` sets `n0=2`.
 
-`A()` contains a conditional action branch guarded by:
-- `Z/l.j == 0`;
-- `Z/l.k == 0`;
-- `Z/l.i != 0`.
+### 4.1. “Receive Free” — callback 0x0BB8
 
-Here `Z/l.i` is a **64-bit long** (descriptor `J`), not the separate `Z/q.i` template integer. If the guard passes, `A()` builds a local option from `Z/Y.l4` (“Belajar dengan”), formatted `Z/l.i`, and `Z/Y.Y4` (“potential”), then creates callback `0x0BBC`.
+When the selected record has `j==0`, `k==0`, and `i==0`, the shared builder creates a callback `0x0BB8` with label assembled from:
+- `Z/Y.e2` = “Receive”;
+- `Z/Y.e4` = “Free”.
 
-**However, this callback is not established as reachable from fresh D17 mode-2 records.** The outer -44 mode-2 parser creates a new `Z/l` instance and reads `d/j/k/o/g/s`, nested parts, `t`, optional `u/v/w/x`, and `y`; it does **not** read or assign `Z/l.i`. The `Z/l` constructor leaves `i` at its Java default value of zero. A whole-tree scan of all 580 original Smali files found only one writer to `Z/l.i:J`: `a0/a.smali`'s outer -44 **mode-6** branch, which reads a long and stores it in `i`. No writer from the mode-2 path was found.
-
-Consequently, for the newly created records delivered by the D17 mode-2 path, `i==0`; the `i!=0` guard fails. The shared `A()` method contains a “learn with potential” callback branch, but its presence is **not evidence that D17 mode 2 displays or can trigger that option**. The mode-6 writer belongs to a different outer -44 mode: that parser still initializes the primary D=1 controller, not D17. Because mode 6 reads `i` while leaving `j/k` at their default zero, the same `A()` guard can be satisfied by a primary D=1 mode-6 record when the server-supplied long is nonzero. This is the statically supported candidate context for the 0x0BBC option; the exact server payload/reachability in a live session was not tested.
-
-### Callback and serializer, conditional on another reachable producer
-
-The callback handler `b0/y.e(int,Object)` has a branch for `0x0BBC`. If invoked, it resolves the selected `Z/l.b` template and passes `Z/q.a` (the short item-definition ID) to `a0/b.g(byte,int)`. The callback method's effective byte value is 3; `a0/b.g` constructs outer **+6** with body:
+The callback handler `b0/y.e(int,Object)` casts the payload to `Z/l`, resolves its `Z/q` template, and calls `a0/b.g(0, Z/q.a)`. The serializer `a0/b.g(BI)` constructs outer **+6** with body:
 
 ```
 outer +6
-byte 3
+byte 0
 short itemDefinitionId
 ```
 
-This establishes the callback's wire contract **if that callback is created and invoked**. It is not a D17 mode-2 trigger; the candidate producer is primary D=1 mode 6. The packet does not prove server acceptance, potential consumption, skill change, or any particular response.
+This is the statically verified D17 “Receive Free” request path for records satisfying the exact zero guard. It does not prove server acceptance, item delivery, or the server-side conditions for a free receive.
 
-## 5. Other branches in the shared builder are not D17 actions
+### 4.2. “Buy with [value] gold” — callback 0x2720
 
-`b0/y.A()` is shared by D=1 and D=17. It also contains other branches with labels such as “Beli dengan” (“Buy with”) and “Terima item” (“Receive item”), guarded by other record flags or `n0` modes 8 and 4.
+For D17 (`n0==2`), if `Z/l.j != -1`, the builder creates callback `0x2720`. Its label combines:
+- `Z/Y.m4` = “Buy with”;
+- formatted `Z/l.j`;
+- `Z/Y.u1` = “gold”.
 
-D17's `d1()` sets `n0=2`. Do not attribute the mode-4/mode-8 branches to D17 merely because they occur in the same `A()` method. Conversely, do not attribute the mode-6 `Z/l.i` writer to D17: the parser's mode-2 secondary-panel path does not execute it.
+The callback handler calls `a0/b.U(3, Z/l.d, 0, Z/l.j, -1)`. The serializer `a0/b.U(BIBII)` uses outer **-100** and, for subcommand 3, writes:
+```
+outer -100
+byte 3
+short itemField_d
+byte 0       // gold selector
+int32 j      // displayed amount
+```
+The final argument `-1` is not serialized by the mode-3 branch.
+
+### 4.3. “Buy with [value] gem” — callback 0x2721
+
+For D17 (`n0==2`), if `Z/l.k != -1`, the builder creates callback `0x2721`. Its label combines:
+- `Z/Y.m4` = “Buy with”;
+- formatted `Z/l.k`;
+- `Z/Y.v1` = “gem”.
+
+The callback handler calls `a0/b.U(3, Z/l.d, 1, Z/l.k, -1)`. The serializer writes outer **-100** with body:
+```
+outer -100
+byte 3
+short itemField_d
+byte 1       // gem selector
+int32 k      // displayed amount
+```
+
+The guards are exact: the menu excludes the relevant Buy option only when the field equals `-1`; zero is not excluded by this check. Do not silently rewrite the guard as “positive price”. The localized labels and sender establish gold/gem purchase options; they do not prove that the server charges that amount or that the transaction succeeds.
+
+## 5. Separate “Learn with potential” branch is not D17 mode 2
+
+The same shared `A()` builder also contains a “Learn with [value] potential” option guarded by `Z/l.j==0`, `Z/l.k==0`, and `Z/l.i!=0`. Here `Z/l.i` is a 64-bit long (descriptor `J`), not the separate template field `Z/q.i`.
+
+The outer -44 mode-2 parser creates fresh `Z/l` records and reads `d/j/k/o/g/s`, nested parts, `t`, optional `u/v/w/x`, and `y`; it does **not** assign `Z/l.i`. The constructor leaves it at Java's default zero. A whole-tree scan of all 580 original Smali files found only one writer to `Z/l.i:J`: `a0/a.smali:23450`, in the outer -44 **mode-6** branch, which reads a long. That mode-6 parser populates the primary D=1 path; it does not create D17 (the secondary D17 initializer is specific to mode 2).
+
+Therefore fresh D17 mode-2 records have `i==0`; the “Learn with potential” guard fails. Its callback `0x0BBC` is **not** a D17 action. The mode-6 writer can provide a candidate primary D=1 context for that option when the server-supplied long is nonzero and `j/k` remain zero, but runtime reachability was not tested.
+
+If callback `0x0BBC` is created from that other producer, its handler resolves `Z/l.b` and passes `Z/q.a` to `a0/b.g(3, itemDefinitionId)`, producing outer +6 with body `[byte 3][short itemDefinitionId]`. This is a separate packet path from D17's “Receive Free” mode-0 request.
+
+## 6. Other branches in the shared builder are not D17 actions
+
+The shared `b0/y.A()` method also contains other branches with labels such as “Buy with” under `n0` modes 4 and 8. D17's `d1()` sets `n0=2`; only the branches described in §§4.1–4.3 are assigned to the D17 action menu. Do not attribute other branches to D17 merely because they occur in the same builder.
+
 
 ## 6. Distinction from the separate skill-menu Learn/Upgrade actions
 
@@ -130,7 +167,8 @@ The original file hashes were independently recalculated from the nested `decode
 1. The domain name/purpose of the outer -44 mode-2 catalog and each category.
 2. The exact business meaning and unit of the fields `i/j/k/g/d/o/s` beyond their observed reads and guards.
 3. The exact semantic label for the additional UTF `Z/l.y`; the renderer displays it but the nearby equals result is unused.
-4. Whether live mode-6 payloads supply nonzero `i` values for the primary D=1 option, and what server-side effect outer +6/mode 3 has.
+4. Whether live mode-6 payloads supply nonzero `i` values for the separate primary D=1 option, and what server-side effect outer +6/mode 3 has.
+5. The server-side acceptance, price validation, free-receive rules and response/refresh path for D17's outer -100/3 and outer +6/0 requests.
 5. Which inbound packet, if any, confirms or refreshes the D17 item/category data after selection.
 6. Runtime reachability of other action branches and behavior under malformed/truncated server payloads.
 
