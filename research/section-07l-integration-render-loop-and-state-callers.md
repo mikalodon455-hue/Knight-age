@@ -56,8 +56,8 @@ Se encontraron cuatro overrides que invocan b0/l.g():
 |---|---|---|
 | b0/g | g(), líneas 502–525 | primero b0/l.J().g(); luego actualiza sus elementos h mediante Lh0/i.j(). |
 | b0/v | g(), líneas 1002–1023 | primero b0/l.J().g(); después actualiza sus dos elementos h/i. |
-| b0/i | g(), líneas 2279–aprox. 2340 | ejecuta preparación local (k(), l() y cálculo de estado) y después llama a b0/l.J().g() dentro del bloque protegido. |
-| b0/A | g(), líneas 3192–aprox. 3310 | delega en b0/l.J().g() y continúa con el mantenimiento propio del estado. |
+| b0/i | g(), líneas 2279–3479 | ejecuta preparación local (k(), l() y cálculo de estado) y después llama a b0/l.J().g() dentro del bloque protegido. |
+| b0/A | g(), líneas 3192–3446 | delega en b0/l.J().g() y continúa con el mantenimiento propio del estado. |
 
 La instancia singleton se obtiene mediante b0/l.J(). En los estados b0/g, b0/v, b0/i y b0/A, el update global del mundo está integrado en el método virtual g(); no todos los estados del cliente deben asumirse equivalentes ni se afirma que cualquier valor de a0 invoque b0/l.g().
 
@@ -75,10 +75,10 @@ g0/e.onDraw(Canvas) (97–219):
 
 Por tanto, el hilo no invoca directamente b0/l.d(): el dibujo pasa por el estado actual a0.d(canvas). En los cuatro estados identificados, su override delega en b0/l.J().d(canvas) antes de dibujar sus propios elementos:
 
-- b0/g.d(): líneas 71–aprox. 194; delega primero en b0/l.d(), después dibuja sus elementos/configuración de estado.
-- b0/v.d(): líneas 463–aprox. 516; delega primero en b0/l.d(), después dibuja su contenido específico.
-- b0/i.d(): líneas 627–aprox. 700; llama a b0/l.d() dentro de su bloque protegido y continúa con su render de estado.
-- b0/A.d(): líneas 1140–aprox. 1265; llama a b0/l.d() dentro de su bloque protegido y continúa con el render de esa pantalla.
+- b0/g.d(): líneas 71–223; delega primero en b0/l.d(), después dibuja sus elementos/configuración de estado.
+- b0/v.d(): líneas 463–601; delega primero en b0/l.d(), después dibuja su contenido específico.
+- b0/i.d(): líneas 627–2271; llama a b0/l.d() dentro de su bloque protegido y continúa con su render de estado.
+- b0/A.d(): líneas 1140–3172; llama a b0/l.d() dentro de su bloque protegido y continúa con el render de esa pantalla.
 
 El orden comprobado para esos estados es, por tanto, **render global del mundo → contenido propio del estado**. No se extiende esta conclusión a todos los demás descendientes de h0/k.
 
