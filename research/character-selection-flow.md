@@ -181,3 +181,10 @@ Se reconstruyó de extremo a extremo el subsistema global `b0/t` asociado al opc
 La revisión transversal de referencias entrantes demuestra que `b0/t` es un widget global reutilizado por la selección de servidores (`b0/E`), otras opciones de UI (`b0/B`) y múltiples pantallas del mundo/juego (`b0/y`, `b0/l`). Por tanto, no es una pantalla dedicada a personajes. El opcode `0x1B` sigue siendo un candidato posible para transportar opciones que podrían representar personajes en cierto contexto, pero el cliente inspeccionado no etiqueta los elementos como personajes ni prueba que el `short` sea un ID de personaje. No se asigna esa semántica sin evidencia del flujo posterior o del servidor.
 
 Estado global de Sección 05: **EN CURSO**. La lista real de personajes existentes y su transición inequívoca al mundo siguen sin localizarse.
+
+
+## Corrección de estado — roster real localizado y frontera de creación
+
+Las conclusiones tempranas de este archivo que indicaban que la lista de personajes existentes aún no estaba localizada quedan **superadas** por el documento [`section-05-character-roster-opcode-0x18-0x7f.md`](section-05-character-roster-opcode-0x18-0x7f.md). La ruta confirmada del roster es opcode `0x18` / subopcode `0x7F`, con una ranura de preview por servidor y selección que inicia login en ese servidor. El opcode `0x1B` se conserva como menú genérico, no como selector dedicado.
+
+La frontera posterior al formulario de creación también queda ampliada en [`section-05-create-character-response-and-world-entry.md`](section-05-create-character-response-and-world-entry.md): el envío `-28/2` está confirmado, pero no se identificó un ACK entrante exclusivo de creación. El opcode `1` es una respuesta booleana compartida con autenticación; la transición cliente a mundo se enlaza con el parser de recursos/mapa y la marca de un solo uso `b0/j.o`, sin afirmar una secuencia de servidor no observada.
