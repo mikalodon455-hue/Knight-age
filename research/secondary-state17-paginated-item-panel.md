@@ -147,6 +147,8 @@ The following original decoded Smali files were hashed in artifact 16726140042:
 | `Z/q.smali` | `84926afd37b6b594e022b0b10407d3573fe4ee78f1b94acd6629525c2e9e020d` |
 | `Z/o.smali` | `b51a927532509aa8903007a5ee994d6237a756f985a408457f5dc43f0e83676c` |
 | `Z/Y.smali` | `449357c979e6031720e87d5dd6a46bdc652806d75dccd124fa0dde2004267858` |
+| `Z/S.smali` | `84b3e7b56338d9d9f991f17cd5f92070e96280895c3934d292bfaf80a0d9f1b7` |
+| `M/a.smali` | `69fb8c7887b2f8e9c7417ef2513cce61ce3bfe1ade2ab4984e09cbb4f77ee9d0` |
 
 Key source ranges:
 - `a0/a.smali:23005–24025`: outer -44 parser, mode-dependent record schema and D17 secondary-controller creation;
@@ -156,9 +158,15 @@ Key source ranges:
 - `b0/y.smali:19460–19505`: D17 renderer dispatch;
 - `b0/y.smali:55201 onward`: paginated renderer `p0()`, including `y` display;
 - `b0/y.smali:55035–55050`: D17 input branch;
-- `b0/y.smali:4633–5205`: shared `A()` action builder and `i` guard;
-- `b0/y.smali:35423–37900`: callback dispatcher; `0x0BBC` branch at 37838–37870;
-- `a0/b.smali:5854–5910`: outer +6 serializer.
+- `b0/y.smali:4633–5205`: shared `A()` action builder and the `i` guard;
+- `b0/y.smali:5087–5141`: “Receive Free” option construction (`0x0BB8`);
+- `b0/y.smali:5558–5752`: D17 `n0==2` gold/gem option construction (`0x2720/0x2721`);
+- `b0/y.smali:35423–37900`: callback dispatcher; `0x0BB8` sender at 37544–37580 and `0x0BBC` at 37838–37870;
+- `b0/y.smali:39727–39820`: `0x2720/0x2721` purchase callback senders;
+- `a0/b.smali:4144–4314`: outer -100 serializer `U(BIBII)`;
+- `a0/b.smali:5854–5910`: outer +6 serializer `g(BI)`;
+- `Z/S.smali:2047–2063, 2955–3023`: fallback English strings “Receive”, “Receive All”, “Free”, “Buy with”, “gold”, “gem”, “Learn with”;
+- `M/a.smali:5520–5953`: separate outer -100 pre-dispatch path that also writes `Z/l.y`.
 
 The original file hashes were independently recalculated from the nested `decoded-project-original.zip` in artifact 16726140042 and match the table above.
 
