@@ -34,7 +34,7 @@ No son equivalentes. El primer byte de `+0x70` selecciona el submodo:
 
 ### Submodo 0: campos auxiliares y consumidor exacto
 
-- El parser lee `readShort()` → `b0/y.f2` y `readUTF()` → `b0/y.e2`.
+- El parser lee `readShort()` → `b0/y.f2` y `readUTF()` → `b0/y.e2`. Este submodo no llama a `l1()` ni a `n1()` ni cambia `D`; solo actualiza los campos estáticos.
 - El dispatch de `b0/y.T()` asigna `D=0` a `:pswitch_18`. Dentro de esa rama, cuando `E==2`, llama a `b0/y.q0(La0/b;)`.
 - En `q0()`, el slot interno de índice 5 comprueba `e2 != null`; si existe, dibuja el recurso seleccionado por `f2` y divide/dibuja `e2` con ancho 0x78.
 - La búsqueda global de referencias del APK no encontró otros writers para estos dos campos ni otros readers aparte de `q0()`.
@@ -172,7 +172,7 @@ El parser tiene catch de `Exception` y cierre del wrapper `LY/a`; no hay una tra
 | `b0/y.smali` | `o1()`, 51892–55120 | Ausencia de rama D=25 para acción de fila |
 | `b0/y.smali` | `n1()`, 51355–51534 | Refresh común después del parser |
 | `b0/y.smali` | `T(La0/b;)`, 16346–19927, D=0 → `:pswitch_18`, E=2 cerca de 19795 | Call site exacto de `q0()` |
-| `b0/y.smali` | `q0(La0/b;)`, 59582–aprox. 612xx | Reader de `e2/f2`, dibuja recurso y texto |
+| `b0/y.smali` | `q0(La0/b;)`, 59582–62268 | Reader de `e2/f2`, dibuja recurso y texto |
 | `b0/y.smali` | `T(La0/b;)`, D=24 → `:pswitch_3` | Contraste para descartar el cruce erróneo con Sección 18 |
 
 ## Estado
