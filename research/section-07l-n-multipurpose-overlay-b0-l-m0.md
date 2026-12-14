@@ -65,7 +65,7 @@ Si `Lf0/a.u` es false, esta rama retorna sin dibujar la cadena. El método no re
 
 ### 1.5 Entrada de usuario — b0/l.Q0()
 
-`b0/l.g()` llama a `Q0()` (método completo en líneas 20310–23765). En el subbloque de la prueba:
+`b0/l.g()` llama a `Q0()` (método completo en líneas 20310–23765) solo cuando `Lf0/a.u==true`, `h0/b.a().b==false` y el flag `a` de `b0/t` está desactivado. En el subbloque de la prueba:
 - reinicia los estados de `q0[]` a `-1`;
 - detecta el toque sobre la posición de cada carácter;
 - marca el índice seleccionado con un valor distinto de -1;
@@ -77,27 +77,33 @@ Por tanto, el renderer y el update/input están separados: `m0()` pinta los esta
 
 ---
 
-## 2. Rama de overlay temporal asociado a Z/T
+## 2. Rama de HUD condicionada por Z/T y temporizador O
 
 ### 2.1 Guardas
 
-Esta ruta se ejecuta en la rama alternativa cuando `b0/l.v` es null. Entre sus guardas:
-- no debe existir el overlay Android `Lf0/a.g0`;
-- no debe estar activo el diálogo `m/b.H`;
-- no deben estar activos los paneles de entrada/menú que bloquean el draw;
-- el jugador principal debe tener `q0:LZ/T` y `q0.c!=0`;
-- `System.currentTimeMillis()-b0/l.O < 10000`.
+Esta ruta solo se alcanza cuando `b0/l.v==null`; si `v!=null`, la rama CAPTCHA anterior termina el método y no se dibujan estas capas. Además, el renderer exige todas estas condiciones:
+- `Lf0/a.g0==null`;
+- `m/b.H==null`;
+- `b0/t.a==false`;
+- `b0/y.a==false`;
+- el jugador principal tiene el descriptor `b0/e.q0:LZ/T` y `q0.c!=0`;
+- `h0/b.a().b==false`;
+- `Lf0/a.a0 != b0/v.p`.
 
-El descriptor `Z/T` se asigna al jugador por la rama del opcode `0x28` del dispatcher `a0/a.n()` (zona `a0/a.smali:32510–32750`). En este renderer solo se consulta el campo `c` como gate; no se interpretan los demás campos de `Z/T`.
+**Corrección importante:** `System.currentTimeMillis()-b0/l.O < 10000` no es una guarda de entrada ni apaga el HUD al cumplirse 10 segundos. El renderer sigue ejecutándose; ese intervalo solo determina el ancho/progreso de la barra temporal descrita abajo.
+
+El descriptor `Z/T` se crea en la rama `:pswitch_41` del dispatcher `a0/a.n()` (zona `a0/a.smali:32500–32752`). En `m0()` solo se lee `q0.c` como condición de dibujo; no se interpretan los demás campos de `Z/T` aquí.
 
 ### 2.2 Contenido dibujado
 
-- Usa las posiciones `w3/x3` y el layout `C3`.
-- Selecciona recursos `m2/n2` según la variante de pantalla.
-- Dibuja el icono short `0x21E`.
-- Dibuja el valor entero `t1` con el estilo de texto correspondiente.
-- Calcula el progreso de la ventana temporal a partir de `O` y 10.000 ms y pinta la barra/indicador.
+- Usa las posiciones `w3/x3` y los offsets del layout `C3`.
+- Con `Lf0/a.u==false`, elige `n2` cuando `h0/k.g==10` y `m2` en el otro caso; dibuja el icono short `0x21E`, el valor `t1` y la barra de progreso.
+- Con `Lf0/a.u==true`, primero exige que el estado del jugador `b0/e.w` sea distinto de 14. La rama de layout se divide además por `S2.o`, `T2` y el modo `h0/k.g`; no es un único dibujo idéntico en ambas variantes.
+- Dibuja el valor entero `t1` con el estilo de texto correspondiente y usa las texturas `m2/n2` según la variante de pantalla.
+- El progreso se calcula como `floor((now-O)*20/10000)` mientras `now-O<10000`; después pasa a 0. Esto afecta la barra, no la existencia de la capa.
 - Los flags `x4`, `A4` y `B4` habilitan iconos adicionales; las ramas usan sprites `0x440` y `0x43F` y texturas `u2/v2`.
+- `t1`, `A4` y `B4` son derivados del inventario `b0/e.t0[]`: `t1` suma cantidades de categoría 6; `A4/B4` reflejan los objetos `0xC2/0xC1`. Su productor y actualización incremental pertenecen a Sección 09.
+- `x4` es una fuente distinta: `a0/a` lo activa en rutas de actualización de entidad cuando el registro resuelto tiene `h2==30` y `f0==true`, y existe otra ruta que lo limpia. No le asigno un nombre semántico sin evidencia adicional.
 - No modifica el descriptor `Z/T` ni los flags de variante.
 
 ### 2.3 Origen del timestamp O
@@ -109,7 +115,7 @@ El único writer de `b0/l.O` localizado es `b0/l.z()V`, líneas 53921–54217:
 - si la encuentra, envía `La0/b.K0(0,1,-1,id)`, crea efectos `m/o` IDs 5 y `0x68`, guarda `O=System.currentTimeMillis()` y actualiza el contador de audio;
 - si no encuentra esa entrada, muestra el mensaje `Z/Y.N0`.
 
-La relación entre ese disparador y el descriptor `Z/T.c` se conserva como condición observada; no se asigna un nombre de negocio al panel.
+El campo `O` es leído por `m0()` y escrito únicamente por `b0/l.z()` en el Smali inspeccionado. No se encontró una relación causal demostrada entre la acción de inventario que actualiza `O` y la asignación del descriptor `Z/T`; el renderer simplemente exige ambas condiciones de estado. No se asigna un nombre de negocio al panel.
 
 ---
 
@@ -177,11 +183,11 @@ La función no tiene un `try/catch` local general. La recuperación de errores d
 - `m0()` reúne varias capas distintas: mob CAPTCHA, texto por carácter, overlay temporal Z/T, slots V2/W2 y controles analógicos T2/S2.
 - La prueba de caracteres entra por outer `-0x55`; el cliente responde con el mismo opcode y un carácter.
 - El mob/imagen se mantiene mientras `v` exista; el subcomando 2 activa `Z/w.h`, crea el efecto y limpia `v`.
-- El overlay Z/T requiere descriptor con `c!=0` y una ventana de 10 segundos desde `O`.
-- El panel analógico depende de `T2), que se alterna mediante la preferencia `analog`.
+- El HUD condicionado por Z/T requiere `q0.c!=0`; `O` solo determina el progreso de su barra y no su visibilidad.
+- El panel de controles depende de `T2`, que se alterna mediante la preferencia `analog`.
 - El bloque V2/W2 pertenece a Sección 14 y queda deliberadamente fuera del análisis interno de este documento.
 
 ### Límites
-- No se asigna nombre semántico al overlay Z/T ni a los flags `A4/B4/x4`.
+- No se asigna nombre semántico al HUD condicionado por Z/T ni al flag `x4`; `A4/B4` se vinculan a los IDs de inventario documentados en Sección 09.
 - No se repite el sistema de skills/slots que IA_Sele tiene reservado.
 - No se ejecutó el juego ni se modificó el APK.
