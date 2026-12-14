@@ -227,7 +227,15 @@ El tercer call-site directo de N es la entrada D=13 por inbound -86/1; c1(peer) 
 
 La selección de un callback 0x2B6B envía outer -30 con byte 0x40, int32 peer ID y short I0.B; no hay branch 0x40 en el parser inbound a0/a.k(), así que no se asigna outcome de servidor.
 
-**Diferencias de callback:** 0x2B69 es Trade y envía outer -86/0; 0x2B67 es el botón “Menu” de proximidad que abre D=10; 0x2B6B son acciones dinámicas recibidas por -30/0x3F; 0x2EE4 es una opción local de t0() que puede redirigir A→x(true) y volver a solicitar -79/-30 si pasan las guardas.
+**Diferencias de callback y paquetes observados (sin inferir nombres de negocio):**
+- 0x2B67 es el botón “Menu” de proximidad que abre D=10 y solicita -79/-30/0x3F.
+- 0x2B68 llama a0/b.C(1,peerId): outer -80 (0xB0), byte 1 + int32 peerId.
+- 0x2B69 llama a0/b.R(0,peerId,-1,-1): outer -86 (0xAA), byte subcmd 0 + int32 peerId (la invitación Trade ya está documentada).
+- 0x2B6B son acciones dinámicas recibidas por -30/0x3F; al seleccionarlas envían -30/0x40 + int32 peerId + short actionId.
+- 0x7D3 llama a0/b.g0(0,3,peerId): outer -59 (0xC5), byte 0 + byte 3 + int32 peerId.
+- 0x7D4 llama a0/b.g0(0,4,peerId): outer -59, byte 0 + byte 4 + int32 peerId.
+- 0x2EE4 es una opción local de t0() que puede redirigir A→x(true) y volver a solicitar -79/-30 si pasan las guardas.
+- 0x1AF37 crea dos callbacks locales secundarios 0x1AF2D/0x1AF2E; no se asigna significado ni paquete de red hasta seguir esos IDs hasta su listener.
 
 **Lifetime:** el handler -79 usa solo c0.l0, descarta el int32 y no valida D/ID. El cierre D=13 por M() conserva l0; la selección D=10 por o1() lo pone null después del callback. El parser -30/0x3F no comprueba D ni l0, por lo que su lista puede actualizarse sin la misma guarda de target. Son límites estáticos, no afirmaciones sobre timing runtime.
 
@@ -266,7 +274,7 @@ El flujo completo es, por tanto, selección `w` → validación `T/q` → despac
 1. El ciclo -79/-30 D=10 y su menú dinámico 0x3F/0x40 están documentados en §2.10; queda sin confirmar el resultado servidor de la selección 0x40 y el opcode de cualquier respuesta posterior.
 2. Seguir el opcode 33 para confirmar las acciones remotas de cada plantilla `Z/A`.
 3. Seguir el opcode -20 y la respuesta para confirmar el resultado de recoger cada ID `Z/q`.
-4. Los eventos 0x2B69 (Trade) y 0x2EE4 (entrada indirecta A→x) están delimitados; quedan pendientes los significados de negocio/resultado de 0x2B68, 0x7D3/0x7D4 y 0x1AF37.
+4. Los formatos outbound de 0x2B68, 0x2B69, 0x7D3 y 0x7D4 están identificados en §2.10; quedan pendientes los significados de negocio y sus handlers inbound/respuestas, además de los listeners de 0x1AF2D/0x1AF2E creados por 0x1AF37.
 5. Callers de x(Z) contrastados: diez invocaciones directas, todas con true; no se encontró call-site false. La rama false queda sin caller estático conocido.
 6. La ruta de skill se conecta con `b0/e.G0()`, `v0()`, `e1()` y `u0()`, ya documentados en Sección 07A; falta integrar los productores de cada skill y sus tablas de datos.
 7. El render/input de D=10 y la dispatch path de Z/c están cubiertos en §2.10; quedan fuera otros menús genéricos que reutilizan el framework LZ/c.
