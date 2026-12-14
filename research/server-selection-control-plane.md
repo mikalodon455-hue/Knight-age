@@ -20864,6 +20864,18 @@ The `v0` guard has a visible initialization/decrement path: `c1()` calls `n1()`,
 Finally, `M()` itself does not clear `b0/y.l0`. A separate branch in `b0/y.o1()` can clear it: the write at line 52729 is reached only when the scroll/edge guards pass (`m >= q0-10`, `n >= q0-10`, and `k0 == 0)); it is not an unconditional end-of-input cleanup. The inbound -79 handler reads only primary `c0.l0`, discards the response int32 without comparing it to `l0.y`, and does not check D. Thus association remains with the mutable current target; the reference may be cleared or replaced only along separate guarded paths. This is a static association boundary, not proof of a delayed packet or runtime race.
 
 
+
+### 454.9. Outbound offer editing and callback reachability
+
+The inbound /2 parser described in §454.4 removes a matching slot from the local Give vector; it is not the outbound “add offered item” path. The outbound path is now reconstructed separately in `research/evidence/section-24/d13-trade-ui-smali.md`:
+
+- Inventory selection in `b0/y.x()` creates callback `0x1B58` (“Gunakan untuk bertukar”). The handler checks the unlock flag and duplicate slot key; for stacks above one it opens a quantity input, validates a positive amount no greater than the available stack, appends a local copy to `d0`, then sends outer -86/2 as `[slotKey:byte][quantity:int32]`.
+- Local callback `0x1B5A` sets `z=true`, sends outbound -86/7 (one byte), then calls `M()`; this ordering suppresses the D=13 /3 branch in that local path.
+- A handler branch for `0x1B59` removes a row from `d0` and sends /4 (one-byte subcommand), but an exact search of all 580 original Smali files finds no `Z/c` constructor with ID `0x1B59`. The branch's intended behavior is documented; a normal visible UI trigger is **not established**. The decoded optimized `b0/y.smali` is byte-identical to the original, so the same reachability gap exists in both artifacts.
+
+The evidence file includes source line ranges, SHA-256 values, and the original-versus-optimized cross-check. The integrated D=13/D=10 lifecycle is in `research/peer-trade-metadata-lifecycle-audit.md`. This remains client-side static evidence only; it does not establish server acceptance or transaction completion.
+
+
 ## 455. Outer -91 two-column server-text list (state 14) (REA #37/#38)
 
 ### 455.1. Inbound payload
