@@ -202,3 +202,24 @@ The selection code in o1() computes localCount = b0.size - i0.size. This works f
 A delayed /3F response after D=10 selection is also not rejected by D/l0 state: the selection path clears b0, i0 and l0, but the parser still reads the current global I0, appends rows, sets I0.B, and calls L0(). This is another static late-response concern. Do not claim it occurs at runtime without packet timing evidence.
 
 Evidence and exact line ranges are in research/evidence/section-24/d10-response-correlation.md.
+
+
+## 12. Catálogo integrado de acciones locales de D=10
+
+La lista local creada por t0() mezcla acciones que usan protocolos distintos. No inferir que comparten un mismo “invite” o respuesta solo porque aparecen en el mismo menú:
+
+| Callback | Texto / condición observada | Paquete saliente |
+|---|---|---|
+| 0x7D3 | F0[0] = “Tantangan” | outer -59: byte 0, byte 3, int32 peerId |
+| 0x7D4 | F0[3] = “Tambah teman” | outer -59: byte 0, byte 0xD0, int32 peerId |
+| 0x2B68 | “Berteman” | outer -80: byte 1, int32 peerId |
+| 0x2B69 | “Bertukar” | outer -86: byte 0, int32 peerId |
+| 0x1AF37 | “Undang clan”, añadido bajo la condición de clan observada | outer -57: byte 0, int32 peerId |
+| 0x2EE4 | fila local con objeto Z/K | outer 0x22 con el short Z/N.a, después x(true) |
+| 0x2B6B | fila dinámica recibida por -30/0x3F | outer -30/0x40: int32 peerId + short actionId |
+
+7D3/7D4 no tienen handler inbound -59 localizado en a0/a.n. M/a.V compara con -0x59 (decimal -89), no con -0x3B (-59); son outer IDs distintos.
+
+El ciclo 1AF37/-57 es separado: el inbound -57 entrega texto + dos int32 a/b; 2EE2 envía /57/1 + esos dos valores y 2EE3 envía /57/2 + los mismos valores. El callback 2EE3 no hardcodea el primer int32 a 1: lo recupera de La/d.a, que fue poblado por el inbound.
+
+El popup 2B1E/1AF2D-E-F también es separado: se asocia a y3 y a textos Q0 de muerte/respawn, no a D=10 ni a la invitación de clan.

@@ -233,7 +233,7 @@ La selección de un callback 0x2B6B envía outer -30 con byte 0x40, int32 peer I
 - 0x2B69 llama a0/b.R(0,peerId,-1,-1): outer -86 (0xAA), byte subcmd 0 + int32 peerId (la invitación Trade ya está documentada).
 - 0x2B6B son acciones dinámicas recibidas por -30/0x3F; al seleccionarlas envían -30/0x40 + int32 peerId + short actionId.
 - 0x7D3 llama a0/b.g0(0,3,peerId): outer -59 (0xC5), byte 0 + byte 3 + int32 peerId.
-- 0x7D4 llama a0/b.g0(0,4,peerId): outer -59, byte 0 + byte 4 + int32 peerId.
+- 0x7D4 llama a0/b.g0(0,4,peerId): outer -59, byte 0 + byte 0xD0 + int32 peerId.
 - 0x2EE4 es una opción local de t0() que puede redirigir A→x(true) y volver a solicitar -79/-30 si pasan las guardas.
 - 0x1AF37 llama a a0/b.l(0,peerId,-1,-1): outer -57 (0xC7), byte 0 + int32 peerId. El submenú local con IDs 0x1AF2D/0x1AF2E/0x1AF2F lo crea el callback distinto 0x2B1E.
 
@@ -302,6 +302,18 @@ Como el listener existe, Z/c.d() deriva a b0/y.e(id,obj), no al switch interno:
 El mismo ID 0x1F42 tiene otro destino si el Z/c fue creado sin listener: b0/l.s0() crea esa variante y Z/c.d():sswitch_8 llama x(true), pudiendo reentrar en D=10/-79/-30. Por tanto el ID aislado no basta para deducir acción; hay que inspeccionar el campo listener de cada instancia.
 
 El renderer D=11 T()→U() lee e.s0[] (objetos b0/d), mientras el input o1() consulta c0.c0 (objetos b0/p). No afirmo que sean la misma colección; la separación entre fuente visual y colección de selección queda como límite estático.
+
+
+### 2.12. Separación de 1AF37, 2B1E y el diálogo de muerte/respawn
+
+No mezclar estos dos caminos:
+
+- 1AF37 es una fila condicional del menú contextual t0(), etiquetada Z/Y.F0[4] = “Undang clan”. Su callback envía outer -57/subcmd 0 + peerId. El inbound -57 lee texto UTF + dos int32 server-provided y llama b0/l.u(a,b,text). El diálogo crea callbacks 2EE2 (Sí) y 2EE3 (No): el primero envía -57/subcmd 1 + a,b; el segundo -57/subcmd 2 + a,b. Ambos int32 vienen del servidor; 2EE3 no fuerza a=1.
+- 2B1E no es un submenú de acciones sobre el jugador. Los creadores inspeccionados solo lo añaden cuando b0/e.y3 está activo. Z/c.d() construye tres filas 1AF2D/E/F usando Q0; Q0 contiene los textos de muerte/respawn (“Darah habis”, “Kembali ke rumah”, “Revive sekarang (1 gem)”). El dispatcher tiene branches para 1AF2E→outer -15 y 1AF2F→outer -16; no hay branch para 1AF2D. Mantener este popup separado de D=10 y de la invitación de clan.
+
+### 2.13. Payload exacto de 7D3/7D4
+
+La fila 7D3 usa F0[0] = “Tantangan” y envía outer -59 con bytes [0, 3] + peerId. La fila 7D4 usa F0[3] = “Tambah teman”; su segundo byte no es 4: el dispatcher pasa v6=0x7D0 al helper g0(BBI), cuyo writeByte trunca a 0xD0. El payload es [0, 0xD0] + peerId. No confundir la etiqueta F0[1] (“Praktek”) con el callback 7D4.
 
 
 ---
