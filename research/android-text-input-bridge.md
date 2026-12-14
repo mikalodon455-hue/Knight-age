@@ -35,7 +35,7 @@ The game-side `h0/i.c()` constructs the native input view:
 7. Sets left margin = `h0/i.a * La0/b.h` and top margin = `h0/i.b * La0/b.h`.
 8. Uses a transparent background, text color literal `0xFFFFFF00`, bold default typeface, single-line mode, and text size 14 or 16 depending on `f0/a.U < 400`.
 9. Applies the initial model text, input mode `q`, and max length `l`.
-10. Initially sets the view invisible and disabled, stores it in `h0/i.t`, assigns the logical field ID `s` to `g0/g.a`, and calls `MainActivity.c(0, view)`.
+10. Sets the view visible and enabled, stores it in `h0/i.t`, assigns the logical field ID `s` to `g0/g.a`, and calls `MainActivity.c(1, view)`. This is the activation request; it is not a state-0 registration-only call.
 
 The input-mode mapping in `g0/g.setmyInputType(int)` is:
 
@@ -90,7 +90,7 @@ When focus is lost, `g0/g.onFocusChanged(false,...)` hides the keyboard, syncs t
 - State 2: removes the current view from the root layout, resets state to 0, and clears `MainActivity.j`.
 - State 0: no add/remove branch is executed.
 
-The currently observed direct call from `h0/i.c()` is `MainActivity.c(0, view)`, which stores the reference but does not itself add the view or show the keyboard. Close paths call state 2. The complete caller that transitions this handler to state 1 has not yet been identified in this bounded trace; do not claim that the view is always added at the point of construction.
+`h0/i.c()` itself sends state 1. Therefore the activation path is established: `h0/i.c()` → `MainActivity.c(1, view)` → `p/a.run()` → `p/b.handleMessage()` state 1 → add view, focus it and request the soft keyboard. The view is first configured visible/enabled in `h0/i.c()`, then attached by the Handler. Close paths use state 2.
 
 ## 7. Additional touch routing while the input overlay is active
 
@@ -111,11 +111,10 @@ This is a separate Activity-level touch interception path; it is not the same as
 
 ### Unresolved / next targets
 
-1. Identify all call sites that set `MainActivity.i=1` or call `MainActivity.c(1, view)`; the initial creation path observed here passes state 0.
-2. Trace how `h0/i` instances are registered in `MainActivity.k` and how each screen decides to call `h0/i.c()`.
-3. Inspect `g0/g.onDraw` behavior under Android lifecycle to understand why it omits `super.onDraw` and whether text is drawn by the platform or another overlay path.
-4. Confirm the semantics of each IME action code and the additional cleanup branches without assuming every input field uses the same policy.
-5. Trace the `p/a` discriminator and `p/b` state transitions end-to-end to distinguish UI-thread requirements from the worker-thread wrapper.
+1. Runtime behavior of `g0/g.onDraw()` remains unverified: the override omits a superclass call, so this static trace does not conclude how the native text is ultimately painted.
+2. Android IME action IDs 4/5/6 are treated identically as completion/close events; their user-facing semantic labels are not established by the client code.
+3. The global active-view/state slots can be overwritten by a second request before a queued Handler message is processed. This is a structural concurrency risk visible in the shared fields, not a demonstrated runtime race.
+4. The Handler's exact thread affinity follows the Looper captured by its implicit constructor; no explicit Looper is supplied. No runtime thread trace was performed.
 
 ## 9. Source paths inspected
 
