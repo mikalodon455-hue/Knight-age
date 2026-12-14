@@ -306,3 +306,18 @@ La ruta de personajes existentes queda localizada y reconstruida a nivel cliente
 **Resultado clave:** el cliente no presenta una lista de varios personajes por servidor en este protocolo. Presenta el personaje asociado al servidor elegido y permite entrar a ese servidor. El opcode `0x1B` analizado en el documento de menú es un selector genérico de opciones y no debe confundirse con este roster real.
 
 Queda pendiente confirmar el comportamiento exacto del servidor tras el login y verificar en runtime si el flag `s` y el cache `NRlink_extra` tienen efectos adicionales fuera de los lectores Smali localizados.
+
+
+## Addendum: el selector de servidores también representa el tipo de personaje
+
+Se siguió el uso transversal de `b0/E.q[]` y se encontró una segunda confirmación independiente del significado de sus bytes.
+
+Archivo: `smali/b0/F.smali`.
+
+- `b0/F.f()V` (aprox. líneas 1532–1991) carga exactamente tres imágenes `/iconHead_0.png`, `/iconHead_1.png` y `/iconHead_2.png` en `b0/F.e0:[Ld0/a]`.
+- `b0/F.i(BB)V` (líneas 3871–4862) construye las opciones de servidor. Para cada índice `i`, consulta `b0/E.q[i]`. Si el valor es mayor que `-1`, usa ese valor como índice de `b0/F.e0[]` y asigna la imagen resultante a `LZ/c.h` del control que representa ese servidor.
+- Por tanto, `q[i]` no es un ID opaco de personaje: funciona como índice de uno de los tres iconos de cabeza disponibles. El valor negativo representa ausencia de personaje en esa ranura.
+- La rama no comprueba que el valor sea menor que 3 antes de indexar `e0[]`; el protocolo presupone que el servidor envía solo 0, 1 o 2.
+- `b0/F.e(ILjava/lang/Object;)V` (líneas 1131–1531) maneja la selección de una opción de servidor: cierra/reinicia el transporte, guarda el índice seleccionado en `b0/E.B` y `svselect`, aplica host/puerto con `b0/E.i()`, actualiza la lista con `b0/E.q()` y activa `b0/E.f()`.
+
+Esto confirma que el cliente marca visualmente qué servidores tienen un personaje y qué tipo de avatar está asociado. El siguiente paso de previsualización completa sigue siendo `b0/D.i(r[B])`. La interfaz de `b0/F` es un selector de región/tipo de servidor con iconos de personaje, no una lista de varios personajes dentro del mismo servidor.
