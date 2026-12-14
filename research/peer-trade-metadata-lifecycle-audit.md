@@ -172,3 +172,20 @@ The D=10 selection path o1() initializes register v13 to null, and the common Z0
 The 0x2EE4 row is added by b0/l.t0(), using a Z/K object. Its callback dispatches to b0/l.A(K,true); in the normal branch A() sends outer 0x22 with the selected Z/N.a short, stores the Z/K object, and calls x(true). That can re-enter the D=10 target-action path if x() guards pass. The exact semantic label of that Z/K row is not inferred.
 
 The “Bertukar” row is also created in b0/l.t0(). b0/l.O0() is not the menu builder; its body is unrelated countdown/housekeeping code. Keep the two method names separate in cross-document references.
+
+
+## 10. Auditoría independiente del parámetro x(Z)
+
+El escaneo global del original encuentra diez referencias directas a Lb0/l;->x(Z)V: nueve pasan true y una pasa false. La excepción es b0/l.h():35041: h() inicializa v6=0 en 33027 y no lo vuelve a escribir antes de esa llamada; el branch requiere b0/e.w==1 y un flag booleano activo, que limpia con v6=0 antes de invocar x(v6).
+
+La llamada es alcanzable desde el update global: f0/a.smali:12563–12567 obtiene el controlador Lf0/a.a0:Lh0/k y llama virtualmente Lh0/k.h(). b0/l extiende h0/k y registra su instancia como controlador; cuando a0 contiene b0/l, la dispatch llega a b0/l.h().
+
+En x(false), los dos usos de p1 son comprobaciones iniciales de b0/e.O() y P(). Ambas recorren b0/J.y y buscan entradas Z/X cuyo rectángulo contenga la posición del jugador; ambas exigen Z/X.e, mientras O exige Z/X.f=true y P exige Z/X.f=false. Si existe un trigger compatible y pasan las guardas de E0, se ejecuta su callback Z/X.G.j y x() retorna. Si no se ejecuta callback, x(false) continúa por el cuerpo compartido, por lo que las guardas comunes de objetivo y la posible ruta D=10 siguen siendo alcanzables.
+
+El método w(target) llama x(true), no false. No debe usarse como evidencia del caller false. La rama false tampoco debe describirse como cleanup simple: es un predespacho de triggers rectangulares.
+
+Call-sites exactos:
+- true: b0/l.h():33527, 35370, 35586, 35824, 36206; b0/l.w():47899; b0/l.y():53907; b0/l.A():18887; Z/c.d():2888.
+- false: b0/l.h():35041.
+
+Los fragmentos y hashes para verificar esta auditoría están en research/evidence/section-07j/x-boolean-callers.md. El significado de negocio del flag de h() y de cada Z/X sigue abierto.

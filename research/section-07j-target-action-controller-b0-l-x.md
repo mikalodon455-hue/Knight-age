@@ -15,7 +15,7 @@ Es el despachador central de acción sobre el objetivo actual. No es únicamente
 
 También consulta los triggers `O()/P()` de `b0/e` y la skill seleccionada `p0:LZ/K`.
 
-El parámetro booleano `p1` tiene un efecto concreto: cuando es false ejecuta primero una comprobación/limpieza de botones de los triggers cercanos `O()/P()`; cuando es true salta esa limpieza y continúa con el despacho. No se asigna un nombre semántico más fuerte al parámetro. La búsqueda global de invocaciones directas de x(Z) encontró diez call-sites en Smali y todos pasan true: seis desde h(), uno desde w(), uno desde y(), uno desde A() y uno desde Z/c.d(). No se encontró un caller directo que pase false; por tanto la rama p1=false existe en el método, pero queda sin invocación estática desde los callers decodificados revisados (sin excluir reflexión/código externo no observado).
+El parámetro booleano p1 tiene un efecto concreto: cuando es false ejecuta primero comprobaciones de los triggers rectangulares O()/P(); si encuentra un trigger compatible y pasan las guardas de E0, despacha su callback y retorna; si no, continúa por el flujo común. Cuando es true omite esas comprobaciones iniciales. La búsqueda global encontró diez call-sites directos: nueve pasan true y uno pasa false (b0/l.h():35041). El caller false se alcanza desde el update global f0/a mediante la llamada virtual Lh0/k.h() cuando el controlador activo es b0/l; no es código muerto.
 
 ---
 
@@ -25,7 +25,7 @@ El parámetro booleano `p1` tiene un efecto concreto: cuando es false ejecuta pr
 
 - Comprueba si hay un jugador objetivo `I0` y si la diferencia vertical es grande (48 px o más) junto con una condición de colisión del mapa.
 - En esa situación limpia referencias/ruta y flags del jugador, reinicia `P` y retorna.
-- Si `p1=false`, obtiene los triggers `O()` y `P()`; si hay uno visible pero no existe objetivo mob válido (o el mob tiene tipo 0), cierra el control `Z/c` asociado.
+- Si `p1=false`, obtiene los triggers O() y P(); si encuentra uno que contiene la posición del jugador y pasan las guardas de E0, ejecuta el callback Z/c asociado y sale; si no, sigue al despacho común.
 - Si el mapa está en el ID especial 51 y hay un objeto `H0` seleccionado, puede salir sin ejecutar la acción general.
 - Comprueba estados de movimiento/acción del jugador y si hay una acción de habilidad ya en curso.
 
@@ -245,6 +245,44 @@ La selección de un callback 0x2B6B envía outer -30 con byte 0x40, int32 peer I
 - Callback 0x1AF37 crea un submenú local con IDs 0x1AF2D, 0x1AF2E y 0x1AF2F. En Z/c.d(), el packed-switch 0x1AF2E mapea 0x1AF2E a outer -15 sin payload y 0x1AF2F a outer -16 sin payload; 0x1AF2D no tiene branch en el dispatcher Z/c.d() inspeccionado. No se asigna nombre de negocio a estos comandos.
 
 
+### 2.11. Auditoría del booleano x(Z) y ruta false desde el update global
+
+El escaneo de todas las clases Smali encontró diez referencias exactas a Lb0/l;->x(Z)V:
+
+| Call-site | Argumento |
+|---|---|
+| b0/l.h():33527 | true |
+| b0/l.h():35041 | false |
+| b0/l.h():35370 | true |
+| b0/l.h():35586 | true |
+| b0/l.h():35824 | true |
+| b0/l.h():36206 | true |
+| b0/l.w():47899 | true |
+| b0/l.y():53907 | true |
+| b0/l.A():18887 | true |
+| Z/c.d():2888 | true |
+
+En b0/l.h(), el registro v6 se inicializa a 0 y no vuelve a escribirse antes del call-site 35041. Bajo la rama b0/e.w==1 y cuando el flag booleano de la posición seleccionada está activo, el método limpia ese flag con v6=0 y llama x(v6). Por tanto es una invocación false real.
+
+No es código muerto: f0/a.smali:12563–12567 llama virtualmente Lh0/k;->h()V sobre el controlador global. b0/l extiende h0/k y su constructor registra la instancia como controlador activo; cuando esa instancia es b0/l, la llamada virtual despacha a b0/l.h(). La llamada del update global está condicionada a que b0/y.a sea false y m/b.I sea null.
+
+#### Qué hace x(false)
+
+El parámetro p1 solo se consulta en dos bloques iniciales de x():
+1. consulta b0/e.O(); si devuelve una entrada Z/X compatible y las guardas de E0 permiten la acción, ejecuta el callback Z/X.G.j (Z/c.d) y sale;
+2. si no, consulta b0/e.P() con la misma lógica; si encuentra una entrada compatible, ejecuta su callback y sale.
+
+O() y P() recorren b0/J.y. Ambos comparan la posición del jugador con el rectángulo de la entrada (a..c, b..d), requieren la bandera e; O() exige además f=true y P() exige f=false. También verifican el estado de la entrada Z/G asociada. Si ninguno de los callbacks se ejecuta, x(false) continúa por el cuerpo común y todavía puede alcanzar la ruta D=10 según sus otras guardas.
+
+No etiqueto estos registros como “botones” ni asigno un significado de negocio a cada Z/X: la evidencia demuestra disparadores rectangulares con callbacks, no su propósito final. La rama false no es un simple cleanup.
+
+#### Límites
+
+- El valor false se observa en un solo call-site directo, desde h().
+- La semántica exacta del flag que activa h():35041 y de cada Z/X permanece abierta.
+- El flujo false puede retornar temprano por O/P o continuar a la lógica compartida; no se afirma que cada tick abra D=10.
+
+
 ---
 
 ## 3. Paquetes de red observados en el flujo
@@ -266,7 +304,7 @@ Los nombres de negocio de los paquetes de jugador y de cada ID de objeto quedan 
 ## 4. Relación con el update global
 
 - `b0/l.g()` decide cuándo activar autoacción y puede llamar a `w(target)`.
-- `w(target)` marca el objetivo, crea el efecto de selección y llama a `x(false)`.
+- `w(target)` marca el objetivo, crea el efecto de selección y llama a `x(true)`.
 - `x(true)` también es invocado desde rutas de skill/estado que necesitan forzar el despacho.
 - La rama mob activa `a3`, que vuelve a ser consumida por el update global.
 - `b0/e.O0()` procesa la animación/movimiento y la secuencia de habilidad después de que este controlador elija la acción.
@@ -281,7 +319,7 @@ El flujo completo es, por tanto, selección `w` → validación `T/q` → despac
 2. Seguir el opcode 33 para confirmar las acciones remotas de cada plantilla `Z/A`.
 3. Seguir el opcode -20 y la respuesta para confirmar el resultado de recoger cada ID `Z/q`.
 4. Los formatos outbound y handlers inbound del cliente para 0x2B68, 0x2B69, 0x7D3/0x7D4 y 0x1AF37 están mapeados en §2.10; quedan pendientes los significados de negocio y la correlación/resultado del servidor (el cliente no tiene rama inbound -80/1 ni correlación peer en -59).
-5. Callers de x(Z) contrastados: diez invocaciones directas, todas con true; no se encontró call-site false. La rama false queda sin caller estático conocido.
+5. Callers de x(Z) contrastados en el Smali original: diez invocaciones directas, nueve con true y una con false en b0/l.h():35041. La llamada false se ejecuta desde el update global f0/a mediante Lh0/k.h(); ver §2.11.
 6. La ruta de skill se conecta con `b0/e.G0()`, `v0()`, `e1()` y `u0()`, ya documentados en Sección 07A; falta integrar los productores de cada skill y sus tablas de datos.
 7. El render/input de D=10 y la dispatch path de Z/c están cubiertos en §2.10; quedan fuera otros menús genéricos que reutilizan el framework LZ/c.
 
