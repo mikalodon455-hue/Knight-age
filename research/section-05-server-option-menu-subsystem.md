@@ -191,3 +191,19 @@ La revisión transversal de `a0/a.n` encontró más rutas que alimentan el mismo
 Referencias: `a0/a.smali` opcode `0x07` alrededor de líneas 21080–21320; opcode `0x21` alrededor de 37120–37240; opcode `0x39` alrededor de 32040–32080; opcode `0x1B` alrededor de 35422–35495. `f0/a.smali` callback `e` alrededor de 12853–15356, especialmente eventos `0xD8E48`, `0x15AF1`, `0x15AF4` y `0x15AF5`. `a0/b.smali` método `Y(III)` alrededor de 4646–4685 demuestra el formato de salida `opcode 0x16 + 3 bytes`.
 
 Esta comparación añade una distinción importante: las rutas `0x07`, `0x21` y `0x39` convergen en el mismo widget, pero sus callbacks terminan en acciones de mundo/entidad mediante opcode `0x16`. La ruta `0x1B` es diferente: usa un payload `short` y devuelve el mismo opcode `0x1B`. Eso conserva su condición de candidato, pero no basta para atribuirle selección de personajes.
+
+
+## 5B. Límites del parser y condiciones de apertura
+
+El conteo del opcode `0x1B` se lee con `DataInputStream.readByte()`, no `readUnsignedByte()`. Por tanto, en el cliente es un byte con signo y el bucle solo itera mientras el contador sea mayor que cero. No hay validación explícita de rango, límite de longitud de etiqueta ni comprobación de que el paquete contenga exactamente el número esperado de pares antes de cada lectura; una lectura truncada cae en el manejo de excepciones del dispatcher.
+
+La llamada `b0/t.e(lista)` ejecuta primero `c(lista)` y después pone `j=true`. Dentro de `c`:
+- si `a=true` (ya hay un menú activo), retorna sin reemplazar el contenido; `e` todavía pone `j=true` al volver;
+- reinicia flags de scroll/gesto y vacía colecciones auxiliares;
+- si la lista está vacía, retorna antes de almacenar el contenido y activar el menú; `e` vuelve a poner `j=true`, pero el flag `a` no pasa a activo;
+- si hay exactamente un elemento cuya etiqueta coincide con `LZ/Y.u2`, ejecuta directamente `Z/c.d()`, desactiva el menú y llama `b0/H.c()` en vez de presentar la lista;
+- en el caso normal, guarda la colección en `b`, prepara el arreglo de posiciones `y`, calcula el área/scroll y finalmente activa `a=true`.
+
+El toque/confirmación de una fila se procesa en `b0/t.f()`: al cumplirse el estado de selección y el contador interno `r`, obtiene `b[c]` y llama `Z/c.d()`. Ese método despacha el evento y payload al callback de la opción. La actualización `f0/a` llama `b0/t.f()` antes de `b0/t.g()`; el dibujo ocurre desde `g0/e` cuando `a=true`. Por ello, el modo `j=true` aplicado por `e` no elimina el callback de toque que se ejecuta en `f`; solo altera ramas del procesamiento de navegación/gestos de `g`.
+
+Estos comportamientos delimitan las rutas de lista vacía, reemplazo de menú, opción única especial, selección por toque y error de lectura. No atribuyo a `LZ/Y.u2` un texto visible concreto sin resolver la constante.
