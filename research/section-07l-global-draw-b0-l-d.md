@@ -208,7 +208,7 @@ El update de estas instancias está documentado en 07E; este documento cubre la 
 - `Z/f.d(canvas)`: dibuja los efectos `Z/h` de las cuatro colecciones; cada singleton representa una categoría de efecto.
 - `b0/u.v(canvas)`: renderer de mob; el update base/overrides está en 07B–07C.
 - `Z/V.a(canvas)`, `Z/z.c0/l1(canvas)`, `Z/m.h(canvas)`, `Z/G.a(canvas)`: renderers de objetos/activadores de mapa ya referenciados en 07D.
-- `b0/e.n0/c0/f0/l0/k0/j0(...)`: capas de jugador/entidad. El contrato de llamada y sus condiciones se identifican aquí, pero la función grande `b0/e.c0(La0/b;)` (23328–27109) y sus renderers de equipo/efectos todavía requieren análisis completo separado; no se declara cerrada la parte de entidad con este resumen.
+- `b0/e.c0(La0/b;)` y sus helpers directos `g0/e0/f0/l0/k0/o0`: reconstruidos de extremo a extremo en **07L-A** (`section-07l-a-entity-renderer-b0-e-c0.md`). Esa unidad ya está COMPLETADA; no debe quedar listada como pendiente. La cobertura de `b0/e.n0()` está en 07L-C; `b0/e.j0()` en 07L-D. Los contratos de capas restantes deben consultarse en sus subdocumentos correspondientes, sin duplicar sus análisis.
 
 ---
 
@@ -242,9 +242,9 @@ La función termina después de esas capas; no realiza envíos de paquetes de ju
 - `d0` dibuja un indicador en el borde para un objetivo fuera de la zona visible; `r0` dibuja una barra inferior proporcional a `b0/e.Q`.
 
 ### Pendiente para cerrar 07L
-1. Reconstruir `b0/e.c0(La0/b;)` completo y sus helpers directos de render.
-2. Reconstruir `b0/e.n0/f0/l0/k0/j0` en la medida en que se usan desde el render global, y clasificar qué capas son cuerpo, equipo, barras o efectos sin inferir por nombres ofuscados.
-3. Revisar la composición de `h0/k.d(canvas)` y `Lf0/a.s/x(canvas)` solo hasta el contrato que afecta al mundo; no duplicar el framework UI genérico.
-4. Verificar el caller externo de `b0/l.d()` en el hilo de render y si existen estados donde el draw no sigue a `g()`.
+1. ~~Reconstruir `b0/e.c0(La0/b;)` completo y sus helpers directos de render.~~ **COMPLETADO en 07L-A**.
+2. ~~Reconstruir `b0/e.n0/f0/l0/k0/j0` en la medida en que se usan desde el render global.~~ **COMPLETADO por subunidades 07L-A, 07L-C y 07L-D**, con referencias cruzadas a las demás capas.
+3. Revisar la composición de `h0/k.d(canvas)` y `Lf0/a.s/x(canvas)` solo hasta el contrato que afecta al mundo; no duplicar el framework UI genérico. **Pendiente de frontera con Sección 02.**
+4. Verificar el caller externo de `b0/l.d()` en el hilo de render y si existen estados donde el draw no sigue a `g()`. **Pendiente de frontera con Sección 02.**
 
-**Estado:** investigación de la función raíz avanzada y sus helpers propios documentados, pero **Sección 07L permanece ABIERTA** hasta completar los renderers de entidad y el caller externo. No se ha modificado el APK ni ejecutado el juego.
+**Estado:** los renderers específicos de entidad y las subunidades 07L-A…07L-N están documentados; **Sección 07L permanece ABIERTA únicamente para la integración con el ciclo externo de render y los contratos mínimos del framework**, sujetos a la coordinación de frontera con Sección 02. No se ha modificado el APK ni ejecutado el juego.
