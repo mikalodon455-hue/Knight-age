@@ -163,7 +163,7 @@ Counts below are generated from the 580 files in `decoded-original/smali/`. Pack
 
 ## 5. Whole-client dependency outline
 
-The currently confirmed high-level path is. The authentication/character-creation branch and map snapshot are expanded in [startup-server-login-flow.md](startup-server-login-flow.md):
+The currently confirmed high-level path is shown below. The authentication/character-creation branch and map snapshot are expanded in [startup-server-login-flow.md](startup-server-login-flow.md).
 
 ```text
 Android launcher
