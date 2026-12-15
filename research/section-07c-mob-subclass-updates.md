@@ -211,3 +211,8 @@ The key distinction is now explicit: `m/n` is a moving projectile that may apply
 ## Follow-up from Section 27 — outer -4 / outer -112 dispatch clarified
 
 [Section 27 evidence](evidence/section-27/mixed-target-outer-minus4.md) corrects the working classification: the mixed mob/player `L0/M0` target-list event is inbound outer -4. Outer -112 is a separate mode-0/mode-1/boolean handler and does not populate those arrays. The local -4/+0x43 sender branch in `b0/e.u0()` requires both target vectors, while the method constructs one or the other; no other -4 sender was found.
+
+
+## Follow-up from Section 28 — special actor damage arrays traced
+
+[Section 28 evidence](evidence/section-28/special-multitarget-actor-modes.md) maps the array-bearing modes for outer 0x65/0x66 and the `b0/x` / `b0/s` consumers. These paths resolve player IDs plus long amounts, store them on actor controllers, and later call `b0/e.z` at animation-state gates. Non-array transitions, mode names, and the exact upstream opcode for every `b0/s.l1` caller remain open.
