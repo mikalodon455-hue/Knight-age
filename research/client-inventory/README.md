@@ -1,0 +1,32 @@
+# Original client inventory
+
+This folder contains an independent, evidence-based inventory of the original Chú Bé Rồng Online 2.5.0 APK. It is not a modification or optimization of the client.
+
+**Reference APK:** package `com.bluedragonss.boysss`, version `2.5.0` (versionCode `292`), SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+## Documents
+
+1. [Original APK structural inventory](original-apk-structural-inventory.md) — APK/DEX/Smali counts, manifest, permissions, all top-level Smali group counts, native/dynamic-loader scan and assets.
+2. [Embedded Android integrations](embedded-android-integrations.md) — Play Billing, game purchase handoff, DataTransport/CCT telemetry backend, permission callsites and third-party package families.
+3. [Smali call-graph reconnaissance](original-smali-callgraph-reconnaissance.md) — static class-to-class invocation graph, high-connectivity hubs and architecture implications.
+4. [External web navigation](external-web-navigation.md) — ACTION_VIEW helper, static external URL references and the dynamic username query.
+5. [Audio subsystem](audio-subsystem.md) — MediaPlayer/SoundPool loading, all packaged sound/music metadata, playback callsites and missing-but-referenced sound IDs.
+
+## Evidence and limits
+
+- Source artifact: original analysis artifact ID `16835765677`, workflow run `49443539419`.
+- DEX class definitions: 580, verified from the DEX header and Apktool output. REA/JADX reports 562; that undercount is recorded as an unresolved tool discrepancy.
+- No APK, Smali or workflow code was changed.
+- All claims are static unless a document explicitly says otherwise. Packaged code and a reachable static callsite do not prove that a path runs in a normal session.
+- The folder is a growing inventory, not a declaration that the whole client is already understood.
+
+## Coverage still required
+
+- Complete first-party class/method map for all 580 class definitions.
+- Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
+- Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
+- Full callsite map for dynamic audio IDs and complete music scene/state semantics.
+- Remaining custom binary asset formats, including map/font/effect descriptors, with loader schemas.
+- Runtime verification of static hypotheses using the original client, where possible.
+
+Use the original APK hash above when comparing any evidence. Do not mix the original APK with the optimized test APK or infer runtime behavior from the optimized artifact.
