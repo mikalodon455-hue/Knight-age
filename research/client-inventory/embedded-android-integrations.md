@@ -156,7 +156,7 @@ The following top-level Smali families contain direct library identifiers and sh
 | `t/*` | `EventInternal`, `EncodedPayload`, `TransportContext`, `ClientMetrics` and dropped-event model fields | DataTransport event/model classes. |
 | `w/*` | `REASON_UNKNOWN`, `MESSAGE_TOO_OLD`, `CACHE_FULL`, `PAYLOAD_TOO_BIG`, `MAX_RETRIES_REACHED` | DataTransport dropped-event reason enum. |
 | `X/*`, `U/*`, `q/*` | `com.google.firebase.encoders.proto.Protobuf`, field descriptors, encoding strategies and `Encoding` | Protobuf/Firebase encoder support. |
-| `E/*`, `H/*`, `G/*` | `GoogleApiAvailability`, `GmsClient`, `IGmsServiceBroker`, Google certificate checks and API callback handlers | Google Play Services support code. |
+| `E/*`, `H/*`, most of `G/*` | `GoogleApiAvailability`, `GmsClient`, `IGmsServiceBroker`, Google certificate checks and API callback handlers | Mostly Google Play Services support code; exceptions `G/i` and `G/m` also contain the game's socket reader/writer Runnable modes. |
 | `androidx/*` | AndroidX activity, lifecycle, core, saved-state and parcelization types | Mostly AndroidX support code; exception `androidx/activity/a` is a dual-use synthetic Runnable that also contains the game's TCP socket-connect routine (see §10). |
 | `com/android/vending/billing/*` | `IInAppBillingService`, `InapV3`, `AndroidInappBilling` | Play Billing AIDL/wrapper integration. |
 
@@ -200,7 +200,7 @@ The top-level `androidx/` folder must not be classified wholesale as third-party
 - Constructor `(Lg0/b; String; int)` stores the game's `g0/b` transport object, host string and port.
 - The second constructor is called directly from `g0/b.f(port, host)`. That method first checks connection/pending flags and a 50 ms retry gate, clears/closes the prior connection, then starts a new Thread around this Runnable.
 - In the network mode, `androidx/activity/a.run()` calls its `a(port, host)` method. That method creates `new Socket(host, port)`, enables TCP keepalive, wraps the socket streams in `DataOutputStream` and `DataInputStream`, and stores them on `g0/b`.
-- After stream setup it starts two threads: `G/m` (mode 2), which drains the outgoing `Vector` of `LY/a` messages and writes them through `g0/b.a(...)`; and `G/i` (mode 4), which handles the incoming socket stream/frame path.
+- After stream setup it starts two threads: `G/m` (mode 2), which drains the outgoing `Vector` of `LY/a` messages and writes them through `g0/b.a(...)`; and `G/i` (mode 4), which handles the incoming socket stream/frame path. Both are multi-mode Runnable classes with other synthetic constructor/mode branches, so only the specified mode is attributed to the game transport.
 
 This is the game's TCP transport connection path, not an AndroidX networking feature and not the CCT HTTP telemetry path. The class's AndroidX package path does not make all of its methods AndroidX support code. The reason both code paths share this class descriptor is not established from Smali; its methods must be classified individually.
 
@@ -211,3 +211,13 @@ Static connection details:
 - Socket/stream construction failures are caught as `IOException` and printed; runtime behavior after a failed stream setup depends on later `g0/b` state checks.
 
 This section only identifies the connection-thread entry point and its worker roles. It does not duplicate the separate packet framing/encryption/opcode analysis.
+
+
+### Mixed-use classes in the `G/` namespace
+
+The `G/` directory is also mixed-use. In addition to Google Play Services classes:
+- `G/m` has a constructor taking `g0/b` that sets Runnable mode 2, allocates a `Vector` and runs the outgoing game-message queue while `g0/b.e` is true and the connection is in its send-enabled state.
+- `G/i` has a constructor taking mode 4 and `g0/b`; that mode loops while the socket wrapper reports active, reads a frame into `LY/a`, handles the special opcode `-0x1b` through its key/handshake method, and sends other messages to `La0/a.n()` for game packet dispatch.
+- Both classes have additional mode-specific branches. Do not label the whole class or package as game code solely because one mode is used by the game, and do not label it pure GMS solely because other modes reference Google APIs.
+
+This is another reason to classify the DEX by exact constructor, mode and method path rather than package prefix alone.
