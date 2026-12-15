@@ -180,6 +180,7 @@ Top-level asset groups:
 | `music` | 3 | Music assets. |
 | `myfont` | 7 | Font assets. |
 | `mymap` | 6 | Map-related files; formats/records still need decoding. |
+| `info.txt` | 1 | Root-level text asset; contents still need inspection. |
 
 The scale trees are not identical: for example, `x3` contains 265 files in `mapBackGround` and 856 in `t`; `x4` contains 265 `mapBackGround` files but no `t` directory in this artifact. Do not assume these folders map one-to-one to server opcodes until the loader and file formats are traced.
 
