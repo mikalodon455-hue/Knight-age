@@ -91,7 +91,7 @@ Because normal helper-created files use the suffix `2.5.0`, the cleanup loop can
 - `b0/E.e(ILjava/lang/Object;)`: invoked in server-selection / connection-transition handling after the socket wrapper is closed and connection flags are reset.
 - `b0/E.e(ILjava/lang/Object;)`: a second callback branch invokes cleanup before updating server-selection state.
 - `b0/y.e(ILjava/lang/Object;)`: invokes cleanup in a UI/game callback branch associated with the `levelScreenKN` state.
-- `a0/a.n(LY/a;)`: invokes cleanup in a server-message branch before writing `clienttype` and `lastZoomlevel`.
+- `a0/a.n(LY/a;)`: inbound outer opcode `-0x5c` (decimal -92) reads a client-type byte, invokes cleanup when `NRdataVersion` exists, then writes `clienttype` and `lastZoomlevel`.
 
 These callsites show that cleanup is not only an app-install event; it can occur during server selection and in response to a server-driven client state transition. The exact user-visible meaning of every trigger remains to be mapped.
 
