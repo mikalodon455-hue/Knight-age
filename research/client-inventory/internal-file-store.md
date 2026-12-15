@@ -35,7 +35,7 @@ The following literal keys were found at first-party callsites of `LM/a.C/D/E/Y/
 | `NRlink3` | Byte-array server-link/config data. |
 | `NRlink_extra` | Additional byte-array server-link/config data. |
 
-The login UI `h0/d` and game/account UI `b0/y` read/write `acc`, `pass` and `check`; `b0/E` reads/writes `svselect` and stores `NRlink3` / `NRlink_extra`.
+The login UI `h0/d` reads/writes `acc`, `pass` and `check`; `b0/y` contains a logout/clear branch that blanks `acc` and `pass`. `b0/E` reads/writes `svselect` and stores `NRlink3` / `NRlink_extra`.
 
 ### Local options and display state
 
@@ -131,7 +131,9 @@ In one resource-update method, the client writes `NR_part` and `NR_skill`, then 
 - `h0/d.<init>()` reads `acc`, `pass` and `check` and populates the login form fields/checkbox state.
 - `h0/d.k()` writes the selected checkbox state, lowercases and trims both entered strings, and saves them under `acc2.5.0` and `pass2.5.0` when remember is enabled. When remember is disabled it writes empty strings to both keys.
 - `b0/E` and `M/a.V(LY/a;)` read the stored account/password for login/server actions.
-- `M/a.e()` reads these values before its cleanup pass and rewrites them afterward, so the cleanup deliberately retains the saved login state.
+- `b0/y.e(...)` event `0x2723` closes the connection and writes empty strings to both `acc` and `pass`, then clears the login password field.
+- `a0/a.j(LY/a;)` can also clear `acc` and `pass` when `h0/d.y` is true after a server response; otherwise it clears a server-specific `acc{serverId}` key.
+- `M/a.e()` reads the saved values before its cleanup pass and rewrites them afterward, so that routine deliberately retains the saved login state.
 
 The stored password is therefore not byte-for-byte identical to the user's input if the input contained uppercase characters or surrounding whitespace; the code normalizes it to lowercase/trimmed form before saving. The file helper then writes those normalized bytes as UTF-8 without an app-layer encryption step.
 
