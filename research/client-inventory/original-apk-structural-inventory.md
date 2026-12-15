@@ -252,3 +252,8 @@ The decoded `res/` tree contains 218 files: 134 XML, 82 PNG, one extensionless f
 7. Mark each item confirmed/probable/unknown and record exact original Smali path/method evidence.
 
 This document is intentionally a structural baseline. It does not claim that the client has been fully understood; that remains the overall project objective.
+
+
+### First-party Android component boundary
+
+A Smali inheritance scan found no first-party subclass of `android.app.Service`, `IntentService` or `BroadcastReceiver`. The only manifest-declared Service/Receiver components belong to Google DataTransport scheduling/backend discovery. The game itself is launched through `com.blue.dragonball.MainActivity`; the other manifest-declared activities are Play Billing proxy activities and Google Play Services' `GoogleApiActivity`. This is a static class/manifest observation and does not rule out runtime-created threads or dynamically registered receivers.
