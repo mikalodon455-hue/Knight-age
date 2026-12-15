@@ -1500,6 +1500,6 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 **Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.1.
 
 - `b0/y.E()` opens radar `b0/A`; when its local nearby list is empty it first sends outer `0x7f`, byte `0` (via `a0/b.d(0,-1)`).
-- Incoming outer `0x7f` is handled by `M/a.S`; first byte is submode. Mode 0 reads a short count and radar records: two shorts, four bytes, a conditional actor/coordinate block, two UTF strings, three bytes, then a count of `Z/o` subrecords (each parsed by `a0/a.u` plus one byte). It constructs `b0/r` entries and associated `b0/e`/`b0/u` data, then calls `b0/A.j(list,0)` and `b0/A.f()`.
+- Incoming outer `0x7f` is handled by `M/a.S`; first byte is submode. Mode 0 reads a short count and radar records: two shorts, four bytes, a conditional actor/coordinate block, two UTF strings, three bytes, then a count of `Z/o` subrecords (each parsed by `a0/a.u` plus one byte). It constructs `b0/r` entries and associated `b0/e`/`b0/u` data, then calls `b0/A.j(list,activeCount)` and `b0/A.f()`. The activeCount argument is incremented for each record whose j byte is greater than zero.
 - Mode 1: short record ID + byte updates `b0/r.k`; mode 2: short record ID + byte updates `b0/r.j` and active count; mode 3: short record ID + two bytes updates `b0/r.b/c`; mode 4: int entity ID + short + byte updates `b0/e.d4/h4` for the matching entity.
 - The raw field meanings remain partially opaque; do not infer names/semantics from the radar UI alone.
