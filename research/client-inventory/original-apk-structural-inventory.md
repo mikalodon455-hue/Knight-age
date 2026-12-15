@@ -180,11 +180,11 @@ Top-level asset groups:
 | `music` | 3 | Music assets. |
 | `myfont` | 7 | Font assets. |
 | `mymap` | 6 | Map-related files; formats/records still need decoding. |
-| `info.txt` | 1 | Root-level text asset; contents still need inspection. |
+| `info.txt` | 1 | 130-byte file identified by `file` as a RAR v4 archive despite its `.txt` extension; its embedded member name is `info_4.txt`. No direct Smali reference found. |
 
 The scale trees are not identical: for example, `x3` contains 265 files in `mapBackGround` and 856 in `t`; `x4` contains 265 `mapBackGround` files but no `t` directory in this artifact. Do not assume these folders map one-to-one to server opcodes until the loader and file formats are traced.
 
-The 87 extensionless files were checked by their leading bytes; none matches common PNG, RIFF, ZIP, ELF, XML or JSON signatures. Their paths partition exactly as follows:
+The 87 extensionless files were checked by their leading bytes; none matches common PNG, RIFF, ZIP, ELF, XML or JSON signatures. Separately, the root-level `assets/info.txt` is a 130-byte RAR v4 archive (signature `Rar!\x1A\x07\x00`) with an embedded member name `info_4.txt`; extraction tooling is unavailable in this environment, and no direct Smali reference to either name was found. Their paths partition exactly as follows:
 
 - 77 files named `data` under `x1/effectdata`, `x2/effectdata`, `x3/effectdata` and `x4/effectdata` (19, 19, 20 and 19 respectively).
 - Six files under `mymap/`: three map records (`39`, `40`, `41`) of 706 bytes each and three `mapTable*` records of 50–80 bytes.
