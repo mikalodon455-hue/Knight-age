@@ -199,3 +199,101 @@ No implementar todavía una distribución de recursos basada solo en el nombre d
 ## Estado
 
 Análisis estático del APK original. No se modificó el APK, Smali ni workflow. No se capturó una transferencia real, por lo que el formato exacto del path enviado por el servidor y las reglas de actualización de recursos siguen sin confirmación runtime.
+
+
+## 7. Otras familias persistentes de datos del juego
+
+El helper `M/a.C(String)` no se usa solo para imágenes. En el APK original se encontraron lectores y escritores de conjuntos binarios que también viven en el directorio privado de la aplicación y usan el mismo sufijo `2.5.0`.
+
+### 7.1 Tablas NR_* y marcadores de versión
+
+El inicializador de `b0/l` lee cuatro marcadores de un byte mediante `M/a.C`:
+
+| Archivo privado | Campo de versión en memoria |
+|---|---|
+| `NRdataVersion2.5.0` | `Lb0/l;->Z1:B` |
+| `NRmapVersion2.5.0` | `Lb0/l;->a2:B` |
+| `NRskillVersion2.5.0` | `Lb0/l;->b2:B` |
+| `NRitemVersion2.5.0` | `Lb0/l;->c2:B` |
+
+Los datos relacionados que el cliente lee y analiza desde caché incluyen:
+
+| Clave privada (antes del sufijo) | Consumidor observado |
+|---|---|
+| `NR_dart` | `b0/l.w0()` |
+| `NR_arrow` | `b0/l.v0()` |
+| `NR_effect` | `b0/l.x0()` |
+| `NR_image` | `b0/l.R()` |
+| `NR_part` | `b0/l.R()` |
+| `NR_skill` | `b0/l.z0()` |
+| `NRmap` | parser de datos en `a0/a.j()` |
+| `NRskill` | parser de datos en `a0/a.j()` |
+| `NRitem0`, `NRitem1`, `NRitem100`, `NRitem101` | `a0/a.j()` vuelve a abrirlos y los entrega a `a0/a.h()` |
+
+Los escritores encontrados son:
+
+- `a0/a.a(DataInputStream)`: lee el byte de versión `NRdataVersion` y persiste `NR_dart`, `NR_arrow`, `NR_effect`, `NR_image`, `NR_part` y `NR_skill`.
+- `a0/a.j(LY/a;)`: en ramas de datos concretas persiste `NRmap` + `NRmapVersion` y `NRskill` + `NRskillVersion`.
+- `a0/a.h(DataInputStream, boolean)`: persiste los bloques `NRitem0`, `NRitem1`, `NRitem100`, `NRitem101` y `NRitemVersion`.
+
+Esto demuestra que la actualización de datos del juego no depende exclusivamente del paquete de archivos -74: hay ramas de protocolo separadas que actualizan tablas con claves lógicas propias.
+
+### 7.2 Formato de los bloques NR
+
+`M/a.P(DataInputStream)`, usado por `a0/a.a()`, lee un int32 de longitud, crea el array y realiza una llamada a `DataInputStream.read(byte[])`. No comprueba el valor devuelto por esa lectura. En cambio, algunos caminos de `a0/a.h()` y `a0/a.j()` reconstruyen el bloque restante con `available()` + `readFully()` antes de guardarlo.
+
+Los lectores de `b0/l` envuelven cada archivo `NR_*` en `ByteArrayInputStream` y `DataInputStream`, y parsean registros/arrays para poblar estructuras de memoria. El contenido no es una imagen PNG: son tablas binarias estructuradas que alimentan los modelos del cliente.
+
+No se asigna todavía semántica completa a cada campo de esas tablas; los nombres de archivo y los métodos consumidores están confirmados, pero los esquemas deben documentarse por separado.
+
+### 7.3 Otras claves persistentes identificadas
+
+Además de las familias anteriores, se observaron estas escrituras a través de `M/a.Y`:
+
+- `NRlink3` y `NRlink_extra` en `b0/E.m(String)` y `b0/E.p()`.
+- `ImageSource` en `b0/o.b()`.
+- `area_select` en `b0/F.e(ILjava/lang/Object;)`.
+- Claves construidas con un ID numérico en `M/a.V(LY/a;)`.
+- `x{h}bgItem{id}` y `x{h}Small{id}` en ramas de `a0/a.n(LY/a;)`, para valores de escala `h>1`.
+- `x{h}blend{id}layer{layer}` en `M/a.c(Ld0/a;II)`, que comprime a PNG una imagen compuesta y la guarda en caché.
+
+Estas claves comparten el mismo mecanismo de escritura y sufijo `2.5.0`; no todas son recursos gráficos. Algunas son tablas binarias, listas/configuración o preferencias.
+
+### 7.4 Caché de imágenes compuestas por capas
+
+`M/a.c(Ld0/a;II)` produce un bitmap transformado, lo comprime como PNG y lo guarda mediante `M/a.Y` con una clave `x{h}blend{id}layer{layer}`.
+
+`M/a.d(short, Ld0/a;)` recorre las capas registradas en `Lb0/J;->A`:
+- comprueba la caché en memoria `Lh0/a;->m`;
+- intenta cargar el archivo privado `x{h}blend{id}layer{layer}2.5.0`;
+- si no existe, genera el bitmap combinado mediante `M/a.c()` y lo guarda;
+- inserta el resultado en la tabla de imágenes en memoria.
+
+Esto es una caché derivada local, distinta de los archivos que llegan directamente del servidor.
+
+### 7.5 Payloads de imagen por ID y variantes de pantalla
+
+- `M/a.V(LY/a;)` contiene una rama que lee un discriminador, un int32 de ID, un short de longitud y los bytes; persiste el contenido bajo la clave decimal del ID (más `2.5.0`). El consumidor concreto de esa familia aún debe clasificarse.
+- `a0/a.n(LY/a;)` tiene ramas que guardan imágenes de elementos de fondo como `x{h}bgItem{id}` y pequeñas imágenes como `x{h}Small{id}`, solo cuando `h>1`.
+- Estas familias están versionadas por el sufijo del cliente y se almacenan en el mismo directorio privado plano.
+
+No asumir que todos estos archivos se entregan por el subcomando -74. Algunos se escriben en otros branches de `a0/a.n()` o en handlers distintos.
+
+## 8. Modelo de almacenamiento resultante
+
+La evidencia estática permite separar, al menos, cuatro clases:
+
+1. **Assets estáticos del APK:** `assets/x{h}/...`, `assets/mymap/`, `assets/mapBackGround/`, audio, fuentes y datos empaquetados.
+2. **Recursos binarios/imágenes descargados:** archivos privados con clave basada en escala, basename o ID, y sufijo `2.5.0`.
+3. **Tablas de datos versionadas:** claves `NR_*` y marcadores `NR*Version`, parseadas a arrays/objetos en memoria.
+4. **Cachés derivadas y preferencias:** blends de imágenes, `bgItem`, `Small`, `ImageSource`, `NRlink*`, `area_select` y preferencias de servidor/cuenta.
+
+El código comparte un único almacén de archivos privados para estas categorías. La limpieza `M/a.e()` elimina la mayoría de las claves salvo la pequeña lista de preferencias preservadas; por ello puede borrar recursos, tablas y marcadores de versión al mismo tiempo.
+
+## 9. Ampliación de preguntas abiertas
+
+- ¿Qué opcodes y condiciones exactas solicitan/entregan cada familia `NR_*`? El lector/escritor y la clave están trazados; falta congelar el esquema de cada mensaje.
+- ¿Qué consume el payload almacenado por ID decimal en `M/a.V()`?
+- ¿Qué ramas de `a0/a.n()` originan `bgItem` y `Small`, y cómo se relacionan con el mapa/escenario?
+- ¿Los archivos `NR_*` se actualizan de forma atómica o pueden quedar mezclados entre versiones si una transferencia falla?
+- ¿La versión del cliente `2.5.0` es el único namespace de caché o existe un mecanismo de migración entre versiones?
