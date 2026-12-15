@@ -7,10 +7,12 @@ This folder contains an independent, evidence-based inventory of the original Ch
 ## Documents
 
 1. [Original APK structural inventory](original-apk-structural-inventory.md) — APK/DEX/Smali counts, manifest, permissions, all top-level Smali group counts, native/dynamic-loader scan and assets.
-2. [Embedded Android integrations](embedded-android-integrations.md) — Play Billing, game purchase handoff, DataTransport/CCT telemetry backend, permission callsites and third-party package families.
+2. [Embedded Android integrations](embedded-android-integrations.md) — Play Billing handoff, opcode 0x72, Google DataTransport/CCT backend, permission callsites and mixed-use dependency classes.
 3. [Smali call-graph reconnaissance](original-smali-callgraph-reconnaissance.md) — static class-to-class invocation graph, high-connectivity hubs and architecture implications.
-4. [External web navigation](external-web-navigation.md) — ACTION_VIEW helper, static external URL references and the dynamic username query.
-5. [Audio subsystem](audio-subsystem.md) — MediaPlayer/SoundPool loading, all packaged sound/music metadata, playback callsites and missing-but-referenced sound IDs.
+4. [External web navigation](external-web-navigation.md) — ACTION_VIEW helper, static external URL references and dynamic callback event IDs.
+5. [Audio subsystem](audio-subsystem.md) — MediaPlayer/SoundPool loading, all packaged sound/music metadata, playback callsites, missing-but-referenced sound IDs and effect throttling.
+6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys, downloaded resource caches and cleanup/preservation behavior.
+7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot currency checks and timed background worker; exact feature semantics remain unresolved.
 
 ## Evidence and limits
 
