@@ -226,8 +226,8 @@ Los datos relacionados que el cliente lee y analiza desde caché incluyen:
 | `NR_image` | `b0/l.R()` |
 | `NR_part` | `b0/l.R()` |
 | `NR_skill` | `b0/l.z0()` |
-| `NRmap` | parser de datos en `a0/a.j()` |
-| `NRskill` | parser de datos en `a0/a.j()` |
+| `NRmap` | `a0/a.b(DataInputStream)` analiza la tabla cargada |
+| `NRskill` | `a0/a.c(DataInputStream)` analiza la tabla cargada |
 | `NRitem0`, `NRitem1`, `NRitem100`, `NRitem101` | `a0/a.j()` vuelve a abrirlos y los entrega a `a0/a.h()` |
 
 Los escritores encontrados son:
