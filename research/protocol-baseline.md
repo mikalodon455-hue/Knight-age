@@ -1503,3 +1503,13 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - Incoming outer `0x7f` is handled by `M/a.S`; first byte is submode. Mode 0 reads a short count and radar records: two shorts, four bytes, a conditional actor/coordinate block, two UTF strings, three bytes, then a count of `Z/o` subrecords (each parsed by `a0/a.u` plus one byte). It constructs `b0/r` entries and associated `b0/e`/`b0/u` data, then calls `b0/A.j(list,activeCount)` and `b0/A.f()`. The activeCount argument is incremented for each record whose j byte is greater than zero.
 - Mode 1: short record ID + byte updates `b0/r.k`; mode 2: short record ID + byte updates `b0/r.j` and active count; mode 3: short record ID + two bytes updates `b0/r.b/c`; mode 4: int entity ID + short + byte updates `b0/e.d4/h4` for the matching entity.
 - The raw field meanings remain partially opaque; do not infer names/semantics from the radar UI alone.
+
+
+### 473. Dynamic map image/tile retrieval
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.2.
+
+- When `b0/D` is the active screen, `h0/h` requests an image index through `a0/b.j0(index)`: outer type `-67` (`0xBD`) + int index.
+- Inbound outer `-67` is dispatched by `a0/a`: int index, then `M/a.O(packet)` reads int byte length and allocates/reads that many bytes with one `DataInputStream.read(byte[])` call. The bytes are decoded to `Ld0/a` and stored in `h0/h.c[index].a` (`Z/P` image entry).
+- `M/a.O` returns null for lengths <=1 and ignores the actual read count; this is the observed parser contract, not a recommendation to reproduce the bug.
+- The direct UI/menu action that activates `b0/D` is still not located.
