@@ -1522,3 +1522,12 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - `a0/b.smali` contains 61 methods that construct a `Y/a` packet and queue it through `g0/b.j`; the decoded tree has 272 callsites to those helpers.
 - Factory `a0/b.Z(sub)` creates outer `-29` and writes the subcommand; `a0/b.a0(sub)` creates outer `-28` and writes the subcommand.
 - The index lists outer packet bytes, primitive body-write order and representative callers. It is structural only; field meanings, conditional/loop bodies, binary tails and direct senders outside `a0/b` remain to be mapped.
+
+
+### 475. Direct packet constructors outside a0/b
+
+**Evidence:** [`research/direct-outbound-senders.md`](direct-outbound-senders.md).
+
+- A tree-wide scan found 25 methods outside `a0/b` that directly construct `Y/a` and queue through `g0/b.j`.
+- They include world HUD/menu actions in `b0/y`, character creation `b0/j`, profile form `b0/B`, ship panel `b0/K`, world manager `b0/l`, shared UI `Z/c`, resource loader `m/l`, app lifecycle `f0/a`/ `a0/a`, and combat/actor senders in `b0/e`.
+- The inventory gives source ranges, outer byte and primitive write order. It is not a full semantic schema; combat rows remain assigned to IA_Buenita.
