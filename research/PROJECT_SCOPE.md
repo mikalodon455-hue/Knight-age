@@ -56,13 +56,13 @@ Do not infer that a packet is a normal user action solely because a handler exis
 
 Completed research notes:
 - [Whole-APK architecture map](whole-apk-architecture-map.md): manifest, Android entrypoint, engine/render/input path, package-group inventory and coverage ledger.
-- [Startup/server/login flow](startup-server-login-flow.md): server list/cache, selection, primary/secondary TCP channels, handshake endpoint handoff, client-info, manual login, token acquisition/auto-login, post-login dataset bootstrap and first concrete map/world snapshot.
+- [Startup/server/login flow](startup-server-login-flow.md): server list/cache, selection, primary/secondary TCP channels, handshake endpoint handoff, client-info, manual/token login, reauthentication, character-creation request and first concrete map/world snapshot.
 - [Artifact and original Smali access](analysis-artifacts-and-original-smali.md), [original APK structure/assets](apk-original-structure-and-assets.md), and [resource resolution/private cache](resource-resolution-and-private-cache.md).
 
 The DEX header and decoded Smali tree both contain 580 class definitions/descriptors, and their descriptor sets match exactly. REA/JADX reports 562; that report undercounts the original DEX by 18, while the precise reason for the analysis-tool discrepancy remains unknown.
 
 Next:
-1. Continue the post-login branch: trace outer 1 login status, outer 2 character-creation activation, outer -28/subcommand 2 create request/response, and whether existing characters have a separate selection list; then verify the outer -28/subcommand 10 map snapshot's runtime position and rejection paths.
+1. Continue the post-login branch: trace the response to outer -28/subcommand 2, determine whether existing characters have a separate selection list or are sent directly in the outer -28/subcommand 10 snapshot, and map all login/create rejection paths.
 2. Build the semantic inventory of all 580 classes: superclass, methods, callers/callees, packet/resource/model references, subsystem and confidence.
 3. Catalogue every outbound packet constructor and every inbound opcode/subcommand across the full client, including UI caller and state preconditions.
 4. Resolve the server-supplied secondary channel's service purpose and cross-channel routing.
