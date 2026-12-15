@@ -178,3 +178,10 @@ A full Smali search found only the generic AndroidX permission helper `g/b.b(Act
 ### Telemetry endpoint separation
 
 The CCT endpoint above is a Google telemetry/logging backend. It is not the selected game server host, not the secondary game socket host and not a login endpoint. The game socket flow is separately implemented in `g0/b` / `G/i`; the external website links are separately opened through `LH/g.d()`.
+
+
+### Producer/activation boundary
+
+A full Smali text search found no first-party game-class call to `TransportRuntime`, `TransportFactory` or a DataTransport `send()` API. References to `CctBackendFactory` are within the DataTransport runtime/backend implementation and manifest metadata. Google Play Services also packages a `ClientTelemetry.API` identifier, but the path from that API to an actual emitted CCT event has not been traced.
+
+Therefore the APK demonstrably packages a CCT backend and its HTTP uploader, but static evidence in this pass does **not** establish that the game's own code enqueues an event or that a normal gameplay session uploads anything to that endpoint. Keep this as a packaged dependency/capability until an event producer and scheduling caller are identified.
