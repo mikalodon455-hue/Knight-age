@@ -1435,3 +1435,13 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - With no saved account/token, the client requests a token using outer `-101` (UTF empty string + byte 1). The server's outer `-101` UTF token response is stored as `userAo{index}` and triggers outer `-29`/subcommand `0` (UTF token, UTF empty, UTF `"2.5.0"`, byte 1). A saved token can enter this second stage directly.
 - Outer `-28`/subcommand `4` performs the first broad post-login cache/world bootstrap. It reads four version-like bytes into `b0/l.d2/e2/f2/g2`, consumes a fifth byte, loads `NRmap`, `NRskill` and `NRitem0/1/100/101` cache families, then reads a byte count and that many longs into `b0/l.P1`. A separate character-list/create/select exchange has not yet been identified.
 - This trace is static; it does not prove server-side acceptance or the exact runtime ordering of asynchronous channel setup and UI transitions.
+
+
+### 466. First world/map snapshot after login bootstrap
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md), section 6.
+
+- Outer `-28` subcommand `10` clears the prior map tile arrays, reads width/height bytes, then `width*height` unsigned tile bytes into `b0/J.g`, allocates `b0/J.h`, calls `a0/a.g(packet)` and reads a trailing byte into `b0/J.o`.
+- `a0/a.g` reads local-player position fields, a count of `Z/X` map records and a count of `b0/u` world-entity records. It creates `b0/d` for records with `C==0x46`; the effectdata selector is the actor's `b0/u.G` (second int constructor argument), not the entity-loop index (first int argument).
+- The end of `a0/a.g` updates `b0/J.u` and map state, calls `f0/a.g()`/ `f0/a.j()`, sets `b0/E.y`, and returns to the outer handler.
+- This is the first concrete server-fed map/scene snapshot found. It may also serve map transitions; whether it is always the first packet after login and whether a separate character-selection flow exists remain open.
