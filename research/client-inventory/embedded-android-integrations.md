@@ -69,7 +69,22 @@ This gives a direct code-level explanation for the manifest's `ACCESS_NETWORK_ST
 
 ### Conclusion
 
-This is a local event/telemetry transport queue associated with Android DataTransport/CCT integration. It is not the game's world-state database and should not be mistaken for an inventory, account or character persistence store. The backend class is explicitly named `CctTransportBackend` and contains an HTTP request path; whether the app actually schedules/sends events in a normal play session requires runtime or full caller tracing.
+This is a local event/telemetry transport queue associated with Android DataTransport/CCT integration. It is not the game's world-state database and should not be mistaken for an inventory, account or character persistence store. The backend class is explicitly named `CctTransportBackend`. Its URL is constructed by interleaving two obfuscated strings in `r/a.<clinit>`; the resulting endpoint stored in `r/a.c` is:
+
+`https://firebaselogging.googleapis.com/v0cc/log/batch?format=json_proto3`
+
+The request path in `r/b.b(Object)`:
+- opens `HttpURLConnection` to the URL;
+- uses a 30,000 ms connect timeout and a configured read timeout;
+- sets `doOutput=true`, disables automatic redirects and uses HTTP `POST`;
+- sets User-Agent `datatransport/3.1.8 android/`;
+- sets `Content-Encoding: gzip`, `Content-Type: application/json` and `Accept-Encoding: gzip`;
+- conditionally sets `X-Goog-Api-Key` from request configuration;
+- writes a gzip-compressed JSON body through the DataTransport encoder.
+
+A second obfuscated URL string (`https://firebaselogging-pa.googleapis.com/v1/firelog/legacy/batchlog`) is computed in the same static initializer but its result is not stored or referenced by the inspected class; no active use of that second endpoint is established.
+
+Whether the app actually schedules/sends events in a normal play session requires runtime or full caller tracing.
 
 ## 3. Protobuf/encoder helper evidence
 
@@ -158,3 +173,8 @@ This attribution is based on class strings, type references and method behavior,
 ### Runtime permission request caveat
 
 A full Smali search found only the generic AndroidX permission helper `g/b.b(Activity, String[], int)`, called by `androidx/activity/result/b`. There is no literal `READ_PHONE_STATE` permission string or app-specific permission request call in the decoded Smali tree; the permission name appears only in the manifest. This is a static observation, not proof that the OS never grants the permission or that the telemetry path is always reached. The behavior of `getSimOperator()` when permission is absent has not been runtime-tested here, so no crash or data-collection claim is made from this alone.
+
+
+### Telemetry endpoint separation
+
+The CCT endpoint above is a Google telemetry/logging backend. It is not the selected game server host, not the secondary game socket host and not a login endpoint. The game socket flow is separately implemented in `g0/b` / `G/i`; the external website links are separately opened through `LH/g.d()`.
