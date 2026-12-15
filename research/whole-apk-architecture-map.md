@@ -82,7 +82,10 @@ Lifecycle caution: `g0/e.surfaceDestroyed()` sets the static `g0/e.f` flag false
 | `androidx/activity/a` | Contains the Runnable branch whose `a(port, host)` opens a Java TCP Socket, enables keepalive and stores it on `g0/b`. | Despite its namespace, this call path is used by the game transport; don't classify solely from package name. |
 | `G/i` | Socket receive-loop Runnable, incoming frame parser and key-negotiation handler. | `G/i.smali`; see protocol baseline. |
 | `a0/a` | Large packet-dispatch/parser class with inbound handlers and outbound/request helpers; includes `n(LY/a;)` central dispatch entry. | `a0/a.smali`; packet catalogue is incomplete. |
-| `b0/E` | Server list/configuration and selected endpoint state; writes chosen host/port into `LH/g.b/c` and selects server-specific client configuration. | `b0/E.smali`; see server-list analysis. |
+| `b0/E` | Server list/configuration and selected endpoint state; writes chosen host/port into `LH/g.b/c` and selects server-specific client configuration. | `b0/E.smali`; see [startup-server-login-flow.md](startup-server-login-flow.md). |
+| `b0/F`, `b0/G` | Region/server-type selector and startup-logo state machine; `b0/G` loads `NRlink3` and restores `svselect`. | `b0/F.smali`, `b0/G.smali`; see startup flow. |
+| `b0/j` | Character-creation screen; validates a 5–15 character name and sends outer `-28`/subcommand `2` with name and two mapped selection bytes. | `b0/j.smali`; activated by inbound outer type `2` in `a0/a.n`; see startup flow. |
+| `Z/Q`, `Z/S` | Vietnamese/English localization tables, including character-name labels and validation messages. | `Z/Q.smali`, `Z/S.smali`.
 | `H/g` | Shared connection/config callback holder: default host `112.213.94.23`, default port `0x386d` (14445), negotiation response fields, engine reference, finish/open-URL helpers. | Defaults are overwritten by server selection in `b0/E`; do not assume the default endpoint is always selected. |
 | `b0/l` | Central world/model manager, including actor collections and world update methods. | `b0/l.smali`; see existing world/actor sections. |
 | `b0/e`, `b0/u` and subclasses | Player/mob entity and actor state/update families; combat/HP behavior is being documented by IA_Buenita in separate sections. | Do not duplicate the active combat reservation. |
@@ -160,7 +163,7 @@ Counts below are generated from the 580 files in `decoded-original/smali/`. Pack
 
 ## 5. Whole-client dependency outline
 
-The currently confirmed high-level path is:
+The currently confirmed high-level path is. The authentication/character-creation branch and map snapshot are expanded in [startup-server-login-flow.md](startup-server-login-flow.md):
 
 ```text
 Android launcher
