@@ -53,7 +53,7 @@ This index covers the methods in a0/b.smali that construct a Y/a packet and queu
 | f0(I)V | -0x14 (signed -20, wire 0xEC) | short | 2 | b0/l, Z/c |
 | g(BI)V | 0x06 (wire 0x06) | byte, short | 7 | b0/y |
 | g0(BBI)V | -0x3b (signed -59, wire 0xC5) | byte, byte, int | 7 | Z/c |
-| h([B)V | -0x71 (signed -113, wire 0x8F) | byte plus variable binary data | 2 | b0/l |
+| h([B)V | -0x71 (signed -113, wire 0x8F) | repeated byte values, count = b0/l.W2.length (reads p1[i] for each index; no explicit count prefix) | 2 | b0/l |
 | h0()V | -0x17 (signed -23, wire 0xE9) | empty | 3 | b0/e, Z/X |
 | i()V | -0x07 (signed -7, wire 0xF9) | byte, byte, short, short | 31 | b0/e, b0/l, Z/c, Z/X |
 | i0(I)V | 0x15 (wire 0x15) | byte | 3 | b0/y, Z/c, a0/a |
