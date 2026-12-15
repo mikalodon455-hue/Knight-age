@@ -206,3 +206,8 @@ Key closure: `b0/e.z(JJZZ)` is an application sink, not the damage formula; inbo
 The pending item to follow `Lm/n.c(...)` and the 0x46/0x66/0xA7 effects through their update/render classes is traced in [Section 26 evidence](evidence/section-26/projectile-and-effect-render-smali.md) and baseline §461.
 
 The key distinction is now explicit: `m/n` is a moving projectile that may apply stored damage through `b0/e.z` on impact; `m/o` is a timed sprite effect that draws descriptors from `b0/l.y1` and does not itself mutate HP. The world update/draw loops are `b0/l.g()` and `b0/l.d(La0/b;)`. Asset-loader and descriptor-content questions remain separate.
+
+
+## Follow-up from Section 27 — outer -4 / outer -112 dispatch clarified
+
+[Section 27 evidence](evidence/section-27/mixed-target-outer-minus4.md) corrects the working classification: the mixed mob/player `L0/M0` target-list event is inbound outer -4. Outer -112 is a separate mode-0/mode-1/boolean handler and does not populate those arrays. The local -4/+0x43 sender branch in `b0/e.u0()` requires both target vectors, while the method constructs one or the other; no other -4 sender was found.
