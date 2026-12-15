@@ -34,7 +34,7 @@ A tree-wide scan of the original decoded Smali found 25 methods outside a0/b tha
 | b0/B.e(int,Object)V | 1490–2882 | 0x2a | nine UTF strings | Account/profile form submit. See ui-screen-and-account-flows.md. |
 | Z/u.O0()V | 144–985 | -0x22 (signed -34, wire 0xDE) | byte | UI/action path; semantic role pending. |
 | Z/c.d()V | 1190–3521 | -0x10 (signed -16, wire 0xF0) | byte, int, short, short, byte | Shared UI control/action path; 56 direct callsites. |
-| m/l.b(String,Lh0/f;)Lh0/e; | 125–508 | 0x42 | UTF | Resource/loader-related path; callers include M/a and a0/a. |
+| m/l.b(String,Lh0/f;)Lh0/e; | 125–508 | 0x42 | UTF | Named-image request by name; looks up ImgByName_Erree + name and retries after a 200-call countdown. Response/cache writer unresolved. |
 | f0/a.e(int,Object)V | 12853–15355 | 0x1b | int, short, byte, int, UTF, int, int, UTF | Application/UI event callback; semantic role pending. |
 | a0/a.y(LY/a;)V | 15871–16709 | 0x18 | byte, byte | Dispatcher-side follow-up packet; exact trigger and fields pending. |
 | a0/a.l(boolean)V | 18630–19139 | 0x7e | byte, byte, boolean, int, int, boolean, boolean, UTF, UTF | App lifecycle/state callback; one callsite from Android activity integration. |
