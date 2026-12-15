@@ -152,7 +152,7 @@ The message is queued through `g0/b.j()`. This confirms that the saved, lowercas
 
 ### Per-server username key
 
-- `M/a.V(LY/a;)` handles a server response branch that reads a UTF string, writes it under `userAo{b0/E.B}`, then calls `La0/b.V(username, "", 1)` to build a follow-up login message with that username, an empty password and trailing mode byte 1.
+- `M/a.V(LY/a;)` handles inbound outer opcode `-0x80` (decimal -128): it reads a UTF string, writes it under `userAo{b0/E.B}`, then calls `La0/b.V(username, "", 1)` to build a follow-up login message with that username, an empty password and trailing mode byte 1.
 - `b0/E.n()`, `b0/E.j()` and `h0/d.j()` read the current server's `userAo{index}` value when deciding which account/login state to display or use.
 - `a0/a` has a response/clear path that writes an empty string to the current `userAo{index}` key.
 
@@ -164,4 +164,4 @@ This is separate from the global `acc` and `pass` keys. The dynamic suffix is th
 `b0/e.M0()` writes the literal string `aa` under key `fake` when `Lb0/e.q0.c > 10`. In `MainActivity.onCreate()`, when `clienttype == 7`, the app reads `fake`; if the file is absent/unreadable it loads `/mainImage/wait.png`. If a value is returned, the code compares the returned String object to the literal empty string using reference equality (`if-ne`), not `String.equals()`. Since `LM/a.E()` constructs a new UTF-8 String from file bytes, that comparison is normally true even if the contents are empty. This makes the branch behave primarily like a presence check rather than a reliable content comparison. The exact product meaning of this marker remains unknown.
 
 
-The `userAo` follow-up login path is distinct from the normal global `acc`/`pass` path: it uses the per-server username and an empty password. The login packet builder still uses outer opcode `-0x1d`, subcommand byte 0 and client version `2.5.0`; only the credential values and trailing mode byte differ.
+The `userAo` follow-up login path, triggered by inbound opcode `-0x80`, is distinct from the normal global `acc`/`pass` path: it uses the per-server username and an empty password. The login packet builder still uses outer opcode `-0x1d`, subcommand byte 0 and client version `2.5.0`; only the credential values and trailing mode byte differ.
