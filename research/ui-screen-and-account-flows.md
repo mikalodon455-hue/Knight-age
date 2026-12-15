@@ -127,7 +127,7 @@ a0/b.u0() sends outer -125 (0x83) with:
 1. byte item count;
 2. repeated UTF selected/entered value.
 
-This is a generic server-driven selection/form protocol. It could carry an existing-character list if the server sends character names and a matching title, but the APK does not hard-code that meaning. It is the strongest candidate for a dynamic existing-character picker found so far; runtime title/entries or server-side evidence is needed before calling it definitively a character-selection exchange.
+This is a generic server-driven selection/form protocol. It could carry an existing-character list if the server sends character names and a matching title, but the APK does not hard-code that meaning. It is a generic server-supplied list/input channel; it could be used for character selection, guild/party choices or another prompt. No current evidence ties its runtime title/options specifically to existing-character selection.
 
 Sources: M/a.smali:4435–9134 (outer -125 branch); b0/g.smali:1–1385; a0/b.smali:9731–9825.
 
@@ -161,6 +161,21 @@ This class contains hard-coded links to game/community properties and handles li
 
 b0/l owns world entity collections and update/draw routines. It is not simply another menu screen. Combat-specific fields and transitions are being analyzed separately by IA_Buenita.
 
+
+
+### 5.7 World HUD/menu controller: b0/y
+
+b0/y is not an h0/k subclass; it implements Z/i and b0/m and is a large world-HUD/menu controller. It coordinates many in-world prompts and panels.
+
+Confirmed caller edges:
+- b0/y.E() opens b0/A (radar) when its nearby-entity collection is nonempty; otherwise it sends a radar refresh request and then opens b0/A.
+- A b0/y menu branch opens b0/v (external links).
+- The guild UI uses localized Z/Y.i3 strings to explain inviting other characters and Z/Y.j3 for the guild-name prompt. When the input title matches the guild-name prompt and the entered value is nonempty, it calls a0/b.q0(name).
+
+The q0(name) writer sends outer type -47 (0xD1) with one UTF guild-name string. This is a separate guild operation, not the generic outer -125 list prompt and not character creation. The server response to -47 and the full guild menu lifecycle still need tracing.
+
+Sources: b0/y.smali:11395–11482, 23750–23860, 29460–29550, 53190–53260; a0/b.smali:8671–8715; Z/Q.smali:~1295–1320.
+
 ## 6. Activation graph confirmed so far
 
 MainActivity
@@ -184,7 +199,7 @@ This graph lists confirmed activation edges and server-driven prompts. It does n
 1. What are the actual server-sent title/options for outer -125 in normal login? Does it implement existing-character selection, or another generic prompt?
 2. What response confirms outer -28/subcommand 2 character creation? Does the server follow directly with -28/10, or send another status/list packet?
 3. Is there any separate existing-character list screen besides the generic b0/g prompt?
-4. Which menu buttons/callers activate b0/A, b0/D, b0/K, b0/i, and b0/v?
+4. Which menu buttons/callers activate b0/D, b0/K and b0/i, and what are their exact roles?
 5. What is the precise role of b0/i and its b0/h animation thread?
 6. What do the short p and byte h fields mean in the outer -105 update for b0/K? 
 7. What does outer -127's marker/selection overlay represent to the user (and which menu opens it)?
