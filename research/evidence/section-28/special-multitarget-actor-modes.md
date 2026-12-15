@@ -72,8 +72,7 @@ Across `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s`:
 
 ## 6. Remaining gaps
 
-- This maps the array-bearing modes, not every transition/reset mode in the 0x65/0x66 controllers.
-- The exact semantic names for each inner mode are not established.
+- Array-bearing modes and principal non-array transitions are mapped across §§463–464; exact semantic names for each inner mode are not established.
 - Other `b0/s` mode transitions and the exact semantics of its mode byte remain open; the observed target/amount producer is outer 0x33.
 - No server source or runtime capture is available to establish how the supplied amounts were calculated.
 - No code, APK, workflow, or runtime changes were made.
