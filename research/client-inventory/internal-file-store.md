@@ -31,6 +31,7 @@ The following literal keys were found at first-party callsites of `LM/a.C/D/E/Y/
 | `pass` | UTF-8 password string. |
 | `check` | One-byte remember/checkbox state. |
 | `svselect` | One-byte selected-server index/state. |
+| `passAo` | UTF-8 string key read by the login callback; value is discarded at the observed callsite, so its purpose is unresolved. |
 | `NRlink3` | Byte-array server-link/config data. |
 | `NRlink_extra` | Additional byte-array server-link/config data. |
 
@@ -49,7 +50,7 @@ The login UI `h0/d` and game/account UI `b0/y` read/write `acc`, `pass` and `che
 | `clienttype` | One-byte client-type state. |
 | `lastZoomlevel` | One-byte zoom-level state. |
 | `levelScreenKN` | One-byte screen/level option. |
-| `fake`, `aa` | String keys seen in a first-party `b0/e` write path; exact semantics unresolved. |
+| `fake`, `aa` | `b0/e.M0()` writes the value `aa` under key `fake` when a short state field exceeds 10. `MainActivity.onCreate()` reads `fake` for one client-type branch; exact semantics unresolved. |
 
 ### Resource and downloaded-data caches
 
@@ -61,6 +62,8 @@ The login UI `h0/d` and game/account UI `b0/y` read/write `acc`, `pass` and `che
 | `NR_image` | `a0/a` writes byte-array data from a network input stream. |
 | `NR_part` | `a0/a` writes byte-array data from a network input stream. |
 | `NR_skill` | `a0/a` writes byte-array data from a network input stream. |
+| `NRskill` | Separate byte-array cache key written/read in `a0/a`; keep distinct from `NR_skill`. |
+| `ResVersion` | UTF-8 resource-version string read by `b0/E` and parsed as an integer. |
 | `NRitem0`, `NRitem1`, `NRitem100`, `NRitem101` | Item/resource cache byte arrays written by `a0/a`. |
 | `NRitemVersion` | Item cache version marker. |
 | `NRskillVersion` | Skill cache version marker. |
@@ -113,3 +116,11 @@ In one resource-update method, the client writes `NR_part` and `NR_skill`, then 
 - Identify all callers/triggers of `LM/a.e()` and determine the exact state transition associated with each.
 - Map each `NR_*` / `NRitem*` cache key to its server opcode, version marker, binary format and runtime consumer.
 - Verify which files are recreated after cleanup and whether any cached files are downloaded again automatically.
+
+
+### Additional key semantics from callsite inspection
+
+- `b0/E` reads `ResVersion` as a UTF-8 string and parses it as an integer before selecting resource/update behavior.
+- `h0/d.e(...)` reads `passAo`, but the returned string is not used in the observed block. It may be legacy or used only for a side effect; its role remains unknown.
+- `a0/a.j(LY/a;)` handles a separate `NRskill` key in addition to `NR_skill`; do not merge these names. One stores a versioned resource blob, the other is a separate resource record path.
+- `b0/e.M0()` stores `fake=aa` when `Lb0/e.q0.c > 10`; `MainActivity.onCreate()` checks the `fake` value when client type is 7. This suggests a client-mode/display flag, but its exact semantics are not yet established.
