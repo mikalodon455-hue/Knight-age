@@ -153,11 +153,11 @@ The following top-level Smali families contain direct library identifiers and sh
 | `A/*` | `com.google.android.datatransport.events`, EventStoreConfig, PersistedEvent, SQLiteEventStore tables | Google DataTransport event store and dependency injection/runtime. |
 | `r/*` | `CctTransportBackend`, HTTP `POST`, backend URL/config strings, transport-context SQL | Google CCT (Clearcut/Cloud logging transport) backend. |
 | `z/*` | `Uploader`, JobInfoScheduler, ConnectivityManager, device metadata and retry SQL | DataTransport upload/scheduling implementation. |
-| `t/*` | `EventInternal`, `EncodedPayload`, `TransportContext`, `ClientMetrics` and dropped-event model fields | DataTransport event/model classes. |
+| `s/*`, `t/*` | `ClientMetrics`, `LogEvent`, `LogRequest`, `NetworkConnectionInfo`, `EventInternal`, `EncodedPayload`, `TransportContext` and dropped-event model fields | DataTransport CCT schemas, event models and generated encoder classes. |
 | `w/*` | `REASON_UNKNOWN`, `MESSAGE_TOO_OLD`, `CACHE_FULL`, `PAYLOAD_TOO_BIG`, `MAX_RETRIES_REACHED` | DataTransport dropped-event reason enum. |
 | `X/*`, `U/*`, `q/*` | `com.google.firebase.encoders.proto.Protobuf`, field descriptors, encoding strategies and `Encoding` | Protobuf/Firebase encoder support. |
 | `E/*`, `H/*`, most of `G/*` | `GoogleApiAvailability`, `GmsClient`, `IGmsServiceBroker`, Google certificate checks and API callback handlers | Mostly Google Play Services support code; exceptions `G/i` and `G/m` also contain the game's socket reader/writer Runnable modes. |
-| `androidx/*` | AndroidX activity, lifecycle, core, saved-state and parcelization types | Mostly AndroidX support code; exception `androidx/activity/a` is a dual-use synthetic Runnable that also contains the game's TCP socket-connect routine (see §10). |
+| `androidx/*`, `g/*` | AndroidX activity, lifecycle, core, saved-state, parcelization and Activity compatibility helpers | Mostly AndroidX support code; exception `androidx/activity/a` is a dual-use Runnable that also contains the game's TCP socket-connect routine (see §10). |
 | `com/android/vending/billing/*` | `IInAppBillingService`, `InapV3`, `AndroidInappBilling` | Play Billing AIDL/wrapper integration. |
 
 This attribution is based on class strings, type references and method behavior, not merely on the top-level folder name. Some obfuscated classes can be shared utility code; the table identifies the evidenced library family, not a complete dependency graph.
