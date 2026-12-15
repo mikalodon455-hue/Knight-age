@@ -185,3 +185,8 @@ The CCT endpoint above is a Google telemetry/logging backend. It is not the sele
 A full Smali text search found no first-party game-class call to `TransportRuntime`, `TransportFactory` or a DataTransport `send()` API. References to `CctBackendFactory` are within the DataTransport runtime/backend implementation and manifest metadata. Google Play Services also packages a `ClientTelemetry.API` identifier, but the path from that API to an actual emitted CCT event has not been traced.
 
 Therefore the APK demonstrably packages a CCT backend and its HTTP uploader, but static evidence in this pass does **not** establish that the game's own code enqueues an event or that a normal gameplay session uploads anything to that endpoint. Keep this as a packaged dependency/capability until an event producer and scheduling caller are identified.
+
+
+### SQLite coverage check
+
+A full Smali search found one class extending `SQLiteOpenHelper`: `A/p`, the Google DataTransport event database described above. Other `SQLiteDatabase` references are within the same `A/*` / `z/*` DataTransport implementation. No separate first-party game SQLite helper/schema was found in the decoded tree. This does not rule out file-based persistence or platform-managed storage; it means no game-owned SQLite schema was identified in this static pass.
