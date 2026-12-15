@@ -28,7 +28,10 @@ This note inventories external web navigation found in the original decoded Smal
 2. The `coda/?username=` path appends the currently stored login username to the URL query. No password or purchase token is appended at this callsite. The resulting URL is passed to the browser intent, not to the game socket.
 3. `b0/v.f()` selects among three external sites using the byte `LZ/Y.r5` (0, 1 or 2). The meaning of the region byte values is not inferred here.
 4. `Z/Y.a(B)`, `Z/S.b()` and `Z/Q.b()` include password-recovery URLs in displayed strings. Do not claim these are clickable until the UI event/click handling is confirmed.
-5. The shared helper also has callsites in `m/b` and `f0/a` where the URL is passed as a variable. Those values may be supplied dynamically; this literal-only inventory is not yet a complete inventory of all browser destinations.
+5. The shared helper also has variable-URL callsites:
+- `m/b.e(eventId, value)` opens the supplied string when `eventId == 1000`.
+- `f0/a.e(eventId, value)` opens the supplied string when `eventId == 0x22B1` (sparse-switch entry at `f0/a.smali:15307`).
+Both classes implement the shared `Z/i` callback interface; `Z/c` dispatches that interface. The origin of the URL string at these event IDs has not yet been traced. This literal-only inventory is not a complete inventory of all browser destinations.
 
 ## Separation from network transport
 
@@ -44,3 +47,13 @@ These three paths must not be conflated when documenting server communication or
 - Verify which account/login UI event opens the recovery/help link and whether it is actually clickable.
 - Determine whether the external sites redirect to HTTPS in current production, without treating that as a property of the APK.
 - Confirm whether the coda endpoint is still active; static code alone does not establish server availability or redemption semantics.
+
+
+## Dynamic URL event routes
+
+| Callback | Event ID | Value type | Confirmed action | Open question |
+|---|---:|---|---|---|
+| `m/b.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`. | Which UI/packet producer supplies the string? |
+| `f0/a.e(int,Object)` | 8881 (`0x22B1`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`, then clears a controller reference. | Which UI/packet producer supplies the string, and can it be server-controlled? |
+
+The event IDs are local callback dispatch values, not outer TCP opcodes. Do not list them as server packet IDs without tracing the callback producer.
