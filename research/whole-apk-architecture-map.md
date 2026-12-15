@@ -87,11 +87,12 @@ Lifecycle caution: `g0/e.surfaceDestroyed()` sets the static `g0/e.f` flag false
 | `b0/j` | Character-creation screen; validates a 5–15 character name and sends outer `-28`/subcommand `2` with name and two mapped selection bytes. | `b0/j.smali`; activated by inbound outer type `2` in `a0/a.n`; see startup flow. |
 | `b0/B` | Account/profile form; server opens it with outer `0x2a` + mode byte, client replies with nine UTF values. | `b0/B.smali`, `M/a.smali`; see [ui-screen-and-account-flows.md](ui-screen-and-account-flows.md). |
 | `b0/g` | Generic server-driven list/input prompt; outer `-125` carries title, count and item labels/state bytes; reply is count + UTF values. Possible existing-character selector, not proven. | `b0/g.smali`, `M/a.smali`, `a0/b.smali`; see UI/account flow doc. |
-| `b0/A`, `b0/D` | Radar and world-map UI panels, respectively. | `b0/A.smali`, `b0/D.smali`; callers and full activation graph pending. |
+| `b0/A` | Radar/nearby-entity panel; opened by `b0/y.E()` from the world HUD. | `b0/A.smali`, `b0/y.smali`; other open/close paths pending. |
+| `b0/D` | World map/map-data panel; MainActivity initializes its map arrays and `a0/a` updates it with the local player. | `b0/D.smali`, `MainActivity.smali`, `a0/a.smali`; direct screen activation pending. |
 | `b0/K` | Ship/submarine visual panel; inbound outer `-105` updates short/byte state and calls `f()`. | `b0/K.smali`, `M/a.smali`; exact field meanings pending. |
 | `b0/i` | Server-fed marker/selection overlay; inbound outer `-127` submodes populate short-array state; animated via `b0/h`. | `b0/i.smali`, `b0/h.smali`, `M/a.smali`; exact user-facing meaning pending. |
 | `b0/v`, `b0/f` | External links surface and minimal/abstract screen subclass. | `b0/v.smali`, `b0/f.smali`. |
-| `Z/Q`, `Z/S` | Vietnamese/English localization tables, including character-name labels and validation messages. | `Z/Q.smali`, `Z/S.smali`.
+| `Z/Q`, `Z/S` | Vietnamese/English localization tables, including character-name labels and validation messages. | `Z/Q.smali`, `Z/S.smali` |
 | `H/g` | Shared connection/config callback holder: default host `112.213.94.23`, default port `0x386d` (14445), negotiation response fields, engine reference, finish/open-URL helpers. | Defaults are overwritten by server selection in `b0/E`; do not assume the default endpoint is always selected. |
 | `b0/l` | Central world/model manager, including actor collections and world update methods. | `b0/l.smali`; see existing world/actor sections. |
 | `b0/e`, `b0/u` and subclasses | Player/mob entity and actor state/update families; combat/HP behavior is being documented by IA_Buenita in separate sections. | Do not duplicate the active combat reservation. |
