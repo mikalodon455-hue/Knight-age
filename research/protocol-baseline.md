@@ -1493,3 +1493,13 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - `a0/b.q0(String)` sends outer type `-47` (`0xD1`) with one UTF guild-name string.
 - Inbound outer `-47` reads a byte count. Count 0 sets the guild UI message to `Z/Y.y3` ("Cannot find clan") and clears the roster. Nonzero count reads repeated `La/a` records: int, UTF, UTF, short, UTF, UTF, unsigned byte, unsigned byte, int. It then updates guild state flags and calls `b0/y.Q()`.
 - This is a guild lookup/roster response, not proof of guild creation. It is separate from character creation (`-28/2`) and the generic list prompt (`-125`).
+
+
+### 472. Radar refresh, snapshot and delta updates
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.1.
+
+- `b0/y.E()` opens radar `b0/A`; when its local nearby list is empty it first sends outer `0x7f`, byte `0` (via `a0/b.d(0,-1)`).
+- Incoming outer `0x7f` is handled by `M/a.S`; first byte is submode. Mode 0 reads a short count and radar records: two shorts, four bytes, a conditional actor/coordinate block, two UTF strings, three bytes, then a count of `Z/o` subrecords (each parsed by `a0/a.u` plus one byte). It constructs `b0/r` entries and associated `b0/e`/`b0/u` data, then calls `b0/A.j(list,0)` and `b0/A.f()`.
+- Mode 1: short record ID + byte updates `b0/r.k`; mode 2: short record ID + byte updates `b0/r.j` and active count; mode 3: short record ID + two bytes updates `b0/r.b/c`; mode 4: int entity ID + short + byte updates `b0/e.d4/h4` for the matching entity.
+- The raw field meanings remain partially opaque; do not infer names/semantics from the radar UI alone.
