@@ -11,7 +11,7 @@ The `b0/E` constructor selects one of two hardcoded server-list strings based on
 - If `LM/a.m == 1`, it uses the numeric-IP list.
 - Otherwise, it uses the DNS-name list.
 
-`LM/a.m` is the client-type value: `MainActivity` reads the persisted `clienttype` key into this field, and a server-message branch in `a0/a.n()` can update it. It is not safe to relabel this as a locale or geographic region selector.
+`LM/a.m` is the client-type value: `MainActivity` reads the persisted `clienttype` key into this field, and a server-message branch in `a0/a.n()` can update it. If the key is absent, `LM/a.m` retains its static default of 0, selecting the DNS-name variant. It is not safe to relabel this as a locale or geographic region selector.
 
 ### Numeric-IP variant
 
