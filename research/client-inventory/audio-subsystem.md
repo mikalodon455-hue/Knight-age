@@ -136,3 +136,8 @@ A full-tree search found only two direct `MediaPlayer.start()` instructions: `LM
 - The sound toggle in `b0/y.o1()` writes the selected byte back through `LM/a.Z()` / `LM/a.Y()`.
 
 Thus sound is off by default for a fresh internal-files directory, and the persisted one-byte setting controls whether `h0/c.i()` initializes audio. This is a local file setting, not Android SharedPreferences.
+
+
+### Interaction with global cache cleanup
+
+The shared file cleanup routine `LM/a.e()` preserves only `svselect`, `acc`, `pass` and `check`, then rewrites those values. It deletes other versioned internal files, including `isPlaySound2.5.0`. After such a cleanup, `b0/G.g()` sees the audio setting as absent and retains the default-disabled state, so audio initialization is skipped until the user enables sound again.
