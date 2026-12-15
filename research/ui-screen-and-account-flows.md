@@ -31,12 +31,12 @@ Sources: h0/k.smali:1–840; MainActivity screen initialization; subclasses belo
 | b0/j | Character-creation screen: name field and two mapped selection indices. | Inbound outer type 2 activates it; event 0x1f40 sends outer -28/2. | Confirmed; see startup flow. |
 | b0/g | Generic server-driven list/input prompt. It displays a server-supplied title and entries, or a single text-input prompt for certain modes. | Inbound outer -125 (0x83) populates it; submit returns outer -125. | Confirmed generic role; possible existing-character selector depends on server title/options and is not proven. |
 | b0/B | Account/profile information form (contact, name and birth date fields). | Inbound outer 0x2a plus one mode byte creates/activates it. Submit sends outer 0x2a with nine UTF values. | Confirmed; detailed payload below. |
-| b0/A | Radar/nearby-entity panel. | Uses radar graphics and nearby entity/level markers; update/draw methods are present. | Role confirmed; exact open/close UI caller still being traced. |
-| b0/D | World map/map-data panel. | Uses /mymap/, mapTable, mapBackGround/; map parse/draw methods. | Role confirmed; exact user action and all packet callers pending. |
-| b0/K | Vehicle/ship/submarine visual/control panel candidate. | Loads myTexture2dfutherShip.png and taungam.png; server-driven fields update its state. | Asset-backed role likely; exact controls and protocol still pending. |
+| b0/A | Radar/nearby-entity panel. | Uses /radar/*.png; opened from b0/y.E() when the nearby-entity list is nonempty, otherwise it sends a radar refresh request before opening. | Role and one HUD activation path confirmed; all close paths pending. |
+| b0/D | World map/map-data panel. | Uses /mymap/, mapTable, mapBackGround/; MainActivity initializes map arrays and a0/a updates it with the local player. | Role confirmed; no direct f() activation caller found yet. |
+| b0/K | Vehicle/ship/submarine visual/control panel candidate. | Loads myTexture2dfutherShip.png and taungam.png; M/a.V writes its short/long/byte state fields and calls f(). | Server-driven activation/update confirmed; exact controls and semantic payload fields pending. |
 | b0/i | Interactive animated panel with an array of b0/b entries. | Uses /e/e_0.png, e_1.png, e_2.png, nut2.png, nut3.png; an animation thread updates it. | Purpose not yet resolved; do not label it as a skill/emote/target menu without caller evidence. |
 | b0/l | Central world/HUD manager, entity collections and many world update/draw methods. | Called throughout world setup and gameplay. | Confirmed as world manager; combat-specific behavior remains with IA_Buenita. |
-| b0/v | External links/web destinations. | Contains links to game/community web properties and click handlers. | Confirmed; activation caller still being traced. |
+| b0/v | External links/web destinations. | Contains links to game/community web properties; opened from a b0/y HUD/menu branch. | Role and one activation path confirmed; remaining entry points pending. |
 | b0/f | Abstract/minimal h0/k subclass with no declared methods in this build. | No direct behavior found in class body. | Unclassified placeholder/base. |
 
 The full direct subclass list of h0/k in the decoded tree is:
@@ -135,11 +135,11 @@ Sources: M/a.smali:4435–9134 (outer -125 branch); b0/g.smali:1–1385; a0/b.sm
 
 ### 5.1 Radar: b0/A
 
-The class loads radar artwork and draws a nearby-entity view with level/name/position markers. It exposes update, draw and selection methods. The exact menu/button that activates it is not yet traced.
+The class loads radar artwork and draws a nearby-entity view with level/name/position markers. It exposes update, draw and selection methods. One confirmed activation path is b0/y.E(): if the nearby-entity collection is nonempty it opens b0/A; otherwise it sends a refresh request and then opens the radar. Other open/close paths remain pending.
 
 ### 5.2 Map panel: b0/D
 
-The class accesses /mymap/, /mymap/mapTable and /mapBackGround/. This is a separate map-view path from the initial world tile-grid packet handled by a0/a.j/a0/a.g; the map panel's own selection/click protocol and full caller chain remain pending.
+The class accesses /mymap/, /mymap/mapTable and /mapBackGround/. This is a separate map-view path from the initial world tile-grid packet handled by a0/a.j/a0/a.g. MainActivity initializes its map arrays and a0/a calls b0/D.i(localPlayer); the direct screen-activation path and selection/click protocol remain pending.
 
 ### 5.3 Vehicle panel: b0/K
 
@@ -151,7 +151,7 @@ The class stores an array of b0/b records, uses /e/e_0.png, e_1.png, e_2.png, nu
 
 ### 5.5 Web links: b0/v
 
-This class contains hard-coded links to game/community properties and handles link activation. It is a navigation surface, not a game-protocol screen. Its exact activation caller is pending.
+This class contains hard-coded links to game/community properties and handles link activation. It is a navigation surface, not a game-protocol screen. A b0/y HUD/menu branch opens it; other activation callers are pending.
 
 ### 5.6 World manager/HUD: b0/l
 
