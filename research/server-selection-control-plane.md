@@ -778,19 +778,15 @@ The handler reads a signed-byte subtype followed by a signed 32-bit entity ID. I
 
 The data shape and storage prove this is an entity-scoped event/effect record family. The exact meanings of the five subtype-0 fields and the visual/gameplay meaning of the event are not yet established; preserve them as opaque typed fields.
 
-### 33.2 Outer -127 — short-array data routed to b0/i
+### 33.2 Outer -127 — panel de tiradas/recompensas (corregido en §124)
 
-The handler begins with a signed-byte subtype:
+El dispatcher `M/a.V(LY/a;)` deriva outer -127 (0x81) a `M/a.U(LY/a;)`; el parser lee el submodo y alimenta el singleton `b0/i`. La interpretación antigua de este bloque como subsistema visual de propósito desconocido queda **superada** por la reconstrucción end-to-end de §124: se trata del panel de tiradas/recompensas con gold/gem, slots y resultados.
 
-- Subtype 0: reads a signed-byte count, that many signed shorts, then a signed byte, signed int32, and signed short. It calls b0/i.i(shortArray, byte, int32, short).
-- Subtype 1: reads a signed-byte count and that many signed shorts, then stores the array in b0/i.H and sets b0/i.i = 3.
-- Other subtype values have no decoded branch in this method.
-
-The target b0/i.i(...) initializes internal arrays and screen-relative geometry before processing the supplied short array. This confirms a separate client subsystem/data stream, but its exact user-facing purpose and the semantic meaning of each array value remain unresolved. Do not label it as map/zone bootstrap without tracing its lifecycle and renderer.
+Para el recorrido exacto dispatcher → parser, signedness del contador, asignación de estado y manejo de excepciones, consultar §124.7. No mantener la hipótesis de mapa/zone/bootstrap de esta sección como interpretación vigente.
 
 ### 33.3 Relevance to world entry
 
-These packets demonstrate that the gameplay dispatcher already handles entity-scoped state and a separate short-array subsystem. They are useful candidates for later world-state reconstruction, but neither handler alone proves the login-to-world transition or initial map/player spawn. Evidence scope: REA #37 decoded Smali only.
+These packets demonstrate that the gameplay dispatcher already handles entity-scoped effect state and a separate tiradas/recompensas panel. The -127 panel is reconstructed in §124; neither handler alone proves the login-to-world transition or initial map/player spawn. Evidence scope: REA #37 decoded Smali only.
 
 
 ### 34. Entity effect lifecycle and the -127 subsystem — deeper trace (REA #37)
@@ -808,18 +804,13 @@ The earlier subtype-0 parser creates an `m/e` instance and appends it to the tar
 
 This confirms outer -128 subtype 0 creates an entity-scoped animated effect; subtype 1 and subtype 2 operate on that same effect collection (update/remove by effect ID and clear-all respectively, as previously traced). The five payload fields read by subtype 0 still cannot be assigned reliable semantic names beyond their constructor destinations; do not infer damage, duration, or effect category from their primitive types alone.
 
-#### 34.2 Outer -127 and b0/i: dedicated visual/UI subsystem, purpose unresolved
+#### 34.2 Outer -127: interpretación corregida; ver §124
 
-The -127 receiver is not a generic world-map parser. The deeper trace confirms:
-
-- `b0/i.p()` lazily creates a singleton and initializes fixed UI/resource state, including `/e/e_1.png`, `/e/e_0.png`, and an optional `/e/e_2.png` resource; it also initializes screen-relative coordinate constants and internal byte/array state.
-- Subtype 0 calls `b0/i.i(shortArray, byte, int32, short)`. That method returns immediately for an empty short array; otherwise it derives geometry from current screen dimensions and the current `b0/e` scene dimensions, sets internal layout/scroll parameters, and allocates four integer work arrays of length 175 before processing the supplied short values.
-- Subtype 1 stores its short array in `b0/i.H` and sets the singleton state byte `b0/i.i` to 3.
-- The singleton has substantial drawing, update, and input/state methods, but the inspected packet handler and resource names do not establish its exact screen or gameplay purpose. Treat it as a dedicated client visual/UI subsystem fed by -127, not as confirmed map tiles, zone data, inventory, or spawn data.
+La identificación anterior como subsistema visual/UI de propósito desconocido también queda **superada**. El renderer, la lógica de saldo, el límite por ticket, las acciones outbound y la representación de resultados identifican `b0/i` como panel de tiradas/recompensas (§124). Los detalles de integración del parser y sus límites de entrada están añadidos en §124.7. Las observaciones de inicialización y geometría de `b0/i` siguen siendo evidencia de implementación, pero no justifican la antigua clasificación semántica.
 
 #### 34.3 Implications for world-entry reconstruction
 
-We now have a concrete distinction: -128 carries per-entity animated-effect lifecycle operations, while -127 feeds a separate singleton visual/UI subsystem. Neither packet is sufficient evidence of the first world-entry message. The next trace should follow the actual scene/entity construction and the call that changes the active screen from the login/selection flow into the in-world renderer. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
+We now have a concrete distinction: -128 carries per-entity animated-effect lifecycle operations, while -127 feeds the tiradas/recompensas panel documented in §124. Neither packet is sufficient evidence of the first world-entry message. The next trace should follow the actual scene/entity construction and the call that changes the active screen from the login/selection flow into the in-world renderer. Evidence scope: REA #37 decoded Smali only; no REA #38 source-level cross-check is claimed.
 
 
 ### 35. Active world-entity lifecycle: add, remove, and coordinate update (REA #37)
@@ -1957,6 +1948,9 @@ These IDs are the first numeric argument passed to `b0/l.m()`; they are client e
 
 ## 65. Outer -86 (0xAA): player trade request and acceptance flow
 
+**Estado documental:** reconstrucción preliminar del protocolo de invitación. Para el ciclo integrado de intercambio y sus límites de cierre, usar como referencia canónica §454; esta sección conserva evidencia inicial de callbacks y dirección de subcomandos.
+
+
 **Evidence scope:** REA #37 decoded Smali only. Outbound serializer: `a0/b.R(BIBI)`; menu callbacks: `Z/c.d()`; menu builders: `b0/l.O(I)` and `b0/l.O0()`; inbound dispatcher: `a0/a.n(LY/a;)`, handler for outer -86.
 
 ### Outbound wire schema
@@ -2028,6 +2022,9 @@ The same subcommand number is directionally asymmetric. The server response to a
 
 ## 66. Outer -86 trade panel: item offers, removal, cancel, and final action
 
+**Nota de integración/cierre:** §454 es la descripción consolidada del estado D=13. El handler inbound /7 invoca M() solo en el controlador primario cuando su flag de actividad está activo. M() no es un cierre trade-exclusivo: si D=13 y z=false puede emitir outbound /3; el handler /7 establece y=true, pero no z=true. No asumir que /7 suprime /3.
+
+
 **Evidence scope:** REA #37 decoded Smali only. Main methods: `b0/y.c1(Lb0/e;)` (trade-panel setup), `b0/y.e(ILjava/lang/Object;)` (panel callbacks), `b0/y.M()` (panel close), and the outer -86 handler in `a0/a.n()`.
 
 ### Trade-panel entry and two-pane state
@@ -2083,46 +2080,64 @@ The inbound parser does not expose a subcommand-3 or subcommand-4 branch in this
 - `smali/b0/y.smali`: trade-panel setup `c1()`, callback `e()`, layout `G0()`, and close `M()`.
 
 
-## 67. Outer -79: peer metadata request used when entering the trade panel
+## 67. Outer -79: peer metadata request/response shared by multiple UI contexts
 
-**Evidence scope:** REA #37 decoded Smali only. Outbound serializer: `a0/b.N(I)`; inbound handler: `a0/a.n()` case for outer -79; call site: outer -86/subcommand-1 handling; UI consumer: `b0/y.W(La0/b;Lb0/e;)`.
+**Evidence scope:** APK original 2.5.0, Smali estático. Sender `a0/b.N(I)`; inbound handler `a0/a.n()` case `:pswitch_1c`; target slot `b0/y.l0`.
 
-### Outbound request
+### Outbound request and exhaustive callers
 
-After inbound outer -86 subcommand 1 resolves the peer, calls `b0/y.c1(peer)` to enter trade screen state 13, and rebuilds the UI, the client sends outer **-79 (0xB1)** with one int32: the peer entity ID.
+`a0/b.N(int)` constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID. La búsqueda global de `La0/b;->N(I)V` en el Smali completo devuelve tres call-sites:
+
+| Caller | Contexto que prepara | Estado | Secuencia demostrada |
+|---|---|---:|---|
+| `a0/a.n(LY/a;)V`, aprox. línea 28630 | inbound outer -86/subcmd 1 | D=13 | resuelve peer → `c1(peer)` → `n1()` → `N(peerId)` |
+| `b0/l.x(Z)V`, aprox. línea 51901 | interacción desde `b0/l` | D=10 | después de `t0()` y de sus guardas, asigna D=10, guarda `b0/e.I0` en `l0`, llama `n1()` → `N(peerId)` |
+| `Z/c.d()V`, aprox. línea 2296 | callback `0x2B67` (“Menu”) generado por `b0/e` | D=10 | asigna D=10, guarda `b0/e.I0` en `l0`, llama `n1()` → `N(peerId)` |
+
+La búsqueda global de `Lb0/y;->c1(Lb0/e;)V` devuelve un solo caller: `a0/a.n()` en la ruta inbound -86/1. Por tanto, D=13 es la interfaz de intercambio documentada en §454; los otros dos callers directos de -79 preparan D=10 y no llaman a `c1()`.
+
+### Indirect triggers into `b0/l.x(Z)`
+
+El sender directo dentro de `b0/l.x(Z)` se alcanza desde varios callbacks y rutas de interacción; el callback no siempre llama `N(I)` por sí mismo:
+
+- `b0/l.x(Z)` llama `t0()` primero (aprox. línea 51777). Después, bajo las guardas `Lf0/a.u == false`, `I0.y >= 0`, `Lb0/J.q != 1`, `Lb0/J.q != 0x34` y `b0/l.C0 == null`, asigna D=10, guarda `I0` en `c0.l0`, llama `n1()` y luego `N(I0.y)` (línea 51901). El envío es posterior a `t0()`.
+- `b0/e` crea callback `0x2B67` con texto `Z/Y.b1` (“Menu”). `Z/c.d()` mapea ese ID a `:pswitch_d`, que abre D=10 y llama directamente `N(I0.y)`.
+- `b0/l.t0()` crea callback `0x2EE4` para ciertos elementos de `k0`; `Z/c.d()` lo mapea a `:pswitch_4` y llama `b0/l.A(K,true)`. También `0x2B33` cae en `:sswitch_5` y llama `A(K,...)` si la instancia Z/c llega al dispatcher interno (sin listener). `A()` llama `x(true)` cuando `b0/e.W()` es false; esa ruta puede alcanzar N bajo las guardas de `x()`. La construcción/listener de los objetos 0x2B33 no quedó identificada, así que es una ruta condicional posible, no un caller confirmado desde un constructor concreto.
+- `0x1F42` cae en `Z/c.d():sswitch_8` y llama `x(true)` solo en la construcción listenerless creada por `b0/l.s0()`. El mismo ID construido con listener `b0/y` en el menú D=11 entra por `Z/c.d() → b0/y.e()`: 0x1F42 envía outer -80/2, no x(). Otros callers de `x()` incluyen `b0/l.h()`, `w(Lb0/n;)` y `y(LZ/K;)`.
+
+El callback `0x2EE4` no invoca N directamente; su ruta es `Z/c.d() → b0/l.A() → b0/l.x(true) → N(I)` de forma condicional. No confundirlo con `0x2B69`, que es el botón Trade y manda outer -86/0 de manera independiente. `0x2B68`/`0x2B69` son callbacks distintos del menú de proximidad. La auditoría completa de callers de `b0/l.x(Z)` encuentra diez invocaciones directas: nueve pasan true y una pasa false en `b0/l.h():35041`. Ese caller false es alcanzable desde el update global `f0/a → h0/k.h()` cuando el controlador registrado es `b0/l`; en `x(false)`, O()/P() pueden despachar un trigger cercano y retornar temprano, pero si no interceptan, el cuerpo común puede alcanzar D=10/N/-30. No tratar false como código muerto ni como limpieza únicamente.
 
 ### Inbound response
 
-The outer -79 handler:
-1. calls the client loading/progress helper `b0/H.a()`;
-2. reads one int32 and consumes it without storing or comparing it in this branch;
-3. resolves the peer from the trade UI's `b0/y.l0` field;
-4. if that peer exists, reads an int64 into entity field `m` and a modified UTF string into entity field `W0`.
+El packed-switch de `a0/a.n()` asigna outer **-79** a `:pswitch_1c` (base `-0x58`, décima entrada). La rama:
+1. llama `b0/H.a()`;
+2. lee un int32 y descarta su valor;
+3. consulta únicamente `Lf0/a.c0.l0`;
+4. si `c0.l0` es null, cierra el mensaje y retorna sin consumir la cola;
+5. si existe, lee int64 → `b0/e.m` y modified UTF → `b0/e.W0`.
 
-If the peer reference is absent, the handler returns after the first int32; it does not read the long/string tail in that branch.
+No compara el int32 recibido con el peer seleccionado ni comprueba el valor de D. La asociación observada es con el objeto apuntado por el `l0` actual del controlador primario. No hay correlación explícita demostrada por ID en este handler.
 
-### UI meaning established by the consumer
+En D=13 con pantalla ancha, `c1(peer)` asigna la misma referencia `peer` a `l0` del controlador primario y del secundario `Lf0/a.d0`; el handler -79 consulta solo `c0.l0`. Como ambas referencias apuntan al mismo objeto `b0/e`, la respuesta modifica ese objeto compartido, no busca ni actualiza una entidad por medio de la instancia secundaria.
 
-The trade-panel renderer `b0/y.W(La0/b;Lb0/e;)` checks whether the peer's `m` value is positive. When it is, it displays the peer name (local entity name via `H()`, otherwise `W0`) and formats `m` beside localization string `Z/Y.Q2`. The Indonesian string table assigns `Q2` the literal **“Power”**.
+### UI consumer and semantic limit
 
-Therefore this message supplies a peer display-name field and a numeric value presented by the client as **Power**. The formula/source of that Power value is not established here. Do not relabel it as currency, level, HP, or damage.
+El renderer de D=13 consume `b0/e.m` junto al texto localizado `Z/Y.Q2` (“Power”) y puede mostrar `b0/e.W0` como línea adicional. El significado de `m` como Power se apoya en esa etiqueta de UI; la fórmula/unidad del valor y el significado exacto de `W0` no quedan establecidos por el parser.
 
-### Relationship and boundaries
+La reutilización del mismo sender y de los campos `m/W0` por callers D=10 impide clasificar outer -79 como exclusivamente “trade” o exclusivamente “profile”. La función confirmada a nivel de protocolo es una consulta/respuesta de metadatos de peer asociada al target UI actual.
 
-- The request is issued as part of the trade-panel entry path after the trade request has been accepted/processed.
-- The first int32 in the response is consumed but not used to resolve the peer in this handler; the peer association comes from the already-populated `l0` UI field.
-- The int64 and UTF tail are conditional on that peer reference being non-null.
-- The code shows the UI meaning of the numeric value, but not how the server calculates it or whether it is authoritative.
+**Implementation consequence:** mantener -79 separado de -86; preservar el int32 outbound, el int32 inbound consumido, y la cola condicional int64 + modified UTF cuando `c0.l0 != null`. No inventar validación/correlación por ID ni atribuir la respuesta solo a D=13.
 
-**Implementation consequence:** model outer -79 separately from outer -86. Preserve the request's int32 peer ID and the inbound conditional layout (discarded int32, then int64 + modified UTF only when the trade peer reference exists). Store the long/string on the peer entity and keep the displayed label “Power” without inventing a formula.
+**Lifecycle de `l0` (estado-específico):** `b0/y.M()` no limpia `l0`; el cierre D=13 por M() deja la referencia primaria al peer. Sin embargo, la ruta de selección D=10 en `b0/y.o1()` sí termina asignando null a `l0`: primero llama el callback seleccionado de `b0`, luego limpia `b0`/`i0` y ejecuta `iput-object null` sobre `l0`. Por ello, un -79 recibido después de cerrar D=13 todavía puede actualizar el peer retenido; un -79 recibido después de la selección/cierre D=10 encuentra `c0.l0 == null` y retorna sin leer int64/UTF. Si un nuevo contexto reemplaza `l0` antes de la respuesta, el handler no compara el int32 ni comprueba D y puede escribir sobre el target actual. Son límites estáticos de asociación, no prueba de una respuesta tardía o carrera en runtime.
 
 ## 67 source files inspected
 
-- `smali/a0/b.smali`: outbound outer -79 serializer `N(I)`.
-- `smali/a0/a.smali`: inbound outer -79 handler.
-- `smali/b0/y.smali`: trade entry and peer metadata renderer.
-- `smali/Z/Y.smali`: localization string `Q2` (“Power”).
-
+- `a0/b.smali`: outbound outer -79 serializer `N(I)`.
+- `a0/a.smali`: inbound outer -79 handler.
+- `b0/y.smali`: `c1()`, `l0`, D=13 rendering and peer metadata consumer.
+- `b0/l.smali`: D=10 caller `x(Z)`.
+- `Z/c.smali`: D=10 caller `d()`.
+- `b0/e.smali`: peer fields `m` and `W0`.
 
 ## 68. Outer -45 (0xD3): one-byte action-control commands from the entity action controller
 
@@ -5240,6 +5255,21 @@ No unificar esos pares como un solo significado. El primer byte de `g()` es el e
 - `smali/Z/Y.smali`: textos `gold`, `gem`, `Uang tidak`.
 - Proyecto decodificado #37/#38 idéntico.
 
+#### 124.7. Integración del dispatcher, parser y límites de entrada
+
+La arista de recepción queda precisada así:
+
+1. `M/a.V(LY/a;)` compara el outer firmado -127 (0x81), entra en `:pswitch_17` y llama a `M/a.U(LY/a;)` (Smali original `decoded/smali/M/a.smali`, aproximadamente líneas 7766–7770).
+2. `M/a.U()` lee el submodo como signed byte. Para los submodos 0 y 1, lee también el contador como signed byte y lo utiliza directamente como longitud de `new-array [S`; no hay conversión a unsigned ni validación explícita de rango antes de asignar.
+3. Submodo 0: después del array de shorts, lee signed byte (modo de moneda), int32 (coste) y signed short (ID de ticket), y solo entonces llama a `b0/i.i([SBIS)`. Por tanto, la configuración del panel se aplica después de completar la lectura de esos campos.
+4. Submodo 1: lee el array completo de shorts y, una vez terminada la lectura, asigna `b0/i.i = 3` y `b0/i.H = array`.
+5. Otros submodos no tienen una rama de lectura de payload en este método.
+
+El parser rodea la operación con un catch de `Exception` que ejecuta `printStackTrace()` y retorna. Un contador negativo puede provocar una excepción al crear el array; una lectura truncada puede provocar una excepción durante la lectura. Ambas quedan absorbidas por ese catch en vez de propagarse desde el handler. No se observa una rutina explícita de rollback/transacción. Para los submodos 0 y 1, sin embargo, las asignaciones principales al singleton ocurren después de completar sus lecturas, por lo que no debe afirmarse que una lectura truncada haya aplicado una configuración o lista parcial.
+
+**Alcance:** este suplemento documenta solo la conexión dispatcher→parser y los límites de entrada. La lógica funcional del panel, slots, coste, render, interacción, hilo automático y senders permanece en §§124.1–124.6. Es análisis estático del Smali; no implica pruebas runtime ni comportamiento del servidor.
+
+Fuentes adicionales: `decoded/smali/M/a.smali`, `V(LY/a;)` y `U(LY/a;)`; destino `b0/i.i([SBIS)`. El artefacto original del APK 2.5.0 usado para esta verificación tiene SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 
 ### 125. Inventario completo del dispatcher M/a.V: 40 outer IDs (REA #37/#38)
 
@@ -11571,7 +11601,7 @@ El mismo identificador exterior se utiliza en ambos sentidos, pero los cuerpos n
 
 ### 239.1. Selección de la entrada activa
 
-El método b0/y.A() obtiene la entrada activa desde b0/e.x0[ E ][ x0 ] y la conserva en b0/y.T. Si el índice activo es negativo, no construye acciones. La entrada seleccionada es un objeto Z/l, no un ID de entidad del mundo.
+El método b0/y.A() obtiene la entrada activa desde b0/e.x0[E][x0] y la conserva en b0/y.T. Si el índice activo es negativo, no construye acciones. La entrada seleccionada es un objeto Z/l, no un ID de entidad del mundo. El único callsite directo está en b0/y.o1(): el flujo llega a A() tanto desde D=1 como desde D=17 (rama :pswitch_e); por tanto, el constructor es compartido por la lista D=1 y el panel D=17. D17 está documentado aparte en §453.
 
 El método prepara una colección temporal de acciones Z/c. Las acciones se condicionan por los campos del propio Z/l, por el modo local n0 y por el estado de la interfaz. Esto demuestra que los registros recibidos por outer -100 no son solo filas de presentación: alimentan un menú de operaciones asociado al registro seleccionado.
 
@@ -11583,7 +11613,23 @@ El método prepara una colección temporal de acciones Z/c. Las acciones se cond
 - En otra rama, cuando el campo de tipo/estado Z/l.j == 8, las opciones dependen de si Z/l.j y Z/l.k son positivos; los valores se presentan con Z/Y.m4 y cadenas localizadas distintas (Z/Y.u1 y Z/Y.v1).
 - Las ramas restantes también usan j/k y el estado n0 para decidir qué acciones agregar. No se asigna significado de dominio a esos campos únicamente por su uso en las condiciones.
 
-Los identificadores de callback de estas acciones son constantes locales de la interfaz. No se deben confundir con identificadores de paquete. El mapeo completo de cada callback a su handler y, desde allí, a los subcomandos salientes de outer -100 requiere una correlación adicional; no se presume que todos los callbacks construidos por A() terminen en el mismo método de envío.
+Los identificadores de callback de estas acciones son constantes locales de la interfaz. No se deben confundir con identificadores de paquete. Su correlación con los handlers y serializers queda distribuida en §§239.4, 240, 241 y 302; no todos terminan en el mismo método de envío ni en outer -100.
+
+### 239.4. Correlación de callbacks construidos por A()
+
+La correlación completa del menú se distribuye entre los handlers ya documentados, no en un único sender:
+- 0x7531/0x7532/0x7533 → outer +6, actionCode 0/1/2 + índice x0 (sección 240).
+- 0xBB8/0xBB9/0xBBC/0xBBD → outer +6 sobre Z/q.a; 0xBBA → outer +7 (sección 241).
+- 0x271E/0x271F/0x2720/0x2721/0x2722 → subcommands 1/2/3/5 de outer -100 (sección 302).
+- 0x271C/0x271D → diálogo de entrada numérica; su ciclo se detalla en §241.5.
+
+A() construye 0x271C/0x271D en la rama Z/l.o == 0: recorre Z/l.a[] y busca un componente Z/o cuyo Z/p.a sea 0x57. Si lo encuentra, crea 0x271D; si termina el recorrido sin encontrarlo, crea 0x271C. Ambos callbacks reciben el mismo Z/l seleccionado como objeto.
+
+El handler b0/y.e() configura el diálogo:
+- 0x271C: si Z/l.g == 1, usa el modo de entrada y5; si no, usa X3 + un espacio.
+- 0x271D: si Z/l.g == 1, usa z5; si no, usa X3 + dos espacios.
+
+El procesamiento del texto y el posible envío no se producen en e(), sino en b0/y.b(String,String) y, para los caminos escalonados, en las siguientes pasadas de o1(). Véase §241.5. No se asigna significado de negocio a g/h ni al componente 0x57 solo por estas condiciones.
 
 ### 239.3. Implicaciones para el modelo de datos
 
@@ -11596,7 +11642,7 @@ Por tanto, el servidor entrega datos que condicionan las operaciones disponibles
 
 **Evidencia:** REA #440, APK original, b0/y.smali método A()V y M/a.smali método V(LY/a;)V. El método A()V de b0/y es idéntico byte a byte entre original y optimizado. No se infiere que la pantalla sea tienda, mercado, inventario ni sistema de intercambio.
 
-**Pendiente:** correlacionar cada callback Z/c con su handler efectivo; resolver las cadenas localizadas Z/Y y los consumidores de Z/l.j/k/i/l/p; determinar cuáles de las acciones generan outer -100 y qué respuestas reciben.
+**Pendiente:** resolver las cadenas localizadas Z/Y y los consumidores de Z/l.j/k/i/l/p; determinar el significado server-side de las operaciones y los resultados de las respuestas. La correlación de callbacks y los subcomandos cliente está completada en §§239.4, 240, 241 y 302.
 
 
 ## 240. Outer +6 (0x06): acciones indexadas del menú contextual y actualización de tres contadores
@@ -11653,7 +11699,7 @@ Outer +6 es bidireccional, con formatos independientes:
 
 El callback 0xBB8 recibe un Z/l y envía a0/b.g(0, Z/q.a): outer +6 con actionCode 0 y el short de la definición local.
 El callback 0xBB9 también toma Z/q.a y envía outer +6 con actionCode 1. Antes de enviarlo configura una confirmación visual usando la cadena localizada Z/Y.v0 y fija un vencimiento local de 5.000 ms en b0/w.h. El temporizador pertenece a la interfaz; no se transmite como campo del paquete.
-Los callbacks 0xBBC y 0xBBD también terminan en a0/b.g(byte, definitionId), pero el valor concreto del byte procede de un registro local reutilizado en el método; no se le asigna semántica sin reconstruir todas las ramas previas.
+Los callbacks 0xBBC y 0xBBD también terminan en a0/b.g(byte, definitionId). Aunque el método carga antes una constante 0xC2, la sobrescribe con const/4 0x3 inmediatamente antes del bloque de callbacks 0x7D4/0x7D5 y antes de 0xBBC/0xBBD; en ambos caminos el byte efectivo es 3, seguido del short Z/q.a. No confundir la constante previa muerta con el valor enviado.
 
 ### 241.2. Outer +7 (0x07): operación con dos bytes y un short
 
@@ -11667,10 +11713,10 @@ La respuesta entrante outer +7 no queda emparejada aquí con un parser de datos 
 
 ### 241.3. Otras acciones del mismo manejador de UI
 
-- Callback 0xFA0 recibe La/a y llama a0/b.m(2, La/a.a, ""). El serializador genera outer -51 (0xCD) con byte 2, modified UTF vacío e int32 con el campo a.
+- Callback 0xFA0 recibe La/a y llama a0/b.m(2, La/a.a, ""). El serializador genera outer -51 (0xCD) con byte 2 + int32 La/a.a. Aunque se pasa una String vacía, m() solo escribe UTF cuando mode==0; en mode 2 la cadena se ignora.
 - Callback 0xFA1 recibe La/a, actualiza el estado de interfaz y construye outer -50 (0xCE) manualmente con un único int32 La/a.a.
 
-Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7. La semántica de La/a y de los valores enviados requiere rastrear sus definiciones y el origen de los objetos.
+Los dos callbacks se construyen en b0/y.v() sobre el registro U seleccionado de la lista B0/X; no reciben directamente el singleton b0/e.Z. El origen y el doble uso de La/a quedan delimitados en §244.3. Estas rutas no usan outer -100 ni deben fusionarse con +6/+7.
 
 ### 241.4. Mapa de callbacks confirmado
 
@@ -11680,15 +11726,33 @@ Estas dos rutas no usan el serializador outer -100 ni deben fusionarse con +6/+7
 | 0xBB9 | Z/l → Z/q.a | +6: byte 1 + short definitionId, con confirmación local de 5 s |
 | 0xBBA | estado/índice en b0/e.v0 | +7: byte 0 + byte derivado de disponibilidad + short índice |
 | 0xBBB | Z/n | +7: byte 1 + byte Z/n.c + short Z/n.a |
-| 0xBBC / 0xBBD | Z/l → Z/q.a | +6: byte tomado de variable local + short definitionId |
-| 0xFA0 | La/a.a | -51: byte 2 + UTF vacío + int32 |
+| 0xBBC / 0xBBD | Z/l → Z/q.a | +6: byte 3 + short definitionId |
+| 0xFA0 | La/a.a | -51: byte 2 + int32 (sin UTF en mode 2) |
 | 0xFA1 | La/a.a | -50: int32 |
 
 La tabla documenta el enlace de cliente entre callback y serializer, no la operación server-side ni su resultado.
 
+### 241.5. Callbacks 0x271C/0x271D: entrada numérica y outer -100 mode 0
+
+Estos dos callbacks del constructor A() no envían inmediatamente. e() abre un diálogo de texto y b0/y.b(String,String) interpreta el valor según el modo local que dejó el callback.
+
+**0x271C**
+- Si Z/l.g == 1, el diálogo usa el modo y5. Al confirmar, parsea el entero y llama U(0, Z/l.d, 0, parsedValue, 1): outer -100 con byte mode 0, short Z/l.d, byte 0, int32 del texto e int32 1.
+- Si Z/l.g != 1, el primer diálogo usa X3 + espacio. Al confirmar, parsea y guarda Z/l.h; si h > g muestra el error localizado Z/Y.Y3 y no activa el siguiente paso. Si pasa la validación, activa s1. En o1(), s1 cuenta 10 ciclos de entrada y después reabre el diálogo como y5 + espacio. La confirmación de ese segundo diálogo llama U(0, Z/l.d, 0, parsedValue, Z/l.h).
+
+**0x271D**
+- Si Z/l.g == 1, el diálogo usa z5; confirmar llama D(0) y no invoca U().
+- Si Z/l.g != 1, el primer diálogo usa X3 + dos espacios. Al confirmar, guarda Z/l.h, aplica la misma comparación h > g y activa t1. En o1(), t1 cuenta 10 ciclos y reabre z5 + dos espacios; confirmar llama D(1), sin U() en este camino.
+
+Los contadores s1/t1 son un retardo de ciclos de entrada, no milisegundos ni segundos. Los diálogos se limpian/reabren después de diez pasadas de o1(); no se transmite ese contador. El único envío outer -100 demostrado en estos dos callbacks es el de 0x271C: modo 0, con auxiliary int32 1 o Z/l.h. El camino 0x271D observado solo modifica/cierra estado de UI.
+
+El serializador U(BIBII) escribe, para mode 0, short + byte + int32 + int32; el parser de respuesta outer -100 está en M/a.V(): el branch -100 (:pswitch_8, tabla packed-switch base -0x67) usa el primer byte recibido como índice no negativo, lee N[index]/O[index], un count unsigned y reemplaza b0/e.x0[index] con registros Z/l. En cada registro no-sentinel, además de la definición y los campos numéricos/nested parts, lee al final un modified UTF y lo guarda en Z/l.y; este branch no escribe Z/l.i. Después refresca el controlador primario y, si existe, el secundario. Es una actualización de lista, no un ACK con transaction ID explícito. El formato de registros y la dirección ya están resumidos en §237 y en el baseline.
+
+**Límite:** no inferir qué representan comercialmente los campos g/h ni el componente anidado con tipo 0x57. La traza prueba validación local, retardo de diez ciclos y forma del paquete, no el resultado del servidor.
+
 **Evidencia:** REA #440, APK original, b0/y.smali método e(ILjava/lang/Object;)V; a0/b.smali métodos g(BI)V, o0(BBS)V y m(IILjava/lang/String;)V. Los serializers g/o0/m y el manejador b0/y.e se compararon con el proyecto optimizado; no se atribuye semántica a los códigos de callback por su valor numérico.
 
-**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar La/a y Z/n; resolver los callbacks 0xBBC/0xBBD y las cadenas Z/Y.v0.
+**Pendiente:** seguir los handlers de respuesta de +6, +7, -50 y -51; identificar Z/n; resolver las cadenas Z/Y.v0 y las semánticas server-side de las operaciones. El doble uso de La/a y el puente de callbacks FA0/FA1 quedan trazados en §244.3. El byte de 0xBBC/0xBBD queda identificado como 3, sin significado de dominio probado.
 
 
 ## 242. Outer -50 (0xCE): colección de registros La/e con reemplazo, eliminación y actualización
@@ -11788,7 +11852,7 @@ Esto confirma una cola/lista local de eventos o avisos tipados con deduplicació
 
 ### 243.5. Relación con el mensaje saliente
 
-El callback 0xFA0 envía outer -51 mediante a0/b.m(2, La/a.a, ""): byte 2, modified UTF vacío e int32 ID. La respuesta -51 tiene un formato tipado mucho más amplio; no es un eco de esa solicitud. La asociación funcional exacta entre La/a y La/c permanece abierta.
+El callback 0xFA0 envía outer -51 mediante a0/b.m(2, La/a.a, ""): byte 2 + int32 ID. Aunque el caller pasa un String vacío, el serializer solo escribe ese UTF cuando mode==0; en mode 2 no hay campo UTF. La respuesta -51 tiene un formato tipado mucho más amplio; no es un eco de esa solicitud. La asociación funcional exacta entre La/a y La/c permanece abierta.
 
 **Evidencia:** REA #440, APK original, a0/a.smali método n(LY/a;)V ramas :pswitch_19 y :pswitch_18; a0/a.q(LY/a;I)V; a/c.smali métodos a(La/c;IZ)V y render/interaction; b0/y callback e(ILjava/lang/Object;)V.
 
@@ -11814,13 +11878,33 @@ Después calcula el área desplazable con R × e - r0, restaura el scroll desde 
 
 Esto demuestra que la lista La/c es una vista distinta de la colección La/e, aunque ambas se administren desde el mismo controlador b0/y. La asociación de La/c con avisos/eventos se refuerza porque usa una cola limitada, deduplicada por ID, con tipos y textos; no se asigna un nombre de producto más específico.
 
-### 244.3. Otros datos aún separados
+### 244.3. La/a: resultados de búsqueda de clan y perfil de clan activo
 
-La ruta B0/X usa un array de La/a y un título diferente. No se debe mezclar con La/e ni con La/c. La configuración U0 de pestañas/acciones también depende del estado local de la entidad y del tamaño de Z, por lo que la interfaz no se puede reconstruir únicamente a partir de la lista entrante.
+La/a es una clase reutilizada para dos contextos del mismo subsistema de clanes: el array de resultados de búsqueda b0/y.X y el singleton b0/e.Z. No son la misma colección ni se rellenan con el mismo esquema.
 
-**Evidencia:** REA #440, APK original, b0/y.smali método Q()V; a0/a.smali ramas outer -50/-51. El método Q()V es lógica local de presentación y no constituye un paquete de red.
+**A. Resultados B0/X — outer -47 (0xD1), búsqueda de clan**
+- El texto de entrada `Masukkan nama clan` (“Enter clan name”) llega a b0/y.q0(String) y envía outer -47 con un único modified UTF.
+- El branch a0/a.n :pswitch_17 lee un signed-byte count. Si es cero, limpia b0/y.X y muestra Z/Y.y3 (“Tidak bisa menemukan clan”); si es positivo, crea X[count].
+- Cada registro lee: int32 a (clan ID), UTF c (nombre), UTF d (slogan/description), short b (icon/profile short), UTF f (Power points), UTF i (leader display name), unsigned byte g (member count), unsigned byte h (capacity), int32 e (date/birthday field). El mapeo se confirma con el renderer de perfil §403; j/k no se leen en este resultado de búsqueda.
+- El parser activa B0=true, D0=false, C0=false y llama Q(). X(La0/b) dibuja la lista: icon/profile lookup mediante b, nombre c, texto d y contador g/h. G() devuelve X[x0-2] para la selección válida.
+- j(La/a) arma una ficha local con c/d/i/f/g/h/j/e/b. No envía paquete; en los registros de búsqueda j no está poblado por el parser y conserva el valor inicial de la clase.
 
-**Pendiente:** identificar el propósito de La/e y La/a, localizar los callbacks de navegación entre B0/D0/C0, y rastrear las cadenas Z/Y.g3, V2 y Z.
+**B. Perfil de clan activo — outer -53 (0xCB), singleton b0/e.Z**
+- El branch a0/a.n :pswitch_1b lee primero int32 profileId. Si vale -1, limpia b0/e.Z, La/c.m, b0/y.Y y b0/y.Z; si no, crea el singleton cuando falta y lee a,c,d,b,f,i,g,h,k,j, en el orden: int32 ID, UTF nombre, UTF slogan, short icon/profile, UTF, UTF, unsigned-byte member count, unsigned-byte capacity, int32, signed byte.
+- Los nombres semánticos se confirman en §403: a clan ID, b icon/profile short ID, c nombre, d slogan, e birthday/date, f Power points, g miembros actuales, h capacidad, i nombre visible del líder, j Level y k Clan's Capsule. El parser -53 actualiza además b0/e.a0 con un signed byte de rol local.
+- El mismo paquete -53 reemplaza b0/y.Z con g registros La/e de miembros y consume después una cantidad unsigned-byte de entradas La/c mediante a0/a.q(packet,-1). Si las vistas B0/D0/C0 están activas, llama D0() para refrescar.
+- El singleton también recibe mutaciones incrementales: outer -46/mode4 escribe La/a.b (short icon/profile ID) y La/a.d (UTF slogan); outer -61 puede escribir La/a.a con un int32 cuando la entidad del paquete coincide con el jugador local y b0/e.Z ya existe (§355). El consumidor b0/I.e() comprueba si el perfil existe y, al elegir icono, usa outer -46/mode4 para actualizarlo; sin perfil usa la ruta de creación del clan. Esto enlaza el singleton con el flujo de icono/slogan §399.
+- Consumidores de b0/e.Z.a comparan el clan ID con IDs de entidades en b0/l.d()/b0/l.t0() y en la ruta de render de b0/e.c0(). Es un dato compartido de perfil/relación, no el ID de una fila de X por posición.
+
+**C. Puente de navegación y acciones**
+- En la rama B0 de v(), el cliente obtiene G(), guarda el registro seleccionado en U y construye los callbacks 0xFA0 y 0xFA1 con ese mismo objeto. 0xFA0 envía outer -51 mode 2 + int32 clan ID; 0xFA1 envía outer -50 + int32 clan ID. La búsqueda global de escrituras de b0/y.U encuentra solo estas asignaciones desde G(); no hay null-write en b0/y. Q() usa U.c como fallback del título D0, y la rama D0 de v() reutiliza U para los callbacks FA0/FA5. Si X se reemplaza/limpia, U puede conservar la referencia al objeto anterior hasta una nueva selección; esto es retención estática observada, no un fallo runtime demostrado.
+- El -50 de 0xFA1 es la consulta de solicitudes para unirse al clan; su respuesta mode0 llena Y con La/e (§400). El envío -51 mode2 queda descrito por su forma; no se atribuye semántica adicional sin una respuesta correlacionada.
+- Cuando D0 está activo, v() usa el U previamente seleccionado para crear callbacks 0xFA0 y 0xFA5; el primero vuelve a enviar -51 mode2 y el segundo solo refresca estado local mediante Lf0/a.j(). No confundir este par con los callbacks FA0/FA1 de la rama B0.
+- El singleton b0/e.Z de outer -53 es el perfil de clan activo y se mantiene separado de la selección temporal U/X. Outer -43 no es un productor de La/a: su handler lee tres signed bytes + UTF y llama b0/y.S(B,String,BB); véanse §§248/441.
+
+**Evidencia:** APK original, a0/a.smali :pswitch_17 (outer -47), :pswitch_1b (outer -53) y :pswitch_13 (outer -43); b0/y.G() 11749–11771, X(La0/b) 23558–24800, j(La/a) 45676–46146, v() 71829–74393, e(ILjava/lang/Object;)V 37918–37961; mapeo de campos del perfil §403, consulta de solicitudes §400 y entrada de búsqueda §397.
+
+**Pendiente:** semántica server-side de la consulta -51 mode2; el significado preciso de los textos/cadenas localizadas del menú; y el propósito de cada campo de La/e de la lista de miembros.
 
 
 ## 245. La/e: consumidor de detalle y campos visibles en la ficha local
@@ -12927,7 +13011,29 @@ Después de parsear, establece `b0/y.D=3`, llama `S0(0)` y `Q0()`, reinicia índ
 
 **Evidencia:** REA workflow #440, APK original, `a0/a.smali :sswitch_7`; `b0/l.c0(LY/a;)`; `b0/y.S0(I)`, `Q0()`, `n1()`.
 
-**Pendiente:** identificar la pantalla D=3, las etiquetas de sus ocho arrays y el evento que solicita esta tabla.
+### 270.5. Identidad visible y renderer D=3
+
+El dispatcher de render b0/y.T(La0/b;) asigna D=3 a b0/y.w0(canvas). El encabezado genérico usa Z/Y.J1, localizado como “Notification” (inglés), “Thông báo” (vietnamita) y “Pemberitahuan” (indonesio). Por tanto, D=3 es una pantalla de notificaciones; esto identifica la pantalla, no el significado individual de cada campo.
+
+b0/y.Q0() fija altura de fila 24, R = b0/l.n.length, recalcula el máximo de scroll y establece la selección inicial (x0=-1 en el modo que usa Lf0/a.u, si no x0=0). w0() consume exclusivamente los arrays paralelos de b0/l:
+- recorre n/o para las filas; b1[o[i]] selecciona el color de la fila y x0 controla el resaltado;
+- si n[i] != -1, muestra ese valor numérico; el estilo tipográfico cambia cuando o[i] == 1;
+- muestra p[i]/q[i] como pareja;
+- si t[i] no es null, añade t[i] (Top r[i]) y u[i] (Top s[i]).
+
+La búsqueda global de referencias confirma que c0() es el único escritor de n/o/p/q/r/s/t/u, y w0() su único consumidor visual (aparte de Q0() que usa n.length). No renombro esos campos como ID, nivel, puntos o progreso: el código solo prueba su forma y presentación. w0() no contiene un texto de estado vacío específico para cero filas.
+
+### 270.6. Selección y salida desde D=3
+
+En b0/y.o1(), el branch D=3 ignora x0=-1; con una fila seleccionada marca r1=true y llama a M(). En D=3, M() no asigna D=0 ni limpia los arrays; cae en la ruta común que activa m1 para el siguiente ciclo de entrada.
+
+En una pasada posterior de o1(), el envío queda condicionado por las guardas de borde/scroll (m >= q0-10, n >= q0-10, k0 == 0), r1, b0/e.L > 0 y b0/e.w != 14. Si pasan, D=3 llama a La0/b.i0(x0). El helper i0(int) construye outer +21 (0x15) y escribe exactamente un signed byte con el índice seleccionado. Ese helper tiene otros dos callers fuera de D=3 (a0/a.n() y Z/c.d()); por tanto, +21 no es exclusivo de notificaciones ni se debe atribuir una semántica global a partir de este caller.
+
+No se encontró un branch inbound +21 en el sparse-switch de a0/a.n() ni en el dispatcher M/a.V() revisado. La salida +21 de este camino se registra como solicitud/acción cliente; no hay base para llamarla ACK ni para afirmar qué efecto server-side produce.
+
+**Evidencia adicional:** b0/y.T(La0/b;) 16346–19926; Q0() 15779–15814; w0(La0/b;) 80044–80815; o1() 51892–55123; M() 13022–13616; a0/b.i0(int) 6744–6771; traducciones Z/S, Z/Q, Z/Y.
+
+**Pendiente:** significado de dominio de los ocho campos paralelos, etiqueta/origen exacto de la fila seleccionada y efecto de outer +21 en el servidor.
 
 
 ## 271. Outer +43 (0x2B): actualización de contador Z/T y dos parámetros espaciales del jugador local
@@ -13630,47 +13736,75 @@ Las flags derivadas se incorporan a b0/J.h, el mismo array de bitfields document
 
 **Pendiente:** identificar qué mapa/versión solicita esta tabla, si reemplaza siempre reglas anteriores y el significado de cada máscara de flags.
 
-## 291. Outer -81 (0xAF): estados de pestaña y selección de objetos del inventario local
+## 291. Outer -81 (0xAF): selector de objetos de inventario y panel “Menggabungkan” (D=12)
 
-### 291.1. Cabecera y mode 0: dos textos de pestaña
+### 291.1. Dispatcher y mode 0: apertura/configuración del panel
 
-El packed-switch de a0/a.n asigna outer -81 a :pswitch_1e. Lee signed byte mode.
+El packed-switch de `a0/a.n(LY/a;)` asigna outer -81 a `:pswitch_1e` (valor signed -0x51). Lee el mode como signed byte.
 
-En mode 0:
-1. lee modified UTF labelA;
-2. lee modified UTF labelB;
-3. llama b0/y.X0() para reiniciar la vista;
-4. localiza labelA mediante h0/j.m y labelB mediante h0/j.v, usando el índice local b0/y.L2;
-5. guarda los arrays resultantes en b0/y.c1 y d1;
-6. llama n1().
+Mode 0 lee dos modified-UTF strings:
+1. labelA;
+2. labelB.
 
-### 291.2. mode 1: seleccionar filas del inventario
+Después llama `b0/y.X0()`, divide labelA con `h0/j.m` y labelB con `h0/j.v` usando `b0/y.L2`, guarda los arrays en `b0/y.c1` y `d1`, y llama `n1()`.
 
-- limpia b0/y.u;
-- lee signed byte count;
-- por cada entrada lee signed byte slotKey;
-- recorre el array local del jugador t0;
-- si un Z/l tiene f == slotKey, marca Z/l.e=true y agrega ese objeto a b0/y.u.
+`X0()` asigna D=12 y configura el panel. Las etiquetas localizadas estáticas de las pestañas son:
+- `Z/Y.W1 = ["mengga-", "bungkan"]` → “Menggabungkan” (Combinar);
+- `Z/Y.V1 = ["Inven-", "taris"]` → “Inventaris” (Inventario).
 
-Si el panel está visible, llama E0() para refrescarlo. El paquete selecciona objetos existentes del inventario local; no transmite definiciones ni cantidades.
+En layout estrecho, `P[12]` recibe las dos pestañas W1/V1. Cuando `Lf0/a.T > 2*L2`, `P[12]` conserva solo W1 y `X0()` crea un controlador secundario `Lf0/a.d0` con D=7 y su propia preparación `V0()`. El modo0 no debe confundirse con los textos c1/d1: esos dos UTF se dividen y almacenan aparte, mientras W1/V1 son los rótulos de pestaña.
 
-### 291.3. modes 2–5: navegación/selección de panel
+### 291.2. Renderer y datos mostrados
 
-- mode 2: establece b0/y.v1=0 y llama z0(0);
-- mode 3: establece v1=1 y llama z0(0);
-- mode 4: lee signed short → U1, establece v1=0 y llama z0(1);
-- mode 5: lee signed short → U1, establece v1=0 y llama z0(2).
+En `b0/y.T(canvas)`, D=12 despacha a `Y(canvas)` cuando E=0 y a `e0(canvas)` cuando E=1:
+- E=0 / pestaña “Menggabungkan”: `Y()` dibuja la colección seleccionada `b0/y.u` de objetos `Z/l`. Si está vacía, puede dibujar los textos partidos `c1`; si tiene entradas, dibuja los objetos seleccionados.
+- E=1 / pestaña “Inventaris”: `e0()` construye la cuadrícula a partir de los arrays locales `b0/e.v0` y `b0/e.t0`. No recibe definiciones de inventario nuevas en outer -81; representa objetos ya presentes en el estado local.
 
-Otros valores no tienen una rama adicional identificada.
+La lista `u` y el inventario fuente `v0/t0` son colecciones distintas: `u` contiene las selecciones del panel; los objetos fuente se resuelven desde los arrays locales.
 
-### 291.4. Clasificación
+### 291.3. Mode 1: reemplazo de la selección por slot keys
 
-Outer -81 combina configuración de dos etiquetas, selección de objetos del inventario por slot y cambios de modo/selección de panel. No es el mismo protocolo de pestañas outer -91 (arrays K/L) ni la lista agrupada outer +112.
+Mode 1:
+1. limpia `b0/y.u`;
+2. lee count como signed byte;
+3. lee count slotKeys, cada uno como signed byte;
+4. recorre `b0/e.t0[]`; cuando un `Z/l.f` coincide con slotKey, marca `Z/l.e=true` y agrega ese objeto a `u`;
+5. si el panel está visible, llama `E0()` para recalcular cantidad, geometría de fila, scroll y selección.
 
-**Evidencia:** REA workflow #440, APK original, a0/a.smali :pswitch_1e; b0/y.X0(), g1(), n1(), z0(), E0(); h0/j.f(); b0/e.t0.
+El cuerpo no transmite definiciones ni cantidades: las entradas se reconstruyen por coincidencia con el slot key del inventario local. Count negativo no entra al bucle. No se asigna significado adicional al flag `Z/l.e` fuera de los usos observados en esta UI.
 
-**Pendiente:** traducir labelA/labelB y resolver los modos 2–5 con los callbacks de navegación de la pantalla.
+### 291.4. Modes 2–8: cambios de modo, parámetros y posición
 
+- Mode 2: `v1=0`; llama `z0(0)`.
+- Mode 3: `v1=1`; llama `z0(0)`.
+- Mode 4: lee signed short → `U1`; fija `v1=0`; llama `z0(1)`.
+- Mode 5: lee signed short → `U1`; fija `v1=0`; llama `z0(2)`.
+- Mode 6: lee dos signed shorts → `S1/U1`; fija `v1=0`; llama `z0(3)`.
+- Mode 7: lee signed short → `U1`; fija `v1=0`; llama `z0(4)`.
+- Mode 8: fija `U1=-1`, `v1=1`; llama `z0(4)`.
+
+`z0(I)` configura el subpanel según los modos 0–4: geometría/contadores, arrays auxiliares de short/int y flags de estado. No se atribuye semántica de negocio a S1/U1 ni a los arrays derivados.
+
+Después de esos modos, la rama intenta leer tres signed shorts. El primero se usa como clave para buscar en `b0/l.H1` un `Z/z` cuyo `k5.a` coincida; si existe, la posición de esa entidad, relativa a `b0/l.h1/i1`, reemplaza `x1/y1` y la clave se guarda en `w1`. Los otros dos shorts alimentan las coordenadas relativas `x1/y1`. Las lecturas están protegidas por catches locales; si falla la primera, el código usa 0x15 como clave por defecto. Esto demuestra una asociación a clave/posición de objeto de escena, no el significado del objeto ni la operación final del panel.
+
+### 291.5. Input y callbacks locales: añadir/quitar objetos seleccionados
+
+La selección local se distribuye entre `b0/y.x()`, `w()` y el callback listener `e(int,Object)`:
+
+- En la pestaña Inventaris, `x()` crea un callback `0x1770` para el `Z/l` elegido cuando D=12.
+- Callback `0x1770`: compara `Z/l.b.a` con los objetos ya presentes en `u`; si no hay duplicado, marca `e=true`, agrega el objeto a `u` y llama `E0()` si E=0. Si detecta duplicado, muestra el aviso localizado `Z/Y.Z3` y no agrega otra copia.
+- En la pestaña Menggabungkan, `w()` sobre una fila ya seleccionada crea callback `0x1771`; al ejecutarse, pone `Z/l.e=false`, elimina el objeto de `u` y recalcula con `E0()` si E=0.
+- Si la selección actual apunta a la fila final (índice igual a `u.size()`), `w()` envía outer -81/subcmd 1: signed byte 1, signed-byte count `u.size()`, y un signed byte `Z/l.f` por cada elemento. El constructor se encuentra en `b0/y.w()`; es el único constructor outer -81 encontrado en la búsqueda global de Smali.
+
+**Separación crítica respecto de D=13:** los callbacks `0x1770/0x1771` modifican la colección `u` del selector D=12. Los callbacks `0x1B58/0x1B59` son distintos: `b0/y.x()` los crea cuando D=13; `0x1B58` prepara una copia de `Z/l` y envía outer -86/subcmd 2 con slot key/cantidad, y `0x1B59` quita una oferta y envía outer -86/subcmd 4. No deben describirse como callbacks de selección del panel D=12.
+
+### 291.6. Límites y clasificación
+
+Outer -81 configura y actualiza un selector de inventario/combinar, con pestañas localizadas “Menggabungkan” e “Inventaris”, una colección local de objetos seleccionados y un request outbound -81/1 con slot keys. La UI y los nombres localizados respaldan la clasificación como panel de combinación de objetos, pero el resultado de servidor, reglas de combinación, coste, validación y éxito/fracaso no quedan demostrados por este código.
+
+Este flujo no es el panel D=13 de intercambio outer -86, aunque comparte el modelo de objeto `Z/l` y existe un sender -86/2 distinto en D=13. Tampoco es el protocolo outer -91 de dos columnas ni el panel outer +112.
+
+**Evidencia:** APK original Chú Bé Rồng 2.5.0; `a0/a.n()` `:pswitch_1e`; `b0/y.X0()`, `T()`, `Y()`, `e0()`, `E0()`, `x()`, `w()`, `z0(I)`, `e(int,Object)`; `b0/e.v0/t0`; `b0/l.H1`; `Z/Y.smali` strings W1/V1. Análisis estático; no se afirma comportamiento runtime ni resultado server-side.
 
 ## 292. Outer -80 (0xB0): lista de entradas asociadas a entidades con actualización y eliminación incremental
 
@@ -13748,11 +13882,11 @@ b0/l.O busca la entidad activa. Si existe, abre un diálogo cuyo texto combina e
 
 Ambos callbacks reciben el objeto b0/e como dato.
 
-### 294.2. mode 1: abrir ficha de entidad
+### 294.2. mode 1: abrir el panel D=13 (interpretación anterior supersedida)
 
 Lee int32 entityId, busca la entidad mediante b0/l.D(entityId) y, si existe, llama b0/y.c1(entity).
 
-c1() configura la vista D=13, limpia colecciones de detalle, conserva la entidad en b0/y.l0 y puede crear una vista secundaria si el espacio de UI lo permite. Por tanto, mode1 abre la ficha de una entidad existente, no crea ni mueve esa entidad.
+La lectura antigua de este bloque como “ficha genérica de entidad” queda **supersedida** por la reconstrucción end-to-end de §454.3: c1() prepara D=13, la interfaz de intercambio con pestañas Inventory/Give/Receive. El mismo c1() solo tiene este caller inbound -86/1 en el Smali completo; los callers adicionales de outer -79 preparan D=10 y no abren D=13. No mantener dos interpretaciones de D=13.
 
 ### 294.3. Límites
 
@@ -14065,7 +14199,7 @@ Los callbacks 0x2AF8 y 0x2AF9 usan mode 0:
 - 0x2AF8 añade int32 1;
 - 0x2AF9 añade int32 Z/l.h.
 
-Los IDs de callback son identificadores de UI, no subcomandos de red. Las etiquetas visibles de estas opciones no se asignan todavía.
+Los IDs de callback son identificadores de UI, no subcomandos de red. Las etiquetas visibles de estas opciones no se asignan todavía. Los callbacks 0x271C/0x271D, también construidos por A(), son un flujo de entrada numérica separado: solo 0x271C puede llegar a mode 0, según Z/l.g; véase §241.5.
 
 ### 302.3. mode 4: navegación de la lista
 
@@ -17200,7 +17334,7 @@ The inbound +29 handler from section 270:
 
 This supports a client-side fetch-and-replace workflow: user action → empty +29 request → server-delivered +29 row table → D=3 screen refresh. The parser does not expose a request ID, row cursor, or explicit correlation token; the pairing is by opcode and call context, not a proven server transaction identifier.
 
-**Open questions:** exact UI label for the selected row; source of callback 0x186A5; semantic names of the D=3 table fields; whether the server sends the table immediately or in response to a separate state transition not visible in this client trace.
+**Open questions:** source/origin of callback 0x186A5; semantic names of the D=3 table fields; whether the server sends the table immediately or in response to a separate state transition not visible in this client trace. The visible D=3 title is confirmed as “Notification” (section 270.5). A selected D=3 row can also lead, under the guards in section 270.6, to outer +21 with one signed-byte index; that sender is shared with two other call sites, and no matching inbound +21 case was found in the inspected dispatchers.
 
 
 ## 384. Outer +11 mob requests are suppressed by the Z/x cache object and an LRU of 16 definition indexes
@@ -18627,46 +18761,58 @@ The acknowledgement is conditional on the four version comparisons passing. The 
 - Send +13 only after the same version gate/reload sequence if reproducing observed client behavior.
 
 
-## 416. Outer -79 is the player-profile detail query/response; outer -86 mode 1 is one trigger that opens the profile
+## 416. Outer -79: peer metadata request/response reused by D=13 and D=10
 
-**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.N(int)`; inbound `a0/a.n` packed-switch entry `-0x4F -> :pswitch_1c`; profile initializer `b0/y.c1(entity)`; renderer in `b0/y`.
+**Evidence:** original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`; sender `a0/b.N(int)`; inbound parser `a0/a.n` packed-switch entry `-0x4F -> :pswitch_1c`; peer slot `b0/y.l0`.
 
-### 416.1. Outbound detail request
+### 416.1. Exhaustive outbound call-sites
 
-`La0/b.N(int)` constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID.
+The sender constructs outer **-79 (0xB1)** and writes exactly one int32 entity ID. A global search of the decoded Smali finds exactly three invocations:
 
-Recovered callers include:
-- outer -86 mode 1: the server supplies a target entity ID, the client resolves it, opens its profile through `b0/y.c1(entity)`, then sends -79 with that entity's ID;
-- direct interaction paths in `Z/c` and `b0/l`, which send the ID of the current secondary/target entity `b0/e.I0`.
+- `a0/a.n(LY/a;)V`, approx. line 28630: inbound outer -86/subcommand 1 resolves the peer, calls `b0/y.c1(peer)`, initializes D=13, and sends -79 with the peer ID.
+- `b0/l.x(Z)V`, approx. line 51901: after calling `t0()` (line 51777) and passing the proximity/UI guards, prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
+- `Z/c.d()V`, approx. line 2296: callback `0x2B67` (“Menu”) from the proximity overlay created by `b0/e`; prepares D=10, assigns the selected `b0/e.I0` to primary `b0/y.l0`, initializes the UI and sends -79.
 
-### 416.2. Inbound outer -79 detail payload
+A global search of `Lb0/y;->c1(Lb0/e;)V` finds only the first call-site. Thus D=13 is opened only by inbound -86/1; the two other direct -79 callers are D=10 and do not call `c1()`.
+
+The `b0/l.x()` sender is reached indirectly by multiple UI events. `t0()` runs before the direct N call; callback `0x2EE4` (creado localmente por `t0()` sin listener) routes through `b0/l.A(K,boolean)` and then `x(true)` when `b0/e.W()` is false. `0x2B33` also maps to `A(K,...)` in the listenerless internal Z/c dispatcher, but its construction/listener context is unresolved, so it remains a conditional path. Callback `0x1F42` routes directly to `x(true)` only for the listenerless instance from `b0/l.s0()`; the same ID with listener `b0/y` in D=11 routes to `b0/y.e()` and outer -80/2. These are conditional entry paths, not additional direct N call-sites. Callback `0x2EE4` is not the Trade button: the latter is `0x2B69` and independently emits outer -86/0. Callback `0x2B67` (“Menu”) is a separate direct D=10/N route from the proximity overlay.
+
+### 416.2. Inbound outer -79 payload and association
 
 The receive parser:
-1. calls `b0/H.a()` to prepare/reset the relevant UI;
+1. calls `b0/H.a()`;
 2. reads one int32 and consumes it without storing or validating it;
-3. obtains the currently selected profile target `b0/y.l0`;
-4. if no target exists, closes the message and returns;
-5. otherwise reads:
-   - int64 -> `b0/e.m`;
-   - modified UTF -> `b0/e.W0`.
+3. obtains the current target from `Lf0/a.c0.l0`;
+4. if that reference is null, closes the message and returns without reading the remaining fields;
+5. otherwise reads int64 → `b0/e.m` and modified UTF → `b0/e.W0`.
 
-The response is therefore associated with the currently open profile object, not by an explicit client-side lookup using the consumed int32.
+This branch does not compare the consumed int32 with the selected peer and does not check the current screen state D. The association shown by the client is therefore the primary controller's current `l0` reference, not an explicit correlation-ID lookup. `b0/y.M()` does not null `l0`, so a D=13 close through M() leaves the previous target reference readable. By contrast, the D=10 selection path in `b0/y.o1()` dispatches the selected callback, clears `b0`/`i0`, and explicitly assigns null to `l0`; a later -79 then takes the null branch and returns without reading the remaining fields. If a new context overwrites `l0` before the response is handled, this parser has no ID/D guard to reject the now-mismatched association. These are static lifecycle boundaries, not evidence that a late response or race actually occurs at runtime.
 
-### 416.3. Confirmed profile display
+### 416.3. Wide D=13 layout and shared peer object
 
-`b0/y.c1(entity)` sets screen state **D=13**, stores the target entity as `l0`, and configures the profile panel/tab layout.
+When the width condition in `b0/y.c1(peer)` is met, it creates `Lf0/a.d0` as a secondary D=13 controller and assigns the same peer object to both primary and secondary `l0` fields. The inbound -79 handler reads only `Lf0/a.c0.l0`; because both fields point to the same entity object, the metadata is stored on the shared `b0/e` object. The handler does not select the secondary controller or perform a second update through it.
 
-The D=13 renderer consumes:
-- `b0/e.m` under localized label `Z/Y.Q2` = **“Power”**, formatted through `LM/a.r(long)`;
-- `b0/e.W0` as an additional profile text line (its exact label/meaning is not assigned here).
+### 416.4. Meaning and correction of the older interpretation
 
-Thus -79 is a player-profile detail request/response carrying at least the displayed Power value and one additional text field.
+In D=13, the renderer presents `b0/e.m` with localization `Z/Y.Q2` (“Power”) and may show `b0/e.W0` as a second line. The parser and the shared sender do not establish the formula/unit of `m` or the semantic label of `W0`.
 
-### 416.4. Relation to outer -86 and limits
+This section's older title “player-profile detail query/response” was too narrow and is superseded by the cross-context call-site audit: outer -79 is a peer-metadata request/response reused by D=13 and D=10. The D=13 view itself is the trade interface described canonically in §454.3, not a generic profile. §§65–67 remain earlier evidence notes; §454 is the consolidated trade-system account.
 
-Outer -86 mode 1 reads a target entity ID, resolves the entity, calls `c1(entity)`, and then sends -79/[int32 entityId]. This is a server-directed profile-open flow followed by a client detail query. Other direct UI paths also send -79 for `b0/e.I0`, so -86 is not the only trigger.
+### 416.5. D=10 renderer/input and outer -30 action-menu cycle
 
-The first int32 in the -79 response is consumed but not validated. Do not assume it is a correlation ID without server-side evidence. The int64 Power value's unit/scale and the UTF field's semantic label remain unknown.
+**Renderer:** in `b0/y.T(canvas)`, the packed-switch base is 0 and D=10 dispatches to `:pswitch_10 → n0(canvas)`. Before that state-specific branch, T() calls `v0(canvas)` for the common header. In `b0/y.v0(canvas)`, D=10 maps to `:pswitch_d`: it requires `l0 != null`, draws the selected peer's portrait/header, then calls `W(canvas,l0)`. W() renders `m` with localized label `Z/Y.Q2` (“Power”) and, when positive, the peer's `W0` (or `H()` when `f0=true`). `n0()` then draws the action list from `b0/y.b0`; each `Z/c.b` is the row title and `Z/c.o` the description, with `x0` highlighting the selected row. Thus D=10 is a peer-context menu with peer header/metadata plus actions, not merely a generic list.
+
+**Input/dispatch:** `b0/y.o1()` uses a packed-switch base 7; D=10 maps to `:pswitch_a`. For a valid selected index it sets `Z0=true` and calls M(). The common `Z0` block then computes the offset between `b0` and `i0`, writes the chosen short action ID into the peer's `B` when the selected row corresponds to `i0`, invokes the selected `Z/c.d()`, and then clears `b0`, `i0`, and `l0`. This is the D=10 selection cleanup that explicitly nulls `l0` after callback dispatch.
+
+**Outer -30 request/response:** both direct D=10 entry paths send `N(peerId)` and immediately afterward `b0(peerId)`. `a0/b.b0(int)` constructs outer **-30 (0xE2)**, writes byte **0x3F**, then int32 peer ID. Inbound `a0/a.n()` maps outer -30 to `a0/a.k(LY/a;)V`; within k(), byte 0x3F maps to `:pswitch_0`. That branch reads a signed-byte count. If count is positive, it clears `c0.i0`, calls `b0/H.c()`, and for each entry reads modified UTF label, modified UTF description, and short action ID; it adds the short ID as a String to `i0`, writes it to peer `I0.B`, creates `Z/c(label, 0x2B6B, I0)`, stores description in `Z/c.o`, and appends the callback to `c0.b0`. It then calls `b0/H.a()` and `c0.L0()`. If count <= 0, the branch skips list reconstruction. The count is signed because it comes from readByte(); for count <= 0 the branch does not clear either i0 or b0. For count > 0 it clears i0 but does not call removeAllElements() on b0; b0/H.c() only updates the static overlay state, so the parser appends the new 0x2B6B rows to the existing action vector. If multiple positive responses are processed before D=10 selection cleanup clears b0, rows can accumulate; the selection offset uses b0.size - i0.size to map the tail rows to the current IDs. This is a structural possibility, not evidence that the server sends repeated responses.
+
+**Selecting a dynamic action:** callback 0x2B6B in `Z/c.d()` sends outer -30 with byte **0x40**, int32 peer ID, and short `I0.B`. The inbound outer -30 parser has no 0x40 branch; no matching 0x40 response was found in that parser. Do not infer server-side action outcome from the client sender alone.
+
+**Local and server-provided menu items:** `b0/l.t0()` may add local entries 0x2B68, 0x2B69, 0x1AF37, 0x7D3/0x7D4 and 0x2EE4 to `c0.b0`, subject to their own guards. 0x2B68/0x2B69 are distinct local actions (Trade is 0x2B69, sending outer -86/0); 0x2B6B is the server-provided dynamic action returned by -30/0x3F. Callback 0x2EE4 calls `b0/l.A(K,true)`; when `b0/e.W()` is false, A() calls `x(true)`, which can re-enter D=10 and send -79 followed by -30/0x3F if its guards pass. Therefore 0x2EE4 is an indirect entry path to the D=10 request cycle, not the callback generated by the -30/0x3F response. The full direct caller audit of `x(Z)` finds ten callers, nine true and one false at `b0/l.h():35041`; that false caller is reachable from the global `f0/a → h0/k.h()` update. Its O()/P() trigger checks can return early, but otherwise the common body may still reach the D=10 request path. Callback 0x1AF37 is a separate outer -57 request (byte 0 + peer int32); its inbound -57 response reads UTF + two int32 and creates a two-button dialog (0x2EE2/0x2EE3). The outer -59 requests from 0x7D3/0x7D4 have no inbound -59 handler identified in the inspected dispatchers. See §07J for the callback packet map.
+
+**D=11 follow-up from outer -80:** the `0x2B68` callback sends outer -80/1 + peerId. Inbound -80 mode 0 populates `c0.c0` with `b0/p` records and calls `a1()`/`n1()`, with `a1()` setting D=11; mode 2 removes a row by peerId and mode 3 updates its boolean. There is no inbound mode-1 branch. In D=11, `o1()` builds a popup for the selected `b0/p` with listener-bound callbacks 0x1F41/0x1F42/0x1F44: they route through `b0/y.e()` to outer -80/1, outer -80/2, and outer 0x12 + peerId (queued by `g0/b.j()`), respectively. This is distinct from listenerless 0x1F42 created by `b0/l.s0()`, whose `Z/c.d()` fallback calls `x(true)`.
+
+**Association caveat:** the -30/0x3F parser updates the current primary controller's `b0`/`i0` and peer `I0.B`; it does not check D or `l0`. A response can therefore rebuild menu data without the -79 target guard. This is an instruction-level boundary only; no runtime late-response behavior is claimed.
 
 
 ## 417. Outer -79 profile query/response independently cross-checked against REA #38
@@ -20432,36 +20578,40 @@ This confirms the list parser, state-16 UI, labels and callbacks across both art
 
 `b0/y` maintains integer UI state field `D`. Multiple initializer methods assign literal values; rendering and input methods branch on the current controller state and selected-row/scroll fields. This is the screen-audit index, not a claim that every numeric state is a distinct top-level screen.
 
-### 451.2. Literal state-to-initializer map
+### 451.2. State-to-initializer and transition map
 
 | State `D` | Initializer method | Trigger / current classification |
 |---:|---|---|
 | 0 | `e1()` | Reset/default path |
 | 1 | `k1(int)` | Outer -44 category/item selection screen (section 453) |
 | 2 | `W0()` | Outer -35 chest/inventory interface; tabs Peti and Inventaris (section 452) |
-| 4 | `f1()` | Screen/state initializer; exact purpose open |
+| 3 | dynamic assignment in `b0/l.c0()` | Outer +29 notification table; renderer `w0()`; §270 |
+| 4 | `f1()` | `Peta` world-map viewer; local map asset + quest marker; §459 |
 | 7 | `V0()` | Auxiliary controller for narrow-layout outer -44 mode (section 453) |
-| 8 | `h1()` | Screen/state initializer; exact purpose open |
-| 9 | `U0()` | Screen/state initializer using entity `s0:[Z/a]`; exact purpose open |
-| 11 | `a1()` | Screen/state initializer; exact purpose open |
-| 12 | `X0()` | Screen/state initializer; exact purpose open |
+| 8 | `h1()` | Recent private-message inbox (`Pesan`); feed from outer 0x5C, §458 |
+| 9 | `U0()` | Outer -76 server-fed quest/numbered list with `Z/a` records; §456 |
+| 10 | dynamic assignments in `b0/l.x()` / `Z/c.d()` | Peer-detail/target-action controller path; §07J |
+| 11 | `a1()` | Outer -80 friends list (`Teman`); §457 |
+| 12 | `X0()` | Outer -81 inventory-combination selector; “Menggabungkan/Inventaris”; §291 |
 | 13 | `c1(b0/e)` | Outer -86 trade interface with Inventory/Give/Receive tabs (section 454) |
-| 14 | `g1()` | Outer -91 two-column relationship/contact list (probable friend/enemy UI; section 455) |
-| 15 | `m1(byte)` | Parameterized screen/state initializer; exact purpose open |
+| 14 | `g1()` | Outer -91 two-column server-text list; category unknown (section 455) |
+| 15 | `m1(byte)` | Outer -96 ranking list; §405 |
 | 16 | `Y0()` | Outer -99 player-revenge list (section 450) |
-| 17 | `d1()` | Auxiliary controller for narrow-layout outer -44 mode 2 (section 453) |
+| 17 | `d1()` | Outer -44 mode-2 secondary item catalog/purchase panel; §453.7 |
 | 18 | `Z0()` | Outer -103 definition-backed selection list (sections 24–31) |
-| 19 | `i1()` | Screen/state initializer; exact purpose open |
-| 20 | `T0()` | Screen/state initializer; exact purpose open |
-| 21 | `j1()` | Screen/state initializer; exact purpose open |
-| 22 | `o1()` | Screen/state initializer; exact purpose open |
-| 23 | `b1()` | Screen/state initializer; exact purpose open |
-| 25 | `l1()` | Screen/state initializer; exact purpose open |
+| 19 | `i1()` | Local settings menu; §16 |
+| 20 | `T0()` | Local context menu; §17 |
+| 21 | `j1()` | Outer -107 student panel: Disciple/Status/Inventory; §387 |
+| 22 | inline branch in `o1()` | Auto function → “Auto reborn” subpanel from D=20; §17 |
+| 23 | `b1()` | Outer +50 P2 catalog title list; §18 |
+| 24 | inline branch in `o1()` | D=23 P2 catalog selection → body detail D=24; §18 |
+| 25 | `l1()` | Outer -70 tabbed panel state 25; §19 |
 
-Two additional writes assign `D` from runtime values rather than a nearby literal. They require call-site tracing before being mapped to further states. The absence of literal initializers for values 3, 5, 6, 10 and 24 does not prove those states are unused; they may be assigned dynamically or belong to other controllers.
+A global write scan across the original Smali finds two dynamically assigned states without a dedicated literal initializer in `b0/y`: D=3 is assigned by `b0/l.c0()` after inbound outer +29; D=10 is assigned at two external call sites (`b0/l.x()` and `Z/c.d()`) for the peer-detail/target-action flow (§07J). D=22 and D=24 are inline transitions inside `b0/y.o1()` rather than standalone initializer methods. No write to D=5 or D=6 was found in the recovered tree; that negative result is limited to the inspected APK and does not prove those values are impossible in another controller/version.
 
 ### 451.3. Confirmed shared list infrastructure
 
+- `a1()` initializes state 11, row spacing 24, count from `c0` (the outer -80 friends list; §457).
 - `Y0()` initializes state 16, row spacing 24, count from `g0`, and scroll/selection bounds.
 - `Z0()` initializes state 18, row spacing 24, count from `h0`, and scroll/selection bounds.
 - `g1()` initializes state 14 with parallel `K[]`/`L[]` strings and 24-unit row spacing.
@@ -20472,14 +20622,28 @@ Two additional writes assign `D` from runtime values rather than a nearby litera
 ### 451.4. Coverage status
 
 Semantically identified states now include:
-- state 1: server-defined category/item selection;
-- state 2: chest/inventory;
-- state 13: trade/transfer;
-- state 14: two-column relationship/contact list (friend/enemy likely, not confirmed);
-- state 16: revenge list;
-- state 18: definition-backed selection/flag-change list.
+- state 1: server-defined category/item selection (§453);
+- state 2: chest/inventory (§452);
+- state 3: Notification table, inbound outer +29; §270;
+- state 4: `Peta` world-map viewer with local markers and quest/search hint; §459;
+- state 8: recent private-message inbox (`Pesan`), fed by outer 0x5C; §458;
+- state 9: outer -76 server-fed numbered quest list; §456;
+- state 10: peer-detail/target-action context reached from external callers; §07J;
+- state 11: friends list (outer -80; §457);
+- state 12: inventory-combination selector (outer -81; §291);
+- state 13: trade/transfer (outer -86; §454);
+- state 14: two-column server-text list, category unknown (§455);
+- state 15: ranking list (outer -96; §405);
+- state 16: enemy/revenge list (outer -99; §450);
+- state 18: definition-backed selection/flag-change list (§§24–31);
+- state 19: local settings menu (§16);
+- state 20: local context menu (§17);
+- state 21: student/Disciple panel (§387);
+- state 22: Auto function / Auto reborn subpanel reached from D=20 (§17);
+- states 23/24: P2 catalog title/detail views (§18);
+- state 25: tabbed panel from outer -70 mode 1 (§19).
 
-States 0, 7, 17 have reset or auxiliary-layout roles. Other literal states remain to be classified.
+States 0 and 7 have reset or auxiliary-layout roles. State 17 is the secondary item catalog/purchase panel created by outer -44/mode 2 (§453.7; full reconstruction in `research/secondary-state17-paginated-item-panel.md`). D=5 and D=6 have no writes identified in the recovered Smali scan; they remain unclassified rather than being assumed active.
 
 ### 451.5. Next screen-audit work
 
@@ -20525,7 +20689,7 @@ Mode 1 attempts to read one signed byte. It treats the value as true only when i
 - stores the boolean in `b0/y.w0`;
 - calls `b0/y.n1()` to configure the screen.
 
-`W0()` sets UI state `D=2`, builds tab-label arrays from localized resources, and selects the corresponding tab layout based on logical screen width. The Indonesian locale confirms the two tab labels: `Peti` (“Chest”) and `Inventaris` (“Inventory”, assembled from the split strings `Inven-` + `taris`). Together with the `u0` item-content array and nested item-definition/part records, this identifies the screen as a chest/inventory interface. All tab-specific actions still need tracing.
+`W0()` sets UI state `D=2`, builds tab-label arrays from localized resources, and selects the corresponding tab layout based on logical screen width. The Indonesian locale confirms the two tab labels: `Peti` (“Chest”) and `Inventaris` (“Inventory”, assembled from the split strings `Inven-` + `taris`). Together with the `u0` item-content array and nested item-definition/part records, this identifies the screen as a chest/inventory interface. The full inventory model, tab-specific rendering/actions, transfers, item use/removal/sale, market boundary and state-update graph are covered in `research/section-09-player-inventory-and-item-management.md`; this baseline entry is the compact outer -35 parser reference.
 
 ### 452.4. Mode 2: update quantity/remove slot
 
@@ -20539,7 +20703,7 @@ This is an incremental item-state update, not a complete inventory refresh. Pres
 
 ### 452.5. UI state and rendering relationship
 
-The generic `b0/y` list/tab infrastructure supplies the screen layout, tab selection, scroll and row rendering. The actual item records are `Z/l` definitions with nested `Z/o` parts, not the `b0/p` player-revenge wrappers or the `Z/l` list entries used by outer -103 in the earlier flag-change flow; the shared class name is the same, but the record contexts differ.
+The generic `b0/y` list/tab infrastructure supplies the screen layout, tab selection, scroll and row rendering. The actual item records are `Z/l` definitions with nested `Z/o` parts, not the `b0/p` player-revenge wrappers or the `Z/l` list entries used by outer -103 in the earlier flag-change flow; the shared class name is the same, but the record contexts differ. Section 09 owns the full player inventory/chest UI and action flow; see its sections 2–9 for the `v0[]/t0[]/u0[]` collections, D=2 tabs, outer -35 updates and outbound item actions. The D=2 screen is not an unassigned next-work item.
 
 ### 452.6. Error and edge cases
 
@@ -20627,6 +20791,25 @@ The generic `b0/y.C()` selected-row handler contains several action branches and
 `a0/a.smali`, `b0/y.smali`, `b0/e.smali`, `Z/Y.smali`, `Z/l.smali`, and `Z/o.smali` are byte-identical between REA #37 and #38. This confirms the category/item parser and state-1 initialization across both artifacts; it does not resolve the service's server-side purpose.
 
 
+### 453.7. Secondary state 17: outer -44 mode-2 paginated item catalog/purchase panel
+
+In the outer -44 response's mode-2 path, the narrow-layout branch creates the secondary `b0/y` controller in `f0/a.d0` and calls `d1()`. That initializer sets `D=17`, `n0=2`, `E=0`, and initializes the secondary layout. This is the state-17 panel listed in §451.2; it is **not** an independent outer -47 response. The packed-switch base is -0x2F and the `:pswitch_14` entry is index 3, giving signed outer -44 (0xD4).
+
+The parser constructs shared category/item arrays `b0/e.x0` (`Z/l` records) and category presentation arrays. It sets heading `b0/y.N2` to `Z/Y.i4` (“What do you want to buy?”); only mode 1 overwrites it with `Z/Y.j4` (“What do you want to learn?”). Because D17 is created only in mode 2, its visible heading confirms the buy/catalog context. Mode-2 records include the definition short, `d` short, `j/k` int32 values, `o` signed byte, `g` int32, `s` signed byte, nested `Z/o` parts, boolean `t`, an optional four-short tail `u/v/w/x`, and a final mode-2 UTF `y`. The optional tail is conditional; this is not a universal `Z/l` wire schema for other modes. The renderer `b0/y.p0()` draws the selected category as a paginated panel using `Z/Y.G5/H5` navigation prompts and `Z/Y.F5` page label. It also draws `Z/l.y`; a nearby comparison with the local player's name discards the `equals()` result, so no owner/highlight semantics are assigned to that comparison.
+
+D17 input maps to `:pswitch_e` in `b0/y.o1()`, which calls the shared `A()` builder. The single `A()` call-site serves both D=1 and D=17, so active state and `n0` guards matter. D17's `d1()` sets `n0=2`; its action branches are:
+
+- **Receive Free**: when `j==0`, `k==0`, and `i==0`, callback `0x0BB8` is created from localized `Z/Y.e2` (“Receive”) + `Z/Y.e4` (“Free”). The handler calls `a0/b.g(0, Z/q.a)`; outer **+6** body is `[byte 0][short itemDefinitionId]`.
+- **Buy with [j] gold**: if `j != -1`, callback `0x2720` is created from `Z/Y.m4` (“Buy with”), formatted `j`, and `Z/Y.u1` (“gold”). It calls `a0/b.U(3, Z/l.d, 0, j, -1)`; outer **-100** subcommand 3 body is `[byte 3][short d][byte 0][int32 j]`.
+- **Buy with [k] gem**: if `k != -1`, callback `0x2721` is created from `Z/Y.m4`, formatted `k`, and `Z/Y.v1` (“gem”). It calls `a0/b.U(3, Z/l.d, 1, k, -1)`; outer **-100** subcommand 3 body is `[byte 3][short d][byte 1][int32 k]`.
+
+The outer -100 serializer `U(BIBII)` ignores the final `-1` argument for subcommand 3. The UI guard excludes a Buy option only when its respective field equals `-1`; zero is not excluded by that check. The localized labels and serializers establish free-receive and gold/gem purchase requests, not server acceptance, price validation, delivery, charging, or transaction success.
+
+A separate inbound pre-dispatch branch in `M/a.V()` also handles signed outer -100: it replaces a category in the shared `b0/e.x0` `Z/l` arrays, sets the same “What do you want to buy?” heading, and refreshes primary/secondary catalog controllers. It does not assign D=17 itself, and the static code does not correlate that refresh to a particular subcommand-3 request or prove purchase completion; see the linked D17 report and Section 09.
+
+**Important separation:** the shared `A()` method also contains a “Learn with [value] potential” branch guarded by `j==0`, `k==0`, and `Z/l.i!=0`. `Z/l.i` is a 64-bit long. The mode-2 parser creates fresh `Z/l` records but does not assign `i`, so D17 records keep the Java default zero and cannot satisfy that guard. The only writer found across all 580 original Smali files is `a0/a.smali:23450`, in outer -44 **mode 6**, which populates the primary D=1 path. That separate D=1/mode-6 candidate can satisfy the “Learn with potential” guard if the server supplies a nonzero long; it is not a D17 action. If created, callback `0x0BBC` sends outer +6 body `[byte 3][short itemDefinitionId]`.
+
+The separate `0x0BBD` “Buy with [value]” branch is guarded by `Z/l.p==true && Z/l.l>0`; outer -44/mode 3 sets `p=true` and reads `l`, while D17/mode 2 does not. Other `A()` branches guarded by `n0` modes 4 and 8 likewise must not be attributed to D17, whose `n0` is 2. The broader catalog domain and all server-side transaction outcomes remain unknown. Full parser/schema, reachability analysis, callback/send paths, hashes and source ranges: `research/secondary-state17-paginated-item-panel.md`.
 ## 454. Outer -86 trade invitation, accept/decline, and three-tab transfer interface (REA #37/#38)
 
 ### 454.1. Trade invitation: outer -86, subcommand 0
@@ -20690,14 +20873,14 @@ The exact server-side transaction/commit rules and the meaning of the int32 stat
 
 ### 454.5. Related outbound request
 
-`a0/b.N(int)` constructs outer **-79 / 0xB1** with one int32 entity ID. It is sent immediately after the client opens state 13, requesting the selected entity's trade-related data. The matching inbound -79 response path is not yet paired in this section.
+`a0/b.N(int)` constructs outer **-79 / 0xB1** with one int32 entity ID. In this D=13 path it is sent immediately after the client opens state 13. The inbound response is paired in §§67 and 416: it consumes an int32, then writes int64 `m` and UTF `W0` to the current primary `l0` peer when non-null. The same sender is also called from two D=10 contexts, so -79 is a shared peer-metadata query rather than a trade-exclusive packet.
 
 ### 454.6. Protocol and UI separation
 
 Keep these operations distinct:
 1. inbound -86/0: trade invitation prompt;
 2. outbound -86/1: accept trade invitation;
-3. inbound -86/1: open trade UI and request details through -79;
+3. inbound -86/1: open trade UI and request peer metadata through -79 (response behavior and cross-context callers in §§67/416);
 4. inbound -86/2: remove one item from the local Give-side list;
 5. inbound -86/6: populate/update Receive-side items;
 6. inbound -86/7: close/complete local trade UI transition.
@@ -20719,7 +20902,52 @@ The following files are byte-identical between REA #37 and #38:
 This confirms the invitation, callback, state-13 tabs and transfer-list parser across both decoded artifacts. It does not prove server-side item validation or trade finalization.
 
 
-## 455. Outer -91 two-column relationship/contact list (state 14) (REA #37/#38)
+
+### 454.8. Shared close routine, inbound /7 ordering, and -79 target lifetime
+
+The adjacent inbound branches must remain separate:
+
+- **Subcommand 6** (the branch immediately before /7) sets `y=true` on primary `Lf0/a.c0` and, if present, secondary `Lf0/a.d0`; clears both `e0` vectors; reads int32 state/value plus signed-byte record count; parses the item records; and updates the primary or secondary `w` field. These are /6 effects, not /7 effects.
+- **Subcommand 7** then compares separately. Its branch calls `b0/H.a()`, checks the primary controller's `a` active flag, and if true calls `M()` on `c0`. It does not set `y` or `z`, clear `e0`, or parse the /6 records.
+
+The /7 branch does **not** set `z=true`. In `b0/y.M()`, before state-specific return handling, the client sends outer -86/subcommand **3** when `D==13 && z==false`. The method also returns early when its `v0` guard is positive. Consequently, the static instruction order permits this conditional chain: inbound /7 → primary `M()` → outbound /3, when the primary is active, D=13, z=false, and the early-return guard does not stop the method. Do not attribute the `y=true` writes to /7; they belong to the immediately preceding /6 branch. This is a code-path consequence, not a claim about server response or runtime frequency.
+
+This differs from callback **0x1B5A**: that local callback sets `z=true` before sending outbound /7 and then calls `M()`, so its own close path does not emit /3. Do not merge the two paths under a generic “server close” label.
+
+The /7 handler does not invoke `M()` on the secondary controller. The primary `M()` path later nulls the global `Lf0/a.d0` reference; it does not first call the secondary controller's `M()`. By contrast, the broader `b0/e.D0(SSB)` cleanup routine calls `M()` on `c0` and then on `d0` when present.
+
+`M()` is a shared screen-exit routine, not a trade-specific close method. Its outbound effects depend on the state at entry: D=13 can send outer -86/subcommand 3 when `z=false`; D=15 calls `a0/b.w0(-1)`, which is outer -118 with int32 -1; other states follow their own navigation/cleanup branches. Therefore every caller must be interpreted with the active D and flags rather than naming `M()` as “close trade” globally. A global search finds **23 direct call-sites across six classes**: `b0/y` (17), `b0/e` (2), `a0/a` (1), `Z/c` (1), `f0/a` (1), and `h0/c` (1). In `b0/y.o1()` the state-dispatch callers include D=14, D=13, D=10, and D=15; other callers include generic input/modal cleanup, callback handlers, inbound /7, and global lifecycle cleanup. The direct caller inventory is recorded in PR #1 comment 7690057298; it is not a D=13-only function.
+
+A second local D=13 path is visible in `b0/y.o1()`: the packed-switch has base 7, so D=13 enters `:pswitch_7`. In the E=1 branch, when the selected index is `R-2`, `z=false`, and the `x` flag was already true, the code calls `M()`, then `Lb0/H.c()`, then explicitly sends outer -86/subcommand 3. Because `M()` itself also sends /3 when D=13, z=false and v0<=0, this path can contain two /3 sends when the guard permits. When v0>0, `M()` returns early and only the explicit send remains. This is a conditional static finding, not a claim about runtime frequency or server behavior.
+
+The `v0` guard has a visible initialization/decrement path: `c1()` calls `n1()`, which sets `v0=20`; `o1()` decrements it while positive; `M()` returns early while it remains positive. The Smali does not establish a wall-clock unit for these 20 steps, so do not translate them into seconds or milliseconds.
+
+Finally, `M()` itself does not clear `b0/y.l0`. A separate branch in `b0/y.o1()` can clear it: the write at line 52729 is reached only when the scroll/edge guards pass (`m >= q0-10`, `n >= q0-10`, and `k0 == 0)); it is not an unconditional end-of-input cleanup. The inbound -79 handler reads only primary `c0.l0`, discards the response int32 without comparing it to `l0.y`, and does not check D. Thus association remains with the mutable current target; the reference may be cleared or replaced only along separate guarded paths. This is a static association boundary, not proof of a delayed packet or runtime race.
+
+
+
+### 454.9. Outbound offer editing and callback reachability
+
+The inbound /2 parser described in §454.4 removes a matching slot from the local Give vector; it is not the outbound “add offered item” path. The outbound path is now reconstructed separately in `research/evidence/section-24/d13-trade-ui-smali.md`:
+
+- Inventory selection in `b0/y.x()` creates callback `0x1B58` (“Gunakan untuk bertukar”). The handler checks the unlock flag and duplicate slot key; for stacks above one it opens a quantity input, validates a positive amount no greater than the available stack, appends a local copy to `d0`, then sends outer -86/2 as `[slotKey:byte][quantity:int32]`.
+- Local callback `0x1B5A` sets `z=true`, sends outbound -86/7 (one byte), then calls `M()`; this ordering suppresses the D=13 /3 branch in that local path.
+- A handler branch for `0x1B59` removes a row from `d0` and sends /4 (one-byte subcommand), but an exact search of all 580 original Smali files finds no `Z/c` constructor with ID `0x1B59`. The branch's intended behavior is documented; a normal visible UI trigger is **not established**. The decoded optimized `b0/y.smali` is byte-identical to the original, so the same reachability gap exists in both artifacts.
+
+The evidence file includes source line ranges, SHA-256 values, and the original-versus-optimized cross-check. The integrated D=13/D=10 lifecycle is in `research/peer-trade-metadata-lifecycle-audit.md`. This remains client-side static evidence only; it does not establish server acceptance or transaction completion.
+
+
+### 454.10. Targeted original/optimized parser cross-check
+
+The current successful Actions artifact (run 49393138274, artifact 16812042801) contains both decoded trees. The complete outer -86 `:pswitch_23` parser block (through the next actual label `:pswitch_24`) is byte-identical between original and optimized (block SHA-256 `7ca2c3a8a4e61ff957b85c9aaa9196713677148a939922836e9f326f3a69da26`). The `:pswitch_data_6` packed-switch table with base -0x58 is also identical (SHA-256 `dd529caed77a80736976d9ed61b0769e9cf68f7b9163702f0fb2502cd5e847f2`); index 2 maps outer -86 to `:pswitch_23`. Whole `a0/a.smali` differs elsewhere due to resource optimizations, so this is deliberately a targeted parser/dispatch comparison. Whole `a0/b`, `b0/y`, `Z/Y`, `Z/l`, and `Z/q` files are identical. See `research/evidence/section-24/d13-trade-ui-smali.md` §10.
+
+
+### 454.11. Callback 0x1B59 visible-path disposition
+
+The complete D13-local construction paths were rechecked against the original Smali: Inventory selection constructs callback 0x1B58; the ready/confirm popup constructs 0x1B5A; callback 0x1B59 occurs only in the listener handler branch. No D13 constructor or 0x1B58→0x1B59 derivation was found. Generic callback forwarding/copying exists elsewhere, but no concrete chain to this D13 payload was established. Keep -86/4 as an implemented handler with no demonstrated normal UI trigger; do not describe item removal as a confirmed visible action. See `research/evidence/section-24/d13-trade-ui-smali.md` §11.
+
+
+## 455. Outer -91 two-column server-text list (state 14) (REA #37/#38)
 
 ### 455.1. Inbound payload
 
@@ -20741,11 +20969,14 @@ The shared renderer `b0/y.T(La0/b)` has a state-14 path that draws each row as a
 
 The selected row is highlighted and both strings are rendered in separate text styles/positions. This confirms a two-column server-provided list UI.
 
-### 455.3. Likely contact/friend context, not yet proven
+### 455.3. Semantic classification remains unknown
 
-The same client localization table contains separate labels `Z/Y.E1 = "Teman"` (Friends), `Z/Y.F1 = "Musuh"` (Enemies), and `Z/Y.G1 = "Tidak ada teman"` (No friends). This makes a friend/enemy or relationship/contact list a plausible interpretation of state 14.
+The nearby locale strings previously used to suggest a friend/enemy interpretation are now attributed to other states:
+- `Z/Y.E1 = "Teman"` is rendered as the tab label when `D=11` (the outer -80 friends list; §457).
+- `Z/Y.F1 = "Musuh"` is rendered as the tab label when `D=16` (the outer -99 enemy/revenge list; §450).
+- `Z/Y.G1 = "Tidak ada teman"` is the empty-state label inside the D=11 renderer `b0/y.c0()`; it is not used by state 14.
 
-However, the outer -91 parser itself supplies only two UTF strings per row and does not provide an explicit entity ID, online flag, or friend/enemy type. Until the list's request path and action callbacks are traced, classify it as a **two-column relationship/contact list (probable friend/enemy UI)** rather than a confirmed friend list.
+Therefore those strings are not evidence for the meaning of state 14. The outer -91 parser supplies only two UTF strings per row and no explicit entity ID, online flag, or category/type. The client can report a selected row index back through outbound -91/0xA5, but only under the guarded D=14 selection/scroll path described in §455.6. Keep state 14 classified strictly as a **two-column server-text selector**; its business category and initial list-fetch request remain unknown.
 
 ### 455.4. Limits and edge cases
 
@@ -20753,11 +20984,30 @@ However, the outer -91 parser itself supplies only two UTF strings per row and d
 - Each row has exactly two modified UTF strings in this handler.
 - Empty count creates zero-length arrays and still initializes state 14.
 - No entity IDs or numeric values are read in this packet branch.
-- The row-selection/action behavior and the outbound request that causes this list remain open.
+- The row-selection/action path is reconstructed in §455.6; only the initial trigger/request that obtains the inbound list remains unknown.
 
 ### 455.5. Cross-check
 
 `a0/a.smali`, `b0/y.smali`, and `Z/Y.smali` are byte-identical between REA #37 and #38. This confirms the paired-string parser, state-14 initializer and two-column renderer across both artifacts; it does not prove the list's server-side category.
+
+
+### 455.6. Outbound selected-index packet and UI trigger
+
+A repository-wide scan of the 580 original Smali files found only one constructor of outer **-91 / 0xA5**: `b0/y.o1()` at lines 52558–52578. It writes exactly one signed byte, the current selected row index `x0`, then enqueues the packet. There is no entity ID or row text in this outbound body.
+
+The state-14 input branch is the `D=14` slot of `o1()`'s packed-switch (base 7; index 7 -> `:pswitch_6`). When its selection guard passes (`v7 != v11`), it sets `r1=true` and calls `M()` (lines 54138–54155). A later pass through `o1()` sends the -91 packet only when `r1` is set, the local entity has `L>0` and `w!=14`, and the scroll/edge guards also pass: `m >= q0-10`, `n >= q0-10`, `k0 == 0` (lines 52439–52578). In the D=14 branch it constructs `LY/a(-0x5b)`, writes `x0` with `writeByte`, and queues it through `g0/b.j()`.
+
+This confirms a server-fed, interactive two-column selector whose selected row is reported by zero-based byte index. It does **not** identify the list's business category or the request that initially obtains the rows. The only inbound -91 handler remains the count + two-UTF-per-row parser in §455.1; do not assume the outbound selection is the list-fetch request.
+
+### 455.7. Initializer/serializer call-site audit and original/optimized verification
+
+A full-tree search of the original decoded APK finds exactly one direct caller of `b0/y.g1()`: the inbound outer -91 parser at `a0/a.smali:29389`. Other `->g1()V` hits in `b0/e.smali` target `b0/e.g1()`, not the state-14 initializer. This confirms that D=14 is directly initialized from the server-fed list response; it does not identify the earlier request that may cause that response. The initial fetch trigger remains unknown.
+
+The dispatcher mapping is explicit: `:pswitch_data_5` has packed-switch base `-0x63`; index 8 maps to `:pswitch_27`, giving signed outer `-0x63 + 8 = -0x5B` (-91 / 0xA5).
+
+A full-tree constructor search found exactly one `new LY/a(-0x5b)`, in `b0/y.o1()` at line 52558. It writes only selected index `x0` as one byte. D=14 input is index 7 of the `o1()` packed-switch based at 7, mapping to `:pswitch_6`; when the selection guard passes it sets `r1=true` and calls shared `M()`. For D=14, `M()` sees `r1` and sets `m1=true`; it does not construct the -91 packet. A later `o1()` pass sends the index only if `r1`, local `L>0`, `w!=14`, `m>=q0-10`, `n>=q0-10`, and `k0==0`. These are client-side guards, not server acceptance conditions.
+
+Original/optimized cross-check from the current build artifact: `b0/y.smali` is byte-identical (SHA-256 `e116912758c791358c1f184a677a7cbf122a9339e4cfe8d2d636a99b9681f714`); the `:pswitch_27` parser block in `a0/a.smali` is identical (SHA-256 `b97d76a6679f893e348ddaa1fbb59550ba07c42c068c25dba95bf0dc04b1d605`); and the `:pswitch_data_5` dispatch table is identical (SHA-256 `812a88cc99e2af0f3c2cd9fe5bc05a17deeb0e0d6bf27ed7f4c1f5361df13559`). Whole `a0/a.smali` differs elsewhere due to resource optimizations. See `research/evidence/section-24/d14-list-selection-smali.md` §5.
 
 
 ## 456. Outer -76 numbered server-fed list: entry metadata, conditional action, and completion update (REA #37/#38)
@@ -20810,3 +21060,243 @@ The following decoded files are byte-identical between REA #37 and #38:
 - `Z/a.smali`
 
 This confirms the parser, state-9 layout/action path, serializer, and record fields across both artifacts. It does not establish the feature's server-side purpose.
+
+## 457. Outer -80 friends list: server records, state 11, status, chat and row actions (REA #37/#38)
+
+### 457.1. Inbound dispatcher and mode 0: replace the friend list
+
+The main inbound dispatcher `a0/a.n(LY/a)` maps outer **-80 / 0xB0** to `:pswitch_1d` (packed-switch base `-0x58`, value `-0x50`). The branch first reads a signed-byte mode.
+
+For mode 0, it:
+1. clears the primary controller's `b0/y.c0` vector;
+2. reads an **unsigned-byte** record count;
+3. for each record creates a `b0/e` entity and consumes, in order:
+   - int32 entity ID -> `b0/e.y`;
+   - five signed shorts -> `e2,d2,g2,f2,h2`;
+   - modified UTF -> `b0/e.X` (the displayed player name);
+   - boolean -> `b0/p.e`;
+   - modified UTF -> concatenated with localized `Power + ": "` and stored as `b0/p.a`;
+4. wraps the entity in `b0/p`, stores the entity in `b0/p.c), and appends the wrapper to `c0`;
+5. calls `b0/y.a1()` and `b0/y.n1()`.
+
+The record schema is entity-backed; the five shorts are retained on the entity but are not assigned domain names here. The boolean is the online-status flag, confirmed by the tooltip builder in §457.3.
+
+### 457.2. State 11 and the actual renderer
+
+`b0/y.a1()` explicitly sets `D=11`, calls `S0(0)`, sets row spacing to 24, selects the initial row according to the desktop/mobile branch, and calls `F0()`. `F0()` derives the visible row count and scroll extent from `c0.size()`.
+
+The render dispatcher `b0/y.T(La0/b)` switches on `D`; the state-11 slot dispatches to `b0/y.c0(La0/b)`. That renderer iterates `c0` as `Vector<b0/p>`, draws the wrapped entity, and displays:
+- `b0/p.c.b0/e.X` as the player name;
+- `b0/p.a` as the Power text;
+- a different text style branch according to `b0/p.e`.
+
+When the list is empty, the renderer uses `Z/Y.G1 = "Tidak ada teman"` (“No friends”). The tab renderer uses `Z/Y.E1 = "Teman"` (“Friends”) when `D=11`. Together with the `Berteman` action that requests this outer family, these strings confirm state 11 as the friends list.
+
+### 457.3. Online/offline status and selected-row detail
+
+`b0/y.l(b0/p)` builds the selected-row detail text from:
+- `b0/p.c.X` (player name);
+- `b0/p.e`: true -> `Z/Y.D2 = "Online"`, false -> `Z/Y.E2 = "Offline"`;
+- `Z/Y.Q2 = "Power"` and `b0/p.a`.
+
+This also confirms that the boolean in each mode-0 record is online/offline state, rather than a selection or generic enable flag.
+
+### 457.4. Inbound modes 3 and 2: status update and removal
+
+- **Mode 3:** reads int32 peer ID, searches `c0` for a `b0/p` whose `p.c.y` matches, then reads a boolean and stores it in `p.e`. This is a per-friend online/offline status update. The handler does not rebuild the whole list.
+- **Mode 2:** reads int32 peer ID, searches `c0`, and removes the matching `b0/p` wrapper. If the primary controller's `a` active flag is true, it calls `F0()` to recalculate the list geometry.
+- No mode-1 inbound branch exists in this handler. Do not invent a server acknowledgment for the outbound mode-1 request.
+
+### 457.5. How a player is added: D=10 -> outer -80/1
+
+The D=10 contextual menu builder `b0/l.t0()` creates callback `0x2B68` with localized label `Z/Y.F2 = "Berteman"` (“Add friend / befriend”) and the selected peer entity as payload. The built-in callback dispatcher `Z/c.d()` routes this callback to `a0/b.C((byte)1, peerId)`.
+
+`a0/b.C(BI)` constructs outer **-80 / 0xB0**, writes the subcommand byte and, when the ID is not -1, writes int32 peer ID. The resulting request body is `[mode 1][peerId:int32]`. The server's later mode-0 list response is what populates state 11; no client-side mode-1 response branch is present.
+
+### 457.6. State-11 row menu: listener-bound callbacks and outbound requests
+
+The state-11 input branch in `b0/y.o1()` takes the selected `b0/p` from `c0` and creates three `Z/c` callbacks with listener `p0=b0/y`:
+
+| Callback | Locale text | Listener action |
+|---|---|---|
+| `0x1F41` | `Chat` | Opens the chat text-entry dialog for the selected friend |
+| `0x1F42` | `Clear` | Sends outer -80 mode 2 + peer ID (remove friend) |
+| `0x1F44` | `bergeser ke` (“move to”) | Queues outer `0x12` + peer ID; server-side meaning remains unverified |
+
+The listener detail is essential. `Z/c.d()` checks `Z/c.d:LZ/i` first and invokes `listener.e(callbackId,payload)` when present; only listenerless callbacks reach the built-in ID switch. These three D=11 callbacks are listener-bound and therefore enter `b0/y.e()`.
+
+The same numeric ID `0x1F42` is used elsewhere without a listener (for example in `b0/l.s0()`); that listenerless instance takes the built-in `Z/c.d()` switch and calls `b0/l.x(true)`. Do not assign a universal meaning to a callback ID without checking the constructor/listener.
+
+### 457.7. Chat submission from the friends list: outer -72
+
+Callback `0x1F41` creates/uses `h0/b`, sets the dialog mode to localized `Z/Y.G2 = "Chat dengan pemain"` (“Chat with player”), and sets the input title to `Z/Y.H2 = "Chat dengan" + playerName`.
+
+On submission, `h0/b.e()` forwards the entered text through the `b0/m.b(String,String)` listener. In the D=11 branch, `b0/y.b(String,String)` obtains the selected `b0/p` from `c0`, refuses to send to the local player's own ID, and calls `a0/b.j(peerId,message)`. That serializer constructs outer **-72 / 0xB8** with exactly:
+- int32 peer ID;
+- modified UTF chat message.
+
+The dialog also enforces a one-second send interval before forwarding text. The packet proves a direct peer-targeted chat request; server delivery/receipt behavior is not inferred.
+
+### 457.8. Third row action: exact packet, unknown server semantics
+
+Callback `0x1F44` constructs `LY/a(0x12)`, writes only int32 peer ID, and enqueues it through `g0/b.j()`. The UI label is `"bergeser ke"`, but no matching server-side meaning or response has been established. Keep the action name literal (“move to”) and the packet's purpose open.
+
+### 457.9. Separation from state 14 and state 16
+
+- **State 11 / outer -80:** entity-backed friends list, with name, online/offline flag, Power text, Chat, Clear and “bergeser ke”.
+- **State 14 / outer -91:** two modified UTF strings per row, parallel `K[]`/`L[]`, no entity ID or online flag; its category is still unknown (§455).
+- **State 16 / outer -99:** entity-backed enemy/revenge list; the tab label is `Z/Y.F1 = "Musuh"` and the row action is `Balas dendam` (§450).
+
+The earlier use of `Teman`, `Musuh` and `Tidak ada teman` as evidence for state 14 was incorrect: these strings belong to states 11 and 16.
+
+### 457.10. Cross-check against the optimized APK artifact
+
+The source archive `decoded-project-original.zip` was recovered from GitHub Actions artifact **16726140042** (workflow run **49224363174**). The following D11-relevant files are byte-identical between the original and optimized decoded trees:
+- `b0/y.smali`
+- `a0/b.smali`
+- `b0/l.smali`
+- `Z/c.smali`
+- `Z/Y.smali`
+- `h0/b.smali`
+- `g0/b.smali`
+
+`a0/a.smali` differs elsewhere because of the resource-download/cache optimization, but the complete `:pswitch_1d` outer -80 handler block is byte-identical between original and optimized. Thus the D11 list protocol and controller logic documented here also match the optimized APK's corresponding code. This is a static cross-check, not a live-server test.
+
+Exact excerpts and SHA-256 values are in `research/evidence/section-24/d11-friend-list-smali.md`.
+
+
+## 458. D=8 “Pesan”: recent private-message inbox, message records and peer actions (REA #37/#38)
+
+### 458.1. State 8 initializer and renderer
+
+`b0/y.h1()` sets `D=8`, resets the scroll origin, sets row spacing to 24, calls `P()`, selects the initial row according to desktop/mobile state, and sets `E=0`. `P()` calculates the visible row count as `a0.size()+1`; the extra row is the `viewchat` toggle.
+
+The render dispatcher `T()` maps state 8 to `b0/y.g0(La0/b)`. The renderer reads `b0/y.a0` as a vector of `b0/p` message records. If it is empty, it displays `Z/Y.b0 = "Tidak ada pesan"` (“No messages”). For each message row it renders the sender entity/portrait and `b0/e.X` as sender name, then extracts the message preview from the formatted `b0/p.a` string. The tab label `Z/Y.Z` is `"Pesan"` (“Messages”).
+
+This is a recent-message inbox/feed, not the D11 friends vector `c0` and not the D14 parallel text arrays `K[]/L[]`.
+
+### 458.2. Inbound outer 0x5C: private-message notification
+
+The nested inbound dispatch table in `a0/a.n()` maps outer **0x5C (92)** to `:sswitch_2`. Its body begins:
+1. modified UTF sender name;
+2. modified UTF message text, normalized through `b0/C.c()`.
+
+If sender name is nonempty, it then reads:
+- int32 peer ID;
+- five signed shorts, assigned to the entity's appearance fields;
+- one signed byte flag.
+
+It constructs a `b0/e` sender entity with that ID/name and calls `b0/l.F2.b(message, entity, flagDerivedBoolean)`. If sender name is empty, it routes the text to `b0/l.E2.a(0,message)` instead; that is the separate no-entity/system-channel path and does not create a private-message row.
+
+After a private message is inserted, if the primary controller is active and `D=8`, the parser calls `P()` to recalculate the inbox geometry.
+
+### 458.3. Message manager and retention boundaries
+
+`b0/q.b(String,b0/e,boolean)` stores the sender ID in its `o` field and calls `Z/j.a(message,3,entity,flag)`. For type 3, `Z/j.a()` stamps the message time/preview fields, wraps it in `b0/p`, and:
+- inserts it at index 0 of the global `b0/y.a0` inbox;
+- removes the last item when the global list exceeds 20 records.
+
+The same `Z/j` class also stores per-entity conversation history in its own `a` vector when the entity argument is null, or when the viewchat preference allows it. That vector trims its oldest record when its size is already greater than 10 before adding the next record; its steady-state ceiling is therefore 11 entries, not 10. Do not conflate this per-peer history with the global inbox cap of 20.
+
+### 458.4. Outer 0x2C: append to one peer's conversation history
+
+A separate inbound branch handles outer **0x2C (44)**. It reads:
+- int32 peer ID;
+- modified UTF message.
+
+It resolves the peer as the local entity when IDs match, otherwise through `b0/l.D(peerId)`. If no entity is found, the packet is consumed and the branch returns. Otherwise it calls `b0/e.m(message)`; that method creates/reuses the entity's own `LZ/j` and calls `Z/j.a(message,0,null,false)`. This appends to that peer's per-entity history and does not itself insert a global `a0` inbox row.
+
+The outer 0x2C path is therefore a peer-history append, distinct from the 0x5C notification path. Do not label it as a proven acknowledgment to outbound -72 without server-side packet traces.
+
+### 458.5. D8 row-zero toggle and selected-message actions
+
+The D8 input branch calls `b0/y.y()`:
+- when `x0==0`, it flips `o1` and logs preference/event key `"viewchat"`;
+- when `x0>0`, it selects `a0[x0-1]`, builds a popup, and stores the selected sender entity in `q1`.
+
+The selected-message popup creates listener-bound callbacks:
+- `0x1F41` = `Chat`;
+- `0x1F43` = `Berteman` (“Add friend”).
+
+Because both callbacks have listener `b0/y`, `Z/c.d()` routes them to `b0/y.e()` before its built-in switch:
+- `0x1F41` opens `h0/b` with title `"Chat dengan [senderName]"`;
+- `0x1F43` calls `a0/b.C(1,peerId)`, outer **-80/1** (same add-friend request as D10 callback `0x2B68`).
+
+The detail overlay also formats the selected message into an `Lm/b` view. This is a local presentation step; no separate server request is emitted by the overlay constructor.
+
+### 458.6. Outbound direct message: outer -72
+
+The chat dialog submission path enters `b0/y.b(String,String)`. For D=8 it obtains the selected `b0/p` from `a0`, resolves its sender entity ID, rejects sending to the local player's own ID, and calls `a0/b.j(peerId,message)`.
+
+The serializer creates outer **-72 / 0xB8** with exactly:
+- int32 peer ID;
+- modified UTF message.
+
+The same serializer is also used from D11 friends state, so -72 is a shared direct-message sender. A repository-wide scan did not find an inbound -72 handler in `a0/a.n()`; inbound 0x5C and 0x2C remain separately documented paths, not asserted as direct acknowledgments.
+
+### 458.7. Separation from the adjacent states
+
+| State | Collection | Confirmed role |
+|---:|---|---|
+| 8 | `a0:Vector<b0/p>` | Recent private-message inbox (“Pesan”); rows have sender + message preview |
+| 11 | `c0:Vector<b0/p>` | Friends (“Teman”); name, online/offline and Power |
+| 14 | `K[]/L[]` | Server-fed two-column selector; category unknown |
+| 16 | `g0:Vector<b0/p>` | Enemy/revenge (“Musuh”) list |
+
+The three string tabs `Pesan`, `Teman`, and `Musuh` belong to states 8, 11, and 16 respectively. They are not evidence for the purpose of state 14.
+
+Exact excerpts and hashes: `research/evidence/section-24/d8-private-message-inbox-smali.md`.
+
+
+### 458.8. D8 entry/refresh call sites and 0x2C directionality
+
+The original decoded tree contains three direct callers of `b0/y.h1()` (D=8 initializer):
+
+- `b0/y.o1()` at line 53242: a main-controller selection branch initializes D=8 and then prepares its `h0/b` text-input component.
+- `b0/l.h()` at line 33947: under pending flag slot `Lf0/a.y[11]`, with no active `b0/l.v` and an F2 current message whose sender entity exists, it calls `h1()` and `n1()`, clears that flag slot, and invokes `Lf0/a.d()`. The flag's domain meaning is not independently named.
+- `b0/q.d()` at line 1117: when that `b0/q` instance's `n` counter decrements to zero, it calls `h1()` and `n1()`. Because `d()` is generic to `b0/q`, this trigger is not proven exclusive to F2. It is a local timer-driven reset/refresh path, not a packet acknowledgment.
+
+By contrast, the inbound 0x5C private-message handler calls `P()` only if the primary controller is already active in D=8; it refreshes geometry without reinitializing/opening the screen.
+
+**Directional opcode collision:** outer 0x2C is used client→server by general chat as a single modified-UTF string (`b0/l.b`), while server→client the parser reads int32 peer ID + modified-UTF and appends to that peer's `Z/j` history (`a0/a.n :cond_1a9`). These are different directional schemas; no ACK/echo correlation is proven. Private direct-message sending remains outer -72 with int32 peer ID + modified-UTF, and no inbound -72 handler was found.
+
+Exact call-site/source hashes and expanded evidence: `research/evidence/section-24/d8-private-message-inbox-smali.md` §8.
+
+
+## 459. D=4 “Peta”: local world-map viewer and quest/search marker
+
+### 459.1. Main-menu entry and state initializer
+
+The main controller's tab/entry table `P[4]` is built from `Z/Y.X1`; its first label is `"Peta"` (“Map”). The input dispatcher for D=0 reaches `b0/y.z()`; when `E=0`, `z()` calls `f1()`. That initializer sets `D=4` and stores `P[4]` in `H`. The renderer dispatcher maps D=4 to `b0/y.h0(La0/b)`.
+
+The initializer has two early guards: it returns when `b0/J.q >= 63` or when static flag `b0/y.O2` is false. When allowed, it:
+- checks `Z/v.d(2)`; if true, sets `Z/v.n=true` and adds `Z/Y.g2` to `b0/l.E2`;
+- checks `Z/v.d(3)`; if true, sets `Z/v.m=true`;
+- selects `P[4]`, resets map offsets and computes the initial viewport;
+- compares current map ID `b0/J.w` with cached ID `b0/J.x`; if different, loads `/img/map{w}.png` through `LM/a.B()` into bitmap `b0/y.d2`, then updates the cached ID.
+
+The decoded resources contain `map0.png`, `map1.png`, and `map2.png` in the resource bundles. The map is therefore selected locally by the current map ID; opening D=4 does not itself fetch a map payload from the server.
+
+### 459.2. Renderer and map markers
+
+`b0/y.h0(La0/b)` draws the cached map bitmap `d2` into the map viewport, then draws the player's map representation and iterates the three static coordinate tables `I2`, `J2`, and `K2` for the current map ID. The tables are indexed by `b0/J.w`; the renderer compares map/location identifiers and uses the paired coordinates to position map markers. The exact business meaning of each marker ID is not assigned here.
+
+The tutorial string `Z/Y.g2` is exactly: **“Pergi ke titik berkedip di peta untuk pencarian”** (“Go to the blinking point on the map for the search/quest”). This confirms that at least one map marker is used as a quest/search destination. The renderer also uses a frame/modulo value to animate a marker; do not assume every coordinate-table entry is a quest marker.
+
+### 459.3. Close and cleanup
+
+The D=4 input/close branch in `b0/y.o1()`:
+1. clears the cached map bitmap `d2` if present;
+2. invalidates the cached map ID `b0/J.x`;
+3. runs the local graphics cleanup path (`System.gc()`, `h0/h.c()`);
+4. calls `b0/y.e1()`.
+
+`e1()` sets `D=0` and resets the main controller's scroll origin. No outer packet constructor or network enqueue is present in the D4 open initializer `f1()`, renderer `h0()`, or this close path. This screen is a local map viewer over already available map/location state, not a separately requested server list.
+
+### 459.4. Scope limits
+
+Confirmed: D=4 is the Peta/world-map screen; map images are local assets; map ID selects map0/1/2; static per-map coordinate tables drive markers; the tutorial hint identifies a blinking search/quest point.
+
+Not established: semantic names for each marker ID, whether every marker represents a quest, and the exact server packet(s) that update the underlying current-map/location state. No teleport/travel request is inferred from this viewer alone.
+
+Evidence: `research/evidence/section-24/d4-world-map-smali.md`.

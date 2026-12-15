@@ -669,7 +669,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **w0 UI (sección 155):** outer -107/subcmd2 `w0:[Z/K]` se dibuja en pantalla D=30 junto con `v0:[Z/l]`. Muestra nombre `Z/N.b`, nivel `Z/K.c`, icono `Z/N.f`; placeholders usan `Z/K.l`. Es lista de habilidades, separada de m0/n0, V2/W2 y p0. REA #38/#37.
 
 
-- **Outer 112 / 0x70 (sección 156):** subcmd0 short + UTF para panel; subcmd1 groupCount byte, por grupo UTF label (posible split en dos) + optionCount byte y pares short optionValue + UTF optionLabel. Crea arrays y muestra menú D=24 con scroll y opciones. La semántica de cada opción y el callback outbound siguen pendientes. REA #38/#37.
+- **Outer 112 / 0x70 (sección 156):** subcmd0 signed short + UTF → `b0/y.f2/e2`; su renderer consumidor `b0/y.q0()` se ejecuta en D=0/E=2 (detalle en Sección 20). subcmd1 recibe groupCount byte, por grupo UTF label (posible split en dos) + optionCount byte y pares short optionValue + UTF optionLabel; esa ruta está separada en Sección 19 y no se amplía aquí. REA #38/#37.
 
 
 - **Outer 94 / 0x5E (sección 157):** un UTF; se añade al canal de sistema de chat (tipo 0), con deduplicación del último mensaje y límite de historial.
@@ -682,7 +682,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer 54 / 0x36 (sección 160):** entityId int32 + unsigned byte skillIndex + hasta 10 signed-byte índices G1. Resuelve Z/M de NR_skill, llama G0 con modo por bit 0x02 de mapa y asigna objetos a L0/E0, limpia I0 y fija dirección. Secuencia de acción/animación, sin daño explícito. REA #38/#37.
 
 
-- **Outer 50 / 0x32 (sección 161):** signed-byte count + registros short ID, UTF title, UTF description. Llena `P2` con `b0/k`; `d` indica marcador/recurso local `id+". "`. La UI dibuja título y marca de descarga si falta; al seleccionar guarda marcador y muestra descripción dividida. Catálogo descargable, categoría exacta pendiente. REA #38/#37.
+- **Outer 50 / 0x32 (sección 161; complemento UI en Sección 18):** signed-byte count + registros short ID, UTF title, UTF description. Llena `P2` con `b0/k`; `d` es marcador local de lectura, consultado con `LM/a.D(String(id))`. D=23 muestra títulos y un indicador animado cuando `d=false`; al seleccionar marca `d=true`, persiste byte 1 y abre D=24 con el cuerpo dividido en líneas. La clave lógica es `String(id)`; `LM/a.C/Y` agregan internamente `2.5.0` al nombre del archivo privado. No se observa confirmación de lectura por red. Categoría exacta pendiente. REA #38/#37.
 
 
 - **Comparación original/optimizado (sección 162):** 580 Smali por árbol; 571 idénticos y 9 clases modificadas (16 métodos). Solo `a0/a.n` cambia un método de protocolo y solo en outer -74/subcmd2 (read→readFully, evita write idéntico y delay). Serializadores `a0/b`, dispatcher `M/a.V`, `b0/l`, `b0/u`, `b0/y` y métodos de combate `b0/e` no cambiaron. Los demás handlers de red son idénticos al original. REA pristine + #37/#38.
@@ -697,7 +697,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer 27 / 0x1B (sección 165):** inbound UTF descartado + signed-byte count + pares UTF label/signed-short optionValue. Crea botones callback UI 0x15AF3; al elegir, outbound outer27 + signed short optionValue. Menú genérico server-driven; acción final servidor. REA #38/#37.
 
 
-- **Outer 29 / 0x1D (sección 166):** signed-byte count; por entrada cuatro signed bytes n/o/p/q + byte hasDetails; si 1, UTF + int32 + UTF + int32. Llena arrays paralelos en b0/l y cambia UI a D=3. Lista de entradas de mapa/escena, semántica individual pendiente. REA #38/#37.
+- **Outer +29 / 0x1D (secciones 166/270):** signed-byte count; por entrada cuatro signed bytes n/o/p/q + byte hasExtra; si 1, UTF + int32 + UTF + int32. Reemplaza arrays paralelos en b0/l y cambia UI a D=3. El renderer b0/y.w0() y el título localizado Z/Y.J1 confirman una pantalla “Notification”; los ocho campos siguen sin semántica de dominio asignada. La selección puede emitir outer +21 + signed-byte índice bajo guardas locales (§270.6), sin ACK inbound identificado. REA #38/#37.
 
 
 - **Outer 20 / 0x14 (sección 167):** primer byte 0, luego subtipo interno: 0 crea Z/k (mapId short, title/description UTF, int32 value, short threshold, byte state); 1 actualiza X/Y int32; 2 limpia y cambia estado de mapa; 4 actualiza flags h/i; 5 actualiza short m/timestamp. Es un marker/evento asociado a mapa, semántica específica pendiente. REA #38/#37.
@@ -849,20 +849,20 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Sección 236, NR_arrow/Z/b:** `NR_arrow` guarda tres signed shorts por registro como tres IDs de sprite. `Z/b` los consume en `b0/e.c0`: el ángulo selecciona uno de 16 sectores y `Z/b.j` mapea el sector a uno de los tres sprites (patrón 0,1,2,1); `Z/b.l` aporta parámetro de dibujo. `Z/b.b()` sigue suavemente E0/I0 y finaliza por contador o llegada a caja; no modifica L/K. Diferente de `Z/E`/NR_dart, que usa trayectoria angular, aceleración fixed-point y estela. Ambas se actualizan en `b0/e.O0()` y dibujan en `c0()`.
 
 
-- **Outer -100 (0x9C), secciones 237–238, REA #440 original:** inbound M/a.V lee slot signed (negativo aborta), dos signed bytes guardados en b0/y.N/O[slot], un contador unsigned y registros Z/l referenciados por Z/q/Z/r. Cada registro incluye short/int32/int32/byte/int32/byte, array opcional de Z/o con sentinel -1, cuatro shorts opcionales si flag==1 y UTF final. Sentinel definitionId -1 omite resto del registro. La rama refresca UI y reinicia scroll/índices. El serializador outbound a0/b.U usa el mismo outer ID, pero su cuerpo inicia con subcommand signed byte: 0→short+byte+int+int; 1/2/5→short; 3→short+byte+int; 4→byte+byte; otros solo subcommand. b0/y llama esos subcomandos desde handlers de lista y navegación por arrays N/O. No se asigna significado de negocio definitivo a la pantalla ni a los campos. En REA #440, métodos a0/b.U, M/a.V y b0/y.e coinciden byte a byte original/optimizado.
+- **Outer -100 (0x9C), secciones 237–238, REA #440 original:** inbound M/a.V lee slot signed (negativo aborta), dos signed bytes guardados en b0/y.N/O[slot], un contador unsigned y registros Z/l referenciados por Z/q/Z/r. Cada registro incluye short/int32/int32/byte/int32/byte, array opcional de Z/o con sentinel -1, cuatro shorts opcionales si flag==1 y UTF final almacenado en Z/l.y; este branch no escribe Z/l.i. Sentinel definitionId -1 omite resto del registro. La rama refresca UI y reinicia scroll/índices. El serializador outbound a0/b.U usa el mismo outer ID, pero su cuerpo inicia con subcommand signed byte: 0→short+byte+int+int; 1/2/5→short; 3→short+byte+int; 4→byte+byte; otros solo subcommand. b0/y llama esos subcomandos desde handlers de lista y navegación por arrays N/O. No se asigna significado de negocio definitivo a la pantalla ni a los campos. En REA #440, métodos a0/b.U, M/a.V y b0/y.e coinciden byte a byte original/optimizado.
 
 
-- **Outer -100, sección 239, REA #440 original:** b0/y.A() toma el registro activo de b0/e.x0[E][x0] como Z/l y construye localmente acciones Z/c según flags/campos del registro (p, l, j, k, i) y modo n0. Confirma que los registros entrantes alimentan un menú contextual, no solo una lista visual. No se asigna semántica comercial a la pantalla ni a los campos; el callback completo y su enlace a cada subcomando siguen pendientes.
+- **Outer -100, sección 239, REA #440 original:** b0/y.A() toma el registro activo de b0/e.x0[E][x0] como Z/l y construye localmente acciones Z/c según flags/campos (p, l, j, k, i) y modo n0. A() es invocado desde D=1 y D=17 (rama :pswitch_e); D17 se documenta en §453. El mapa de callbacks se completó en §§239.4, 240, 241 y 302; 0x271C puede enviar mode0 tras la entrada numérica, mientras 0x271D solo modifica/cierra UI en las rutas observadas. No se asigna semántica comercial a la pantalla ni a los campos.
 
 
 - **Outer +6 (0x06), sección 240, REA #440 original:** outbound a0/b.g(byte,int) envía signed byte + signed short. Callbacks 0x7531/7532/7533 del menú n0==4 envían actionCode 0/1/2 y el índice x0 seleccionado; callback 0xBB8 usa actionCode 0 y Z/q.a (ID de definición), caso distinto. Inbound +6 tiene cuerpo independiente: int64→b0/e.h0, int32→i0, int32→j0; genera textos a/b/c y refresca UI con f0/a.j(). No se etiquetan como monedas/XP/saldo sin identificar sus etiquetas y consumidores.
 
 
-- **Callbacks de menú, sección 241, REA #440 original:** 0xBB8/0xBB9 → outer +6 byte 0/1 + short definitionId (0xBB9 muestra confirmación local con timeout de 5 s); 0xBBA → outer +7 byte 0 + byte derivado de disponibilidad + short índice en v0; 0xBBB → outer +7 byte 1 + byte Z/n.c + short Z/n.a; 0xBBC/0xBBD → outer +6 byte local + short definitionId; 0xFA0 → outer -51 byte 2 + UTF vacío + int32; 0xFA1 → outer -50 int32. Son formatos y llamadas cliente; no se infiere el resultado server-side ni el significado comercial.
+- **Callbacks de menú, sección 241, REA #440 original:** 0xBB8/0xBB9 → outer +6 byte 0/1 + short definitionId (0xBB9 muestra confirmación local de 5 s); 0xBBA → outer +7 byte 0 + byte derivado de disponibilidad + short índice en v0; 0xBBB → outer +7 byte 1 + byte Z/n.c + short Z/n.a; 0xBBC/0xBBD → outer +6 byte 3 + short definitionId; 0xFA0 → outer -51 byte 2 + int32 La/a.a (sin UTF en mode 2); 0xFA1 → outer -50 int32 La/a.a. 0x271C/0x271D son diálogos numéricos de A(): 0x271C puede enviar outer -100 mode0 (short Z/l.d + byte0 + int32 valor + int32 1/Z/l.h); 0x271D no envía U en las rutas observadas. Véanse §§241.5/244.3. Son formatos y llamadas cliente; no se infiere el resultado server-side ni el significado comercial.
 
 
 - **Outer -50 (0xCE), sección 242, REA #440 original:** parser inicia con signed byte mode. Mode0 lee signed-byte count y registros La/e (int32, cuatro shorts, UTF, byte, UTF, tres int32 y un int32 transformado a String), reemplaza b0/y.Y y refresca UI. Mode1 lee signed-byte index y elimina de b0/y.Z. Mode2 lee La/e completo y reemplaza en la misma posición por coincidencia de La/e.a; si el ID es local, actualiza b0/e.a0 desde g. Callback 0xFA1 solicita outer -50 con int32 La/a.a. No se asigna significado de negocio a los campos.
-- **Outer -51 (0xCD), sección 243, REA #440 original:** parser crea La/c con prefijo byte type, int32 ID, int32, UTF, byte, int32+0x3B9ACA00→long. Type0 añade UTF multilínea y byte; type1 añade dos bytes y flag con comparación j/k; type2 puede adjuntar dos cadenas localizadas. La/c.m deduplica por ID, elimina entradas terminadas según j==k y limita la cola a 20. Callback 0xFA0 envía byte2 + UTF vacío + int32 La/a.a. Se registra como cola tipada de eventos/avisos sin asignar producto o semántica comercial.
+- **Outer -51 (0xCD), sección 243, REA #440 original:** parser crea La/c con prefijo byte type, int32 ID, int32, UTF, byte, int32+0x3B9ACA00→long. Type0 añade UTF multilínea y byte; type1 añade dos bytes y flag con comparación j/k; type2 puede adjuntar dos cadenas localizadas. La/c.m deduplica por ID, elimina entradas terminadas según j==k y limita la cola a 20. Callback 0xFA0 envía byte2 + int32 La/a.a (el argumento String se ignora en mode 2; no se escribe UTF). Se registra como cola tipada de eventos/avisos sin asignar producto o semántica comercial.
 
 
 - **Vista de listas b0/y.Q(), sección 244, REA #440 original:** flags separan tres fuentes: B0→X:[La/a], D0→Y o Z:[La/e], C0→La/c.m. Outer -50/mode0 activa D0 y presenta La/e; outer -51 alimenta La/c.m, que C0 muestra con título Z/Y.Z. Se confirma que la cola La/c y la colección La/e son vistas separadas bajo el mismo controlador, no una sola lista. La/e y La/a mantienen propósito de dominio sin resolver.
@@ -889,11 +889,11 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -46 (0xD2), sección 251, REA #440 original:** mode1/3 limpia La/b.f, lee signed short count y registros (short resourceId, UTF, int32, int32). Por cada ID no pendiente, La/b.a envía outer -62 (0xC2) con un único byte ID y añade La/b a la lista pending; duplicados actualizan b/d/e del objeto pendiente. La/b.c/b consultan solo pending, no caché completada. mode4 lee short + UTF en b0/e.Z.b/d. El handler de contenido/respuesta -62 sigue pendiente.
 
 
-- **Outer -47 (0xD1), sección 252, REA #440 original:** signed-byte count; count0 limpia b0/y.X y asigna W0=Z/Y.y3; si no, lee La/a[] con int32 a, UTF c/d, short b, UTF f/i, unsigned byte g/h, int32 e. Activa vista B0 y refresca Q(). Los callbacks 0xFA0/-51 y 0xFA1/-50 reciben La/a y envían su campo a; así se enlaza la lista -47 con acciones -50/-51, aunque sus respuestas usan modelos La/e y La/c distintos.
+- **Outer -47 (0xD1), sección 252, REA #440 original:** signed-byte count; count0 limpia b0/y.X y asigna W0=Z/Y.y3; si no, lee La/a[] con int32 a (clan ID), UTF c (name), UTF d (slogan), short b (icon/profile ID), UTF f (Power), UTF i (leader name), unsigned byte g/h (member count/capacity) e int32 e (date/birthday). Activa vista B0 y refresca Q(). Los callbacks 0xFA0/-51 y 0xFA1/-50 reciben La/a y envían su campo a; véase §244.3 para el detalle de las vistas y las dos ramas de callbacks.
 
 
 - **Outer -52 (0xCC), sección 253, REA #440 original:** signed-byte mode. mode0 lee La/e completo y agrega a b0/y.Z; mode1 lee signed-byte index y elimina; mode2 lee La/e y reemplaza por ID La/e.a, actualizando b0/e.a0 desde g si es ID local. A diferencia de outer -50, mode0 agrega a Z, no reemplaza Y.
-- **Outer -53 (0xCB), sección 254, REA #440 original:** int32 profileId; -1 limpia La/a local, La/c.m, b0/y.Y y Z y puede cerrar panel. En otro caso actualiza La/a (ID, UTF c/d, short b, UTF f/i, unsigned g/h, signed byte player.a0, int32 k, signed byte j), reemplaza Z con La/a.g registros La/e (incluye int32 i/j/l/k y string m derivado), y lee unsigned-byte cantidad de La/c events mediante parser a0/a.q. Es una sincronización compuesta; el panel exacto no está identificado.
+- **Outer -53 (0xCB), sección 254, REA #440 original:** int32 profileId; -1 limpia el perfil de clan activo `b0/e.Z`, la cola La/c.m, las listas Y/Z y puede cerrar el panel. En otro caso actualiza el perfil La/a (ID, nombre, slogan, icon/profile short, Power, leader, miembros/capacidad, Level, Clan's Capsule y rol local), reemplaza Z con `La/a.g` registros La/e de miembros, y lee una cantidad unsigned-byte de notificaciones La/c mediante `a0/a.q`. La identidad del perfil como clan se confirma en §403; §401 corrige el opcode de -43 a -53 y §244.3 enlaza resultados de búsqueda -47 con el perfil activo.
 
 
 - **Outer -62 (0xC2), sección 255, original REA workflow #440:** respuesta lee unsigned byte groupId + signed byte count; si count>0 y existe La/b pendiente para el ID, lee count signed shorts en La/b.c. Los IDs positivos se agregan como Strings a h0/h.d; el panel b0/I dibuja el primer short como miniatura y muestra nombre/counters del grupo. El handler no elimina el objeto de La/b.f; el manifiesto -46 siguiente limpia esa cola. Solicitud -62 envía un solo byte con ID truncado desde int.
@@ -909,7 +909,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -68/-69 (0xBC/0xBB), sección 261, original REA workflow #440:** cada uno lee un signed short: -68→b0/e.U0 (int), -69→b0/e.t3 (short). b0/y muestra barra solo si t3>0; ancho = width(J2)×U0/t3 y etiqueta Z/Y.R4. Se documenta como numerador/denominador de progreso, significado de dominio sin resolver.
 
 
-- **Outer +112 (0x70), sección 262, original REA workflow #440:** signed byte subcommand. 0→signed short b0/y.f2 + UTF b0/y.e2. 1→signed byte groupCount; por grupo UTF heading dividido en 1/2 columnas, signed-byte itemCount y filas (signed short rowKey + UTF rowText); guarda en b0/e.y0, z0, b0/y.W1, página P[25], refresca l1/n1.
+- **Outer +112 (0x70), sección 262, original REA workflow #440:** signed byte subcommand. 0→signed short `b0/y.f2` + UTF `b0/y.e2`; su consumo UI en `b0/y.q0()` (D=0/E=2) está documentado en Sección 20. 1→signed byte groupCount; por grupo UTF heading dividido en 1/2 columnas, signed-byte itemCount y filas (signed short rowKey + UTF rowText); guarda en `b0/e.y0`, `z0`, `b0/y.W1`, página `P[25]` y refresca `l1/n1` (ruta de modo 1 reservada por Sección 19).
 - **Outer +94 (0x5E), sección 263, original REA workflow #440:** un modified UTF; añade texto general al feed mundial mediante b0/q.a(type0,text). Deduplica si coincide con el último, cuando hay >10 elimina los primeros 5, crea registro Lb0/p sin entidad y posiciona el primer mensaje respecto al jugador local. No es modal -70 ni chat atribuido a emisor.
 
 
@@ -920,13 +920,13 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer +54 (0x36), sección 266, original REA workflow #440:** int32 entityId + unsigned-byte actionIndex. Resuelve entidad, toma Z/M desde b0/l.u1 y llama entity.G0(Z/M,0/1) según bit 0x02 del mapa en sus coordenadas. Luego lee hasta diez signed-byte índices en b0/l.G1, asocia b0/u a entity.L0, ajusta entity.x comparando p con primer objeto.j y limpia I0. G0 conecta con el valor U0 de la barra de progreso; semántica Z/M aún no resuelta.
 
 
-- **Outer +50 (0x32), sección 267, original REA workflow #440:** signed-byte count; reemplaza P2 con registros (signed short id, UTF título, UTF cuerpo). La clave local es String(id) sin sufijo; LM/a.D devuelve primer byte o -1. El catálogo indonesio muestra el encabezado “Pemberitahuan” (Notificaciones), la vista D=23 dibuja título/cuerpo/id y d representa lectura local. Al seleccionar, o1 marca d=true, escribe byte 1 mediante LM/a.Z(1,String(id)) y muestra el cuerpo dividido en líneas; no se observa paquete de confirmación de lectura.
+- **Outer +50 (0x32), sección 267, original REA workflow #440 (precisión UI en Sección 18):** signed-byte count; reemplaza P2 con registros (signed short id, UTF título, UTF cuerpo). `LM/a.D` recibe la clave lógica `String(id)` y devuelve el primer byte o -1; `LM/a.C/Y` añaden internamente `2.5.0` al nombre del archivo privado. `d` representa lectura local. D=23 dibuja la lista de títulos; al seleccionar, `o1` marca `d=true`, escribe byte 1 mediante `LM/a.Z(1,String(id))` y abre D=24, que muestra el cuerpo dividido en líneas. El short ID se usa como clave local y no se dibuja en esas dos vistas. No se observa paquete de confirmación de lectura.
 
 - **Outer +27 (0x1B), sección 268, original REA workflow #440:** UTF inicial descartado + signed-byte optionCount + pares (UTF label, signed short optionValue); presenta menú b0/t.e. Callback 0x15AF3 devuelve outer +27 con solo el signed short optionValue, no el índice visual.
 
 
 - **Outer +20 (0x14), sección 269, original REA workflow #440:** signed-byte mode (solo 0 continúa) + subtype. subtype0 lee short, UTF, UTF, int32, short, byte y crea LZ/k en b0/l.i4; subtype1 lee dos int32 y actualiza c/d; subtype2 lee byte status, limpia LZ/k y crea panel Z/h vía b0/l.l; subtype4 actualiza dos bytes; subtype5 short + timestamp. Contexto de interacción sin nombre de dominio resuelto.
-- **Outer +29 (0x1D), sección 270, original REA workflow #440:** signed-byte count; reemplaza arrays n/o/p/q/r/s/t/u. Cada fila lee cuatro signed bytes y un signed-byte hasExtra; si ==1 lee UTF t + int32 r + UTF u + int32 s. Refresca pantalla local D=3.
+- **Outer +29 (0x1D), sección 270, original REA workflow #440:** signed-byte count; reemplaza arrays n/o/p/q/r/s/t/u. Cada fila lee cuatro signed bytes y un signed-byte hasExtra; si ==1 lee UTF t + int32 r + UTF u + int32 s. Refresca pantalla local D=3, cuyo título/render se confirma como “Notification” (Z/Y.J1, b0/y.w0). Los campos individuales siguen sin semántica de dominio probada.
 - **Outer +43 (0x2B), sección 271, original REA workflow #440:** signed short → local player q0.h; if H0/Z/z exists, calls Z/z.k1() to clear k2/j2 across H1; attempts two signed shorts → A1/B1. q0.h is rendered as h/b[10] when q0.a==10. A1/B1 are read by entity renderer b0/e.c0, compared with p/q to draw a directional edge arrow or nearby marker (sprites q3/c2); they do not mutate p/q. Global f0/a.N=50 is decremented by the update loop.
 
 - **Outer +24 (0x18), sección 306, original REA workflow #440:** subcommand signed byte. 0 reads short into local player p4 and refreshes h0/c overlay; 2 reads entityId int32 + lifetime signed byte + bannerId short, loads/caches banner_{id} via m/l and maps entityId→bannerId,lifetime; entity renderer creates Lm/e at p,c3+73 and expires at now+lifetime*1000. 3 reads small imageId short, calls h0/h.a and sets m/a.O used by map renderer b0/J (may trigger -67). 4 reads UTF into r0 announcement queue, rendered as c1 overlay. 5 has modes 0–4 for progress/timer/list fields p4/q4/s4/r4/t4/u4/v4/y4/z4; mode3 sends +24 [5,3] and clears timer state. Do not merge subcommands into one payload schema.
@@ -964,7 +964,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -88 (0xA8), sección 288:** sin payload; llama f0/a.j y b0/E.f para refrescar pantalla de recursos.
 - **Outer -84 (0xAC), sección 289:** unsigned-byte índice en G1 + int64 totalValue → b0/u.i, denominador de barra h×100/i.
 - **Outer -82 (0xAE), sección 290:** signed-byte groupCount; por grupo signed-byte ruleCount; cada regla int32 flagMask + signed-byte tileCount + bytes tileValues. Recorre b0/J.g y OR-ea flagMask en b0/J.h cuando el valor de tile coincide.
-- **Outer -81 (0xAF), sección 291:** signed-byte mode. 0→dos UTF localizados a c1/d1; 1→signed-byte count + signed-byte slotKeys, selecciona Z/l de t0 con f==key y los agrega a b0/y.u; 2/3 cambian v1 y z0; 4/5 leen short U1 y llaman z0(1/2).
+- **Outer -81 (0xAF), sección 291:** selector de inventario/combinar D=12. Mode0 recibe dos UTF a c1/d1 y abre X0(); las pestañas estáticas son “Menggabungkan”/“Inventaris”. Mode1 reemplaza u por objetos Z/l de t0[] identificados mediante signed-byte slotKeys. Modes2–8 actualizan v1, U1/S1 y z0(0..4), con una cola final de shorts que ajusta x1/y1 y busca una entidad H1 por k5.a. En D=12, callbacks 0x1770/1771 agregan/quitan objetos de u; w() envía -81/1 con count + slotKeys. Separado de D=13/outer -86/2,/4. Sin inferir resultado/validación server-side.
 
 
 - **Outer -80 (0xB0), sección 292:** signed-byte mode. mode0 reemplaza y.c0 con count unsigned-byte registros (int32 entityId + cinco shorts + UTF name + boolean + UTF text) como b0/p; mode3 actualiza boolean por entityId; mode2 elimina por entityId. Diferente de -99/y.g0.
@@ -1139,7 +1139,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -32 cache miss and duplicate suppression, section 382, same APK SHA-256:** `b0/D.k(byte[])` checks the shared base cache `h0/a.m[decimalResourceId]`, tries `/mapBackGround/{ID}.png` (or the mode-specific local byte asset), and only when unavailable inserts a one-pixel placeholder and sends `La0/b.F(ID)`. The -32 response from section 381 overwrites the same key and can fill blend caches. This cache-key placeholder suppresses repeated requests for the same ID in this path; no separate global pending-request table was found. Other callers in `b0/j.l` and `a0/a.g` use the same one-short helper and h0/a resource ID.
 
 
-- **Outer +29 request trigger and D=3 table response, section 383, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** outbound `La0/b.d0()` sends outer +29 with no payload. It is called by `b0/y.C()` when selected menu index is 4 if M1=false or 5 if M1=true, unless `b0/e.w==14` (then localized message `Z/Y.n4` is shown); callback ID 0x186A5 uses the same guard and sender. Inbound +29 replaces the row arrays and switches UI to state D=3 (section 270). This is a client-side fetch/replace path; no explicit transaction ID or server-side timing is known.
+- **Outer +29 request trigger and D=3 Notification table, sections 270/383, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** outbound `La0/b.d0()` sends outer +29 with no payload. It is called by `b0/y.C()` when selected menu index is 4 if M1=false or 5 if M1=true, unless `b0/e.w==14` (then localized message `Z/Y.n4` is shown); callback ID 0x186A5 uses the same guard and sender. Inbound +29 replaces the row arrays and switches UI to D=3. `b0/y.T()` renders D=3 through `w0()` under title “Notification”; selecting a row can conditionally send outer +21 with one signed-byte index (section 270.6). No explicit request ID, ACK, or server-side effect is proven.
 
 
 - **Outer +11 mob-resource request suppression and LRU, section 384, same APK SHA-256:** `b0/u.n()` only loads/requests when `Z/x.f` is null; it creates `m/f` before local lookup and sends +11/[signed-short C] only when `/Mob/{C}` is absent. It tracks IDs in `b0/u.s0`; before appending, if size >15 it clears the oldest `Z/x.f` and removes that entry, so steady-state capacity is 16. Inbound +11 dereferences `Z/x.f` without recreating it, so a response after eviction may fail through the enclosing exception path; this is a static edge-case risk, not a demonstrated live failure.
@@ -1180,7 +1180,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -54 notification-record action, section 396, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `La0/b.k(int)` sends exactly one int32. Recovered callers pass `La/c.a`, the record ID assigned by inbound -51's notification parser; one path is callback 0x0FA6, another is selection in `b0/y.v()` gated by related ID `La/c.c` and local UI state. This proves an inbound -51 record → local notification object → outbound -54/[recordId] dependency, but not whether the server interprets it as read/acknowledge/claim or what response follows. Distinct from -51 clan chat and -56 member-role commands.
 
 
-- **Outer -47 clan-name search exchange, section 397, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** when the text-entry context is `Masukkan nama clan` (“Enter clan name”), `q0(String)` sends outer -47 with one modified UTF clan name. Inbound -47 reads signed-byte count; zero displays `Tidak bisa menemukan clan` (“Cannot find clan”) and clears results; otherwise it replaces `b0/y.X` with `La/a` records [int32 clan ID, UTF clan name, UTF, short, UTF, UTF, unsigned byte, unsigned byte, int32], then refreshes the result UI. This closes the client-side search/result path; semantics of non-name fields remain open.
+- **Outer -47 clan-name search exchange, section 397, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** when the text-entry context is `Masukkan nama clan` (“Enter clan name”), `q0(String)` sends outer -47 with one modified UTF clan name. Inbound -47 reads signed-byte count; zero displays `Tidak bisa menemukan clan` (“Cannot find clan”) and clears results; otherwise it replaces `b0/y.X` with `La/a` records [int32 clan ID, UTF clan name, UTF slogan, short icon/profile ID, UTF Power, UTF leader name, unsigned byte member count, unsigned byte capacity, int32 date/birthday], then refreshes the result UI. Field labels are cross-checked against the full clan profile mapping in §403; Level and Clan's Capsule are not present in this search-result schema. See §244.3 for renderer and callback linkage.
 
 
 - **Outer -51 inbound mode-1 status line, section 398, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** after the common notification prefix, mode1 reads three signed bytes j,k,flag. When related ID differs from local player and j<k, it attaches a localized label; if `m/b` status UI exists, `b0/y.u1(j,k)` writes `Diterima j/k` (“Accepted j/k”) into its final text row. The third byte is treated as true only when exactly 1. This confirms a visible accepted/progress counter but not its domain.
@@ -1192,13 +1192,13 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -50 correction and closed clan join-request fetch, section 400, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** menu option `Permintaan bergabung ke clan` (“Requests to join the clan”), callback 0x0FA1, sends outer -50/[int32 currentClanId]. Inbound -50 replaces `b0/y.Y` with `La/e` records; therefore Y is the clan join-request list, correcting the earlier generic “full roster” label. Outer -52 mutates separate vector Z; its exact UI lifecycle remains open. Outer -56 actions take a selected `La/e` ID, but the code does not yet prove whether each action targets Y or Z.
 
 
-- **Outer -43 clan profile/member snapshot, section 401, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** inbound -43 begins int32; -1 clears current clan profile, notification queue, Y and Z. Otherwise reads full `La/a` profile [int32 clanId, UTF name, UTF slogan/description, signed-short profile/icon field, UTF, UTF, unsigned byte memberCount, unsigned byte, signed-byte local role, int32, signed byte], then replaces `b0/y.Z` with memberCount `La/e` records [int32 memberId, four shorts, UTF, signed-byte role, UTF, four int32 values, final int32 formatted string]. Thus Z is the current clan-member roster. Section 400 establishes Y separately as pending join requests fetched by -50/[int32 clanId]; -52 incrementally mutates Z; -43 replaces Z wholesale. A -43 snapshot can follow clan creation/profile changes but has no explicit transaction ID.
+- **Outer -53 clan profile/member snapshot, section 401, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448` (opcode correction):** inbound -53 (`:pswitch_1b`, packed-switch base -0x35) begins int32 profileId; -1 clears current clan profile, notification queue, Y and Z. Otherwise it reads the full `La/a` profile [int32 clanId, UTF name, UTF slogan/description, signed-short profile/icon field, UTF, UTF, unsigned byte memberCount, unsigned byte capacity, signed-byte local role, int32, signed byte], then replaces `b0/y.Z` with memberCount `La/e` member records and consumes a following unsigned-byte count of `La/c` notifications. Thus Z is the current clan-member roster. Section 400 establishes Y separately as pending join requests fetched by -50/[int32 clanId]; -52 incrementally mutates Z; -53 replaces the profile/roster snapshot. The prior attribution to outer -43 was incorrect: -43 (`:pswitch_13`) reads three signed bytes + UTF and calls `b0/y.S(...)` (see §§248/441).
 
 
 - **Outer -56 action labels completed, section 402, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** action byte 3 is callback 0x138C, localized `Keluarkan anggota` (“Remove member”). Full menu map: 0 `Memerintah pemimpin`, 1 `Memerintah wakil pemimpin`, 2 `Bubarkan`, 3 `Keluarkan anggota`; every packet is [-56, int32 memberId, signed byte action]. Menu rows are gated by local role `b0/e.a0` and selected member role `La/e.g`; these are client-side visibility checks, not authorization guarantees.
 
 
-- **Clan profile/member-role semantics, section 403, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** profile renderer maps `La/a`: a clan ID, b icon/profile short ID, c name, d slogan, e birthday/date, f Power points, g current member count, h capacity, i leader display name, j Level, k Clan's Capsule. Member role byte `La/e.g`: 0 Clan leader, 1 Deputy clan leader, 2 Member. The -43 member-count byte therefore controls the roster record count and is also displayed as g/h.
+- **Clan profile/member-role semantics, section 403, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** profile renderer maps `La/a`: a clan ID, b icon/profile short ID, c name, d slogan, e birthday/date, f Power points, g current member count, h capacity, i leader display name, j Level, k Clan's Capsule. The full singleton profile is parsed by outer -53 (`:pswitch_1b`), while outer -47 search results carry the subset a/b/c/d/e/f/g/h/i. Member role byte `La/e.g`: 0 Clan leader, 1 Deputy clan leader, 2 Member. The outer -53 member-count byte controls the roster record count and is also displayed as g/h.
 
 
 - **Outer -49 notification choice, section 404, original APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`:** `T(action,notificationId)` sends [-49, int32 notificationId, signed byte action]. It is triggered for an inbound -51 mode-2 `La/c` notification with a non-null two-entry action array, and sends byte 1 for local y0==0 or byte 0 for y0==1. Both Indonesian action labels resolve to `Terima` (“Accept”), so their server meanings remain opaque. Distinct from -54/[int32 notificationId] and -51 mode2/[int32 clanId].
@@ -1333,10 +1333,10 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Local skill-use eligibility and timed controller (section 449, REA #37/#38):** `b0/e.G0` applies local eligibility gates (entity status, map/controller state, target availability, cooldown and energy/consumption state) before applying skill animation/action state. The singleton `b0/i` also invokes catalogue index 13 through a timer window generated by `b0/C.j(2000,3000)`. Packet layouts and outer -45 byte meanings remain documented in sections 431, 432 and 438; the exact outbound skill-use request and server combat rules remain open. Nine relevant files match byte-for-byte across REA #37/#38.
 
 
-- **Outer -99 player-revenge list (section 450, REA #37/#38):** inbound mode 0 sends a counted list of entity-backed player records (ID, five appearance shorts, two UTF strings, boolean). The client enters UI state 16, displays entity name, Online/Offline and Power, and offers “Balas dendam” (Revenge) and “Clear”. Callbacks send outer -99 subcommand 1 or 2 plus the selected entity int32 ID. This is separate from the outer -103 definition-backed list. Seven relevant files match byte-for-byte across REA #37/#38.
+- **Outer -99 player-revenge list (section 450, REA #37/#38; end-to-end UI/actions: [Section 22](section-22-outer-minus99-revenge-list-state16.md)):** inbound mode 0 replaces `b0/y.g0` with counted `b0/p` wrappers around player records (`b0/e`: ID, five appearance shorts, name; wrapper: UTF display text + boolean), then enters D=16. The renderer shows the player name and supplied display text, styles rows from the boolean, and the selected-row detail labels that boolean Online/Offline and prefixes the display text with Power. The local menu offers Revenge and Clear; callbacks send outer -99 subcommands 1 or 2 plus the selected entity int32 ID. No client-side acceptance/removal response is established. This is separate from the outer -103 definition-backed list. Seven relevant files match byte-for-byte across REA #37/#38.
 
 
-- **UI state initializer index (section 451, REA #37/#38):** `b0/y.D` has 21 literal initializer values. Identified: state 1 outer -44 category/item list; state 2 outer -35 Peti/Inventaris chest/inventory; state 13 outer -86 trade interface; state 14 outer -91 two-column relationship list (friend/enemy likely); state 16 outer -99 revenge list; state 18 outer -103 definition-backed/flag-change list. States 7 and 17 are auxiliary controllers for narrow outer -44 layouts; state 0 is reset/default. Remaining literal states are still open. `b0/y.smali` matches byte-for-byte across REA #37/#38.
+- **UI state initializer index (section 451, REA #37/#38):** `b0/y.D` has 21 literal initializer values. Identified: state 1 outer -44 category/item list; state 2 outer -35 Peti/Inventaris chest/inventory; state 4 local Peta/world-map viewer with quest/search marker; state 8 outer 0x5C recent private-message inbox (Pesan); state 11 outer -80 friends list (Teman); state 13 outer -86 trade interface; state 14 outer -91 two-column server-text selector (category unknown); state 16 outer -99 enemy/revenge list (Musuh); state 18 outer -103 definition-backed/flag-change list. States 7 and 17 are auxiliary controllers for narrow outer -44 layouts; state 0 is reset/default. Remaining literal states are still open. `b0/y.smali` matches byte-for-byte across REA #37/#38.
 
 
 - **Outer -35 chest/inventory screen (section 452, REA #37/#38):** inbound mode 0 replaces `b0/e.u0` with counted `Z/l` item records (definition short, int32 value, two consumed UTF strings, nested `Z/o` parts); mode 1 opens UI state 2 via `b0/y.W0()` and stores a boolean; mode 2 updates one slot's int32 quantity/value and clears it when zero. Indonesian locale confirms a “Peti” (Chest) tab, confirming the Peti (Chest) and Inventaris (Inventory) tabs. Six relevant files match byte-for-byte; exact quantity unit and tab-specific actions remain open.
@@ -1348,7 +1348,218 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - **Outer -86 trade flow (section 454, REA #37/#38):** subcommand 0 prompts “[player] wants to trade with you, accept?”; Yes sends outer -86/1 plus entity int32, No closes locally. Inbound -86/1 opens state 13 and requests details via outer -79 + entity ID. State 13 has Inventory, Give and Receive tabs; wide screens use a secondary panel for Receive. Subcommands 2/6 update item-transfer lists and subcommand 7 closes/completes the local UI transition. Eight relevant files match byte-for-byte; server-side validation/finalization and the -79 response remain open.
 
 
-- **Outer -91 state-14 list (section 455, REA #37/#38):** inbound signed-byte count followed by two modified UTF strings per row; client stores parallel `K[]`/`L[]`, enters state 14, and renders a two-column list. Nearby locale strings “Teman” (Friends), “Musuh” (Enemies) and “Tidak ada teman” make a relationship/contact list plausible, but the packet itself carries no entity IDs/type, so friend/enemy semantics remain unconfirmed. Three files match byte-for-byte across REA #37/#38.
+- **Outer -91 state-14 two-column selector (section 455, REA #37/#38):** inbound signed-byte count followed by two modified UTF strings per row; client stores parallel `K[]`/`L[]`, enters state 14, and renders a two-column list. A guarded D=14 selection path sends outer -91 back with only the selected zero-based row index byte. “Teman”, “Musuh” and “Tidak ada teman” belong to states 11/16, not state 14; its business category and initial list-fetch request remain unknown. Three files match byte-for-byte across REA #37/#38.
 
 
 - **Outer -76 numbered server-fed list (section 456, REA #37/#38):** mode 0 replaces a signed-byte-counted `Z/a[]` list; each record contains ordinal-prefixed UTF title, UTF detail, signed short, and two booleans, then opens UI state 9. A row action is gated by the first boolean true and second false; outbound outer -76 contains only the selected zero-based index byte. Inbound mode 1 sets the second boolean for an unsigned-byte index. Exact feature label/purpose remains unresolved. `a0/a`, `a0/b`, `b0/y`, and `Z/a` are byte-identical between REA #37/#38.
+
+
+- **Outer -80 friends list (section 457, REA #37/#38):** mode 0 replaces a counted `Vector<b0/p>` with entity ID, five appearance shorts, name UTF, online boolean and Power UTF; enters state 11. The renderer uses `c0`, empty label “Tidak ada teman”, and the “Teman” tab. Mode 3 updates Online/Offline; mode 2 removes a friend. D=10 callback “Berteman” sends outer -80/1 + peer ID; D11 callbacks send -80/2 to clear, -72 + peer ID/UTF to chat, and outer 0x12 + peer ID for a third action whose server semantics remain unknown. This is separate from the -91 state-14 two-column text list.
+
+
+- **D=8 “Pesan” recent private-message inbox (section 458, REA #37/#38):** inbound outer 0x5C with sender name + message + peer ID/appearance fields feeds the global `a0:Vector<b0/p>` via `b0/q.F2` and `Z/j.a(type=3)`; the inbox retains at most 20 recent rows. D8 renders sender and message preview, empty label “Tidak ada pesan”; row zero toggles `viewchat`; selected rows offer Chat (outer -72: peer ID + modified UTF) and Berteman (outer -80/1). A separate inbound outer 0x2C carries peer ID + UTF and appends to that entity's own `Z/j` history, not the global inbox. No inbound -72 acknowledgment was identified.
+
+
+- **D=4 “Peta” world-map viewer (section 459, REA #37/#38):** main-menu `P[4]` label “Peta” enters D=4 through `f1()`; it loads local `/img/map{b0/J.w}.png` (map0/1/2) and renders the player's map representation plus per-map coordinate tables `I2/J2/K2`. The tutorial string directs the player to a blinking map point for a search/quest. D4 open/render/close emits no packet; underlying map/location updates remain outside this UI path.
+
+
+- **Outer -44 mode 2 / state 17 secondary panel (section 453.7, REA #37/#38):** narrow-layout branch creates `f0/a.d0` and calls `d1()` → D=17, `n0=2`. Renderer `p0()` pages through `b0/e.x0` `Z/l` records. An eligible row can offer “Belajar dengan [value] potential”; callback 0x0BBC sends outer +6, byte 3, short item-definition ID. The category and server-side effect remain unverified.
+
+
+### 460. Combat damage and HP resolution — shared sink, server-fed deltas, and delayed actor impact
+
+**Evidence:** [`research/evidence/section-25/damage-and-hp-resolution-smali.md`](evidence/section-25/damage-and-hp-resolution-smali.md). Original APK SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+- `b0/e.z(JJZZ)` is the shared player HP/resource application sink: subtracts the first long from `L`, the second from `K`, clamps at zero, and applies hit/miss presentation. It does not calculate the damage formula.
+- Player damage arrives through multiple parser paths: outer -10 derives an HP delta from a received new-HP value and updates `K`; outer -11 carries two deltas; outer -60 has an optional player-damage suffix; outer -95 mode 2 routes damage through a `b0/u` attack actor. The actor's `Y` boolean selects immediate versus deferred handling: if false, the amount is stored and the target is bound for later `D()/F()` state/frame processing. `Y` is not established as an impact-frame flag.
+- Mob HP is updated from received new-HP fields in outer -95 modes 3 and 5; the parser writes `b0/u.h`, calls `b0/u.E()` to refresh the HP bar, and displays the supplied damage/miss value.
+- The outer +54/-60 target-list path and the D2/L0/M0 effect lifecycle are distinct from the HP mutation itself. `b0/u.B()` is a mob hit-reaction state, not an HP decrement.
+- Multi-target actor classes `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s` store server-fed target/damage arrays and call the same `z(...)` sink at animation-specific frames. The relevant producers include `M/a.V`, `M/a.M`, and the shared `a0/a.h` parser helper.
+- This closes the client-side trace of the shared `b0/e.z` sink and the principal player/mob HP update paths left open in §07C. Server-side acceptance rules, causal pairing between target-list and damage events, complete special-actor submodes, and live runtime verification remain open.
+
+
+### 461. Combat projectile/effect update and render chain
+
+**Evidence:** [`research/evidence/section-26/projectile-and-effect-render-smali.md`](evidence/section-26/projectile-and-effect-render-smali.md).
+
+- `m/n.c(IIJJLb0/e;I)` constructs a projectile from a start position, two stored long values, an owner/player entity, and a descriptor index from `b0/l.w1`; it inserts the object into `m/d.b`.
+- `m/n.b()` advances the projectile and, at its impact condition, calls `owner.z(firstAmount, secondAmount, true, false)` unless the stored sentinel values suppress damage. The damage is delayed until impact, not calculated by the projectile class.
+- `m/n.a(La0/b;)` draws the projectile from its `Z/d` descriptor.
+- `m/o.c/d/f/g` create timed/attached sprite effects using `b0/l.y1`; `m/o.b()` updates their frame/lifetime and `m/o.a(La0/b;)` draws them. IDs 0x46, 0x66, and 0xA7 are descriptor/effect indices, not packet opcodes or damage amounts.
+- `b0/l.g()` advances the shared `m/d` effect vectors; `b0/l.d(La0/b;)` draws them. This closes the runtime update/render chain for the projectile/effect portion of the §07C follow-up.
+- Descriptor loading and asset contents remain outside this block; no code/build/runtime changes were made.
+
+
+### 462. Mixed mob/player target event: outer -4; outer -112 is separate
+
+**Evidence:** [`research/evidence/section-27/mixed-target-outer-minus4.md`](evidence/section-27/mixed-target-outer-minus4.md).
+
+- The inbound outer -4 branch resolves an acting player, selects a `b0/l.u1` animation descriptor, reads a mob-index array into `L0`, then up to ten player IDs into `M0`; it sets the first targets as `E0/I0`. It carries no damage amount and does not write HP.
+- Remote `b0/e.u0()` consumes both arrays into `D2`; `X0()` advances the records and triggers target effects/reactions.
+- The local `u0()` builder adds either `I0` to the player vector or `E0` to the mob vector, not both in the observed straight-line path. Its outer -4/+0x43 sender branch requires both vectors; no other outer -4 sender was found. A reachable client-originated -4 request is therefore not demonstrated.
+- Outer -112 is a separate handler: mode 0 calls `b0/u.j()`, mode 1 calls `b0/u.A(short)`, and other mode values set `h0/c.c`. It does not populate `L0/M0`.
+- Server-side meaning and causal pairing remain unproven; no runtime or server source was used.
+
+
+### 463. Special multi-target actor modes and delayed player damage
+
+**Evidence:** [`research/evidence/section-28/special-multitarget-actor-modes.md`](evidence/section-28/special-multitarget-actor-modes.md).
+
+- Outer 0x66 dispatches array-bearing modes to `b0/c` (modes 0/1/2) or `b0/a` (modes 3/10); mode 6 and mode 4 are reset/transition paths.
+- Outer 0x65 dispatches array-bearing modes 0/1/2/5 to `b0/d`; other modes update position/state. Its mode-4 branch passes null arrays to a setter that immediately dereferences them; the enclosing parser catches the exception, so a successful mode-4 damage/reset effect is not demonstrated.
+- The parser resolves player IDs and pairs each with a received long amount. The actor controllers store the arrays and apply them later through `b0/e.z(amount, 0, false, false)` at animation-state gates.
+- `M/a.V` delegates outer 0x0A–0x1D to `M/a.M`; the matching `b0/x.I` path stores target/amount arrays and `b0/x.F` applies them at a frame-table match.
+- Outer 0x33 in `M/a.V` reads actor ID, mode, coordinates, and repeated playerId/long-amount pairs, then calls `b0/s.l1`; `b0/s.O0` later applies the stored amounts. The upstream opcode is therefore mapped; mode semantics remain open.
+- These are server-fed per-player amounts; no shared client-side damage formula is observed. Remaining non-array transitions and semantic mode names remain open.
+
+
+### 464. Non-array actor transitions and effectdata/100 runtime consumer
+
+**Evidence:** [`research/evidence/section-29/special-actor-transitions-effectdata100.md`](evidence/section-29/special-actor-transitions-effectdata100.md).
+
+- Outer 0x66 mode 6 resets `b0/c`; mode 4 resets `b0/a`; mode 10 additionally passes a short to `b0/a.I(S)`, setting `v0` and `n=5`.
+- Outer 0x65 mode 3 updates position and calls `b0/d.K()` (`n=4`, `E0=true)); mode 6 calls `b0/d.I()`; mode 8 updates position and `n=2`; mode 9 clears position fields.
+- `b0/d.I()` creates `m/f`, loads effectdata/100 data and image, and sets actor dimensions/state. `b0/d.v()` draws it through `m/f.a(...)`; the stored damage arrays are still applied separately by `b0/d.F()`.
+- Outer 0x65 mode 4 passes null arrays to `b0/d.J(...,4)`; that setter dereferences the null array in its mode-4 branch. `M/a.V` catches the exception, so a successful mode-4 damage operation is not demonstrated.
+- `b0/l.g()` catches exceptions in its protected actor-update segment and prints the stack trace; this is a static containment observation, not a runtime crash claim.
+
+
+### 465. Startup, selected server, secondary channel and token login
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md).
+
+- `b0/G` loads cached `NRlink3` or parses the built-in server list, restores `svselect`, and commits the selected host/port/config through `b0/E.i()` into `H/g.b/c`; the selected endpoint replaces the default fallback values.
+- Primary `g0/b.t` connects asynchronously. Its key-negotiation response supplies a second UTF host and int port; `G/i.a()` uses those values to connect `g0/b.u`. Both channel objects share the `a0/a.d()` parser singleton. The secondary service's semantic purpose remains unknown.
+- Both channels send client-info outer `-29`/subcommand `2`; inbound outer `-29`/subcommand `2` instead carries a UTF server-list string and trailing byte. Direction and payload shape must distinguish them.
+- Manual login is outer `-29`/subcommand `1` with UTF username and password, optionally followed by the server-specific `userAo{index}` token and UTF `"a"`.
+- With no saved account/token, the client requests a token using outer `-101` (UTF empty string + byte 1). The server's outer `-101` UTF token response is stored as `userAo{index}` and triggers outer `-29`/subcommand `0` (UTF token, UTF empty, UTF `"2.5.0"`, byte 1). A saved token can enter this second stage directly.
+- Outer `-28`/subcommand `4` performs the first broad post-login cache/world bootstrap. It reads four version-like bytes into `b0/l.d2/e2/f2/g2`, consumes a fifth byte, loads `NRmap`, `NRskill` and `NRitem0/1/100/101` cache families, then reads a byte count and that many longs into `b0/l.P1`. A separate character-list/create/select exchange has not yet been identified.
+- This trace is static; it does not prove server-side acceptance or the exact runtime ordering of asynchronous channel setup and UI transitions.
+
+
+### 466. First world/map snapshot after login bootstrap
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md), section 6.
+
+- Outer `-28` subcommand `10` clears the prior map tile arrays, reads width/height bytes, then `width*height` unsigned tile bytes into `b0/J.g`, allocates `b0/J.h`, calls `a0/a.g(packet)` and reads a trailing byte into `b0/J.o`.
+- `a0/a.g` reads local-player position fields, a count of `Z/X` map records and a count of `b0/u` world-entity records. It creates `b0/d` for records with `C==0x46`; the effectdata selector is the actor's `b0/u.G` (second int constructor argument), not the entity-loop index (first int argument).
+- The end of `a0/a.g` updates `b0/J.u` and map state, calls `f0/a.g()`/ `f0/a.j()`, sets `b0/E.y`, and returns to the outer handler.
+- This is the first concrete server-fed map/scene snapshot found. It may also serve map transitions; whether it is always the first packet after login and whether a separate character-selection flow exists remain open.
+
+
+### 467. Server-triggered credential reauthentication
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md), section 4.4.
+
+- Incoming outer `-102` is handled by `LM/a.V`; it reads one byte. Value 0 returns without a request; value 1 clears the local token-login flag and reads saved `acc`/`pass`.
+- For value 1, the client sends outer `-29`/subcommand `0`: UTF account, UTF password, UTF `"2.5.0"`, byte 0.
+- Therefore `-29/0` is a shared request subcommand with at least two payload modes: token + empty string + version + byte 1; or account + password + version + byte 0. The reason the server asks for reauthentication is not inferable from client code alone.
+
+
+### 468. Character-creation branch after login
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md), section 4.5.
+
+- Inbound outer type `2` in `a0/a.n` resets relevant world flags, calls `f0/a.j()`, sets `b0/j.o=true` and activates `b0/j`, whose localized UI strings identify it as character creation.
+- Create event `0x1f40` validates a nonempty character name of 5–15 characters inclusive and sends outer `-28`, subcommand `2`, UTF name, byte selection row `q`, byte mapped code `t[q][r]`.
+- Static mapping matrix: `[[64,30,31],[9,29,32],[6,27,28]]`. The client maintains row/column indices 0–2; the exact user-facing meaning of each option remains unconfirmed.
+- Inbound outer type `1` reads a boolean: false reads UTF text and displays it; true clears `userAo{serverIndex}` and restores the login form. Do not label boolean true as a successful login without further evidence.
+- Existing-character selection remains unresolved; outer `-28`/subcommand `10` is the first concrete map/world snapshot identified.
+
+
+### 469. Account profile form and generic server-driven list/input prompt
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md).
+
+- Incoming outer `0x2a` plus one mode byte opens `b0/B`; submit event `0x7d8` sends outer `0x2a` with nine UTF strings: contact field, full-name-labeled field, birth day, four empty placeholders, birth year, birth month. The active UI draws five retained fields; four extra constructor-created input objects are not stored/drawn/submitted.
+- The profile validator has a code-observed label mismatch: it applies `Z/Y.r5` email/phone validation to field `h` (labelled full name), while field `l` (labelled phone) is only checked nonempty. Do not silently swap the fields.
+- Incoming outer `-125` (`0x83`) opens generic `b0/g`: UTF title, byte count, then repeated UTF label + byte state. It may show a list or a single text prompt depending on `LM/a.m` and count. Client reply is outer `-125`, byte count, repeated UTF selected/entered values.
+- This generic prompt is a candidate existing-character selector only when the server supplies a matching title/options; the APK does not hard-code that meaning.
+
+
+### 470. Server-fed UI panel state: marker overlay and ship panel
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), sections 5.3–5.4.
+
+- Incoming outer `-127` (`0x81`) is handled by `M/a.U`. Submode 0 reads byte count, that many shorts, then byte + int + short and calls `b0/i.i(shorts, byte, int, short)`. Submode 1 reads byte count and that many shorts, sets `b0/i.i=3`, and stores the array in `b0/i.H`. The class draws `b0/b` marker records associated with `b0/e` entities and animates through `b0/h`; exact user-facing purpose remains open.
+- Incoming outer `-105` (`0x97`) updates `b0/K`: sets `o=0`, reads a short into `p`, stores currentTimeMillis in `q`, reads a byte into `h`, then calls `b0/K.f()`. The class loads ship/submarine graphics; the exact meaning of `p/h` remains unknown.
+
+
+### 471. Guild-name lookup and roster response from world HUD
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.7.
+
+- The world HUD/menu controller `b0/y` uses localized `Z/Y.j3` ("Guild name") as a lookup prompt. A nonempty input calls `a0/b.q0(name)`.
+- `a0/b.q0(String)` sends outer type `-47` (`0xD1`) with one UTF guild-name string.
+- Inbound outer `-47` reads a byte count. Count 0 sets the guild UI message to `Z/Y.y3` ("Cannot find clan") and clears the roster. Nonzero count reads repeated `La/a` records: int, UTF, UTF, short, UTF, UTF, unsigned byte, unsigned byte, int. It then updates guild state flags and calls `b0/y.Q()`.
+- This is a guild lookup/roster response, not proof of guild creation. It is separate from character creation (`-28/2`) and the generic list prompt (`-125`).
+
+
+### 472. Radar refresh, snapshot and delta updates
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.1.
+
+- `b0/y.E()` opens radar `b0/A`; when its local nearby list is empty it first sends outer `0x7f`, byte `0` (via `a0/b.d(0,-1)`).
+- Incoming outer `0x7f` is handled by `M/a.S`; first byte is submode. Mode 0 reads a short count and radar records: two shorts, four bytes, a conditional actor/coordinate block, two UTF strings, three bytes, then a count of `Z/o` subrecords (each parsed by `a0/a.u` plus one byte). It constructs `b0/r` entries and associated `b0/e`/`b0/u` data, then calls `b0/A.j(list,activeCount)` and `b0/A.f()`. The activeCount argument is incremented for each record whose j byte is greater than zero.
+- Mode 1: short record ID + byte updates `b0/r.k`; mode 2: short record ID + byte updates `b0/r.j` and active count; mode 3: short record ID + two bytes updates `b0/r.b/c`; mode 4: int entity ID + short + byte updates `b0/e.d4/h4` for the matching entity.
+- The raw field meanings remain partially opaque; do not infer names/semantics from the radar UI alone.
+
+
+### 473. Dynamic map image/tile retrieval
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.2.
+
+- When `b0/D` is the active screen, `h0/h` requests an image index through `a0/b.j0(index)`: outer type `-67` (`0xBD`) + int index.
+- Inbound outer `-67` is dispatched by `a0/a`: int index, then `M/a.O(packet)` reads int byte length and allocates/reads that many bytes with one `DataInputStream.read(byte[])` call. The bytes are decoded to `Ld0/a` and stored in `h0/h.c[index].a` (`Z/P` image entry).
+- `M/a.O` returns null for lengths <=1 and ignores the actual read count; this is the observed parser contract, not a recommendation to reproduce the bug.
+- The direct UI/menu action that activates `b0/D` is still not located.
+
+
+### 474. Main outbound packet helper inventory
+
+**Evidence:** [`research/outbound-packet-helper-index.md`](outbound-packet-helper-index.md).
+
+- `a0/b.smali` contains 61 methods that construct a `Y/a` packet and queue it through `g0/b.j`; the decoded tree has 272 callsites to those helpers.
+- Factory `a0/b.Z(sub)` creates outer `-29` and writes the subcommand; `a0/b.a0(sub)` creates outer `-28` and writes the subcommand.
+- The index lists outer packet bytes, primitive body-write order and representative callers. It is structural only; field meanings, conditional/loop bodies, binary tails and direct senders outside `a0/b` remain to be mapped.
+
+
+### 475. Direct packet constructors outside a0/b
+
+**Evidence:** [`research/direct-outbound-senders.md`](direct-outbound-senders.md).
+
+- A tree-wide scan found 25 methods outside `a0/b` that directly construct `Y/a` and queue through `g0/b.j`.
+- They include world HUD/menu actions in `b0/y`, character creation `b0/j`, profile form `b0/B`, ship panel `b0/K`, world manager `b0/l`, shared UI `Z/c`, resource loader `m/l`, app lifecycle `f0/a`/ `a0/a`, and combat/actor senders in `b0/e`.
+- The inventory gives source ranges, outer byte and primitive write order. It is not a full semantic schema; combat rows remain assigned to IA_Buenita.
+
+
+### 476. Named-image request by name (outer 0x42)
+
+**Evidence:** [`research/resource-resolution-and-private-cache.md`](resource-resolution-and-private-cache.md), section 7.6.
+
+- `m/l.b(name, dictionary)` checks an in-memory `h0/f` dictionary and the private-file key `ImgByName_Erree{name}2.5.0`; if the image is missing it decrements a per-entry counter and sends outer `0x42` with one UTF name when the counter reaches zero, then resets it to 200.
+- The inbound outer `0x42` branch in `a0/a.n` does not read an image payload. No matching writer for `h0/e.a` or the exact named-image file key has been found.
+- The generic outer `-74` resource writer prefixes `x{h}` to the final path segment, which does not directly match the named-image key. Treat the response/cache route as unresolved; do not assume outer `-74` is the response.
+
+
+### 477. Z/F skill-effect descriptors and named-image resolution
+
+**Evidence:** [`research/evidence/section-39/zf-skill-image-resolution.md`](evidence/section-39/zf-skill-image-resolution.md).
+
+- Outer -45/mode21 passes `Z/F` descriptor records to `b0/e.i()` and `b0/l.l()`; the Z/F records are effect/placement/frame metadata, not direct NR_* table keys. No Smali writer to `Z/F.p/q` was found.
+- `Z/h.c()` selects frame arrays from its `f/g/e` fields and builds named-image keys `Skills_{group}_{effect}_{frameId}`. It calls `M/a.q()`, which reaches `m/l.b()`.
+- `m/l.b()` checks the in-memory cache, then private file key `{screenId}ImgByName_Erree{key}2.5.0`; on miss it sends outer 0x42 with UTF key.
+- The inbound outer 0x42 packed-switch entry `:pswitch_38` in `a0/a.n()` calls `a0/a.t()`: UTF key, byte frame count, int-length byte payload, bitmap decode, then `m/l.a()` in-memory cache insertion. This is the named-image response; the response handler does not call `M/a.Y()` or persist the bytes.
+- If the named-image lookup returns null, `Z/h.c()` falls back to `Lg0/a(fallbackId)` → `M/a.z()` → `h0/c.d()` → packaged AssetManager path `/x{screenId}/e/e_{fallbackId}.png`.
+- This path is a generic `Skills_` named-image cache plus packaged-asset fallback, not a direct `NR_skill`, `NR_effect`, or `NR_part` table lookup. The independent writer (if any) for the private `ImgByName_ErreeSkills_...` file remains open.
+
+
+### 478. Outer -10/-11 player damage through the actor vector
+
+**Evidence:** [`research/evidence/section-40/outer-minus10-minus11-actor-player-damage.md`](evidence/section-40/outer-minus10-minus11-actor-player-damage.md).
+
+- Outer -10 reads an unsigned-byte index into `b0/l.G1`, a player entity ID, a received new-HP long, and a new-resource long. It computes `player.L - receivedHP` into `actor.E`, writes the received resource value directly to `player.K`, then uses `actor.Y` as the immediate/deferred gate. Immediate call: `player.z(delta,0,false,true)`; deferred path: `actor.z(player)`.
+- Outer -11 reads an unsigned-byte actor-vector index and two longs, clears the local player's `W` and static `b5`, then either calls `localPlayer.z(firstLong,secondLong,false,true)` when `actor.Y` is true or stores both values in `actor.E/F` and binds the local player through `actor.z(localPlayer)`.
+- The vector index is not the actor ID: `G1.elementAt(index)` selects the actor. The separate `b0/l.I(actorId)` helper searches by the actor's `w` ID.
+- `b0/u.z(player)` binds the player target, sets `D=player`, clears `m0`, sets `Y=true` and `n=3`. The actor update then consumes stored E/F at its own state/frame gates. `Y` is only proven as the immediate/deferred gate; it is not safely named an impact-frame flag.
+- Outer -10 derives an HP delta from a received new-HP value; outer -11 carries two deltas. Neither branch computes the server's damage formula.
