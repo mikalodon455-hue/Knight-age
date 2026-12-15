@@ -31,7 +31,7 @@ Direct inspection of `input/game-original.apk`:
 | Decoded assets | 2,842 files |
 | Decoded Android resources | 218 files |
 
-**Interpretation:** the inspected APK contains a single Dalvik bytecode file and no packaged ABI-specific native libraries. This does not rule out runtime use of native code supplied by the Android platform or dynamically loaded code; neither is established by this ZIP inventory.
+**Interpretation:** the inspected APK contains a single Dalvik bytecode file and no packaged ABI-specific native libraries. A full Smali scan found no `.method native` declarations, no `System.loadLibrary` / `Runtime.loadLibrary` calls, and no `DexClassLoader`, `PathClassLoader`, `InMemoryDexClassLoader` or `BaseDexClassLoader` use. The only `ClassLoader.loadClass()` call checks for `com.google.android.instantapps.supervisor.InstantAppsRuntime` and catches `ClassNotFoundException`; it is not evidence of downloading/loading game code. This remains a static scan and does not rule out native code supplied by the Android platform.
 
 ## Android manifest
 
@@ -204,6 +204,7 @@ The decoded `res/` tree contains 218 files: 134 XML, 82 PNG, one extensionless f
 3. No `lib/*` native library entries in the APK ZIP.
 4. The manifest components, permissions, launcher activity and landscape-sensor orientation.
 5. The asset/resource counts, extension distribution and first-pass classification of the 87 extensionless asset files.
+6. No native methods, native library loader calls or dynamic DEX class-loader use were found in the decoded Smali scan.
 6. The REA/JADX class-count discrepancy (562) and Apktool Smali-file count (580) are both recorded, not conflated.
 
 ### Not yet established
