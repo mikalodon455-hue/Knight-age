@@ -23,7 +23,7 @@ The strings and currency checks strongly indicate an upgrade-related feature, bu
    - otherwise sums `b0/e.i0 + b0/e.j0`.
 4. Computes the required threshold from `b0/i.m()`, `b0/i.k()`, `b0/i.s`, `b0/i.x` and `b0/i.y`.
 5. If balance is insufficient, builds `"Uang tidak " + ("gold" or "gem")` and displays it through `b0/l.E2.a(0, message)`.
-6. If balance is sufficient, it updates the selected `b0/b.d` value using `b0/i.q + random(-3..3)`.
+6. If balance is sufficient, it updates the selected `b0/b.d` value using `b0/i.q + random(-3..2)`; `b0/C.j(min,max)` uses `Random.nextInt(max-min)+min`, so the upper bound is exclusive.
 
 This method is a local slot animation/state update and insufficient-currency UI path. It does not itself call an outbound packet builder in the inspected method.
 
