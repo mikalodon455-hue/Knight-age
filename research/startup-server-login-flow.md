@@ -244,7 +244,7 @@ The branch:
 5. Calls `a0/a.g(packet)` to parse the remainder of the same packet.
 6. Reads one final byte into `b0/J.o`.
 
-The `a0/a.g` parser begins by reading two shorts and assigning them to the local player singleton `b0/e` fields `D1/p` and `E1/q`. It then reads a byte-counted set of `Z/X` records (four shorts, two booleans, UTF string each), followed by a byte-counted set of world-entity records. Each entity is constructed as `b0/u` from its parsed flags, short/byte fields, long values, coordinates and trailing flags, then inserted into the world entity collection. For entities whose `C == 0x46`, the parser also constructs `b0/d`.
+The `a0/a.g` parser begins by reading two shorts and assigning them to the local player singleton `b0/e` fields `D1/p` and `E1/q`. It then reads a byte-counted set of `Z/X` records (four shorts, two booleans, UTF string each) and constructs `Z/X` instances; their retention/consumer path is not yet resolved. Next it reads a byte-counted set of world-entity records. Each record consumes five booleans (the first and third are discarded), a short, a byte, a long, another byte (discarded), a second long, two shorts and two bytes; it passes the retained values into `b0/u.<init>(IZZZIIJJSSBB)` and then reads one further boolean into `b0/u.I`. The created entity is inserted into `b0/l.G1`. For entities whose `C == 0x46`, the parser also constructs `b0/d`.
 
 Important constructor detail, cross-checked against IA_Buenita's review: the `b0/d(IIJJSS)` call passes the loop index as its **first** integer argument; the **second** integer is the actor's `b0/u.G` field. The `b0/d` constructor selects its shared static `W0` descriptor from that second argument (`G==0` loads effectdata/101; `G==1/2` loads effectdata/100). It is not the entity-loop index that chooses 101 versus 100.
 
@@ -276,7 +276,8 @@ MainActivity
               -> token request -101
                   <- token response -101
                   -> token login -29/0
-                      <- post-login bootstrap -28/4
+                      <- post-login dataset bootstrap -28/4
+                      <- map/world snapshot -28/10 (tile grid + player + entities)
 ```
 
 The sequence is a static call-path synthesis. Exact temporal ordering between the asynchronous secondary connection, remote server-list update, UI visibility and login request still requires runtime confirmation.
