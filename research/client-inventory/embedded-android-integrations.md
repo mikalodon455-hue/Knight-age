@@ -246,3 +246,12 @@ This sequence establishes two **server-directed auto-login** paths after the han
 
 
 The Google Play Services attribution above is based on explicit type/string references such as `GoogleCertificates`, `GoogleApiAvailability`, `IClientTelemetryService`, `ConnectionTracker`, `IInterface`, `Parcelable` and Task/Executor APIs. It does not imply that every packaged API is invoked by the game during a normal session.
+
+
+### Server-list packet multiplexing
+
+The outer opcode `-0x1d` is used in both directions with different subcommands:
+- Client → server login: subcommand byte `0`, followed by UTF account, UTF password, UTF version `2.5.0`, trailing mode byte.
+- Server → client list refresh: `a0/a.n()` dispatches inbound opcode `-0x1d` to `a0/a.i()`; subcommand byte `2` is followed by a UTF server-list string and one additional byte.
+
+A second server-list/metadata refresh path uses inbound outer opcode `0x18`, subcommand byte `0x7F`, then a UTF server-list string and per-server metadata records. See [embedded server endpoints](server-endpoint-inventory.md) for the layouts and cache serialization.
