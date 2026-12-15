@@ -215,6 +215,22 @@ If a token is already saved, `b0/E.j()` can skip the empty-token request and dir
 
 Sources: `a0/b.smali:4455–4490, 4368–4410`; `M/a.smali:4435–6035`; `a0/a.smali:19239–19300`; `b0/E.smali:415–560`.
 
+
+
+### 4.4 Server-triggered credential reauthentication
+
+`LM/a.V(LY/a;)` also handles incoming outer type `-102` (the `:pswitch_a` branch). It reads one byte:
+- byte `0`: returns without sending a login packet;
+- byte `1`: clears `h0/d.y`, reads locally saved `acc` and `pass`, then calls `a0/b.V(acc, pass, 0)`.
+
+That call sends outer `-29`, subcommand `0`, with UTF account, UTF password, UTF literal `"2.5.0"`, and byte `0`. Thus outer `-29/0` is not token-only: the client uses the same subcommand for at least two modes, distinguished by payload and final byte:
+- token path: UTF token, UTF empty, UTF `"2.5.0"`, byte `1`;
+- server-triggered credential reauthentication: UTF account, UTF password, UTF `"2.5.0"`, byte `0`.
+
+The client behavior proves that outer `-102`/byte 1 requests a credential-based retry. It does not reveal why the server requests it (expired token, session reset, or another policy); that server-side reason remains unknown.
+
+Source: `M/a.smali:6050–6101`; `a0/b.smali:4368–4410`.
+
 ## 5. First post-login dataset bootstrap packet
 
 Outer type `-28` is dispatched to `a0/a.j(LY/a;)`. Its subcommand `4` branch performs a broad initialization sequence:
@@ -276,6 +292,8 @@ MainActivity
               -> token request -101
                   <- token response -101
                   -> token login -29/0
+                      <- optional reauth request -102/1
+                      -> credential reauth -29/0 (account, password, version, byte 0)
                       <- post-login dataset bootstrap -28/4
                       <- map/world snapshot -28/10 (tile grid + player + entities)
 ```
