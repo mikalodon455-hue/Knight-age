@@ -202,7 +202,7 @@ The top-level `androidx/` folder must not be classified wholesale as third-party
 - In the network mode, `androidx/activity/a.run()` calls its `a(port, host)` method. That method creates `new Socket(host, port)`, enables TCP keepalive, wraps the socket streams in `DataOutputStream` and `DataInputStream`, and stores them on `g0/b`.
 - After stream setup it starts two threads: `G/m` (mode 2), which drains the outgoing `Vector` of `LY/a` messages and writes them through `g0/b.a(...)`; and `G/i` (mode 4), which handles the incoming socket stream/frame path.
 
-This is the game's TCP transport connection path, not an AndroidX networking feature and not the CCT HTTP telemetry path. The class's AndroidX package path is a namespace collision/merged synthetic class artifact; its methods must be classified individually.
+This is the game's TCP transport connection path, not an AndroidX networking feature and not the CCT HTTP telemetry path. The class's AndroidX package path does not make all of its methods AndroidX support code. The reason both code paths share this class descriptor is not established from Smali; its methods must be classified individually.
 
 Static connection details:
 - The socket constructor receives host and port as arguments from `g0/b.f()`.
