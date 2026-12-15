@@ -71,7 +71,7 @@ The manifest declares Google Play Billing Client version `7.0.0` and Google Play
 
 ## Smali package inventory
 
-The decoded tree contains 580 `.smali` files in one `smali/` tree. The REA/JADX package report in the same artifact independently reports `class_count=562` and `raw_class_count=562`. This 18-class discrepancy has not yet been reconciled; do not silently substitute one tool's count for the other. The top-level directory names are heavily abbreviated/obfuscated; they must not be treated as semantic package names without call-graph evidence.
+The original `classes.dex` header reports `class_defs_size=580`, `method_ids_size=4,083` and `field_ids_size=4,053`. This matches the 580 decoded `.smali` files in the one `smali/` tree; the 2,895 `.method` declarations and 3,970 `.field` declarations are defined-method/field declarations in decoded Smali and are not the same metric as DEX method/field ID table sizes. The REA/JADX package report in the same artifact reports `class_count=562` and `raw_class_count=562`, an 18-class undercount relative to the DEX header and Apktool output. For the DEX class-definition count, the header and decoded files agree at 580; the reason REA/JADX reports 562 remains an engine/reporting discrepancy to investigate. The top-level directory names are heavily abbreviated/obfuscated; they must not be treated as semantic package names without call-graph evidence.
 
 The REA package report also reports `resource_count=3012`, which matches the APK ZIP entry count, not the 218 decoded files under `res/`. Treat these as different measurement scopes until the REA field definition is verified.
 
