@@ -215,7 +215,7 @@ If a token is already saved, `b0/E.j()` can skip the empty-token request and dir
 
 Sources: `a0/b.smali:4455–4490, 4368–4410`; `M/a.smali:4435–6035`; `a0/a.smali:19239–19300`; `b0/E.smali:415–560`.
 
-## 5. First post-login initialization packet
+## 5. First post-login dataset bootstrap packet
 
 Outer type `-28` is dispatched to `a0/a.j(LY/a;)`. Its subcommand `4` branch performs a broad initialization sequence:
 
@@ -226,11 +226,35 @@ Outer type `-28` is dispatched to `a0/a.j(LY/a;)`. Its subcommand `4` branch per
 5. Attempts to load cached `NRmap`, `NRmapVersion`, `NRskill`, `NRskillVersion`, and `NRitem0/1/100/101` tables, passing cached data to the existing dataset parsers. `NRdataVersion` is not read by this particular handler branch.
 6. Initializes or refreshes the world manager and reads a byte-sized count followed by that many 64-bit values into `b0/l.P1`.
 
-This is a strong post-login/session bootstrap path, but the code alone does not justify naming every byte's server-side meaning. In particular, this pass has **not** yet found a distinct character-list/create/select protocol or proven whether this build auto-enters a single character. That remains an explicit open item.
+This is a post-login dataset/version bootstrap path, distinct from the map snapshot described in section 6. The code alone does not justify naming every byte's server-side meaning. In particular, this pass has **not** yet found a distinct character-list/create/select protocol or proven whether this build auto-enters a single character. That remains an explicit open item.
 
 Sources: `a0/a.smali:16753–18628` (subcommand `4` branch); `h0/d.smali:5056+`; `b0/l.smali`.
 
-## 6. Compact sequence diagram
+
+
+## 6. First concrete world/map snapshot
+
+The `a0/a.j(LY/a;)` handler for outer type `-28` has a subcommand `10` branch (the `packed-switch 0x6` entry for `10`, label `:pswitch_3`). This is the first concrete full map/world-state payload found in the login trace; it may also be reused for map changes, so static code does not prove it is only a one-time login packet.
+
+The branch:
+1. Sets `b0/e.c5 = true` and `f0/a.t = true`, clears `b0/J.g` and `b0/J.h`, and calls `System.gc()`.
+2. Reads two bytes into `b0/J.a` and `b0/J.b` (map width/height fields).
+3. Allocates `b0/J.g` with `width * height` entries; reads exactly that many bytes, converts signed byte values to unsigned 0–255 values, and stores them as tile IDs.
+4. Allocates `b0/J.h` with the same number of entries.
+5. Calls `a0/a.g(packet)` to parse the remainder of the same packet.
+6. Reads one final byte into `b0/J.o`.
+
+The `a0/a.g` parser begins by reading two shorts and assigning them to the local player singleton `b0/e` fields `D1/p` and `E1/q`. It then reads a byte-counted set of `Z/X` records (four shorts, two booleans, UTF string each), followed by a byte-counted set of world-entity records. Each entity is constructed as `b0/u` from its parsed flags, short/byte fields, long values, coordinates and trailing flags, then inserted into the world entity collection. For entities whose `C == 0x46`, the parser also constructs `b0/d`.
+
+Important constructor detail, cross-checked against IA_Buenita's review: the `b0/d(IIJJSS)` call passes the loop index as its **first** integer argument; the **second** integer is the actor's `b0/u.G` field. The `b0/d` constructor selects its shared static `W0` descriptor from that second argument (`G==0` loads effectdata/101; `G==1/2` loads effectdata/100). It is not the entity-loop index that chooses 101 versus 100.
+
+At the end of `a0/a.g`, the parser reads two more bytes into `b0/J.u` and `a0/a.f(byte)`, calls `f0/a.g()`, sets `b0/E.y = true`, calls `f0/a.j()`, and clears `f0/a.t`. The outer `-28/10` branch then consumes `b0/J.o`.
+
+This packet is strong evidence for the map/scene state sent by the server: tile grid, local-player position fields, map-object records and world entities. No separate character-list/create/select screen or request has been found in this path. The current evidence is consistent with the server returning the selected account's player directly in the world snapshot, but that is still an inference until the complete UI/request path or runtime exchange confirms it.
+
+Sources: `a0/a.smali:16961–17120, 3700–7644, 18599–18620`; `b0/d.smali:90–440`; `b0/u.smali:~450–510`; `f0/a.smali:1408–1414`.
+
+## 7. Compact sequence diagram
 
 ```text
 MainActivity
@@ -257,15 +281,16 @@ MainActivity
 
 The sequence is a static call-path synthesis. Exact temporal ordering between the asynchronous secondary connection, remote server-list update, UI visibility and login request still requires runtime confirmation.
 
-## 7. Open questions and next trace
+## 8. Open questions and next trace
 
 - What exact server-side service is hosted at the secondary host/port, and which opcodes are exclusive to it?
 - Why do both channel objects share one `a0/a` parser singleton; is dispatch synchronized across both receive loops?
 - What does `LM/a.l` represent, and when is it populated?
 - What are the exact meanings of the optional per-server flags `b0/E.t/u`?
 - What are the exact meanings of the four `b0/l.d2/e2/f2/g2` bytes and the discarded fifth byte in outer `-28/4`?
-- Which packet or UI class represents character list/create/select, if present in this build?
-- Which server response transitions the client from login form to the first playable world state?
+- Whether this build has a separate character-list/create/select UI at all; the first concrete map snapshot is outer -28/subcommand 10 and includes the local player/world entities.
+- Whether outer -28/subcommand 10 is always the first world-entry snapshot or is also reused for map changes; runtime order is not yet confirmed.
+- Which server response/error path handles rejected credentials, expired token, blocked server, maintenance, version mismatch or banned account?
 - Which failure responses correspond to bad credentials, expired token, blocked server, maintenance, version mismatch or banned account?
 
 Next work should trace every outer `-101`, `-29`, `-28` subcommand and the first world-entry handlers, then continue with the remaining packet catalogue. Combat/actor code remains with IA_Buenita.
