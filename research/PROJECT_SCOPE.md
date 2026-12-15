@@ -62,7 +62,7 @@ Completed research notes:
 The DEX header and decoded Smali tree both contain 580 class definitions/descriptors, and their descriptor sets match exactly. REA/JADX reports 562; that report undercounts the original DEX by 18, while the precise reason for the analysis-tool discrepancy remains unknown.
 
 Next:
-1. Continue after the first dataset bootstrap: verify outer -28/subcommand 10's runtime position, establish whether a separate character-list/create/select flow exists, and trace authentication/error/rejection responses.
+1. Continue the post-login branch: trace outer 1 login status, outer 2 character-creation activation, outer -28/subcommand 2 create request/response, and whether existing characters have a separate selection list; then verify the outer -28/subcommand 10 map snapshot's runtime position and rejection paths.
 2. Build the semantic inventory of all 580 classes: superclass, methods, callers/callees, packet/resource/model references, subsystem and confidence.
 3. Catalogue every outbound packet constructor and every inbound opcode/subcommand across the full client, including UI caller and state preconditions.
 4. Resolve the server-supplied secondary channel's service purpose and cross-channel routing.
