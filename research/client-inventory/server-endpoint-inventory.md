@@ -78,7 +78,7 @@ The parser:
 5. Serializes the parsed list into a local byte cache under `NRlink3`. The observed serialization begins with `Z/Y.r5` and server count, then writes each server's UTF name, UTF host, short port, region/type byte and optional flag bytes.
 6. A separate path serializes extra server text/metadata under `NRlink_extra`.
 
-The parser is called from multiple first-party classes, including `b0/B`, `b0/E`, `b0/G`, `h0/d` and `a0/a`. Thus the list can be supplied or refreshed dynamically; the hardcoded defaults are not necessarily the only list used at runtime.
+The parser is called from multiple first-party classes: `a0/a.i(LY/a;)`, `a0/a.r(byte,LY/a;)`, `b0/B.e(...)`, `b0/E.e(...)`, `b0/G.g()` and `h0/d.e(...)`. Thus the list can be supplied or refreshed through inbound packet handlers and UI/account callbacks; the hardcoded defaults are not necessarily the only list used at runtime.
 
 ## 3. Selected-server application
 
