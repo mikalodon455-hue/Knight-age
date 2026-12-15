@@ -78,63 +78,63 @@ The original `classes.dex` header reports `class_defs_size=580`, `method_ids_siz
 
 The REA package report also reports `resource_count=3012`, which matches the APK ZIP entry count, not the 218 decoded files under `res/`. Treat these as different measurement scopes until the REA field definition is verified.
 
-| Top-level directory | Classes |
-|---|---:|
-| `com` | 100 |
-| `androidx` | 57 |
-| `Z` | 50 |
-| `b0` | 37 |
-| `H` | 29 |
-| `G` | 26 |
-| `s` | 24 |
-| `m` | 16 |
-| `A` | 16 |
-| `g` | 16 |
-| `E` | 15 |
-| `t` | 15 |
-| `z` | 13 |
-| `h0` | 11 |
-| `o` | 9 |
-| `F` | 9 |
-| `f` | 9 |
-| `w` | 8 |
-| `X` | 7 |
-| `g0` | 7 |
-| `U` | 7 |
-| `T` | 6 |
-| `u` | 6 |
-| `e` | 6 |
-| `r` | 5 |
-| `a` | 5 |
-| `O` | 5 |
-| `j` | 5 |
-| `W` | 5 |
-| `J` | 4 |
-| `h` | 4 |
-| `l` | 3 |
-| `M` | 3 |
-| `n` | 3 |
-| `R` | 3 |
-| `i` | 3 |
-| `B` | 3 |
-| `android` | 3 |
-| `y` | 2 |
-| `p` | 2 |
-| `d` | 2 |
-| `a0` | 2 |
-| `D` | 2 |
-| `I` | 2 |
-| `v` | 2 |
-| `K` | 2 |
-| `q` | 2 |
-| `f0` | 2 |
-| `d0` | 1 |
-| `C` | 1 |
-| `V` | 1 |
-| `N` | 1 |
-| `c0` | 1 |
-| `Y` | 1 |
-| `P` | 1 |
+| Top-level directory | Classes | Method declarations | Field declarations |
+|---|---:|---:|---:|
+| `A` | 16 | 58 | 42 |
+| `B` | 3 | 1 | 0 |
+| `C` | 1 | 1 | 0 |
+| `D` | 2 | 15 | 2 |
+| `E` | 15 | 60 | 32 |
+| `F` | 9 | 23 | 3 |
+| `G` | 26 | 105 | 71 |
+| `H` | 29 | 85 | 108 |
+| `I` | 2 | 2 | 0 |
+| `J` | 4 | 13 | 12 |
+| `K` | 2 | 6 | 2 |
+| `M` | 3 | 73 | 20 |
+| `N` | 1 | 1 | 1 |
+| `O` | 5 | 8 | 5 |
+| `P` | 1 | 3 | 1 |
+| `R` | 3 | 5 | 1 |
+| `T` | 6 | 9 | 13 |
+| `U` | 7 | 10 | 2 |
+| `V` | 1 | 0 | 0 |
+| `W` | 5 | 17 | 17 |
+| `X` | 7 | 25 | 18 |
+| `Y` | 1 | 4 | 4 |
+| `Z` | 50 | 152 | 861 |
+| `a` | 5 | 11 | 46 |
+| `a0` | 2 | 121 | 14 |
+| `android` | 3 | 7 | 0 |
+| `androidx` | 57 | 140 | 102 |
+| `b0` | 37 | 670 | 1,423 |
+| `c0` | 1 | 1 | 0 |
+| `com` | 100 | 595 | 255 |
+| `d` | 2 | 2 | 3 |
+| `d0` | 1 | 5 | 1 |
+| `e` | 6 | 24 | 15 |
+| `f` | 9 | 109 | 37 |
+| `f0` | 2 | 33 | 126 |
+| `g` | 16 | 58 | 23 |
+| `g0` | 7 | 43 | 45 |
+| `h` | 4 | 10 | 0 |
+| `h0` | 11 | 74 | 153 |
+| `i` | 3 | 9 | 0 |
+| `j` | 5 | 12 | 5 |
+| `l` | 3 | 15 | 11 |
+| `m` | 16 | 64 | 213 |
+| `n` | 3 | 4 | 4 |
+| `o` | 9 | 42 | 34 |
+| `p` | 2 | 4 | 3 |
+| `q` | 2 | 7 | 5 |
+| `r` | 5 | 10 | 18 |
+| `s` | 24 | 54 | 82 |
+| `t` | 15 | 36 | 47 |
+| `u` | 6 | 10 | 12 |
+| `v` | 2 | 3 | 3 |
+| `w` | 8 | 13 | 28 |
+| `y` | 2 | 3 | 5 |
+| `z` | 13 | 30 | 42 |
 
 A package-prefix count is only an inventory. It does not imply that each directory is a separate subsystem or that all classes in it belong to the game rather than embedded dependencies.
 
