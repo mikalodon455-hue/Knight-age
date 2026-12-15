@@ -66,3 +66,31 @@ D11 uses the same `a0/b.j(peerID,message)` serializer after selecting a friend f
 - Outer 0x5C is the entity-backed private-message notification path; senderName-empty messages go to E2 instead.
 - Outer 0x2C is an entity-specific history append, not proven to be an acknowledgment to -72.
 - No inbound outer -72 handler was found.
+
+
+## 8. D8 entry/refresh callers and directional opcode collision
+
+### D8 initializer callers
+
+A repository-wide call-site search in the original decoded tree finds three direct callers of `b0/y.h1()`:
+
+| Caller | Source location | Directly observed behavior |
+|---|---:|---|
+| `b0/y.o1()` | `b0/y.smali:53242` | Main controller selection branch initializes D=8, then prepares/opens its `h0/b` text-input component. This is a UI path; it is not an inbound packet parser. |
+| `b0/l.h()` | `b0/l.smali:33947` | Under the `Lf0/a.y[11]` flag, with no active `b0/l.v` and an F2 current message whose `b0/p.c` sender exists, calls `h1()` then `n1()`, clears flag slot 11, and invokes `Lf0/a.d()`. The code proves this conditional UI refresh/open sequence; the business meaning of the flag itself is not assigned here. |
+| `b0/q.d()` | `b0/q.smali:1117` | The F2/general feed update method decrements its `n` counter; when that counter reaches zero, it calls `h1()` and `n1()`. Record this as a timer-driven D8 reset/refresh path, not as a server acknowledgment. |
+
+The inbound 0x5C handler itself does not call `h1()`: after inserting an identified private message, it calls `P()` only when the primary controller is already active in D=8, recalculating the inbox geometry. This distinction separates **opening/resetting D8** from **refreshing an already-open D8 list**.
+
+### Directional reuse of outer 0x2C
+
+The same numeric outer opcode 0x2C has two different observed wire shapes by direction:
+
+- **Client → server, general chat:** `b0/l.b(String,String)` creates outer 0x2C and writes one modified-UTF message string.
+- **Server → client, peer-history append:** `a0/a.n()` branch `:cond_1a9` reads int32 peer ID + modified-UTF message, resolves the local/remote entity, then calls `b0/e.m(String)` to append to that entity's `Z/j` history.
+
+These are direction-specific schemas. The inbound peer-history append is **not proven** to be an echo/ACK for the outbound general-chat packet or for private-message outer -72. Keep outer -72 as the separate client-to-server direct-message request; no inbound -72 handler was found in the inspected dispatcher.
+
+**Evidence locations:** `b0/y.h1()` 45445–45506; `b0/y.o1()` 53242; `b0/l.h()` 33016 onward / call at 33947; `b0/q.d()` 780 onward / call at 1117; `a0/a.n()` 34815–34995 and 40692–40754; `b0/l.b(String,String)` 24069–24405; `a0/b.j(int,String)` 6795–6835.
+
+All conclusions are static client-side findings from the original decoded APK. No runtime packet capture or server-side behavior is inferred.
