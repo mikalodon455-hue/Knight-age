@@ -22,9 +22,12 @@ Direct inspection of `input/game-original.apk`:
 | ZIP entries | 3,012 |
 | DEX files | One: `classes.dex` |
 | Native library entries | None under `lib/` |
-| Decoded Smali classes | 580 |
-| Methods across decoded Smali | 2,895 |
-| Fields across decoded Smali | 3,970 |
+| DEX class definitions (`class_defs_size`) | 580 |
+| DEX method IDs (`method_ids_size`) | 4,083 |
+| DEX field IDs (`field_ids_size`) | 4,053 |
+| Decoded Smali files / class declarations | 580 |
+| Decoded Smali method declarations | 2,895 |
+| Decoded Smali field declarations | 3,970 |
 | Decoded assets | 2,842 files |
 | Decoded Android resources | 218 files |
 
@@ -51,9 +54,9 @@ Source: `decoded-original/AndroidManifest.xml`.
 | Permission | What the manifest establishes |
 |---|---|
 | `INTERNET` | App requests network access. |
-| `ACCESS_NETWORK_STATE` | App requests network-state visibility. |
-| `READ_PHONE_STATE` | App requests phone-state access; actual call sites and purpose remain to be mapped. |
-| `DISABLE_KEYGUARD` | App requests the ability to disable the keyguard; actual use remains to be mapped. |
+| `ACCESS_NETWORK_STATE` | Used by the packaged DataTransport/CCT telemetry backend to read active network metadata. |
+| `READ_PHONE_STATE` | Used by the DataTransport/CCT metadata path to read `TelephonyManager.getSimOperator()` (`mcc_mnc`). No IMEI/subscriber ID/phone-number calls were found in this Smali tree by the searched API names. |
+| `DISABLE_KEYGUARD` | Used by `MainActivity.onCreate()` through `KeyguardManager.newKeyguardLock().disableKeyguard()`. |
 | `com.android.vending.BILLING` | Billing permission is declared. |
 | App-defined `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Signature-protected permission declared for the app's non-exported dynamic-receiver integration. |
 
