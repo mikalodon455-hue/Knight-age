@@ -11,7 +11,7 @@ The `b0/E` constructor selects one of two hardcoded server-list strings based on
 - If `LM/a.m == 1`, it uses the numeric-IP list.
 - Otherwise, it uses the DNS-name list.
 
-The branch variable's semantic name is not established here; it is recorded as a selector, not assumed to be a region or locale flag.
+`LM/a.m` is the client-type value: `MainActivity` reads the persisted `clienttype` key into this field, and a server-message branch in `a0/a.n()` can update it. It is not safe to relabel this as a locale or geographic region selector.
 
 ### Numeric-IP variant
 
@@ -96,13 +96,14 @@ The parser is called from multiple first-party classes, including `b0/B`, `b0/E`
 - The server-selection screen also reads `userAo{index}` and the global `acc` / `pass` keys to determine whether account information is available for that selected server.
 - `b0/E.j()` uses the selected server and saved account state to decide whether to call the login packet builder `La0/b.V()` or return to the login form.
 - `ResVersion` is read by `b0/E` and parsed as an integer in resource/update handling; it is separate from the server-list host/port fields.
+- The client-type value is also read by `a0/b` when constructing a client/server negotiation message.
 
 ## 5. Boundaries and open questions
 
 - These endpoints are static APK contents, not a live server-status check.
 - The DNS and numeric-IP variants may be old or environment-specific; no current resolution/availability is claimed.
 - The semantics of the fourth, fifth and sixth per-server fields are not fully named; only their storage and use as byte flags are confirmed.
-- The selector `LM/a.m` is not named in the inspected code; do not assume its meaning.
+- The client-type value is one-byte state loaded from the app-private `clienttype2.5.0` file and can be changed by server-message handling.
 - The two extra local/private entries are present in the concatenated list but their purpose is unknown.
 - The exact dynamic source and validation of strings passed to `b0/E.m(String)` remain to be mapped.
 - The `NRlink3` / `NRlink_extra` binary cache formats need a full decoder and version/consumer trace.
