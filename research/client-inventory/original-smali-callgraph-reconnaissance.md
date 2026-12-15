@@ -67,3 +67,15 @@ These classes contain the most direct invocation references to other in-APK clas
 - Compare the graph against runtime traces only when a controlled original-client session is available.
 
 This is reconnaissance for navigation and coverage. It is not a claim that the call graph or the whole client is fully understood.
+
+
+## Mixed-use class and namespace exceptions
+
+The package graph contains several classes whose code paths cross first-party/dependency boundaries:
+
+- `androidx/activity/a`: one constructor/mode is an AndroidX ActivityResult callback; another is the game's TCP connect Runnable used by `g0/b.f()`.
+- `G/i` and `G/m`: multi-mode Runnable classes with Google Play Services branches and game transport modes (reader mode 4 and writer mode 2).
+- `M/a`: first-party file-store/audio methods plus `M/a.F()`, which is called by the CCT backend initializer to interleave obfuscated telemetry endpoint strings.
+- `com/`: 100 classes, but only one is the game's `com/blue/dragonball/MainActivity`; the rest are Google/Android Billing classes in the inspected tree.
+
+These exceptions mean a package-prefix filter can incorrectly remove game transport code or incorrectly include library code. Any first-party-only graph should exclude or include by class/method mode and callsite, not directory name alone. Supporting details are in [embedded Android integrations](embedded-android-integrations.md).
