@@ -148,7 +148,7 @@ This confirms the outer 0x7f request/response and its update modes. Field semant
 
 ### 5.2 Map panel: b0/D
 
-The class accesses /mymap/, /mymap/mapTable and /mapBackGround/. This is a separate map-view path from the initial world tile-grid packet handled by a0/a.j/a0/a.g. MainActivity initializes its map arrays and a0/a calls b0/D.i(localPlayer); the direct screen-activation path and selection/click protocol remain pending.
+The class accesses /mymap/, /mymap/mapTable and /mapBackGround/. This is a separate map-view path from the initial world tile-grid packet handled by a0/a.j/a0/a.g. MainActivity initializes its map arrays and a0/a calls b0/D.i(localPlayer). While b0/D is the active screen, h0/h requests missing map images through a0/b.j0(index): outbound outer -67 (0xBD) + int image index. Inbound outer -67 is handled by a0/a: int image index, then M/a.O reads int byte length and one DataInputStream.read(byte[]) into the image bytes; the client decodes Ld0/a and stores it in h0/h.c[index]. M/a.O returns null for lengths <=1 and does not verify the returned read count. The direct menu action that activates b0/D is still not located.
 
 ### 5.3 Vehicle panel: b0/K
 
