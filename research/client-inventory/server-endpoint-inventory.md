@@ -108,3 +108,10 @@ The parser is called from multiple first-party classes, including `b0/B`, `b0/E`
 - The exact dynamic source and validation of strings passed to `b0/E.m(String)` remain to be mapped.
 - The `NRlink3` / `NRlink_extra` binary cache formats need a full decoder and version/consumer trace.
 
+
+
+### Server-driven client-type update
+
+In the `a0/a.n(LY/a;)` dispatcher, inbound outer opcode `-0x5c` (decimal -92) reads one byte and stores it in `LM/a.m`, then persists it under `clienttype`. The same branch persists the current zoom value under `lastZoomlevel`. If the `NRdataVersion` file is present, it calls the broad `LM/a.e()` cleanup routine before rewriting those values.
+
+This confirms that the IP-vs-DNS default-list choice is driven by a persisted client-type byte that can be changed by a server message. The endpoint list itself may be refreshed through separate calls to `b0/E.m(String)`; do not conflate client-type selection with server-list replacement.
