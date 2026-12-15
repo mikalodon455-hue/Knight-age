@@ -20937,6 +20937,11 @@ The inbound /2 parser described in §454.4 removes a matching slot from the loca
 The evidence file includes source line ranges, SHA-256 values, and the original-versus-optimized cross-check. The integrated D=13/D=10 lifecycle is in `research/peer-trade-metadata-lifecycle-audit.md`. This remains client-side static evidence only; it does not establish server acceptance or transaction completion.
 
 
+### 454.10. Targeted original/optimized parser cross-check
+
+The current successful Actions artifact (run 49393138274, artifact 16812042801) contains both decoded trees. The complete outer -86 `:pswitch_23` parser block (through the next actual label `:pswitch_24`) is byte-identical between original and optimized (block SHA-256 `7ca2c3a8a4e61ff957b85c9aaa9196713677148a939922836e9f326f3a69da26`). The `:pswitch_data_6` packed-switch table with base -0x58 is also identical (SHA-256 `dd529caed77a80736976d9ed61b0769e9cf68f7b9163702f0fb2502cd5e847f2`); index 2 maps outer -86 to `:pswitch_23`. Whole `a0/a.smali` differs elsewhere due to resource optimizations, so this is deliberately a targeted parser/dispatch comparison. Whole `a0/b`, `b0/y`, `Z/Y`, `Z/l`, and `Z/q` files are identical. See `research/evidence/section-24/d13-trade-ui-smali.md` §10.
+
+
 ## 455. Outer -91 two-column server-text list (state 14) (REA #37/#38)
 
 ### 455.1. Inbound payload
