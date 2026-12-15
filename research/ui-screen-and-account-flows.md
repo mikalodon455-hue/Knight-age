@@ -160,7 +160,7 @@ The class stores b0/b records associated with b0/e entities, draws markers using
 - submode 0: byte count, count shorts, then byte, int, short; calls b0/i.i(shorts, byte, int, short) to initialize its layout/state;
 - submode 1: byte count, count shorts; sets b0/i.i = 3 and stores the short array in H.
 
-This confirms a server-fed world-marker/selection overlay with animated presentation, but not its exact user-facing meaning (map/party/teleport/etc.). Do not call it an emote or skill panel without further evidence.
+The i([SBIS) initializer finishes by calling the h0/k base f(), so the outer -127 update also activates this panel. This confirms a server-fed world-marker/selection overlay with animated presentation, but not its exact user-facing meaning (map/party/teleport/etc.). Do not call it an emote or skill panel without further evidence.
 
 ### 5.5 Web links: b0/v
 
