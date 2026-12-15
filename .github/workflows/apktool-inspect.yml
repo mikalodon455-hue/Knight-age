@@ -76,6 +76,8 @@ jobs:
 
       - name: Require complete resource file reads
         run: python3 patches/fix_partial_resource_reads.py
+      - name: Reject truncated network frames
+        run: python3 patches/reject_truncated_frames.py
 
       - name: Reuse byte-identical downloaded resources
         run: python3 patches/reuse_identical_downloaded_resources.py
@@ -126,12 +128,12 @@ jobs:
           set +e
           rea inspect-android-package "$APK" --json > report/rea-original/package.json 2> report/rea-original/package.stderr
           echo "$?" > report/rea-original/package.exit
-          for class_name in 'a0.a' 'M.a' 'b0.e' 'b0.l' 'Z.L' 'Z.E' 'Z.b' 'Z.d' 'Z.M' 'Z.K'; do
+          for class_name in 'a0.a' 'G.i' 'M.a' 'b0.e' 'b0.l' 'Z.L' 'Z.E' 'Z.b' 'Z.d' 'Z.M' 'Z.K'; do
             safe_name="$(echo "$class_name" | tr '.' '-')"
             rea inspect-android-class "$APK" "$class_name" --json > "report/rea-original/class-${safe_name}.json" 2> "report/rea-original/class-${safe_name}.stderr"
             echo "$?" > "report/rea-original/class-${safe_name}.exit"
           done
-          for spec in 'b0.e e1' 'b0.e f0' 'b0.e H0' 'b0.e G0' 'b0.e v0' 'b0.l v0' 'b0.l w0' 'b0.l x0' 'b0.l z0' 'b0.l y0' 'Z.E b' 'Z.b b'; do
+          for spec in 'G.i b' 'b0.e e1' 'b0.e f0' 'b0.e H0' 'b0.e G0' 'b0.e v0' 'b0.l v0' 'b0.l w0' 'b0.l x0' 'b0.l z0' 'b0.l y0' 'Z.E b' 'Z.b b'; do
             class_name="${spec% *}"
             method_name="${spec##* }"
             safe_name="$(echo "${class_name}-${method_name}" | tr '. ' '--')"
