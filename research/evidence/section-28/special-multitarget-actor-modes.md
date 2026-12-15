@@ -44,7 +44,7 @@ Consumer: `b0/d.J()` stores the target and amount arrays. `b0/d.F()` applies the
 
 ### `b0/x` through `M/a.M`
 
-- `M/a.V()` delegates the outer opcode range 0x0B–0x1D to `M/a.M(packet, opcode)` (`M/a.smali:2253–2682`).
+- `M/a.V()` delegates the outer opcode range 0x0A–0x1D to `M/a.M(packet, opcode)` (`M/a.smali:2253–2682`).
 - The matching entity path resolves player IDs and long amounts, then calls `b0/x.I(targets, amounts, modeA, modeB)` (`b0/x.smali:1925–2014`).
 - `b0/x.F()` applies each stored amount through `z` when its animation-frame table `I0[15]` matches the current frame (`b0/x.smali:1562–1745`).
 
