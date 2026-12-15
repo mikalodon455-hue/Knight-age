@@ -139,3 +139,12 @@ Two first-party parser methods update the server list from packet data:
 - Calls `b0/E.p()` to serialize the extra metadata into `NRlink_extra`.
 
 This confirms that the dynamic list is not merely a string replacement: the client also receives per-server metadata records used by the server-selection UI. The semantics of the four shorts, flag and UTF string remain unresolved.
+
+
+### Other subcommands of outer opcode `0x18`
+
+The same `a0/a.y()` dispatcher has other branches in addition to the server-list subcommand:
+- Subcommand `0`: reads a short into `b0/e.p4` and calls `h0/c.g()` to refresh a UI toggle label. The field's exact meaning is unresolved.
+- Subcommand `2`: reads an integer, byte and short; requests/caches a `banner_{short}` resource through `m/l.b()` and stores a small `int → "short,byte"` metadata mapping in `f0/a.q0`. This is a banner-related update path.
+
+This confirms outer opcode `0x18` is a multiplexed UI/config message, not exclusively a server-list packet.
