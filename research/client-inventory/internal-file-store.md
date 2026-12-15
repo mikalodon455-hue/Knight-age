@@ -101,6 +101,7 @@ In one resource-update method, the client writes `NR_part` and `NR_skill`, then 
 ## 5. Storage boundaries
 
 - No first-party SQLite schema/helper was found; the only `SQLiteOpenHelper` subclass is the Google DataTransport event store documented in [embedded Android integrations](embedded-android-integrations.md).
+- A full `SharedPreferences` reference scan found only `o/a`, `o/b`, `o/d` and `com/android/vending/billing/InapV3`, all in the Play Billing integration. No game-specific settings/login `SharedPreferences` store was found; first-party settings use the `LM/a` file helper.
 - Login credentials and options use app-private version-suffixed files through `LM/a`, not Android SharedPreferences.
 - Downloaded game resource blobs are stored through the same file helper, but are logically separate from the credentials/settings keys.
 - The cleanup routine can remove resource caches and most other versioned files while retaining the four selected server/login values.
