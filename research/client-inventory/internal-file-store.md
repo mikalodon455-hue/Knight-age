@@ -81,7 +81,7 @@ The routine:
 4. Deletes files whose names are not exactly one of `2.5.0`, `svselect`, `acc`, `pass`, `check`.
 5. Rewrites the saved `svselect`, `acc`, `pass` and `check` values through `LM/a.Z/a0`.
 
-Because normal helper-created files use the suffix `2.5.0`, the cleanup loop can delete the suffixed copies; the routine then re-writes the four selected values under their current suffixed names. The net observed behavior is a broad internal-file/cache cleanup that preserves server selection and login/remember state, while other settings and cached resource files may be discarded.
+Because normal helper-created files use the suffix `2.5.0`, the cleanup loop can delete the suffixed copies; the routine then re-writes the four selected values under their current suffixed names. The net observed behavior is a broad internal-file/cache cleanup that preserves server selection and login/remember state, while other settings and cached resource files are discarded. In particular, known versioned keys such as `isPlaySound2.5.0`, `lowGraphic2.5.0`, `serverchat2.5.0`, `analog2.5.0`, `isPaintAura2.5.0`, `isPaintAura2.5.0` and `viewchat2.5.0` are not on the preservation list and are not rewritten by this routine; their defaults will be used after cleanup unless another path recreates them.
 
 ### Callsites
 
