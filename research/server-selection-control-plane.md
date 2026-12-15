@@ -20989,6 +20989,17 @@ The state-14 input branch is the `D=14` slot of `o1()`'s packed-switch (base 7; 
 
 This confirms a server-fed, interactive two-column selector whose selected row is reported by zero-based byte index. It does **not** identify the list's business category or the request that initially obtains the rows. The only inbound -91 handler remains the count + two-UTF-per-row parser in §455.1; do not assume the outbound selection is the list-fetch request.
 
+### 455.7. Initializer/serializer call-site audit and original/optimized verification
+
+A full-tree search of the original decoded APK finds exactly one direct caller of `b0/y.g1()`: the inbound outer -91 parser at `a0/a.smali:29389`. Other `->g1()V` hits in `b0/e.smali` target `b0/e.g1()`, not the state-14 initializer. This confirms that D=14 is directly initialized from the server-fed list response; it does not identify the earlier request that may cause that response. The initial fetch trigger remains unknown.
+
+The dispatcher mapping is explicit: `:pswitch_data_5` has packed-switch base `-0x63`; index 8 maps to `:pswitch_27`, giving signed outer `-0x63 + 8 = -0x5B` (-91 / 0xA5).
+
+A full-tree constructor search found exactly one `new LY/a(-0x5b)`, in `b0/y.o1()` at line 52558. It writes only selected index `x0` as one byte. D=14 input is index 7 of the `o1()` packed-switch based at 7, mapping to `:pswitch_6`; when the selection guard passes it sets `r1=true` and calls shared `M()`. For D=14, `M()` sees `r1` and sets `m1=true`; it does not construct the -91 packet. A later `o1()` pass sends the index only if `r1`, local `L>0`, `w!=14`, `m>=q0-10`, `n>=q0-10`, and `k0==0`. These are client-side guards, not server acceptance conditions.
+
+Original/optimized cross-check from the current build artifact: `b0/y.smali` is byte-identical (SHA-256 `e116912758c791358c1f184a677a7cbf122a9339e4cfe8d2d636a99b9681f714`); the `:pswitch_27` parser block in `a0/a.smali` is identical (SHA-256 `b97d76a6679f893e348ddaa1fbb59550ba07c42c068c25dba95bf0dc04b1d605`); and the `:pswitch_data_5` dispatch table is identical (SHA-256 `812a88cc99e2af0f3c2cd9fe5bc05a17deeb0e0d6bf27ed7f4c1f5361df13559`). Whole `a0/a.smali` differs elsewhere due to resource optimizations. See `research/evidence/section-24/d14-list-selection-smali.md` §5.
+
+
 ## 456. Outer -76 numbered server-fed list: entry metadata, conditional action, and completion update (REA #37/#38)
 
 ### 456.1. Inbound mode 0: replace the list
