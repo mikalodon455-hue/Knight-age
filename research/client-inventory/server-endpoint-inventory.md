@@ -76,7 +76,7 @@ The parser:
    - field 4 → optional byte flag (`b0/E.t[]`, defaults to 0 on parse failure);
    - field 5 → optional byte flag (`b0/E.u[]`, defaults to 0 on parse failure).
 5. Serializes the parsed list into a local byte cache under `NRlink3`. The observed serialization begins with `Z/Y.r5` and server count, then writes each server's UTF name, UTF host, short port, region/type byte and optional flag bytes.
-6. A separate path serializes extra server text/metadata under `NRlink_extra`.
+6. A separate path serializes extra server metadata under `NRlink_extra`: one byte count, then one byte per server from `q[]`; when that byte is greater than -1 and the corresponding `r[]` entry exists, it appends four shorts (`e2`, `g2`, `f2`, `h2`) and one UTF string (`X`). The semantics of those per-server fields are not named in the inspected code.
 
 The parser is called from multiple first-party classes: `a0/a.i(LY/a;)`, `a0/a.r(byte,LY/a;)`, `b0/B.e(...)`, `b0/E.e(...)`, `b0/G.g()` and `h0/d.e(...)`. Thus the list can be supplied or refreshed through inbound packet handlers and UI/account callbacks; the hardcoded defaults are not necessarily the only list used at runtime.
 
