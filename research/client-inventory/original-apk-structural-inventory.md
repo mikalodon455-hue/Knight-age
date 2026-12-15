@@ -63,6 +63,17 @@ Source: `decoded-original/AndroidManifest.xml`.
 
 The manifest also declares a billing-service query for `com.android.vending.billing.InAppBillingService.BIND`.
 
+### Platform API footprint (static Smali scan)
+
+Confirmed direct API use:
+- `MainActivity` reads the default display through `WindowManager` and uses `KeyguardManager.newKeyguardLock().disableKeyguard()`.
+- `g0/e` and `g0/g` consume touch `MotionEvent` data for the game surface and native text-input widget.
+- `z/k` and `z/g` use `ConnectivityManager.getActiveNetworkInfo()` for DataTransport/CCT metadata/scheduling.
+- `z/k` uses `TelephonyManager.getSimOperator()` for CCT `mcc_mnc` metadata.
+- `E/e` uses `NotificationManager` for Google Play Services availability notifications (strings include `GoogleApiAvailability` and `GooglePlayServicesErrorDialog`), not evidence of a first-party game push-notification feature.
+
+No direct references were found in the full decoded Smali search for `Camera`, `BluetoothAdapter`, `LocationManager`, `SensorManager`, `Vibrator`, `ClipboardManager`, `WebView`, `DownloadManager` or `PowerManager.WakeLock`. This is a static reference scan, not proof that Android or a dynamically supplied component never uses those capabilities.
+
 ### Other declared Android components
 
 - `com.android.billingclient.api.ProxyBillingActivity` and `ProxyBillingActivityV2` (not exported; translucent theme).
