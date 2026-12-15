@@ -2,16 +2,17 @@
 
 ## Scope and evidence identity
 
-This is the first whole-APK architecture pass, based on the untouched original APK and its decoded Smali tree.
+This is the first whole-APK architecture pass, based on the untouched original APK and its decoded Smali tree. The startup/server-selection/login trace is expanded in [startup-server-login-flow.md](startup-server-login-flow.md).
 
 - Package: `com.bluedragonss.boysss`
 - Version: `2.5.0`, versionCode `292`
 - APK SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`
 - Decoded tree: `decoded-original/`
-- Smali files counted directly from that tree: **580**
-- Declared Smali methods counted directly: **2,895**
-- Top-level Smali package/directory groups: **55**
-- REA/JADX package inspection reports 562 classes. This is a separate tool-reported class count; it must not be silently substituted for the 580 decoded Smali files. The exact reason for the count difference has not yet been reconciled.
+- DEX header `classes.dex` `class_defs_size`: **580**.
+- Extracted Smali files: **580**; the 580 class descriptors match the DEX class-definition descriptor set exactly (no descriptor missing from either side).
+- Declared Smali methods counted directly: **2,895**.
+- Top-level Smali package/directory groups: **55**.
+- REA/JADX reports **562** classes, 18 fewer than the DEX/Smali inventory. The original APK contains 580 class definitions; REA's report is an undercount. The exact exclusion/analysis cause remains unknown.
 - No `lib/` directory, native library entry, `.method native`, or `System.loadLibrary` call was found in the decoded original tree.
 
 All conclusions below are static observations. They describe the client, not the server's internal implementation or runtime policy.
@@ -190,10 +191,10 @@ This outline is a dependency map, not a fully proven chronological startup trace
 
 | Workstream | Current coverage | Remaining work |
 |---|---|---|
-| Artifact identity / APK structure | Baseline established | Reconcile 580 Smali files vs 562 REA classes; inventory DEX and resources at class-to-feature granularity. |
-| Android entrypoint / architecture | First pass in this document | Trace every initializer and static singleton; identify every class family and caller chain. |
+| Artifact identity / APK structure | DEX/Smali descriptor sets reconciled: 580 exact matches; REA reports 562 | Build the semantic per-class inventory; determine why REA omits 18 definitions. |
+| Android entrypoint / architecture | First pass in this document; startup flow cross-linked | Trace every initializer and static singleton; identify every class family and caller chain. |
 | Surface / render / input | MainActivity, SurfaceView and text-input entrypoints identified | Complete UI event routing, coordinate systems, key handling, overlay states, lifecycle/thread ownership. |
-| Connection / protocol | Framing, key transform, socket and central dispatcher already documented in protocol baseline | Map every outbound constructor/callsite and every inbound opcode/submode, not just selected packets. |
+| Connection / protocol | Server selection, primary/secondary connect, key-negotiation endpoint, client-info, token and manual-login paths documented in [startup-server-login-flow.md](startup-server-login-flow.md) | Continue all packet constructors/dispatch branches; resolve secondary service purpose and post-login response states. |
 | Server list / selection | Built-in and cached list path partly documented | Full state machine, endpoint flags, channel roles, selection UI and transition into login. |
 | Authentication / character lifecycle | Partial references in prior work | Complete login, token/session, server response, character list/create/select, world-entry and error paths. |
 | World / actors / combat | Extensive sections exist; IA_Buenita is actively extending combat/HP/actor coverage | Continue beyond combat: movement, NPC, monsters, map transitions, inventory, skills, quests, shops, party/guild, chat and events. |
@@ -204,19 +205,20 @@ This outline is a dependency map, not a fully proven chronological startup trace
 
 ### Priority queue after this architecture pass
 
-1. Reconcile all 580 decoded Smali files against REA's 562 classes and create a per-class inventory with superclass, methods, references and confidence.
-2. Finish the startup state machine from `MainActivity.onCreate` through server selection, `f0/a.f()`, connection, key negotiation, login and world entry.
+1. Build the semantic per-class inventory for all 580 DEX/Smali descriptors: superclass, declared methods, inbound/outbound references, role and confidence. The raw count mismatch is resolved; REA's 562-class report remains an analysis undercount.
+2. Continue the startup state machine after the first post-login bootstrap: identify any character-list/create/select path, the first playable-world transition and authentication/error responses.
 3. Build a whole-codebase packet catalogue: every call that constructs/sends a packet, every inbound dispatch branch, exact payload read/write order and the UI/model caller.
-4. Work subsystem-by-subsystem through all `b0`, `Z`, `h0`, `m`, `s`, `t`, and remaining obfuscated groups; do not treat package-level names as proof of semantics.
-5. Turn confirmed client expectations into a server-side protocol/state specification only after the client-side evidence is traced.
+4. Resolve the secondary channel's server-side purpose and cross-channel packet routing, then trace all other connection state transitions.
+5. Work subsystem-by-subsystem through all `b0`, `Z`, `h0`, `m`, `s`, `t`, and remaining obfuscated groups; do not treat package-level names as proof of semantics.
+6. Turn confirmed client expectations into a server-side protocol/state specification only after the client-side evidence is traced.
 
 ## 7. Explicit unknowns
 
 - Why REA/JADX reports 562 classes while the decoded tree contains 580 Smali files.
 - Whether the duplicate `Activity.onCreate` invocation is present in the executed path on all supported Android runtimes.
 - Which thread loop is authoritative and how `g0/d.c` is stopped on surface destruction or activity teardown.
-- The complete role of both `g0/b` channel singletons and their relationship to the server list.
-- The exact ordering of server selection, initial connection, key negotiation, login and resource synchronization.
+- The secondary `g0/b.u` endpoint is supplied by the primary key-negotiation response; its exact server-side service purpose and cross-channel routing remain unknown.
+- The exact temporal ordering of asynchronous secondary connect, remote server-list update, UI visibility, login and resource synchronization still needs runtime confirmation.
 - The meaning of the default `H/g.b/c` endpoint before server selection; it is not necessarily the endpoint ultimately used.
 - The full semantics of all obfuscated class groups not yet traced.
 - Whether DataTransport telemetry is active in normal game sessions and what events it records; no event payload analysis was performed.
@@ -239,3 +241,8 @@ This outline is a dependency map, not a fully proven chronological startup trace
 - `decoded-original/smali/M/a.smali`
 - `decoded-original/smali/A/e.smali`
 - `decoded-original/smali/A/p.smali`
+
+
+## Related end-to-end startup trace
+
+See [startup-server-login-flow.md](startup-server-login-flow.md) for the boot gate, cached/built-in server-list formats, server selection, primary and secondary TCP channel setup, manual and token-based login packet layouts, token refresh, and first post-login initialization packet.
