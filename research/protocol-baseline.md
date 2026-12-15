@@ -1485,10 +1485,11 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - Incoming outer `-105` (`0x97`) updates `b0/K`: sets `o=0`, reads a short into `p`, stores currentTimeMillis in `q`, reads a byte into `h`, then calls `b0/K.f()`. The class loads ship/submarine graphics; the exact meaning of `p/h` remains unknown.
 
 
-### 471. Guild-name request from world HUD
+### 471. Guild-name lookup and roster response from world HUD
 
 **Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.7.
 
-- The world HUD/menu controller `b0/y` uses localized `Z/Y.j3` as the guild-name prompt. When the input is nonempty and the prompt matches, it calls `a0/b.q0(name)`.
-- `a0/b.q0(String)` sends outer type `-47` (`0xD1`) with one UTF guild-name string. This is a guild operation, separate from character creation (`-28/2`) and the generic list prompt (`-125`).
-- The full server response and subsequent guild state transition remain untraced.
+- The world HUD/menu controller `b0/y` uses localized `Z/Y.j3` ("Guild name") as a lookup prompt. A nonempty input calls `a0/b.q0(name)`.
+- `a0/b.q0(String)` sends outer type `-47` (`0xD1`) with one UTF guild-name string.
+- Inbound outer `-47` reads a byte count. Count 0 sets the guild UI message to `Z/Y.y3` ("Cannot find clan") and clears the roster. Nonzero count reads repeated `La/a` records: int, UTF, UTF, short, UTF, UTF, unsigned byte, unsigned byte, int. It then updates guild state flags and calls `b0/y.Q()`.
+- This is a guild lookup/roster response, not proof of guild creation. It is separate from character creation (`-28/2`) and the generic list prompt (`-125`).
