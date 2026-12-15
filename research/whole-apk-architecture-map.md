@@ -94,7 +94,7 @@ Lifecycle caution: `g0/e.surfaceDestroyed()` sets the static `g0/e.f` flag false
 | `b0/v`, `b0/f` | External links surface and minimal/abstract screen subclass. | `b0/v.smali`, `b0/f.smali`. |
 | `Z/Q`, `Z/S` | Vietnamese/English localization tables, including character-name labels and validation messages. | `Z/Q.smali`, `Z/S.smali` |
 | `H/g` | Shared connection/config callback holder: default host `112.213.94.23`, default port `0x386d` (14445), negotiation response fields, engine reference, finish/open-URL helpers. | Defaults are overwritten by server selection in `b0/E`; do not assume the default endpoint is always selected. |
-| `b0/l` | Central world/model manager, including actor collections and world update methods. | `b0/l.smali`; see existing world/actor sections. |
+| `b0/l` | Central world/model manager, including actor collections, `b0/u` lifecycle and `Z/f` visual-effect group update/draw. | `b0/l.smali`; see existing world/actor sections and IA_Buenita's combat trace. |
 | `b0/y` | Large in-world HUD/menu controller; opens radar/external-links panels and drives guild prompts. | `b0/y.smali`; see [ui-screen-and-account-flows.md](ui-screen-and-account-flows.md). |
 | `b0/e`, `b0/u` and subclasses | Player/mob entity and actor state/update families; combat/HP behavior is being documented by IA_Buenita in separate sections. | Do not duplicate the active combat reservation. |
 | `m/*` | Includes timed effect/projectile object families used in world update/draw paths; distinct from the skill projectile class Z/E and the b0/d effectdata wrapper. | Specific projectile/effect path documented in section 25; full group inventory pending. |
