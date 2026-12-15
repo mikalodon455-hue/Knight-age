@@ -71,7 +71,9 @@ The manifest declares Google Play Billing Client version `7.0.0` and Google Play
 
 ## Smali package inventory
 
-The decoded tree contains 580 `.smali` files in one `smali/` tree. The top-level directory names are heavily abbreviated/obfuscated; they must not be treated as semantic package names without call-graph evidence.
+The decoded tree contains 580 `.smali` files in one `smali/` tree. The REA/JADX package report in the same artifact independently reports `class_count=562` and `raw_class_count=562`. This 18-class discrepancy has not yet been reconciled; do not silently substitute one tool's count for the other. The top-level directory names are heavily abbreviated/obfuscated; they must not be treated as semantic package names without call-graph evidence.
+
+The REA package report also reports `resource_count=3012`, which matches the APK ZIP entry count, not the 218 decoded files under `res/`. Treat these as different measurement scopes until the REA field definition is verified.
 
 | Top-level directory | Classes |
 |---|---:|
@@ -199,10 +201,11 @@ The decoded `res/` tree contains 218 files: 134 XML, 82 PNG, one extensionless f
 3. No `lib/*` native library entries in the APK ZIP.
 4. The manifest components, permissions, launcher activity and landscape-sensor orientation.
 5. The asset/resource counts, extension distribution and first-pass classification of the 87 extensionless asset files.
+6. The REA/JADX class-count discrepancy (562) and Apktool Smali-file count (580) are both recorded, not conflated.
 
 ### Not yet established
 
-- A complete semantic map for all 580 classes and 2,895 methods.
+- A complete semantic map for all 580 Apktool Smali files / 562 REA-JADX classes and their method-count discrepancy.
 - The full call graph from launcher through every screen and game subsystem.
 - Whether every declared permission and embedded Google component is exercised.
 - Meaning and binary schema of all extensionless asset files.
