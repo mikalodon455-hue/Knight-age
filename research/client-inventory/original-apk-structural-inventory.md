@@ -178,7 +178,13 @@ Top-level asset groups:
 
 The scale trees are not identical: for example, `x3` contains 265 files in `mapBackGround` and 856 in `t`; `x4` contains 265 `mapBackGround` files but no `t` directory in this artifact. Do not assume these folders map one-to-one to server opcodes until the loader and file formats are traced.
 
-The 87 extensionless files and the single text asset require format identification. Some are likely structured binary data, but that is not yet a confirmed classification.
+The 87 extensionless files were checked by their leading bytes; none matches common PNG, RIFF, ZIP, ELF, XML or JSON signatures. Their paths partition exactly as follows:
+
+- 77 files named `data` under `x1/effectdata`, `x2/effectdata`, `x3/effectdata` and `x4/effectdata` (19, 19, 20 and 19 respectively).
+- Six files under `mymap/`: three map records (`39`, `40`, `41`) of 706 bytes each and three `mapTable*` records of 50–80 bytes.
+- Four binary font descriptors under `myfont/`: `number` (106 bytes), `tahoma_7`, `tahoma_7b` and `tahoma_8b` (1,794 bytes each).
+
+The effectdata `data` files for IDs 100, 101 and 102 have identical SHA-256 values across x1–x4, while x3 additionally contains ID 206. This is a confirmed byte-level observation; it does not yet explain the record schema or loader semantics. These files remain classified as custom/unknown binary formats pending parser tracing.
 
 ## Android resource inventory
 
@@ -192,7 +198,7 @@ The decoded `res/` tree contains 218 files: 134 XML, 82 PNG, one extensionless f
 2. One `classes.dex`, 580 decoded Smali classes, 2,895 methods and 3,970 fields in the extracted Smali tree.
 3. No `lib/*` native library entries in the APK ZIP.
 4. The manifest components, permissions, launcher activity and landscape-sensor orientation.
-5. The asset/resource counts and extension distribution.
+5. The asset/resource counts, extension distribution and first-pass classification of the 87 extensionless asset files.
 
 ### Not yet established
 
