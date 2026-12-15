@@ -119,3 +119,16 @@ A final control-flow check confirms the proposed `EOFException` is handled by th
 Therefore, on actual EOF before the declared frame length, the candidate guard rejects the packet, enters the normal reader-thread connection-failure cleanup, and does not dispatch the malformed `LY/a` to `a0/a.n()`.
 
 This does **not** solve the separate live-stall case: if the peer keeps the socket open and never supplies more bytes, `read()` can remain blocked and no EOFException is produced. It also does not reset resource-transfer flag `La0/a.c`; that state question remains separately documented in §6 and requires reconnect/runtime validation.
+
+
+## 9. Candidate build verification (PR #3 HEAD)
+
+- HEAD: `8b1683668b6f8072c447e0776b8e514e882ed5d4`.
+- GitHub Actions run: `49443539419`, conclusion `success`.
+- Artifact: `16835765677` (`chube-rong-2.5.0-optimized-test`).
+- APK SHA-256: `aee9566fe3dda69513bcc04ffdd8d9a10e53b0ebe8869146b48628ded13d0b99`.
+- Manifest package: `com.bluedragonss.boysss`; versionName `2.5.0`; versionCode `292`.
+- REA/Smali comparison: 580 original / 580 optimized; 570 unchanged, 10 changed, 0 added, 0 removed. `smali/G/i.smali` is one of the ten changed files; its method diff contains only the new equality check and EOFException branch at the post-read/pre-decrypt boundary.
+- The workflow's rebuild, zipalign, apksigner verification, original/optimized REA analysis, packaging, and upload steps all completed successfully. The downloaded APK ZIP integrity test also passed.
+
+This confirms the candidate is buildable and structurally contains the intended guard. It does **not** confirm device behavior, a complete server resource transfer, reconnect semantics, or playability. PR #3 remains a draft pending runtime testing.
