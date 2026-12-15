@@ -1364,3 +1364,15 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 
 - **Outer -44 mode 2 / state 17 secondary panel (section 453.7, REA #37/#38):** narrow-layout branch creates `f0/a.d0` and calls `d1()` → D=17, `n0=2`. Renderer `p0()` pages through `b0/e.x0` `Z/l` records. An eligible row can offer “Belajar dengan [value] potential”; callback 0x0BBC sends outer +6, byte 3, short item-definition ID. The category and server-side effect remain unverified.
+
+
+### 460. Combat damage and HP resolution — shared sink, server-fed deltas, and delayed actor impact
+
+**Evidence:** [`research/evidence/section-25/damage-and-hp-resolution-smali.md`](evidence/section-25/damage-and-hp-resolution-smali.md). Original APK SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+- `b0/e.z(JJZZ)` is the shared player HP/resource application sink: subtracts the first long from `L`, the second from `K`, clamps at zero, and applies hit/miss presentation. It does not calculate the damage formula.
+- Player damage arrives through multiple parser paths: outer -10 derives an HP delta from a received new-HP value and updates `K`; outer -11 carries two deltas; outer -60 has an optional player-damage suffix; outer -95 mode 2 routes damage through a `b0/u` attack actor. When that actor is not yet at impact, the amount is stored and applied later by its `D()/F()` animation update.
+- Mob HP is updated from received new-HP fields in outer -95 modes 3 and 5; the parser writes `b0/u.h`, calls `b0/u.E()` to refresh the HP bar, and displays the supplied damage/miss value.
+- The outer +54/-60 target-list path and the D2/L0/M0 effect lifecycle are distinct from the HP mutation itself. `b0/u.B()` is a mob hit-reaction state, not an HP decrement.
+- Multi-target actor classes `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s` store server-fed target/damage arrays and call the same `z(...)` sink at animation-specific frames. The relevant producers include `M/a.V`, `M/a.M`, and the shared `a0/a.h` parser helper.
+- This closes the client-side trace of the shared `b0/e.z` sink and the principal player/mob HP update paths left open in §07C. Server-side acceptance rules, causal pairing between target-list and damage events, complete special-actor submodes, and live runtime verification remain open.
