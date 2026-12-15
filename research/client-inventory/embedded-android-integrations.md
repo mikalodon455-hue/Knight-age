@@ -156,7 +156,7 @@ The following top-level Smali families contain direct library identifiers and sh
 | `s/*`, `t/*` | `ClientMetrics`, `LogEvent`, `LogRequest`, `NetworkConnectionInfo`, `EventInternal`, `EncodedPayload`, `TransportContext` and dropped-event model fields | DataTransport CCT schemas, event models and generated encoder classes. |
 | `w/*` | `REASON_UNKNOWN`, `MESSAGE_TOO_OLD`, `CACHE_FULL`, `PAYLOAD_TOO_BIG`, `MAX_RETRIES_REACHED` | DataTransport dropped-event reason enum. |
 | `X/*`, `U/*`, `q/*` | `com.google.firebase.encoders.proto.Protobuf`, field descriptors, encoding strategies and `Encoding` | Protobuf/Firebase encoder support. |
-| `E/*`, `H/*`, most of `G/*` | `GoogleApiAvailability`, `GmsClient`, `IGmsServiceBroker`, Google certificate checks and API callback handlers | Mostly Google Play Services support code; exceptions `G/i` and `G/m` also contain the game's socket reader/writer Runnable modes. |
+| `B/*`, `C/*`, `D/*`, `E/*`, `F/*`, `H/*`, `I/*`, `J/*`, `K/*`, `N/*`, `O/*`, `P/*`, `R/*`, `T/*` | `GoogleCertificates`, `GoogleApiAvailability`, `GmsClient`, `IClientTelemetryService`, `ConnectionTracker`, Binder/IInterface, Parcelable and Task/Executor types | Google Play Services API client, certificate, Binder/Parcel and task support families. |
 | `androidx/*`, `g/*` | AndroidX activity, lifecycle, core, saved-state, parcelization and Activity compatibility helpers | Mostly AndroidX support code; exception `androidx/activity/a` is a dual-use Runnable that also contains the game's TCP socket-connect routine (see §10). |
 | `com/android/vending/billing/*` | `IInAppBillingService`, `InapV3`, `AndroidInappBilling` | Play Billing AIDL/wrapper integration. |
 
@@ -241,3 +241,6 @@ This sequence establishes the **auto-login** path: stored credentials are sent a
 ### Additional mixed-use helper: `M/a`
 
 `M/a` is not a single-purpose game class or a clean third-party package. Its methods include the first-party app-private file store/audio controls documented elsewhere, but `r/a.<clinit>` also calls `M/a.F(String,String)` to interleave obfuscated strings into the CCT telemetry endpoint constants. Therefore classify `M/a` method-by-method: file persistence/audio methods are first-party game support; the string-interleave method is reused by the embedded CCT backend. The class name/package alone does not establish ownership for every method.
+
+
+The Google Play Services attribution above is based on explicit type/string references such as `GoogleCertificates`, `GoogleApiAvailability`, `IClientTelemetryService`, `ConnectionTracker`, `IInterface`, `Parcelable` and Task/Executor APIs. It does not imply that every packaged API is invoked by the game during a normal session.
