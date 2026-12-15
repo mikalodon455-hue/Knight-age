@@ -1483,3 +1483,12 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 
 - Incoming outer `-127` (`0x81`) is handled by `M/a.U`. Submode 0 reads byte count, that many shorts, then byte + int + short and calls `b0/i.i(shorts, byte, int, short)`. Submode 1 reads byte count and that many shorts, sets `b0/i.i=3`, and stores the array in `b0/i.H`. The class draws `b0/b` marker records associated with `b0/e` entities and animates through `b0/h`; exact user-facing purpose remains open.
 - Incoming outer `-105` (`0x97`) updates `b0/K`: sets `o=0`, reads a short into `p`, stores currentTimeMillis in `q`, reads a byte into `h`, then calls `b0/K.f()`. The class loads ship/submarine graphics; the exact meaning of `p/h` remains unknown.
+
+
+### 471. Guild-name request from world HUD
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), section 5.7.
+
+- The world HUD/menu controller `b0/y` uses localized `Z/Y.j3` as the guild-name prompt. When the input is nonempty and the prompt matches, it calls `a0/b.q0(name)`.
+- `a0/b.q0(String)` sends outer type `-47` (`0xD1`) with one UTF guild-name string. This is a guild operation, separate from character creation (`-28/2`) and the generic list prompt (`-125`).
+- The full server response and subsequent guild state transition remain untraced.
