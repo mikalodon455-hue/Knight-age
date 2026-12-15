@@ -32,6 +32,7 @@ The following literal keys were found at first-party callsites of `LM/a.C/D/E/Y/
 | `check` | One-byte remember/checkbox state. |
 | `svselect` | One-byte selected-server index/state. |
 | `passAo` | UTF-8 string key read by the login callback; value is discarded at the observed callsite, so its purpose is unresolved. |
+| `userAo{serverIndex}` | Dynamic UTF-8 key storing a server-specific username/account label; the numeric suffix is the selected server index. |
 | `NRlink3` | Byte-array server-link/config data. |
 | `NRlink_extra` | Additional byte-array server-link/config data. |
 
@@ -147,3 +148,12 @@ The login path in `M/a.V(LY/a;)` reads the stored `acc` and `pass` strings and c
 4. one trailing byte (the supplied value, 0 in this callsite).
 
 The message is queued through `g0/b.j()`. This confirms that the saved, lowercased/trimmed credentials feed the login packet. This file-store note does not determine whether the subsequent TCP frame layer encrypts or otherwise transforms the packet on the wire; that must be established from the transport/framing code.
+
+
+### Per-server username key
+
+- `M/a.V(LY/a;)` handles a server response branch that reads a UTF string, writes it under `userAo{b0/E.B}`, then uses that returned username in a follow-up login message.
+- `b0/E.n()`, `b0/E.j()` and `h0/d.j()` read the current server's `userAo{index}` value when deciding which account/login state to display or use.
+- `a0/a` has a response/clear path that writes an empty string to the current `userAo{index}` key.
+
+This is separate from the global `acc` and `pass` keys. The dynamic suffix is the selected server index, so the client maintains a per-server username alongside the global remembered credentials.
