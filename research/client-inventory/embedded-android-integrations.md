@@ -157,7 +157,7 @@ The following top-level Smali families contain direct library identifiers and sh
 | `w/*` | `REASON_UNKNOWN`, `MESSAGE_TOO_OLD`, `CACHE_FULL`, `PAYLOAD_TOO_BIG`, `MAX_RETRIES_REACHED` | DataTransport dropped-event reason enum. |
 | `X/*`, `U/*`, `q/*` | `com.google.firebase.encoders.proto.Protobuf`, field descriptors, encoding strategies and `Encoding` | Protobuf/Firebase encoder support. |
 | `E/*`, `H/*`, `G/*` | `GoogleApiAvailability`, `GmsClient`, `IGmsServiceBroker`, Google certificate checks and API callback handlers | Google Play Services support code. |
-| `androidx/*` | AndroidX activity, lifecycle, core, saved-state and parcelization types | AndroidX support libraries. |
+| `androidx/*` | AndroidX activity, lifecycle, core, saved-state and parcelization types | Mostly AndroidX support code; exception `androidx/activity/a` is a dual-use synthetic Runnable that also contains the game's TCP socket-connect routine (see §10). |
 | `com/android/vending/billing/*` | `IInAppBillingService`, `InapV3`, `AndroidInappBilling` | Play Billing AIDL/wrapper integration. |
 
 This attribution is based on class strings, type references and method behavior, not merely on the top-level folder name. Some obfuscated classes can be shared utility code; the table identifies the evidenced library family, not a complete dependency graph.
@@ -190,3 +190,24 @@ Therefore the APK demonstrably packages a CCT backend and its HTTP uploader, but
 ### SQLite coverage check
 
 A full Smali search found one class extending `SQLiteOpenHelper`: `A/p`, the Google DataTransport event database described above. Other `SQLiteDatabase` references are within the same `A/*` / `z/*` DataTransport implementation. No separate first-party game SQLite helper/schema was found in the decoded tree. This does not rule out file-based persistence or platform-managed storage; it means no game-owned SQLite schema was identified in this static pass.
+
+
+## 10. Mixed-use class inside the AndroidX namespace: game TCP connect thread
+
+The top-level `androidx/` folder must not be classified wholesale as third-party code. `androidx/activity/a` contains two constructor modes and a switch in `run()`:
+
+- Constructor `(Landroidx/activity/b; int; IntentSender$SendIntentException)` is an AndroidX ActivityResult callback path.
+- Constructor `(Lg0/b; String; int)` stores the game's `g0/b` transport object, host string and port.
+- The second constructor is called directly from `g0/b.f(port, host)`. That method first checks connection/pending flags and a 50 ms retry gate, clears/closes the prior connection, then starts a new Thread around this Runnable.
+- In the network mode, `androidx/activity/a.run()` calls its `a(port, host)` method. That method creates `new Socket(host, port)`, enables TCP keepalive, wraps the socket streams in `DataOutputStream` and `DataInputStream`, and stores them on `g0/b`.
+- After stream setup it starts two threads: `G/m` (mode 2), which drains the outgoing `Vector` of `LY/a` messages and writes them through `g0/b.a(...)`; and `G/i` (mode 4), which handles the incoming socket stream/frame path.
+
+This is the game's TCP transport connection path, not an AndroidX networking feature and not the CCT HTTP telemetry path. The class's AndroidX package path is a namespace collision/merged synthetic class artifact; its methods must be classified individually.
+
+Static connection details:
+- The socket constructor receives host and port as arguments from `g0/b.f()`.
+- `Socket.setKeepAlive(true)` is called after creation.
+- No explicit connect timeout is set at the `new Socket(host, port)` callsite.
+- Socket/stream construction failures are caught as `IOException` and printed; runtime behavior after a failed stream setup depends on later `g0/b` state checks.
+
+This section only identifies the connection-thread entry point and its worker roles. It does not duplicate the separate packet framing/encryption/opcode analysis.
