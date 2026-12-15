@@ -88,7 +88,8 @@ Lifecycle caution: `g0/e.surfaceDestroyed()` sets the static `g0/e.f` flag false
 | `b0/B` | Account/profile form; server opens it with outer `0x2a` + mode byte, client replies with nine UTF values. | `b0/B.smali`, `M/a.smali`; see [ui-screen-and-account-flows.md](ui-screen-and-account-flows.md). |
 | `b0/g` | Generic server-driven list/input prompt; outer `-125` carries title, count and item labels/state bytes; reply is count + UTF values. Possible existing-character selector, not proven. | `b0/g.smali`, `M/a.smali`, `a0/b.smali`; see UI/account flow doc. |
 | `b0/A`, `b0/D` | Radar and world-map UI panels, respectively. | `b0/A.smali`, `b0/D.smali`; callers and full activation graph pending. |
-| `b0/K`, `b0/i` | Vehicle/ship panel candidate and animated interactive panel; exact controls/semantics pending. | `b0/K.smali`, `b0/i.smali`, `b0/h.smali`. |
+| `b0/K` | Ship/submarine visual panel; inbound outer `-105` updates short/byte state and calls `f()`. | `b0/K.smali`, `M/a.smali`; exact field meanings pending. |
+| `b0/i` | Server-fed marker/selection overlay; inbound outer `-127` submodes populate short-array state; animated via `b0/h`. | `b0/i.smali`, `b0/h.smali`, `M/a.smali`; exact user-facing meaning pending. |
 | `b0/v`, `b0/f` | External links surface and minimal/abstract screen subclass. | `b0/v.smali`, `b0/f.smali`. |
 | `Z/Q`, `Z/S` | Vietnamese/English localization tables, including character-name labels and validation messages. | `Z/Q.smali`, `Z/S.smali`.
 | `H/g` | Shared connection/config callback holder: default host `112.213.94.23`, default port `0x386d` (14445), negotiation response fields, engine reference, finish/open-URL helpers. | Defaults are overwritten by server selection in `b0/E`; do not assume the default endpoint is always selected. |
