@@ -1540,3 +1540,15 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - `m/l.b(name, dictionary)` checks an in-memory `h0/f` dictionary and the private-file key `ImgByName_Erree{name}2.5.0`; if the image is missing it decrements a per-entry counter and sends outer `0x42` with one UTF name when the counter reaches zero, then resets it to 200.
 - The inbound outer `0x42` branch in `a0/a.n` does not read an image payload. No matching writer for `h0/e.a` or the exact named-image file key has been found.
 - The generic outer `-74` resource writer prefixes `x{h}` to the final path segment, which does not directly match the named-image key. Treat the response/cache route as unresolved; do not assume outer `-74` is the response.
+
+
+### 476. Z/F skill-effect descriptors and named-image resolution
+
+**Evidence:** [`research/evidence/section-39/zf-skill-image-resolution.md`](evidence/section-39/zf-skill-image-resolution.md).
+
+- Outer -45/mode21 passes `Z/F` descriptor records to `b0/e.i()` and `b0/l.l()`; the Z/F records are effect/placement/frame metadata, not direct NR_* table keys. No Smali writer to `Z/F.p/q` was found.
+- `Z/h.c()` selects frame arrays from its `f/g/e` fields and builds named-image keys `Skills_{group}_{effect}_{frameId}`. It calls `M/a.q()`, which reaches `m/l.b()`.
+- `m/l.b()` checks the in-memory cache, then private file key `{screenId}ImgByName_Erree{key}2.5.0`; on miss it sends outer 0x42 with UTF key.
+- The inbound outer 0x42 packed-switch entry `:pswitch_38` in `a0/a.n()` calls `a0/a.t()`: UTF key, byte frame count, int-length byte payload, bitmap decode, then `m/l.a()` in-memory cache insertion. This is the named-image response; the response handler does not call `M/a.Y()` or persist the bytes.
+- If the named-image lookup returns null, `Z/h.c()` falls back to `Lg0/a(fallbackId)` → `M/a.z()` → `h0/c.d()` → packaged AssetManager path `/x{screenId}/e/e_{fallbackId}.png`.
+- This path is a generic `Skills_` named-image cache plus packaged-asset fallback, not a direct `NR_skill`, `NR_effect`, or `NR_part` table lookup. The independent writer (if any) for the private `ImgByName_ErreeSkills_...` file remains open.
