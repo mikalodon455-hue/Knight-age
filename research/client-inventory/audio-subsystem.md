@@ -75,7 +75,7 @@ No byte-identical duplicate sound files were found in this directory.
 ### Initialization and settings callsites
 
 - `b0/G.g()` calls `h0/c.i()` when the game sound-enabled flag `Lf0/a.j1` is true, then updates the associated audio/menu state.
-- `b0/y.o1()` contains the user-facing sound toggle path. Turning sound on calls `h0/c.i()` and persists the `isPlaySound` setting. Turning it off pauses/releases MediaPlayers, clears the SoundPool/MediaPlayer arrays and persists the disabled setting.
+- `b0/y.o1()` contains the user-facing sound toggle path. Turning sound on calls `h0/c.i()` and persists the `isPlaySound` setting through `LM/a.Z(...)` → `LM/a.Y(...)`, which writes a one-byte file named `isPlaySound2.5.0` in the app's internal files directory. Turning it off pauses/releases MediaPlayers, clears the SoundPool/MediaPlayer arrays and writes the disabled value through the same file path.
 - `Z/V` reads/writes the shared `LM/a.g` MediaPlayer array and invokes `LM/a.K()` to switch tracks during scene/music-state transitions. Its update method directly pauses/starts player index 1 under its state conditions.
 - The two direct `LM/a.K()` callsites (`Z/V.<init>` and `b0/l.f`) pass track index 0 and loop flag false.
 - `h0/c.k()` pauses music player index 2; several game-state methods in `b0/e` call it during specific transitions.
