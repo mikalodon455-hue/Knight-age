@@ -135,7 +135,16 @@ Sources: M/a.smali:4435–9134 (outer -125 branch); b0/g.smali:1–1385; a0/b.sm
 
 ### 5.1 Radar: b0/A
 
-The class loads radar artwork and draws a nearby-entity view with level/name/position markers. It exposes update, draw and selection methods. One confirmed activation path is b0/y.E(): if the nearby-entity collection is nonempty it opens b0/A; otherwise it sends a refresh request and then opens the radar. Other open/close paths remain pending.
+The class loads /radar/ artwork and draws a server-fed list of b0/r records with associated b0/e or b0/u data. One confirmed activation path is b0/y.E(): if its nearby-entity collection is nonempty it opens b0/A; otherwise it sends a refresh request (outer 0x7f, byte 0) and then opens the radar.
+
+Incoming outer 0x7f is routed by M/a.V to M/a.S(packet), whose first byte is a radar submode:
+- Mode 0: reads a short count and a repeated radar-record sequence. Each record starts with two shorts and four bytes; one byte selects either a single short actor reference or four shorts used to populate a nested b0/e coordinate/state object. It then reads two UTF strings, three bytes, and a count of Z/o subrecords parsed by a0/a.u(packet) plus one state byte each. It creates b0/r records, may attach b0/u or b0/e objects, and finally calls b0/A.j(list,mode0) and b0/A.f(). The exact business meaning of each opaque field is still pending.
+- Mode 1: short record ID + byte; updates b0/r.k and refreshes the radar entry.
+- Mode 2: short record ID + byte; updates b0/r.j for matching entries, recalculates the active-entry count, and updates the secondary list.
+- Mode 3: short record ID + two bytes; updates b0/r.b/c.
+- Mode 4: int entity ID + short + byte; updates b0/e.d4 and h4 for the matching player/entity.
+
+This confirms the outer 0x7f request/response and its update modes. Field semantics beyond the observed target IDs/state slots are not inferred.
 
 ### 5.2 Map panel: b0/D
 
