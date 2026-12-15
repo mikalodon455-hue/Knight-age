@@ -192,3 +192,10 @@ Es un método vacío (retorna inmediatamente).
 - El render de estos subtipos sigue pendiente; aquí se estudió update/IA, no draw.
 
 Esta rama completa la identificación de los cuatro despachos concretos creados por el parser, pero el update global `b0/l.g()` sigue abierto por las demás entidades y managers.
+
+
+## Follow-up from Section 25 — damage/HP path traced
+
+The former pending item “seguir `b0/e.z(...)` hasta el cálculo de daño y la actualización de HP” is now traced at the client level in [Section 25 evidence](evidence/section-25/damage-and-hp-resolution-smali.md) and baseline §460.
+
+Key closure: `b0/e.z(JJZZ)` is an application sink, not the damage formula; inbound outer -10/-11, -60, and -95 paths supply deltas or new-HP values, and animation actors may defer application until impact. Outer -95 modes 3/5 write mob current HP directly. The remaining unresolved work is server-side semantics, full special-actor mode coverage, and the effect/render chain; this does not close the other pending bullets in this document.
