@@ -115,3 +115,26 @@ The parser is called from multiple first-party classes: `a0/a.i(LY/a;)`, `a0/a.r
 In the `a0/a.n(LY/a;)` dispatcher, inbound outer opcode `-0x5c` (decimal -92) reads one byte and stores it in `LM/a.m`, then persists it under `clienttype`. The same branch persists the current zoom value under `lastZoomlevel`. If the `NRdataVersion` file is present, it calls the broad `LM/a.e()` cleanup routine before rewriting those values.
 
 This confirms that the IP-vs-DNS default-list choice is driven by a persisted client-type byte that can be changed by a server message. The endpoint list itself may be refreshed through separate calls to `b0/E.m(String)`; do not conflate client-type selection with server-list replacement.
+
+
+## 6. Server-driven list refresh packet paths
+
+Two first-party parser methods update the server list from packet data:
+
+### `a0/a.i(LY/a;)`
+
+- Reads one byte from the packet.
+- If the byte equals 2, reads a UTF server-list string.
+- Stores it in `b0/E.v`, appends the two local/private entries through `M/a.b()`, and parses/caches it through `b0/E.m(String)`.
+- Reads one additional byte and sets `a0/a.e=true`.
+- This method is called from `a0/a.n()`; the outer packet opcode is not assigned in this note.
+
+### `a0/a.r(byte, LY/a;)` when the supplied byte is `0x7F`
+
+- Calls `f0/a.j()` before parsing.
+- Reads a UTF server-list string, stores it in `b0/E.v`, appends the local/private entries and parses it through `b0/E.m(String)`.
+- Reads a signed-byte metadata count and allocates parallel `b0/E.q[]` and `b0/E.r[]` arrays.
+- For each entry, reads one signed-byte flag. If the flag is greater than -1, creates a `b0/e` record and reads four shorts (`e2`, `g2`, `f2`, `h2`) plus one UTF string (`X`).
+- Calls `b0/E.p()` to serialize the extra metadata into `NRlink_extra`.
+
+This confirms that the dynamic list is not merely a string replacement: the client also receives per-server metadata records used by the server-selection UI. The semantics of the four shorts, flag and UTF string remain unresolved.
