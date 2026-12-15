@@ -1,0 +1,189 @@
+# UI screen inventory and account/profile workflows — original APK 2.5.0
+
+## Evidence identity and scope
+
+- Original APK SHA-256: 10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448
+- Package: com.bluedragonss.boysss, version 2.5.0, versionCode 292.
+- This inventory covers the classes that directly extend h0/k, plus server-driven forms and the visible account/profile UI. Combat/HP/projectile analysis remains reserved by IA_Buenita.
+- Startup, server selection, login, character creation and the first map snapshot are described in startup-server-login-flow.md.
+
+## 1. Common screen lifecycle: h0/k
+
+h0/k is the shared base for the screen/panel classes listed below.
+
+- f(): activates the instance by assigning f0/a.a0 = this, updates the screen mode/fullscreen state, and runs shared UI initialization.
+- d(La0/b;): draws the common background/frame and base controls before subclass drawing.
+- g(): per-frame update hook (abstract).
+- h(): common input/back handling hook.
+- Subclass e(int,Object): event callback used by Z/c controls; numeric event IDs are local to each screen and must be traced at each callsite.
+- The active screen is a single static reference f0/a.a0; a later f() replaces the current active screen.
+
+Sources: h0/k.smali:1–840; MainActivity screen initialization; subclasses below.
+
+## 2. Screen/panel inventory
+
+| Class | Confirmed role | Activation or evidence | Status |
+|---|---|---|---|
+| h0/d | Account/password login form; two h0/i inputs; restores acc, pass, userAo{serverIndex}; sends manual login. | Created/activated from b0/E server flow; create/login button event 4000 sends -29/1. | Confirmed; see startup flow. |
+| b0/E | Server list and selected endpoint/config. | Startup b0/G; persists svselect; i() writes H/g.b/c. | Confirmed; see startup flow. |
+| b0/F | Region and server-class selector (Vietnam/Global; standard/Super). | Persists area_select; uses f() screen activation. | Confirmed; see startup flow. |
+| b0/G | Startup/logo screen and delayed server-list initialization. | MainActivity launch; at frame 30 reads NRlink3; at frame 150 checks primary connection and opens b0/E. | Confirmed; see startup flow. |
+| b0/j | Character-creation screen: name field and two mapped selection indices. | Inbound outer type 2 activates it; event 0x1f40 sends outer -28/2. | Confirmed; see startup flow. |
+| b0/g | Generic server-driven list/input prompt. It displays a server-supplied title and entries, or a single text-input prompt for certain modes. | Inbound outer -125 (0x83) populates it; submit returns outer -125. | Confirmed generic role; possible existing-character selector depends on server title/options and is not proven. |
+| b0/B | Account/profile information form (contact, name and birth date fields). | Inbound outer 0x2a plus one mode byte creates/activates it. Submit sends outer 0x2a with nine UTF values. | Confirmed; detailed payload below. |
+| b0/A | Radar/nearby-entity panel. | Uses radar graphics and nearby entity/level markers; update/draw methods are present. | Role confirmed; exact open/close UI caller still being traced. |
+| b0/D | World map/map-data panel. | Uses /mymap/, mapTable, mapBackGround/; map parse/draw methods. | Role confirmed; exact user action and all packet callers pending. |
+| b0/K | Vehicle/ship/submarine visual/control panel candidate. | Loads myTexture2dfutherShip.png and taungam.png; server-driven fields update its state. | Asset-backed role likely; exact controls and protocol still pending. |
+| b0/i | Interactive animated panel with an array of b0/b entries. | Uses /e/e_0.png, e_1.png, e_2.png, nut2.png, nut3.png; an animation thread updates it. | Purpose not yet resolved; do not label it as a skill/emote/target menu without caller evidence. |
+| b0/l | Central world/HUD manager, entity collections and many world update/draw methods. | Called throughout world setup and gameplay. | Confirmed as world manager; combat-specific behavior remains with IA_Buenita. |
+| b0/v | External links/web destinations. | Contains links to game/community web properties and click handlers. | Confirmed; activation caller still being traced. |
+| b0/f | Abstract/minimal h0/k subclass with no declared methods in this build. | No direct behavior found in class body. | Unclassified placeholder/base. |
+
+The full direct subclass list of h0/k in the decoded tree is:
+b0/A, b0/B, b0/D, b0/E, b0/F, b0/G, b0/K, b0/f, b0/g, b0/i, b0/j, b0/l, b0/v, and h0/d.
+
+This is a class inventory, not a claim that every class is a full-screen page. Some are panels/overlays or world managers.
+
+## 3. Account/profile information form: b0/B
+
+### 3.1 Server activation
+
+The incoming packet pre-handler M/a.V(LY/a;) checks outer type 0x2a. It reads one byte and constructs b0/B(mode), then activates it with f().
+
+Mode 1 pre-populates sample values in the five retained fields. Those values are example defaults, not evidence of real account data.
+
+### 3.2 Active form fields
+
+The class retains five h0/i input objects and the draw method renders those five:
+- l: label Số điện thoại (phone number/contact);
+- h: label Họ và tên (full name);
+- i: birth day;
+- j: birth month;
+- k: birth year.
+
+The constructor also creates four additional local input objects with labels corresponding to address, ID/passport, issue date and issue place, but these objects are not stored in b0/B fields and are not drawn by b0/B.d(). The submit path writes four empty UTF placeholders in their corresponding positions. This looks like a retained/unfinished older form layout; do not assume those four values are user-entered or transmitted.
+
+### 3.3 Submit validation
+
+Submit event is 0x7d8 (not 0x0fa0; that other event is a field/callback path).
+
+The submit path requires the five retained fields to be nonempty. It also checks the h field has at least five characters. Then it applies a Z/Y.r5-dependent validation to that same h value:
+- if Z/Y.r5 == 2, it requires both @ and .;
+- otherwise it attempts numeric parsing and checks a length of 8–12 and a prefix of 0 or 84.
+
+There is a noteworthy mismatch in the static code: the constructor labels h as full name, but the submit validator treats h as an email/phone-like identifier. The visible phone field l is required but is not the field receiving this specific r5 validator. Preserve this as a code-observed inconsistency rather than silently swapping the fields.
+
+### 3.4 Client-to-server payload
+
+On valid submit, the client sends outer type 0x2a through the primary channel. There is no extra subcommand byte. It writes nine UTF strings in this exact order:
+
+| Order | Source | Value |
+|---:|---|---|
+| 1 | b0/B.l.g | phone/contact field |
+| 2 | b0/B.h.g | full-name-labeled field |
+| 3 | b0/B.i.g | birth day |
+| 4 | literal | empty string |
+| 5 | literal | empty string |
+| 6 | literal | empty string |
+| 7 | literal | empty string |
+| 8 | b0/B.k.g | birth year |
+| 9 | b0/B.j.g | birth month |
+
+The client therefore transmits five active values plus four empty placeholders. The server request and client reply share outer type 0x2a, but have different direction-specific payload shapes: server-to-client is one mode byte; client-to-server is nine UTF strings.
+
+A separate button event 0x2725 opens the hard-coded external game website; it is not the profile submit path.
+
+Sources: M/a.smali:4435–4495; b0/B.smali:54–1157, 1159–1488, 1490–2884; a0/b.smali:130–168.
+
+## 4. Generic server-driven list/input prompt: b0/g
+
+### 4.1 Server-to-client request
+
+M/a.V maps incoming outer type -125 (0x83) to the list/form handler. Payload:
+1. UTF title string;
+2. byte item count;
+3. repeated for each item: UTF item label, byte item state.
+
+The handler passes count/title to b0/g.j(count,title), then populates each h0/i item. State byte values observed:
+- 0 → h0/i.f(1);
+- 1 → h0/i.f(0);
+- 13 → h0/i.f(13).
+
+The title and option strings are supplied by the server, not hard-coded in this class.
+
+### 4.2 Screen vs single-input behavior
+
+b0/g.j() uses the global LM/a.m mode and item count:
+- for a single item in special modes 1 or 3, it creates a single h0/b text-input prompt;
+- otherwise it activates the b0/g list screen through the base f().
+
+Thus the same packet can present a selectable list or a single text prompt.
+
+### 4.3 Client-to-server reply
+
+Event 1 cancels and closes the prompt. Event 2 validates that the selected/entered values are nonempty and calls a0/b.u0(h0/i[]).
+
+a0/b.u0() sends outer -125 (0x83) with:
+1. byte item count;
+2. repeated UTF selected/entered value.
+
+This is a generic server-driven selection/form protocol. It could carry an existing-character list if the server sends character names and a matching title, but the APK does not hard-code that meaning. It is the strongest candidate for a dynamic existing-character picker found so far; runtime title/entries or server-side evidence is needed before calling it definitively a character-selection exchange.
+
+Sources: M/a.smali:4435–9134 (outer -125 branch); b0/g.smali:1–1385; a0/b.smali:9731–9825.
+
+## 5. Other world/UI panels: confirmed assets, incomplete callers
+
+### 5.1 Radar: b0/A
+
+The class loads radar artwork and draws a nearby-entity view with level/name/position markers. It exposes update, draw and selection methods. The exact menu/button that activates it is not yet traced.
+
+### 5.2 Map panel: b0/D
+
+The class accesses /mymap/, /mymap/mapTable and /mapBackGround/. This is a separate map-view path from the initial world tile-grid packet handled by a0/a.j/a0/a.g; the map panel's own selection/click protocol and full caller chain remain pending.
+
+### 5.3 Vehicle panel: b0/K
+
+The class references myTexture2dfutherShip.png and taungam.png, and has state updated from network-driven code. This strongly suggests a ship/submarine or vehicle surface, but the precise controls and the corresponding server messages have not yet been established.
+
+### 5.4 Animated panel: b0/i
+
+The class stores an array of b0/b records, uses /e/e_0.png, e_1.png, e_2.png, nut2.png, nut3.png, and starts an animation helper thread b0/h. Its precise user-facing function is unresolved. It must not be called an emote, skill or target menu until the caller and event semantics are traced.
+
+### 5.5 Web links: b0/v
+
+This class contains hard-coded links to game/community properties and handles link activation. It is a navigation surface, not a game-protocol screen. Its exact activation caller is pending.
+
+### 5.6 World manager/HUD: b0/l
+
+b0/l owns world entity collections and update/draw routines. It is not simply another menu screen. Combat-specific fields and transitions are being analyzed separately by IA_Buenita.
+
+## 6. Activation graph confirmed so far
+
+MainActivity
+  -> b0/G startup
+      -> b0/E server list
+          -> h0/d login form
+              <- outer 1: message/reset login form
+              <- outer 2: b0/j character creation
+                  -> outer -28/subcommand 2 create request
+              <- outer -125: b0/g generic list/input prompt
+                  -> outer -125 selection/input reply
+              <- outer 0x2a: b0/B account/profile form
+                  -> outer 0x2a nine-UTF profile reply
+              <- outer -28/subcommand 4: dataset/version bootstrap
+              <- outer -28/subcommand 10: map/world snapshot
+
+This graph lists confirmed activation edges and server-driven prompts. It does not claim that every response is causally adjacent or that the asynchronous TCP channels are ordered exactly as shown.
+
+## 7. Open questions and next trace
+
+1. What are the actual server-sent title/options for outer -125 in normal login? Does it implement existing-character selection, or another generic prompt?
+2. What response confirms outer -28/subcommand 2 character creation? Does the server follow directly with -28/10, or send another status/list packet?
+3. Is there any separate existing-character list screen besides the generic b0/g prompt?
+4. Which menu buttons/callers activate b0/A, b0/D, b0/K, b0/i, and b0/v?
+5. What is the precise role of b0/i and its b0/h animation thread?
+6. Which exact server message updates b0/K and what are its payload fields?
+7. Why does b0/B validate the full-name-labeled h field as phone/email according to Z/Y.r5, while the phone-labeled l field is only checked for nonempty?
+8. Are the four unretained profile input objects and four empty packet placeholders intentionally legacy fields or an incomplete form?
+
+Next work should follow the generic list prompt's real login context and map the response to character creation/world entry; then continue caller tracing for the remaining world/UI panels. No APK modifications are part of this task.
