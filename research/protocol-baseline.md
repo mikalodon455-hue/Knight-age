@@ -1399,3 +1399,15 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - The local `u0()` builder adds either `I0` to the player vector or `E0` to the mob vector, not both in the observed straight-line path. Its outer -4/+0x43 sender branch requires both vectors; no other outer -4 sender was found. A reachable client-originated -4 request is therefore not demonstrated.
 - Outer -112 is a separate handler: mode 0 calls `b0/u.j()`, mode 1 calls `b0/u.A(short)`, and other mode values set `h0/c.c`. It does not populate `L0/M0`.
 - Server-side meaning and causal pairing remain unproven; no runtime or server source was used.
+
+
+### 463. Special multi-target actor modes and delayed player damage
+
+**Evidence:** [`research/evidence/section-28/special-multitarget-actor-modes.md`](evidence/section-28/special-multitarget-actor-modes.md).
+
+- Outer 0x66 dispatches array-bearing modes to `b0/c` (modes 0/1/2) or `b0/a` (modes 3/10); mode 6 and mode 4 are reset/transition paths.
+- Outer 0x65 dispatches array-bearing modes 0/1/2/5 to `b0/d`; other modes update position/state or clear controller state.
+- The parser resolves player IDs and pairs each with a received long amount. The actor controllers store the arrays and apply them later through `b0/e.z(amount, 0, false, false)` at animation-state gates.
+- `M/a.V` delegates outer 0x0A–0x1D to `M/a.M`; the matching `b0/x.I` path stores target/amount arrays and `b0/x.F` applies them at a frame-table match.
+- `a0/a.h` feeds `b0/s.l1`; `b0/s.O0` later applies its stored target/amount arrays. Its exact upstream outer-opcode mapping remains open.
+- These are server-fed per-player amounts; no shared client-side damage formula is observed. Remaining non-array transitions and semantic mode names remain open.
