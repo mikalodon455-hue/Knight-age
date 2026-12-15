@@ -17,9 +17,26 @@ This note separates Android/Google support libraries from the game's own client/
 - `Lo/c.onServiceConnected()` converts the binder through `IInAppBillingService$Stub.asInterface`, stores the service interface and starts `Lo/d` as an `AsyncTask`.
 - `Lo/d.doInBackground()` checks a preference named `<package>_preferences.products.restored.v2_6`. If not already set, it calls `Lo/e.e("inapp", ...)` and then `Lo/e.e("subs", ...)` through the billing service flow. `onPostExecute()` persists the restore-completed flag.
 
-### Conclusion
+### Game-side purchase handoff and packet contract
 
-The APK contains an in-app purchase / subscription integration and an asynchronous restore path. The exact product IDs, purchase UI entry points, purchase verification semantics and whether the feature is reachable in the current game build still require tracing. This integration is not evidence of the game's own TCP protocol.
+The integration is not isolated to Play Billing; it is connected to the game's TCP message layer:
+
+- `MainActivity.onCreate()` calls `InapV3.instance().init(activity)`.
+- `MainActivity` declares two static arrays, `g` and `h`, both initialized to the same five product IDs: `nr_nap_25`, `nr_nap_150`, `nr_nap_350`, `nr_nap_800`, `nr_nap_2500`.
+- `InapV3.handleAllPurchases()` iterates both arrays and calls `consumePurchase()` for each entry. Since both arrays are identical, the Smali issues ten consume attempts across five distinct IDs (subject to purchase cache/service checks).
+- On a successful Play purchase, `InapV3.onProductPurchased()` resolves the cached purchase record and calls `La0/b.x0(productId, purchaseToken, "")`.
+- `La0/b.x0()` constructs game message opcode `0x72` and writes three UTF strings in order: product ID, purchase token, empty string. It then queues the message through `Lg0/b.j(LY/a;)`.
+- The inbound dispatcher `LM/a.V(LY/a;)` has an explicit outer opcode `0x72` branch that calls `MainActivity.b(LY/a;)`.
+- `MainActivity.b()` reads one UTF string, consumes two following bytes without storing them, then calls `InapV3.consumePurchase(productId)`.
+- `consumePurchase(productId)` finds the cached Play purchase, extracts its purchase token, calls Play Billing `consumePurchase(3, packageName, token)`, and removes the product from the local cache only when the Play service returns response code 0.
+
+A separate call path exists in `a0/a.k(LY/a;)`: when reached from the outer dispatcher `a0/a.n()` at opcode `-0x1e`, one branch invokes `MainActivity.a()`, which calls `handleAllPurchases()`. This ties bulk consumption to a server-driven client path; it does not prove that the server grants currency/items or that any particular purchase is accepted.
+
+### Purchase-entry uncertainty
+
+`InapV3.Purchase(String)` builds a Play Billing `getBuyIntent` request for the supplied product ID, stores a generated developer-payload UUID under `.purchase.last.v2_6`, and starts the Play purchase UI with request code `0x7ecb`. However, a full-tree search found no direct Smali callsite to this method in the original APK. Likewise, the separate `AndroidInappBilling` helper has no first-party callsite outside its own implementation/nested classes in this static tree. Treat these as present code paths whose reachability is not established, not as confirmed live purchase-entry UI.
+
+The APK therefore proves the client-side packet shape and the Play Billing consumption path, but it does not establish server-side verification, entitlement granting, purchase accounting or anti-replay behavior.
 
 ## 2. Google DataTransport local event store
 
