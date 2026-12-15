@@ -1411,3 +1411,14 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - `M/a.V` delegates outer 0x0A–0x1D to `M/a.M`; the matching `b0/x.I` path stores target/amount arrays and `b0/x.F` applies them at a frame-table match.
 - Outer 0x33 in `M/a.V` reads actor ID, mode, coordinates, and repeated playerId/long-amount pairs, then calls `b0/s.l1`; `b0/s.O0` later applies the stored amounts. The upstream opcode is therefore mapped; mode semantics remain open.
 - These are server-fed per-player amounts; no shared client-side damage formula is observed. Remaining non-array transitions and semantic mode names remain open.
+
+
+### 464. Non-array actor transitions and effectdata/100 runtime consumer
+
+**Evidence:** [`research/evidence/section-29/special-actor-transitions-effectdata100.md`](evidence/section-29/special-actor-transitions-effectdata100.md).
+
+- Outer 0x66 mode 6 resets `b0/c`; mode 4 resets `b0/a`; mode 10 additionally passes a short to `b0/a.I(S)`, setting `v0` and `n=5`.
+- Outer 0x65 mode 3 updates position and calls `b0/d.K()` (`n=4`, `E0=true)); mode 6 calls `b0/d.I()`; mode 8 updates position and `n=2`; mode 9 clears position fields.
+- `b0/d.I()` creates `m/f`, loads effectdata/100 data and image, and sets actor dimensions/state. `b0/d.v()` draws it through `m/f.a(...)`; the stored damage arrays are still applied separately by `b0/d.F()`.
+- Outer 0x65 mode 4 passes null arrays to `b0/d.J(...,4)`; that setter dereferences the null array in its mode-4 branch. `M/a.V` catches the exception, so a successful mode-4 damage operation is not demonstrated.
+- `b0/l.g()` catches exceptions in its protected actor-update segment and prints the stack trace; this is a static containment observation, not a runtime crash claim.
