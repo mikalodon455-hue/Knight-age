@@ -120,3 +120,14 @@ The conditional inbound chain `-86/7 → primary M() → outbound -86/3` remains
 ## 9. Original-versus-optimized cross-check
 
 The artifact also contains the decoded optimized project. Its `b0/y.smali` SHA-256 is byte-for-byte identical to the original file above (`e116912758c791358c1f184a677a7cbf122a9339e4cfe8d2d636a99b9681f714`). The optimized tree also has the same two `0x1B58` literals (handler + constructor) and the same single `0x1B59` literal (handler only). This cross-check does not prove that no ID can be synthesized at runtime, but it rules out a difference between the two decoded builds for this class.
+
+
+## 10. Targeted parser/dispatch comparison against the current optimized artifact
+
+The current successful Actions artifact (workflow run **49393138274**, artifact **16812042801**) contains both `decoded-project-original.zip` and `decoded-project-optimized.zip`. I compared the D13-specific parser block and dispatch mapping directly, rather than comparing the entire `a0/a.smali` file (which differs elsewhere because of resource-download/cache changes).
+
+- The complete outer -86 `:pswitch_23` parser block, ending at the next actual label `:pswitch_24`, is byte-identical between original and optimized decoded trees. Block SHA-256 in both: `7ca2c3a8a4e61ff957b85c9aaa9196713677148a939922836e9f326f3a69da26`.
+- The packed-switch table `:pswitch_data_6` with base `-0x58` is byte-identical. Block SHA-256 in both: `dd529caed77a80736976d9ed61b0769e9cf68f7b9163702f0fb2502cd5e847f2`. Outer -86 is index 2 from -0x58 and maps to `:pswitch_23`.
+- Whole files `a0/b.smali`, `b0/y.smali`, `Z/Y.smali`, `Z/l.smali`, and `Z/q.smali` are byte-identical between the two decoded trees. The whole `a0/a.smali` is not identical; only the D13 parser block and its dispatch table are confirmed unchanged here.
+
+This targeted cross-check supports the client-side D13 parser/action reconstruction in both APKs without implying that the resource optimization changed or validated server behavior. No runtime test was performed.
