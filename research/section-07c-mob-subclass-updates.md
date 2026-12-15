@@ -199,3 +199,10 @@ Esta rama completa la identificación de los cuatro despachos concretos creados 
 The former pending item “seguir `b0/e.z(...)` hasta el cálculo de daño y la actualización de HP” is now traced at the client level in [Section 25 evidence](evidence/section-25/damage-and-hp-resolution-smali.md) and baseline §460.
 
 Key closure: `b0/e.z(JJZZ)` is an application sink, not the damage formula; inbound outer -10/-11, -60, and -95 paths supply deltas or new-HP values, and animation actors may defer application until impact. Outer -95 modes 3/5 write mob current HP directly. The remaining unresolved work is server-side semantics, full special-actor mode coverage, and the effect/render chain; this does not close the other pending bullets in this document.
+
+
+## Follow-up from Section 26 — projectile/effect runtime chain traced
+
+The pending item to follow `Lm/n.c(...)` and the 0x46/0x66/0xA7 effects through their update/render classes is traced in [Section 26 evidence](evidence/section-26/projectile-and-effect-render-smali.md) and baseline §461.
+
+The key distinction is now explicit: `m/n` is a moving projectile that may apply stored damage through `b0/e.z` on impact; `m/o` is a timed sprite effect that draws descriptors from `b0/l.y1` and does not itself mutate HP. The world update/draw loops are `b0/l.g()` and `b0/l.d(La0/b;)`. Asset-loader and descriptor-content questions remain separate.
