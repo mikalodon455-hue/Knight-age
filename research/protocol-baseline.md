@@ -1371,7 +1371,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 **Evidence:** [`research/evidence/section-25/damage-and-hp-resolution-smali.md`](evidence/section-25/damage-and-hp-resolution-smali.md). Original APK SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
 
 - `b0/e.z(JJZZ)` is the shared player HP/resource application sink: subtracts the first long from `L`, the second from `K`, clamps at zero, and applies hit/miss presentation. It does not calculate the damage formula.
-- Player damage arrives through multiple parser paths: outer -10 derives an HP delta from a received new-HP value and updates `K`; outer -11 carries two deltas; outer -60 has an optional player-damage suffix; outer -95 mode 2 routes damage through a `b0/u` attack actor. When that actor is not yet at impact, the amount is stored and applied later by its `D()/F()` animation update.
+- Player damage arrives through multiple parser paths: outer -10 derives an HP delta from a received new-HP value and updates `K`; outer -11 carries two deltas; outer -60 has an optional player-damage suffix; outer -95 mode 2 routes damage through a `b0/u` attack actor. The actor's `Y` boolean selects immediate versus deferred handling: if false, the amount is stored and the target is bound for later `D()/F()` state/frame processing. `Y` is not established as an impact-frame flag.
 - Mob HP is updated from received new-HP fields in outer -95 modes 3 and 5; the parser writes `b0/u.h`, calls `b0/u.E()` to refresh the HP bar, and displays the supplied damage/miss value.
 - The outer +54/-60 target-list path and the D2/L0/M0 effect lifecycle are distinct from the HP mutation itself. `b0/u.B()` is a mob hit-reaction state, not an HP decrement.
 - Multi-target actor classes `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s` store server-fed target/damage arrays and call the same `z(...)` sink at animation-specific frames. The relevant producers include `M/a.V`, `M/a.M`, and the shared `a0/a.h` parser helper.
@@ -1542,7 +1542,7 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - The generic outer `-74` resource writer prefixes `x{h}` to the final path segment, which does not directly match the named-image key. Treat the response/cache route as unresolved; do not assume outer `-74` is the response.
 
 
-### 476. Z/F skill-effect descriptors and named-image resolution
+### 477. Z/F skill-effect descriptors and named-image resolution
 
 **Evidence:** [`research/evidence/section-39/zf-skill-image-resolution.md`](evidence/section-39/zf-skill-image-resolution.md).
 
@@ -1552,3 +1552,14 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - The inbound outer 0x42 packed-switch entry `:pswitch_38` in `a0/a.n()` calls `a0/a.t()`: UTF key, byte frame count, int-length byte payload, bitmap decode, then `m/l.a()` in-memory cache insertion. This is the named-image response; the response handler does not call `M/a.Y()` or persist the bytes.
 - If the named-image lookup returns null, `Z/h.c()` falls back to `Lg0/a(fallbackId)` → `M/a.z()` → `h0/c.d()` → packaged AssetManager path `/x{screenId}/e/e_{fallbackId}.png`.
 - This path is a generic `Skills_` named-image cache plus packaged-asset fallback, not a direct `NR_skill`, `NR_effect`, or `NR_part` table lookup. The independent writer (if any) for the private `ImgByName_ErreeSkills_...` file remains open.
+
+
+### 478. Outer -10/-11 player damage through the actor vector
+
+**Evidence:** [`research/evidence/section-40/outer-minus10-minus11-actor-player-damage.md`](evidence/section-40/outer-minus10-minus11-actor-player-damage.md).
+
+- Outer -10 reads an unsigned-byte index into `b0/l.G1`, a player entity ID, a received new-HP long, and a new-resource long. It computes `player.L - receivedHP` into `actor.E`, writes the received resource value directly to `player.K`, then uses `actor.Y` as the immediate/deferred gate. Immediate call: `player.z(delta,0,false,true)`; deferred path: `actor.z(player)`.
+- Outer -11 reads an unsigned-byte actor-vector index and two longs, clears the local player's `W` and static `b5`, then either calls `localPlayer.z(firstLong,secondLong,false,true)` when `actor.Y` is true or stores both values in `actor.E/F` and binds the local player through `actor.z(localPlayer)`.
+- The vector index is not the actor ID: `G1.elementAt(index)` selects the actor. The separate `b0/l.I(actorId)` helper searches by the actor's `w` ID.
+- `b0/u.z(player)` binds the player target, sets `D=player`, clears `m0`, sets `Y=true` and `n=3`. The actor update then consumes stored E/F at its own state/frame gates. `Y` is only proven as the immediate/deferred gate; it is not safely named an impact-frame flag.
+- Outer -10 derives an HP delta from a received new-HP value; outer -11 carries two deltas. Neither branch computes the server's damage formula.
