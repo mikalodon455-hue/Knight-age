@@ -1513,3 +1513,12 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - Inbound outer `-67` is dispatched by `a0/a`: int index, then `M/a.O(packet)` reads int byte length and allocates/reads that many bytes with one `DataInputStream.read(byte[])` call. The bytes are decoded to `Ld0/a` and stored in `h0/h.c[index].a` (`Z/P` image entry).
 - `M/a.O` returns null for lengths <=1 and ignores the actual read count; this is the observed parser contract, not a recommendation to reproduce the bug.
 - The direct UI/menu action that activates `b0/D` is still not located.
+
+
+### 474. Main outbound packet helper inventory
+
+**Evidence:** [`research/outbound-packet-helper-index.md`](outbound-packet-helper-index.md).
+
+- `a0/b.smali` contains 61 methods that construct a `Y/a` packet and queue it through `g0/b.j`; the decoded tree has 272 callsites to those helpers.
+- Factory `a0/b.Z(sub)` creates outer `-29` and writes the subcommand; `a0/b.a0(sub)` creates outer `-28` and writes the subcommand.
+- The index lists outer packet bytes, primitive body-write order and representative callers. It is structural only; field meanings, conditional/loop bodies, binary tails and direct senders outside `a0/b` remain to be mapped.
