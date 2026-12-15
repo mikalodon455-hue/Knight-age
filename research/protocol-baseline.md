@@ -1454,3 +1454,14 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - Incoming outer `-102` is handled by `LM/a.V`; it reads one byte. Value 0 returns without a request; value 1 clears the local token-login flag and reads saved `acc`/`pass`.
 - For value 1, the client sends outer `-29`/subcommand `0`: UTF account, UTF password, UTF `"2.5.0"`, byte 0.
 - Therefore `-29/0` is a shared request subcommand with at least two payload modes: token + empty string + version + byte 1; or account + password + version + byte 0. The reason the server asks for reauthentication is not inferable from client code alone.
+
+
+### 468. Character-creation branch after login
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md), section 4.5.
+
+- Inbound outer type `2` in `a0/a.n` resets relevant world flags, calls `f0/a.j()`, sets `b0/j.o=true` and activates `b0/j`, whose localized UI strings identify it as character creation.
+- Create event `0x1f40` validates a nonempty character name of 5–15 characters inclusive and sends outer `-28`, subcommand `2`, UTF name, byte selection row `q`, byte mapped code `t[q][r]`.
+- Static mapping matrix: `[[64,30,31],[9,29,32],[6,27,28]]`. The client maintains row/column indices 0–2; the exact user-facing meaning of each option remains unconfirmed.
+- Inbound outer type `1` reads a boolean: false reads UTF text and displays it; true clears `userAo{serverIndex}` and restores the login form. Do not label boolean true as a successful login without further evidence.
+- Existing-character selection remains unresolved; outer `-28`/subcommand `10` is the first concrete map/world snapshot identified.
