@@ -21233,7 +21233,7 @@ The original decoded tree contains three direct callers of `b0/y.h1()` (D=8 init
 
 - `b0/y.o1()` at line 53242: a main-controller selection branch initializes D=8 and then prepares its `h0/b` text-input component.
 - `b0/l.h()` at line 33947: under pending flag slot `Lf0/a.y[11]`, with no active `b0/l.v` and an F2 current message whose sender entity exists, it calls `h1()` and `n1()`, clears that flag slot, and invokes `Lf0/a.d()`. The flag's domain meaning is not independently named.
-- `b0/q.d()` at line 1117: when the F2 queue's `n` counter decrements to zero, it calls `h1()` and `n1()`. This is a local timer-driven reset/refresh path, not a packet acknowledgment.
+- `b0/q.d()` at line 1117: when that `b0/q` instance's `n` counter decrements to zero, it calls `h1()` and `n1()`. Because `d()` is generic to `b0/q`, this trigger is not proven exclusive to F2. It is a local timer-driven reset/refresh path, not a packet acknowledgment.
 
 By contrast, the inbound 0x5C private-message handler calls `P()` only if the primary controller is already active in D=8; it refreshes geometry without reinitializing/opening the screen.
 
