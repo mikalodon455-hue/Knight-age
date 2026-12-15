@@ -30,6 +30,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 - Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
 - Remaining custom binary asset formats, including map/font/effect descriptors, with loader schemas.
+- Full `NRlink3` / `NRlink_extra` consumer map and semantic names for their per-server flags/metadata.
 - Runtime verification of static hypotheses using the original client, where possible.
 
 Use the original APK hash above when comparing any evidence. Do not mix the original APK with the optimized test APK or infer runtime behavior from the optimized artifact.
