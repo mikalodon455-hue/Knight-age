@@ -223,7 +223,7 @@ Outer type `-28` is dispatched to `a0/a.j(LY/a;)`. Its subcommand `4` branch per
 2. Resets world-initialization flags in `b0/l` and enables several `h0/d` state flags.
 3. Reads four bytes into `b0/l.d2`, `e2`, `f2`, `g2`, then reads one additional byte that is not stored in those fields.
 4. Depending on the `h0/d.y` flag, clears local `acc`/`pass`.
-5. Attempts to load cached `NRdataVersion`, `NRmap`, `NRmapVersion`, `NRskill`, `NRskillVersion`, and item-table files, passing cached data to the existing dataset parsers.
+5. Attempts to load cached `NRmap`, `NRmapVersion`, `NRskill`, `NRskillVersion`, and `NRitem0/1/100/101` tables, passing cached data to the existing dataset parsers. `NRdataVersion` is not read by this particular handler branch.
 6. Initializes or refreshes the world manager and reads a byte-sized count followed by that many 64-bit values into `b0/l.P1`.
 
 This is a strong post-login/session bootstrap path, but the code alone does not justify naming every byte's server-side meaning. In particular, this pass has **not** yet found a distinct character-list/create/select protocol or proven whether this build auto-enters a single character. That remains an explicit open item.
