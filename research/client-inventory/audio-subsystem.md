@@ -1,0 +1,91 @@
+# Original client audio subsystem
+
+## Evidence source
+
+Original Chú Bé Rồng Online 2.5.0 APK, SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Asset files were inspected directly; durations/codecs were read with ffprobe. Runtime playback has not been tested.
+
+## Audio asset inventory
+
+### Music
+
+| Asset | Codec / format | Sample rate | Channels | Duration |
+|---|---|---:|---:|---:|
+| `music/0.mp3` | MP3 | 22,050 Hz | 2 | 3.822 s |
+| `music/1.wav` | PCM unsigned 8-bit WAV | 44,100 Hz | 1 | 2.806 s |
+| `music/2.mp3` | MP3 | 22,050 Hz | 2 | 1.690 s |
+
+### Sound effects
+
+The `sound/` directory contains 30 numbered files, IDs 0–30 except ID 5. WAV and MP3 are mixed; durations range from about 0.186 s to 2.412 s.
+
+| ID | Asset | Codec | Sample rate | Channels | Duration |
+|---:|---|---|---:|---:|---:|
+| 0 | `0.wav` | PCM s16le | 48,000 | 1 | 0.229 s |
+| 1 | `1.wav` | PCM s16le | 48,000 | 1 | 0.336 s |
+| 2 | `2.wav` | PCM s16le | 44,100 | 1 | 0.186 s |
+| 3 | `3.wav` | PCM s16le | 44,100 | 1 | 0.202 s |
+| 4 | `4.wav` | PCM s16le | 44,100 | 1 | 0.769 s |
+| 5 | missing | — | — | — | — |
+| 6 | `6.wav` | PCM s16le | 44,100 | 1 | 0.418 s |
+| 7 | `7.wav` | PCM s16le | 44,100 | 1 | 0.249 s |
+| 8 | `8.wav` | PCM s16le | 48,000 | 1 | 0.288 s |
+| 9 | `9.wav` | PCM s16le | 44,100 | 1 | 0.197 s |
+| 10 | `10.wav` | PCM s16le | 44,100 | 1 | 0.287 s |
+| 11 | `11.wav` | PCM s16le | 44,100 | 1 | 0.209 s |
+| 12 | `12.wav` | PCM s16le | 48,000 | 1 | 1.848 s |
+| 13 | `13.wav` | PCM s16le | 44,100 | 1 | 0.209 s |
+| 14 | `14.wav` | PCM s16le | 48,000 | 1 | 0.360 s |
+| 15 | `15.wav` | PCM s16le | 22,050 | 1 | 0.549 s |
+| 16 | `16.wav` | PCM s16le | 48,000 | 1 | 0.768 s |
+| 17 | `17.wav` | PCM s16le | 22,050 | 1 | 0.679 s |
+| 18 | `18.wav` | PCM s16le | 22,050 | 1 | 0.496 s |
+| 19 | `19.wav` | PCM s16le | 22,050 | 1 | 0.836 s |
+| 20 | `20.wav` | PCM s16le | 48,000 | 1 | 0.648 s |
+| 21 | `21.wav` | PCM s16le | 22,050 | 1 | 1.057 s |
+| 22 | `22.wav` | PCM s16le | 22,050 | 1 | 1.061 s |
+| 23 | `23.mp3` | MP3 | 44,100 | 2 | 1.750 s |
+| 24 | `24.wav` | PCM s16le | 44,100 | 2 | 0.390 s |
+| 25 | `25.mp3` | MP3 | 16,000 | 1 | 2.412 s |
+| 26 | `26.wav` | PCM s16le | 16,000 | 1 | 0.684 s |
+| 27 | `27.mp3` | MP3 | 44,100 | 2 | 2.247 s |
+| 28 | `28.mp3` | MP3 | 48,000 | 2 | 0.288 s |
+| 29 | `29.mp3` | MP3 | 48,000 | 2 | 0.288 s |
+| 30 | `30.wav` | PCM s16le | 22,050 | 2 | 0.534 s |
+
+No byte-identical duplicate sound files were found in this directory.
+
+## Loader and runtime structures
+
+### Initialization: `h0/c.i()`
+
+- Allocates a three-element `MediaPlayer[]` in `LM/a.g`.
+- For music indices 0, 1 and 2, attempts `AssetManager.openFd("music/" + index + ".mp3")`; if that fails, tries the same path with `.wav`.
+- Uses the `AssetFileDescriptor` file descriptor, start offset and length with `MediaPlayer.setDataSource(fd, offset, length)`, then calls `prepare()`.
+- Allocates 39 `SoundPool` instances and a 39-element sample-ID array in `LM/a.h` and `LM/a.i`.
+- For sound indices 0 through 38, tries `sound/{index}.wav`, then `sound/{index}.mp3`. If both paths fail with an I/O error, stores sample ID `-1` for that index.
+- Registers `g0/c` as `OnLoadCompleteListener`; its callback is currently empty.
+
+### Playback helpers
+
+- `LM/a.K(trackIndex, loop)`: pauses any currently playing music players, sets the selected track volume to 0.3 on both channels, sets looping, seeks to position 0 and starts it. An `IllegalStateException` is caught and printed.
+- `LM/a.L(soundIndex, volume)`: if the SoundPool array exists and the global mute/disable flag `LM/a.k` is false, plays the sample ID stored at that index with the requested left/right volume. It catches `IllegalStateException`.
+- `h0/c.k()`: pauses music player index 2 if it is playing.
+- `h0/c.b()`, `h0/c.f()`, `h0/c.h()` and `h0/c.c(boolean)`: convenience wrappers that play fixed SoundPool IDs at specified volumes or select between IDs according to the boolean/settings path.
+
+### Initialization and settings callsites
+
+- `b0/G.g()` calls `h0/c.i()` when the game sound-enabled flag `Lf0/a.j1` is true, then updates the associated audio/menu state.
+- `b0/y.o1()` contains the user-facing sound toggle path. Turning sound on calls `h0/c.i()` and persists the `isPlaySound` setting. Turning it off pauses/releases MediaPlayers, clears the SoundPool/MediaPlayer arrays and persists the disabled setting.
+- `Z/V` reads/writes the shared `LM/a.g` MediaPlayer array and invokes `LM/a.K()` to switch tracks during scene/music-state transitions.
+- Several game-state methods in `b0/e` call `h0/c.k()` to pause music player index 2 during specific transitions.
+
+## Confirmed mismatch between loader capacity and packaged files
+
+The loader allocates 39 sound slots and tries IDs 0–38, but the packaged `assets/sound/` directory contains only 30 files: IDs 0–4 and 6–30. Therefore IDs 5 and 31–38 have no matching file in this APK and their load attempts fall through to sample ID `-1` (assuming the observed `openFd` exceptions are the normal missing-file path). This is a static path/count mismatch, not a runtime crash claim.
+
+## Remaining work
+
+- Trace every `LM/a.L(index, volume)` callsite to build the full gameplay sound-ID map (UI, combat, movement, environment).
+- Trace all `LM/a.K(trackIndex, loop)` callers and determine which scenes select tracks 0/1/2.
+- Verify whether the missing IDs are intentionally reserved, legacy holes or assets expected from an external update.
+- Runtime-test playback, load failures, mute behavior and lifecycle cleanup only with the original client in a controlled environment.
