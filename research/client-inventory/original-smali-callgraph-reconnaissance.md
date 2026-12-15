@@ -1,0 +1,69 @@
+# Original Smali call-graph reconnaissance
+
+## Source and method
+
+Source is the original decoded tree for Chú Bé Rồng Online 2.5.0, package `com.bluedragonss.boysss`, APK SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+A static pass scanned every `.smali` file and counted invocation instructions matching an in-APK class descriptor and method reference. This is a syntactic call-reference graph, not a fully resolved runtime call graph: reflection, virtual dispatch, callbacks, dynamic class loading and data-dependent paths may not be represented accurately.
+
+## Graph size
+
+- 580 declared Smali classes.
+- 28,421 invocation references across the tree (including platform and library targets).
+- 3,913 distinct source-class → target-class pairs across all targets.
+- 15,861 invocation references whose source and target are both declared in the APK tree.
+- 1,771 distinct in-APK source-class → target-class pairs.
+
+Counts are instruction occurrences, not counts of unique methods or executed calls.
+
+## Highest in-degree in the in-APK graph
+
+These classes receive the most direct invocation references from other classes:
+
+| Target descriptor | Call references | Initial interpretation |
+|---|---:|---|
+| `Lb0/e;` | 2,580 | Major game-state/entity hub; exact field semantics require per-flow tracing. |
+| `La0/b;` | 2,035 | Message-building / transport-facing facade referenced by game systems. |
+| `LY/a;` | 1,413 | Shared message/packet container and stream wrapper. |
+| `LM/a;` | 809 | Resource/cache utility family referenced by game code; some methods also resemble platform parcel helpers, so classify by method rather than class name alone. |
+| `Lb0/l;` | 725 | Major world/entity manager. |
+| `Lh0/j;` | 547 | Frequently used UI/model component; detailed role remains to be mapped. |
+| `Lf0/a;` | 526 | Main game surface/controller class. |
+| `Lb0/y;` | 501 | High-connectivity game class; semantic role remains open in this pass. |
+| `Lh0/g;` | 403 | Shared collection/model helper used by UI/game code. |
+| `LZ/c;` | 343 | Reusable game control component; its event dispatch has already been traced in server selection research. |
+
+## Highest out-degree in the in-APK graph
+
+These classes contain the most direct invocation references to other in-APK classes:
+
+| Source descriptor | Call references | Initial interpretation |
+|---|---:|---|
+| `La0/a;` | 2,634 | Large inbound packet parser/dispatcher; many feature handlers converge here. |
+| `Lb0/y;` | 2,610 | Very high-connectivity class; requires decomposition by method before assigning one subsystem. |
+| `Lb0/l;` | 1,868 | World/entity manager with broad update, draw and state interactions. |
+| `Lb0/e;` | 964 | Major game-state/entity class. |
+| `Lcom/google/android/gms/internal/play_billing/Q;` | 643 | Embedded Play Billing implementation; not first-party game logic. |
+| `LM/a;` | 600 | Shared resource/utility path; method-level attribution required. |
+| `Lf0/a;` | 445 | Game surface/controller. |
+| `La0/b;` | 331 | Outbound message-building facade. |
+| `Lb0/E;` | 176 | Server-selection/login screen class. |
+| `LZ/c;` | 158 | Reusable UI control. |
+
+## Architecture implications
+
+1. **Parser-to-state convergence:** `a0/a` has the highest outgoing invocation count and calls into a broad set of game systems. A full client map should enumerate each outer opcode, delegated handler, fields written and downstream consumer rather than treating `a0/a` as one feature.
+2. **State hub concentration:** `b0/e`, `b0/l` and `b0/y` are high-connectivity classes. Their methods need to be split into functional clusters (entity lifecycle, update loop, world state, rendering, UI callbacks, etc.) before their fields can be given semantic names.
+3. **Transport boundary:** `LY/a` and `a0/b` are heavily referenced shared abstractions. Keep the packet container, outbound serialization facade, socket transport and server-side behavior as distinct layers.
+4. **Dependency contamination:** the raw graph includes Play Billing, Google Play Services and DataTransport classes. Do not treat all high-degree classes or all one-letter packages as game logic.
+5. **Method-level evidence is mandatory:** a single class may mix unrelated helper methods or library code after obfuscation/merging. Use exact method descriptors and callsites for each conclusion.
+
+## Next graph passes
+
+- Build a method-to-method graph for the first-party classes, not only a class-to-class graph.
+- Annotate outer packet opcode → parser branch → handler method → state fields → UI/world consumer.
+- Partition `b0/y`, `b0/e`, `b0/l` by method call clusters and data ownership.
+- Exclude confirmed AndroidX, Google Play Services, DataTransport and Billing code before computing first-party-only centrality.
+- Compare the graph against runtime traces only when a controlled original-client session is available.
+
+This is reconnaissance for navigation and coverage. It is not a claim that the call graph or the whole client is fully understood.
