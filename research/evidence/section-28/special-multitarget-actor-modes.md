@@ -48,12 +48,13 @@ Consumer: `b0/d.J()` stores the target and amount arrays. `b0/d.F()` applies the
 - The matching entity path resolves player IDs and long amounts, then calls `b0/x.I(targets, amounts, modeA, modeB)` (`b0/x.smali:1925–2014`).
 - `b0/x.F()` applies each stored amount through `z` when its animation-frame table `I0[15]` matches the current frame (`b0/x.smali:1562–1745`).
 
-### `b0/s` through the shared entity parser
+### `b0/s` through outer 0x33
 
-- `a0/a.h(DataInputStream, boolean)` (`a0/a.smali:7646–8537`) resolves target players and long amounts, then calls `b0/s.l1(mode, x, y, targets, amounts)`.
+- `M/a.V(LY/a;)` handles outer opcode 0x33 in its direct dispatch branch (`M/a.smali:4508–4510`, payload handler `8160–8284`).
+- It reads an actor ID and resolves/casts the actor to `b0/s`, then reads a mode byte, two coordinate shorts, a target-count byte, and repeated `int32 playerId + int64 amount` records. Player IDs resolve to the local player or through `b0/l.D(id)`.
+- The arrays and mode/coordinates are passed to `b0/s.l1(mode, x, y, targets, amounts)`.
 - `b0/s.l1()` stores the mode, coordinates, target array, and amount array (`b0/s.smali:1501–1557`).
 - `b0/s.O0()` applies the stored amounts through `z(amount, 0, false, false)` at its own update/timing gates (`b0/s.smali:475–1166`).
-- The helper has multiple callers; this note does not assign one outer opcode to every `b0/s` payload.
 
 ## 4. Common behavior and boundaries
 
@@ -69,6 +70,6 @@ Across `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s`:
 
 - This maps the array-bearing modes, not every transition/reset mode in the 0x65/0x66 controllers.
 - The exact semantic names for each inner mode are not established.
-- The complete upstream packet mapping for every `b0/s.l1` caller remains open.
+- Other `b0/s` mode transitions and the exact semantics of its mode byte remain open; the observed target/amount producer is outer 0x33.
 - No server source or runtime capture is available to establish how the supplied amounts were calculated.
 - No code, APK, workflow, or runtime changes were made.
