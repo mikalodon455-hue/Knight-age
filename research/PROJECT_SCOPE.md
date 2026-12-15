@@ -56,13 +56,13 @@ Do not infer that a packet is a normal user action solely because a handler exis
 
 Completed research notes:
 - [Whole-APK architecture map](whole-apk-architecture-map.md): manifest, Android entrypoint, engine/render/input path, package-group inventory and coverage ledger.
-- [Startup/server/login flow](startup-server-login-flow.md): server list/cache, selection, primary/secondary TCP channels, handshake endpoint handoff, client-info, manual login, token acquisition/auto-login and first post-login bootstrap.
+- [Startup/server/login flow](startup-server-login-flow.md): server list/cache, selection, primary/secondary TCP channels, handshake endpoint handoff, client-info, manual login, token acquisition/auto-login, post-login dataset bootstrap and first concrete map/world snapshot.
 - [Artifact and original Smali access](analysis-artifacts-and-original-smali.md), [original APK structure/assets](apk-original-structure-and-assets.md), and [resource resolution/private cache](resource-resolution-and-private-cache.md).
 
 The DEX header and decoded Smali tree both contain 580 class definitions/descriptors, and their descriptor sets match exactly. REA/JADX reports 562; that report undercounts the original DEX by 18, while the precise reason for the analysis-tool discrepancy remains unknown.
 
 Next:
-1. Continue authentication after the first bootstrap packet: locate character list/create/select if present, first playable-world transition, and error/rejection paths.
+1. Continue after the first dataset bootstrap: verify outer -28/subcommand 10's runtime position, establish whether a separate character-list/create/select flow exists, and trace authentication/error/rejection responses.
 2. Build the semantic inventory of all 580 classes: superclass, methods, callers/callees, packet/resource/model references, subsystem and confidence.
 3. Catalogue every outbound packet constructor and every inbound opcode/subcommand across the full client, including UI caller and state preconditions.
 4. Resolve the server-supplied secondary channel's service purpose and cross-channel routing.
