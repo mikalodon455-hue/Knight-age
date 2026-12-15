@@ -170,9 +170,9 @@ b0/y is not an h0/k subclass; it implements Z/i and b0/m and is a large world-HU
 Confirmed caller edges:
 - b0/y.E() opens b0/A (radar) when its nearby-entity collection is nonempty; otherwise it sends a radar refresh request and then opens b0/A.
 - A b0/y menu branch opens b0/v (external links).
-- The guild UI uses localized Z/Y.i3 strings to explain inviting other characters and Z/Y.j3 for the guild-name prompt. When the input title matches the guild-name prompt and the entered value is nonempty, it calls a0/b.q0(name).
+- The guild UI uses localized Z/Y.i3 strings to explain inviting other characters and Z/Y.j3 ("Guild name") for a guild-name lookup prompt. When the input title matches Z/Y.j3 and the entered value is nonempty, it calls a0/b.q0(name).
 
-The q0(name) writer sends outer type -47 (0xD1) with one UTF guild-name string. This is a separate guild operation, not the generic outer -125 list prompt and not character creation. The server response to -47 and the full guild menu lifecycle still need tracing.
+The q0(name) writer sends outer type -47 (0xD1) with one UTF guild-name string. The matching inbound outer -47 handler reads a byte count. If zero, it sets the guild UI message to Z/Y.y3 ("Cannot find clan") and clears the roster. If nonzero, it creates that many La/a roster records, each consuming: int, UTF, UTF, short, UTF, UTF, unsigned byte, unsigned byte, int. It then sets guild UI state flags and calls b0/y.Q() to refresh the guild surface. This is a guild lookup/roster response, not proof of guild creation. It is separate from outer -125 and character creation.
 
 Sources: b0/y.smali:11395–11482, 23750–23860, 29460–29550, 53190–53260; a0/b.smali:8671–8715; Z/Q.smali:~1295–1320.
 
