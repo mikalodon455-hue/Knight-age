@@ -53,9 +53,23 @@ The APK therefore proves the client-side packet shape and the Play Billing consu
   - `global_log_event_state`.
 - The database schema includes foreign keys and an index on `events(context_id)`.
 
+### Device/network metadata and permission cross-check
+
+The CCT backend path in `z/k` constructs event metadata using the following keys/values:
+
+- `sdk-version`: Android SDK integer.
+- `model`, `hardware`, `device`, `product`, `os-uild`, `manufacturer`, `fingerprint`: Android build/device fields.
+- `tz-offset`: timezone offset.
+- `net-type` and `mobile-subtype`: active `NetworkInfo` transport details from `ConnectivityManager.getActiveNetworkInfo()`.
+- `country` and `locale`: default locale country/language.
+- `mcc_mnc`: `TelephonyManager.getSimOperator()`.
+- `application_build`: package version/build metadata.
+
+This gives a direct code-level explanation for the manifest's `ACCESS_NETWORK_STATE` and `READ_PHONE_STATE` declarations: the CCT telemetry metadata builder queries active network information and the SIM operator. A full runtime test is still needed to establish whether a telemetry event is actually emitted/uploaded on a normal game session.
+
 ### Conclusion
 
-This is a local event/telemetry transport queue associated with Android DataTransport/CCT integration. It is not the game's world-state database and should not be mistaken for an inventory, account or character persistence store. Whether the app actually schedules/sends events in a normal play session requires runtime or full caller tracing.
+This is a local event/telemetry transport queue associated with Android DataTransport/CCT integration. It is not the game's world-state database and should not be mistaken for an inventory, account or character persistence store. The backend class is explicitly named `CctTransportBackend` and contains an HTTP request path; whether the app actually schedules/sends events in a normal play session requires runtime or full caller tracing.
 
 ## 3. Protobuf/encoder helper evidence
 
@@ -101,3 +115,15 @@ The remaining platform-derived classes in the 580-class inventory include Androi
 - Attribute the `X/*`, `U/*`, and related encoder/decoder classes to their dependency/library and separate them from game serialization.
 - Finish class-by-class first-party versus embedded-library classification.
 - Keep the server-protocol catalog limited to first-party message builders and socket/parser paths, not platform telemetry or Play Billing.
+
+
+## 7. Manifest permission use: current static cross-check
+
+| Manifest permission | Smali evidence found | Status |
+|---|---|---|
+| `INTERNET` | Game socket transport exists in `g0/b` / `G/i`; DataTransport CCT backend also has an HTTP upload path. | Used by app code paths; exact runtime invocation frequency unknown. |
+| `ACCESS_NETWORK_STATE` | `z/k` and `z/g` call `ConnectivityManager.getActiveNetworkInfo()`; CCT metadata records `net-type` and `mobile-subtype`. | Direct callsites found. |
+| `READ_PHONE_STATE` | `z/k` calls `TelephonyManager.getSimOperator()` and stores it as `mcc_mnc` in CCT metadata. No IMEI/device ID/subscriber ID/phone-number calls were found in this Smali tree. | Direct SIM-operator callsite found; no device-unique telephony identifier callsite found by searched API names. |
+| `DISABLE_KEYGUARD` | `MainActivity.onCreate()` obtains `KeyguardManager.newKeyguardLock()` and calls `disableKeyguard()`. | Direct callsite found. |
+| `com.android.vending.BILLING` | `InapV3` binds to `com.android.vending.billing.InAppBillingService.BIND`. | Direct callsite found. |
+| App-defined dynamic-receiver permission | Manifest declaration only; no matching game-specific dynamic receiver registration was established in this pass. | Registration/use still needs tracing. |
