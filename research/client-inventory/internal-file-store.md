@@ -17,7 +17,7 @@ This note covers the original Chú Bé Rồng Online 2.5.0 Smali file-store help
 
 Thus a logical key such as `acc` maps to the internal file `acc2.5.0`; `isPlaySound` maps to `isPlaySound2.5.0`. These files live under the app's internal files directory, not external/shared storage.
 
-The helper writes raw bytes/UTF-8. No encryption or Android Keystore use was found in these helper methods. This is a static code observation; device-level file encryption is outside this inspection.
+The helper writes raw bytes/UTF-8. In the login save path `h0/d.k()`, both the account and password strings are first converted to lowercase and trimmed, then written with `LM/a.a0()`; the helper itself applies no encryption. The remember checkbox is stored as byte 1 when enabled and byte 2 when disabled; when disabled, the account and password files are overwritten with empty strings. No app-layer encryption or Android Keystore use was found in this path. This is a static code observation; device-level file encryption is outside this inspection.
 
 ## 2. Identified logical keys
 
@@ -124,3 +124,13 @@ In one resource-update method, the client writes `NR_part` and `NR_skill`, then 
 - `h0/d.e(...)` reads `passAo`, but the returned string is not used in the observed block. It may be legacy or used only for a side effect; its role remains unknown.
 - `a0/a.j(LY/a;)` handles a separate `NRskill` key in addition to `NR_skill`; do not merge these names. One stores a versioned resource blob, the other is a separate resource record path.
 - `b0/e.M0()` stores `fake=aa` when `Lb0/e.q0.c > 10`; `MainActivity.onCreate()` checks the `fake` value when client type is 7. This suggests a client-mode/display flag, but its exact semantics are not yet established.
+
+
+### Credential entry/read flow
+
+- `h0/d.<init>()` reads `acc`, `pass` and `check` and populates the login form fields/checkbox state.
+- `h0/d.k()` writes the selected checkbox state, lowercases and trims both entered strings, and saves them under `acc2.5.0` and `pass2.5.0` when remember is enabled. When remember is disabled it writes empty strings to both keys.
+- `b0/E` and `M/a.V(LY/a;)` read the stored account/password for login/server actions.
+- `M/a.e()` reads these values before its cleanup pass and rewrites them afterward, so the cleanup deliberately retains the saved login state.
+
+The stored password is therefore not byte-for-byte identical to the user's input if the input contained uppercase characters or surrounding whitespace; the code normalizes it to lowercase/trimmed form before saving. The file helper then writes those normalized bytes as UTF-8 without an app-layer encryption step.
