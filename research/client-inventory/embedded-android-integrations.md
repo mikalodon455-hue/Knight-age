@@ -66,7 +66,6 @@ The original Smali tree contains these app or dependency classes that directly e
 | `LE/b;` | `DialogFragment` | Android support/dependency dialog fragment; app-specific reachability not yet established. |
 | `LG/p;` | `BroadcastReceiver` | Receiver class; exact registration and purpose require caller/manifest cross-check. |
 | `LG/z;` | `Fragment` | Fragment class with lifecycle callback interface; exact feature path pending. |
-| `Lo/d;` | `AsyncTask` | Billing restore task (listed above; one class, one role). |
 
 The remaining platform-derived classes in the 580-class inventory include AndroidX, Billing, Google Play Services and transport runtime implementation classes. Their names and references should be retained in the class index rather than counted as game features.
 
