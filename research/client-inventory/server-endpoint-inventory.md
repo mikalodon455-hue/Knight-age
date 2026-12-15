@@ -88,7 +88,7 @@ The parser is called from multiple first-party classes, including `b0/B`, `b0/E`
   - port → `LH/g.c`;
   - fourth field/region-type byte → `Z/Y.a(byte)`;
   - display name → `h0/d.I`.
-- The connect routine elsewhere consumes `LH/g.b` and `LH/g.c` and passes them to `g0/b.f(port, host)`, which starts the TCP connection path documented in [embedded Android integrations](embedded-android-integrations.md).
+- `f0/a.f()` is the immediate connection handoff: if `g0/b.i()` reports no active/pending connection, it calls `g0/b.f(LH/g.c, LH/g.b)` (port, host), which starts the TCP connection path documented in [embedded Android integrations](embedded-android-integrations.md).
 
 ## 4. Local server-selection state
 
