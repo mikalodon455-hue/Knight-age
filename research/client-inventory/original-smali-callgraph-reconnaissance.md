@@ -79,3 +79,20 @@ The package graph contains several classes whose code paths cross first-party/de
 - `com/`: 100 classes, but only one is the game's `com/blue/dragonball/MainActivity`; the rest are Google/Android Billing classes in the inspected tree.
 
 These exceptions mean a package-prefix filter can incorrectly remove game transport code or incorrectly include library code. Any first-party-only graph should exclude or include by class/method mode and callsite, not directory name alone. Supporting details are in [embedded Android integrations](embedded-android-integrations.md).
+
+
+### `M/a` method-family breakdown
+
+`M/a` is a high-connectivity utility class with unrelated responsibilities; treat it as a method-family container rather than a single subsystem:
+
+| Method family | Observed responsibility |
+|---|---|
+| `C/D/E` | Read app-private version-suffixed files as bytes, one-byte values or UTF-8 strings. |
+| `Y/Z/a0/e` | Write app-private files and perform the global cleanup/preservation pass. |
+| `b` | Prepends the two private/loopback server entries to the default server-list string. |
+| `F(String,String)` | Interleaves obfuscated strings; called by the CCT telemetry initializer to assemble its endpoint. |
+| `K(index,boolean)` | Starts/stops the indexed MediaPlayer. |
+| `L(sampleId)` | Plays a SoundPool sample subject to the temporary effect throttle. |
+| `V(packet)` | Handles selected server responses, including per-server username storage and saved-credential auto-login branches. |
+
+This class explains why a class-level call graph alone can be misleading: a single hub contains persistence, server selection, audio, telemetry-string decoding and login orchestration. Use the subsystem documents for the detailed behavior of each method family.
