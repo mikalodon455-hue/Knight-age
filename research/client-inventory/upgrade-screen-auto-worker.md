@@ -46,7 +46,7 @@ The worker is constructed with the singleton `b0/i` and launched by `b0/i.o(2)`.
 - The seven-slot action loop is client-side UI automation/state progression. It does not prove that the server accepted or completed an upgrade.
 - Currency balance fields are read locally; this method does not show how those balances are authoritatively updated.
 - The exact network opcode that enters or updates this screen is not identified in this note.
-- The feature's exact name and item semantics remain unresolved; the text evidence supports "upgrade" but should not be over-interpreted.
+- The feature's exact name and item semantics remain unresolved. The word "upgrade" appears in other UI classes, not in this screen's direct callsites, so this screen is intentionally left unnamed.
 
 ## Remaining work
 
