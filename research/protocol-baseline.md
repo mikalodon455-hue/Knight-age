@@ -1388,3 +1388,14 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - `m/o.c/d/f/g` create timed/attached sprite effects using `b0/l.y1`; `m/o.b()` updates their frame/lifetime and `m/o.a(La0/b;)` draws them. IDs 0x46, 0x66, and 0xA7 are descriptor/effect indices, not packet opcodes or damage amounts.
 - `b0/l.g()` advances the shared `m/d` effect vectors; `b0/l.d(La0/b;)` draws them. This closes the runtime update/render chain for the projectile/effect portion of the §07C follow-up.
 - Descriptor loading and asset contents remain outside this block; no code/build/runtime changes were made.
+
+
+### 462. Mixed mob/player target event: outer -4; outer -112 is separate
+
+**Evidence:** [`research/evidence/section-27/mixed-target-outer-minus4.md`](evidence/section-27/mixed-target-outer-minus4.md).
+
+- The inbound outer -4 branch resolves an acting player, selects a `b0/l.u1` animation descriptor, reads a mob-index array into `L0`, then up to ten player IDs into `M0`; it sets the first targets as `E0/I0`. It carries no damage amount and does not write HP.
+- Remote `b0/e.u0()` consumes both arrays into `D2`; `X0()` advances the records and triggers target effects/reactions.
+- The local `u0()` builder adds either `I0` to the player vector or `E0` to the mob vector, not both in the observed straight-line path. Its outer -4/+0x43 sender branch requires both vectors; no other outer -4 sender was found. A reachable client-originated -4 request is therefore not demonstrated.
+- Outer -112 is a separate handler: mode 0 calls `b0/u.j()`, mode 1 calls `b0/u.A(short)`, and other mode values set `h0/c.c`. It does not populate `L0/M0`.
+- Server-side meaning and causal pairing remain unproven; no runtime or server source was used.
