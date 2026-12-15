@@ -34,7 +34,7 @@ The parser resolves the `b0/d` controller and reads an inner mode byte:
 - Mode 5 additionally changes controller flags/state after the array is stored.
 - Mode 3 reads two shorts and updates the controller's position/state.
 - Mode 6 calls the controller's reset/update method and reads two shorts.
-- Mode 4 calls the `J(..., mode=4)` branch with null arrays; this is a distinct reset/transition path and should not be treated as a normal target-array payload.
+- Mode 4 calls `J(null, null, 4)`. This is not a safe reset path: `b0/d.J()` stores the null arrays and then immediately evaluates `array-length` on the target array in its mode-4 branch. The resulting exception is caught by the outer `M/a.V` handler. No successful immediate-damage application is demonstrated for this parser mode.
 - Mode 8 reads two shorts and changes the controller's position/state.
 - Mode 9 clears controller coordinates/state.
 
@@ -56,7 +56,11 @@ Consumer: `b0/d.J()` stores the target and amount arrays. `b0/d.F()` applies the
 - `b0/s.l1()` stores the mode, coordinates, target array, and amount array (`b0/s.smali:1501–1557`).
 - `b0/s.O0()` applies the stored amounts through `z(amount, 0, false, false)` at its own update/timing gates (`b0/s.smali:475–1166`).
 
-## 4. Common behavior and boundaries
+## 4. Mode-4 anomaly in the outer 0x65 path
+
+The only observed `b0/d.J(...)` callsites are in `M/a.V`: array-bearing modes pass resolved arrays, but the mode-4 branch passes null for both arrays. The setter's mode-4 implementation then dereferences the stored target array with `array-length`. The enclosing `M/a.V` method has an `Exception` catch that absorbs the failure. Static evidence therefore points to an exception/no-op path for this mode, not a successful immediate damage event. Runtime behavior was not tested.
+
+## 5. Common behavior and boundaries
 
 Across `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s`:
 
@@ -66,7 +70,7 @@ Across `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s`:
 - The amounts arrive as packet/helper data. The observed methods do not implement a common local damage formula.
 - Their positioned effects (including IDs 0x46/0x66/0xA7) are separate `m/o` sprite effects, documented in §461.
 
-## 5. Remaining gaps
+## 6. Remaining gaps
 
 - This maps the array-bearing modes, not every transition/reset mode in the 0x65/0x66 controllers.
 - The exact semantic names for each inner mode are not established.
