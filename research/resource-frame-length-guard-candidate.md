@@ -32,3 +32,8 @@ This guard applies to all frame types, not only resource packets, because every 
 - The local patch-script assertions pass and the diff is limited to the frame-length guard.
 - The workflow build and APK verification are pending on this candidate branch.
 - No device/runtime test has been performed. A successful build alone will not prove resource download completion or playability.
+
+
+## Transfer-state limitation discovered during review
+
+The original parser sets `La0/a.c=true` on resource subcommand 2 and clears it only on subcommand 3. The connection-error callback `La0/a.m(Z)` does not clear this flag, and a full-tree search found no other reset. If a frame is rejected mid-transfer, the guard prevents corrupt payload dispatch but does not itself reset the active-transfer flag. Do not add an unconditional reset without confirming whether the server resumes/retries; validate disconnect/reconnect behavior on-device. The inspected subcommand-3 branch also does not locally check `F == E` before storing `ResVersion` and sending O(3).
