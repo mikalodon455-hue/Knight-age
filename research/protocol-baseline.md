@@ -1409,5 +1409,5 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - Outer 0x65 dispatches array-bearing modes 0/1/2/5 to `b0/d`; other modes update position/state or clear controller state.
 - The parser resolves player IDs and pairs each with a received long amount. The actor controllers store the arrays and apply them later through `b0/e.z(amount, 0, false, false)` at animation-state gates.
 - `M/a.V` delegates outer 0x0A–0x1D to `M/a.M`; the matching `b0/x.I` path stores target/amount arrays and `b0/x.F` applies them at a frame-table match.
-- `a0/a.h` feeds `b0/s.l1`; `b0/s.O0` later applies its stored target/amount arrays. Its exact upstream outer-opcode mapping remains open.
+- Outer 0x33 in `M/a.V` reads actor ID, mode, coordinates, and repeated playerId/long-amount pairs, then calls `b0/s.l1`; `b0/s.O0` later applies the stored amounts. The upstream opcode is therefore mapped; mode semantics remain open.
 - These are server-fed per-player amounts; no shared client-side damage formula is observed. Remaining non-array transitions and semantic mode names remain open.
