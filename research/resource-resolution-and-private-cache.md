@@ -297,3 +297,22 @@ El código comparte un único almacén de archivos privados para estas categorí
 - ¿Qué ramas de `a0/a.n()` originan `bgItem` y `Small`, y cómo se relacionan con el mapa/escenario?
 - ¿Los archivos `NR_*` se actualizan de forma atómica o pueden quedar mezclados entre versiones si una transferencia falla?
 - ¿La versión del cliente `2.5.0` es el único namespace de caché o existe un mecanismo de migración entre versiones?
+
+
+### 7.6 Named-image cache and request path (m/l.b)
+
+A separate named-image path exists outside the outer -74 resource-file handler:
+
+1. m/l.b(name, dictionary) looks up name in an in-memory h0/f dictionary. If absent, it creates an h0/e record.
+2. It tries M/a.C("ImgByName_Erree" + name). M/a.C reads the private file whose exact name is that key plus "2.5.0". If bytes exist, byte 0 is stored in h0/e.d and the bytes are decoded through d0/a into h0/e.a.
+3. If h0/e.a is still null, it decrements h0/e.c. When the countdown reaches zero or below, it sends outer 0x42 with one UTF string: the requested name. It then resets h0/e.c to 200. This is a per-name retry/throttle interval, not a transfer length.
+4. The record's timestamp field h0/e.b is refreshed from f0/a.s / 1000, and the h0/e object is returned to the caller.
+
+Important unresolved boundary:
+- The only writer found for h0/e.a is m/l.b itself, from the private file. No other Smali assignment to h0/e.a was found.
+- The inbound outer 0x42 branch in a0/a.n only loads the static b0/C.a short array and consumes no image name or image bytes; it does not look like the named-image response handler.
+- The generic private-file writer M/a.Y stores name + "2.5.0". The outer -74/subcommand 2 path supplies a name prefixed with x{h} plus the final path segment. That does not obviously match the named-image key "ImgByName_Erree" + name, which has no x{h} prefix.
+
+Therefore outer 0x42 is confirmed as a request-by-name signal, but the response path that populates the corresponding private cache file remains unresolved. Do not claim that outer -74 is its response without evidence. The feature may use another response route, an older/legacy path, or server-side behavior not represented by the handlers inspected so far.
+
+Sources: m/l.smali:125–508; M/a.smali:296–370 (C), 2721–2765 (O), 9285–9345 (Y); a0/a.smali:41617–41623 (outer 0x42 branch).
