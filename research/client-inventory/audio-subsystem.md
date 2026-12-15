@@ -68,7 +68,7 @@ No byte-identical duplicate sound files were found in this directory.
 ### Playback helpers
 
 - `LM/a.K(trackIndex, loop)`: pauses any currently playing music players, sets the selected track volume to 0.3 on both channels, sets looping, seeks to position 0 and starts it. An `IllegalStateException` is caught and printed.
-- `LM/a.L(soundIndex, volume)`: if the SoundPool array exists and the global mute/disable flag `LM/a.k` is false, plays the sample ID stored at that index with the requested left/right volume. It catches `IllegalStateException`.
+- `LM/a.L(soundIndex, volume)`: if the SoundPool array exists and the temporary effect-suppression flag `LM/a.k` is false, plays the sample ID stored at that index with the requested left/right volume. It catches `IllegalStateException`.
 - `h0/c.k()`: pauses music player index 2 if it is playing.
 - `h0/c.b()`, `h0/c.f()`, `h0/c.h()` and `h0/c.c(boolean)`: convenience wrappers that play fixed SoundPool IDs at specified volumes or select between IDs according to the boolean/settings path.
 
@@ -141,3 +141,8 @@ Thus sound is off by default for a fresh internal-files directory, and the persi
 ### Interaction with global cache cleanup
 
 The shared file cleanup routine `LM/a.e()` preserves only `svselect`, `acc`, `pass` and `check`, then rewrites those values. It deletes other versioned internal files, including `isPlaySound2.5.0`. After such a cleanup, `b0/G.g()` sees the audio setting as absent and retains the default-disabled state, so audio initialization is skipped until the user enables sound again.
+
+
+### Temporary sound-effect throttle (not the user mute setting)
+
+`LM/a.k` is not the persisted `isPlaySound` option. `M/a.L()` skips playback while this temporary flag is true. In `f0/a.a()`, the client checks the counter `h0/c.a`: when it reaches 10 and the flag is false, it sets `LM/a.k=true`; while true, it increments the counter on update ticks; at 20 it resets the counter to 0 and clears the flag. The fixed sound wrappers in `h0/c` increment the same counter after requesting a sample. This is a short effect-rate limiter/cooldown, separate from the user-controlled sound-enabled setting.
