@@ -88,7 +88,7 @@ Lifecycle caution: `g0/e.surfaceDestroyed()` sets the static `g0/e.f` flag false
 | `b0/B` | Account/profile form; server opens it with outer `0x2a` + mode byte, client replies with nine UTF values. | `b0/B.smali`, `M/a.smali`; see [ui-screen-and-account-flows.md](ui-screen-and-account-flows.md). |
 | `b0/g` | Generic server-driven list/input prompt; outer `-125` carries title, count and item labels/state bytes; reply is count + UTF values. Possible existing-character selector, not proven. | `b0/g.smali`, `M/a.smali`, `a0/b.smali`; see UI/account flow doc. |
 | `b0/A` | Radar/nearby-entity panel; opened by `b0/y.E()` from the world HUD. | `b0/A.smali`, `b0/y.smali`; other open/close paths pending. |
-| `b0/D` | World map/map-data panel; MainActivity initializes its map arrays and `a0/a` updates it with the local player. | `b0/D.smali`, `MainActivity.smali`, `a0/a.smali`; direct screen activation pending. |
+| `b0/D` | World map/map-data panel; while active it requests image tiles via outer `-67` + int index and receives length-prefixed image bytes. | `b0/D.smali`, `h0/h.smali`, `a0/b.smali`, `a0/a.smali`; direct menu activation pending. |
 | `b0/K` | Ship/submarine visual panel; inbound outer `-105` updates short/byte state and calls `f()`. | `b0/K.smali`, `M/a.smali`; exact field meanings pending. |
 | `b0/i` | Server-fed marker/selection overlay; inbound outer `-127` submodes populate short-array state; animated via `b0/h`. | `b0/i.smali`, `b0/h.smali`, `M/a.smali`; exact user-facing meaning pending. |
 | `b0/v`, `b0/f` | External links surface and minimal/abstract screen subclass. | `b0/v.smali`, `b0/f.smali`. |
