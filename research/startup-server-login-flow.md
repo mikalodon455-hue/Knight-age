@@ -231,6 +231,33 @@ The client behavior proves that outer `-102`/byte 1 requests a credential-based 
 
 Source: `M/a.smali:6050–6101`; `a0/b.smali:4368–4410`.
 
+
+
+### 4.5 Login status and character-creation screen
+
+The main receive dispatcher `a0/a.n(LY/a;)` handles two important outer packet types before its larger opcode table:
+
+- Outer type `1`: reads a boolean. If false, reads a UTF message and displays it through `f0/a.A(message)`. If true, clears the server-specific `userAo{B}` token, calls `f0/a.j()`, and calls `h0/d.j()` to restore the login form. This is an observed state transition; the exact server-side meaning of boolean true is not proven and should not be called a successful login.
+- Outer type `2`: resets `b0/e.c5`, conditionally resets the world manager, calls `f0/a.j()`, sets `b0/j.o = true`, and activates `b0/j.j().f()`.
+
+`b0/j` is the character-creation screen: its text field uses localized `Z/Y.p0` ("Character name"), and its validation messages are `Z/Y.m0` (empty), `n0` (too short) and `o0` (over 15 characters). The create button callback is event `0x1f40`; it accepts names of **5–15 characters inclusive**.
+
+The create request is built as follows:
+
+| Order | Type | Value |
+|---:|---|---|
+| 1 | outer byte | `-28` (`0xE4`) |
+| 2 | byte | subcommand `2` |
+| 3 | UTF | character name |
+| 4 | byte | selection row `b0/j.q` (0–2) |
+| 5 | byte | mapped selection code `b0/j.t[q][r]` |
+
+The static mapping matrix is `[[64,30,31],[9,29,32],[6,27,28]]`. The UI maintains a second selection index `r` (0–2), but the request sends the mapped value, not `r` itself. The exact user-facing meanings of the row/column (race/body/class) are not assigned here without further evidence.
+
+The request is queued through the default `a0/b.D()` helper on the primary channel. This establishes a character-creation request; the response that confirms creation and whether the client next receives outer `-28/10` directly still needs a full response trace/runtime capture.
+
+Sources: `a0/a.smali:19239–19300, 38548–38648`; `b0/j.smali:70–160, 3600–4175`; `Z/Q.smali:~790–880`; `Z/S.smali:~790–900`.
+
 ## 5. First post-login dataset bootstrap packet
 
 Outer type `-28` is dispatched to `a0/a.j(LY/a;)`. Its subcommand `4` branch performs a broad initialization sequence:
@@ -266,7 +293,7 @@ Important constructor detail, cross-checked against IA_Buenita's review: the `b0
 
 At the end of `a0/a.g`, the parser reads two more bytes into `b0/J.u` and `a0/a.f(byte)`, calls `f0/a.g()`, sets `b0/E.y = true`, calls `f0/a.j()`, and clears `f0/a.t`. The outer `-28/10` branch then consumes `b0/J.o`.
 
-This packet is strong evidence for the map/scene state sent by the server: tile grid, local-player position fields, map-object records and world entities. No separate character-list/create/select screen or request has been found in this path. The current evidence is consistent with the server returning the selected account's player directly in the world snapshot, but that is still an inference until the complete UI/request path or runtime exchange confirms it.
+This packet is strong evidence for the map/scene state sent by the server: tile grid, local-player position fields, map-object records and world entities. A character-creation path is now identified (section 4.5); an existing-character list/selection path remains unresolved. The current evidence is consistent with the server returning the selected account's player directly in the world snapshot, but that is still an inference until the complete UI/request path or runtime exchange confirms it.
 
 Sources: `a0/a.smali:16961–17120, 3700–7644, 18599–18620`; `b0/d.smali:90–440`; `b0/u.smali:~450–510`; `f0/a.smali:1408–1414`.
 
@@ -292,6 +319,9 @@ MainActivity
               -> token request -101
                   <- token response -101
                   -> token login -29/0
+                      <- optional login status outer 1
+                      <- outer 2 opens character creation
+                          -> create character -28/2
                       <- optional reauth request -102/1
                       -> credential reauth -29/0 (account, password, version, byte 0)
                       <- post-login dataset bootstrap -28/4
@@ -307,7 +337,7 @@ The sequence is a static call-path synthesis. Exact temporal ordering between th
 - What does `LM/a.l` represent, and when is it populated?
 - What are the exact meanings of the optional per-server flags `b0/E.t/u`?
 - What are the exact meanings of the four `b0/l.d2/e2/f2/g2` bytes and the discarded fifth byte in outer `-28/4`?
-- Whether this build has a separate character-list/create/select UI at all; the first concrete map snapshot is outer -28/subcommand 10 and includes the local player/world entities.
+- Whether existing characters are selected through a separate list or are sent directly in the map snapshot; character creation is confirmed via outer 2 → b0/j → outer -28/subcommand 2.
 - Whether outer -28/subcommand 10 is always the first world-entry snapshot or is also reused for map changes; runtime order is not yet confirmed.
 - Which server response/error path handles rejected credentials, expired token, blocked server, maintenance, version mismatch or banned account?
 - Which failure responses correspond to bad credentials, expired token, blocked server, maintenance, version mismatch or banned account?
