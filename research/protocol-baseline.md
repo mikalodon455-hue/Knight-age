@@ -1531,3 +1531,12 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - A tree-wide scan found 25 methods outside `a0/b` that directly construct `Y/a` and queue through `g0/b.j`.
 - They include world HUD/menu actions in `b0/y`, character creation `b0/j`, profile form `b0/B`, ship panel `b0/K`, world manager `b0/l`, shared UI `Z/c`, resource loader `m/l`, app lifecycle `f0/a`/ `a0/a`, and combat/actor senders in `b0/e`.
 - The inventory gives source ranges, outer byte and primitive write order. It is not a full semantic schema; combat rows remain assigned to IA_Buenita.
+
+
+### 476. Named-image request by name (outer 0x42)
+
+**Evidence:** [`research/resource-resolution-and-private-cache.md`](resource-resolution-and-private-cache.md), section 7.6.
+
+- `m/l.b(name, dictionary)` checks an in-memory `h0/f` dictionary and the private-file key `ImgByName_Erree{name}2.5.0`; if the image is missing it decrements a per-entry counter and sends outer `0x42` with one UTF name when the counter reaches zero, then resets it to 200.
+- The inbound outer `0x42` branch in `a0/a.n` does not read an image payload. No matching writer for `h0/e.a` or the exact named-image file key has been found.
+- The generic outer `-74` resource writer prefixes `x{h}` to the final path segment, which does not directly match the named-image key. Treat the response/cache route as unresolved; do not assume outer `-74` is the response.
