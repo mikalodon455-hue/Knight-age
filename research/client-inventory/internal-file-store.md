@@ -31,7 +31,7 @@ The following literal keys were found at first-party callsites of `LM/a.C/D/E/Y/
 | `pass` | UTF-8 password string. |
 | `check` | One-byte remember/checkbox state. |
 | `svselect` | One-byte selected-server index/state. |
-| `passAo` | UTF-8 string key read by the login callback; value is discarded at the observed callsite, so its purpose is unresolved. |
+| `passAo` | UTF-8 string key read by the login callback; value is discarded at the observed callsite, and no writer was found in the full Smali search, so its purpose is unresolved. |
 | `userAo{serverIndex}` | Dynamic UTF-8 key storing a server-specific username/account label; the numeric suffix is the selected server index. |
 | `NRlink3` | Byte-array server-link/config data. |
 | `NRlink_extra` | Additional byte-array server-link/config data. |
