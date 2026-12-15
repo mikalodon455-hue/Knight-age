@@ -1376,3 +1376,15 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - The outer +54/-60 target-list path and the D2/L0/M0 effect lifecycle are distinct from the HP mutation itself. `b0/u.B()` is a mob hit-reaction state, not an HP decrement.
 - Multi-target actor classes `b0/a`, `b0/c`, `b0/d`, `b0/x`, and `b0/s` store server-fed target/damage arrays and call the same `z(...)` sink at animation-specific frames. The relevant producers include `M/a.V`, `M/a.M`, and the shared `a0/a.h` parser helper.
 - This closes the client-side trace of the shared `b0/e.z` sink and the principal player/mob HP update paths left open in §07C. Server-side acceptance rules, causal pairing between target-list and damage events, complete special-actor submodes, and live runtime verification remain open.
+
+
+### 461. Combat projectile/effect update and render chain
+
+**Evidence:** [`research/evidence/section-26/projectile-and-effect-render-smali.md`](evidence/section-26/projectile-and-effect-render-smali.md).
+
+- `m/n.c(IIJJLb0/e;I)` constructs a projectile from a start position, two stored long values, an owner/player entity, and a descriptor index from `b0/l.w1`; it inserts the object into `m/d.b`.
+- `m/n.b()` advances the projectile and, at its impact condition, calls `owner.z(firstAmount, secondAmount, true, false)` unless the stored sentinel values suppress damage. The damage is delayed until impact, not calculated by the projectile class.
+- `m/n.a(La0/b;)` draws the projectile from its `Z/d` descriptor.
+- `m/o.c/d/f/g` create timed/attached sprite effects using `b0/l.y1`; `m/o.b()` updates their frame/lifetime and `m/o.a(La0/b;)` draws them. IDs 0x46, 0x66, and 0xA7 are descriptor/effect indices, not packet opcodes or damage amounts.
+- `b0/l.g()` advances the shared `m/d` effect vectors; `b0/l.d(La0/b;)` draws them. This closes the runtime update/render chain for the projectile/effect portion of the §07C follow-up.
+- Descriptor loading and asset contents remain outside this block; no code/build/runtime changes were made.
