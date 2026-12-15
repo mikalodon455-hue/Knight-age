@@ -148,6 +148,14 @@ The raw APK ZIP contains 2,842 files under `assets/`, 124 files under `res/`, on
 | `y` | 2 | 3 | 5 |
 | `z` | 13 | 30 | 42 |
 
+The `com/` subtree's 100 classes break down as follows:
+- `com/google/android/`: 86 classes.
+- `com/android/vending/`: 11 classes.
+- `com/android/billingclient/`: 2 classes.
+- `com/blue/dragonball/`: 1 class (`MainActivity`).
+
+Thus the `com` top-level total is overwhelmingly embedded Google/Android billing code; it must not be interpreted as 100 first-party game classes.
+
 A package-prefix count is only an inventory. It does not imply that each directory is a separate subsystem or that all classes in it belong to the game rather than embedded dependencies.
 
 ### Already identified application-specific anchors
