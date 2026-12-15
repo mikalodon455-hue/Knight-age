@@ -1,0 +1,216 @@
+# Original client inventory — APK container, manifest, code and assets
+
+## Scope and evidence
+
+This is a first-pass structural inventory of the **original** Chú Bé Rồng Online APK, not a description of the optimized/rebuilt APK.
+
+- Package: `com.bluedragonss.boysss`
+- Version: `2.5.0`, versionCode `292`
+- Original APK SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`
+- Source artifact: GitHub Actions artifact `chube-rong-2.5.0-optimized-test`, run `49443539419`, artifact ID `16835765677`
+- Decoded tree: `decoded-project-original.zip` → `decoded-original/`
+- Tool metadata: Apktool `3.0.3`; minSdk `24`; targetSdk `35`
+
+The SHA above is the original input APK hash recorded in the artifact. The optimized APK in the same artifact has a different hash and is not used as the primary source in this inventory.
+
+## APK container
+
+Direct inspection of `input/game-original.apk`:
+
+| Property | Observation |
+|---|---|
+| ZIP entries | 3,012 |
+| DEX files | One: `classes.dex` |
+| Native library entries | None under `lib/` |
+| Decoded Smali classes | 580 |
+| Methods across decoded Smali | 2,895 |
+| Fields across decoded Smali | 3,970 |
+| Decoded assets | 2,842 files |
+| Decoded Android resources | 218 files |
+
+**Interpretation:** the inspected APK contains a single Dalvik bytecode file and no packaged ABI-specific native libraries. This does not rule out runtime use of native code supplied by the Android platform or dynamically loaded code; neither is established by this ZIP inventory.
+
+## Android manifest
+
+Source: `decoded-original/AndroidManifest.xml`.
+
+### Application entry point
+
+- Launcher activity: `com.blue.dragonball.MainActivity`
+- MAIN / LAUNCHER intent filter.
+- `exported=true`.
+- `screenOrientation=sensorLandscape`: the activity requests landscape orientation while allowing the landscape sensor orientation to determine direction.
+- No custom `Application` subclass is declared in the manifest.
+- Application label and icon resolve through `@string/app_name` and `@drawable/icon`.
+- Theme: `@style/AppTheme`.
+- `allowBackup=true`.
+- `extractNativeLibs=false`.
+
+### Declared permissions
+
+| Permission | What the manifest establishes |
+|---|---|
+| `INTERNET` | App requests network access. |
+| `ACCESS_NETWORK_STATE` | App requests network-state visibility. |
+| `READ_PHONE_STATE` | App requests phone-state access; actual call sites and purpose remain to be mapped. |
+| `DISABLE_KEYGUARD` | App requests the ability to disable the keyguard; actual use remains to be mapped. |
+| `com.android.vending.BILLING` | Billing permission is declared. |
+| App-defined `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Signature-protected permission declared for the app's non-exported dynamic-receiver integration. |
+
+The manifest also declares a billing-service query for `com.android.vending.billing.InAppBillingService.BIND`.
+
+### Other declared Android components
+
+- `com.android.billingclient.api.ProxyBillingActivity` and `ProxyBillingActivityV2` (not exported; translucent theme).
+- `com.google.android.gms.common.api.GoogleApiActivity` (not exported; translucent theme).
+- `com.google.android.datatransport.runtime.backends.TransportBackendDiscovery` service, with CCT backend metadata.
+- `com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService` (not exported; requires `BIND_JOB_SERVICE`).
+- `com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver` (not exported).
+
+The manifest declares Google Play Billing Client version `7.0.0` and Google Play Services version metadata. These declarations show integrations/dependencies, not that every associated feature is used during normal gameplay.
+
+## Smali package inventory
+
+The decoded tree contains 580 `.smali` files in one `smali/` tree. The top-level directory names are heavily abbreviated/obfuscated; they must not be treated as semantic package names without call-graph evidence.
+
+| Top-level directory | Classes |
+|---|---:|
+| `com` | 100 |
+| `androidx` | 57 |
+| `Z` | 50 |
+| `b0` | 37 |
+| `H` | 29 |
+| `G` | 26 |
+| `s` | 24 |
+| `m` | 16 |
+| `A` | 16 |
+| `g` | 16 |
+| `E` | 15 |
+| `t` | 15 |
+| `z` | 13 |
+| `h0` | 11 |
+| `o` | 9 |
+| `F` | 9 |
+| `f` | 9 |
+| `w` | 8 |
+| `X` | 7 |
+| `g0` | 7 |
+| `U` | 7 |
+| `T` | 6 |
+| `u` | 6 |
+| `e` | 6 |
+| `r` | 5 |
+| `a` | 5 |
+| `O` | 5 |
+| `j` | 5 |
+| `W` | 5 |
+| `J` | 4 |
+| `h` | 4 |
+| `l` | 3 |
+| `M` | 3 |
+| `n` | 3 |
+| `R` | 3 |
+| `i` | 3 |
+| `B` | 3 |
+| `android` | 3 |
+| `y` | 2 |
+| `p` | 2 |
+| `d` | 2 |
+| `a0` | 2 |
+| `D` | 2 |
+| `I` | 2 |
+| `v` | 2 |
+| `K` | 2 |
+| `q` | 2 |
+| `f0` | 2 |
+| `d0` | 1 |
+| `C` | 1 |
+| `V` | 1 |
+| `N` | 1 |
+| `c0` | 1 |
+| `Y` | 1 |
+| `P` | 1 |
+
+A package-prefix count is only an inventory. It does not imply that each directory is a separate subsystem or that all classes in it belong to the game rather than embedded dependencies.
+
+### Already identified application-specific anchors
+
+These are starting points for the full class-by-class mapping, not a complete semantic classification:
+
+- `com/blue/dragonball/MainActivity`: manifest launcher.
+- `a0/a`, `a0/b`: network message/parser and message-building paths already referenced in ongoing protocol research.
+- `b0/E`: server selection and login transition.
+- `b0/e`, `b0/l`, `b0/u`: world/entity/actor paths already under investigation by parallel researchers.
+- `f0/a`, `g0/e`, `g0/d`, `g0/g`: game surface, render-thread and native text-input bridge; UI research is already in progress elsewhere.
+- `g0/b`: socket transport state/connection wrapper.
+- `h0/d`, `h0/i`: login form and text-field model.
+- `G/i`: outer frame reader.
+- `M/a`: resource/image cache and resource access paths.
+- `Z/*`: rendering, effects and related data structures; detailed effect/actor cross-references are already being studied in parallel.
+
+Do not infer meanings for one-letter classes solely from their directory or class name. Continue tracing callers, callees, fields and packet handlers.
+
+## Asset inventory
+
+The decoded `assets/` tree contains 2,842 files. Extension totals:
+
+| Extension | Files |
+|---|---:|
+| `.png` | 2,718 |
+| `.wav` | 26 |
+| `.mp3` | 7 |
+| `.ttf` | 3 |
+| `.txt` | 1 |
+| no extension | 87 |
+
+Top-level asset groups:
+
+| Directory | Files | Initial observation |
+|---|---:|---|
+| `x1` | 407 | Resolution/scale-specific game image and data tree. |
+| `x2` | 313 | Resolution/scale-specific game image and data tree. |
+| `x3` | 1,467 | Largest scale tree; includes `mapBackGround`, `t`, `effectdata`, `mainImage`, `bg`, `radar`, `e` and other groups. |
+| `x4` | 608 | Resolution/scale-specific game image and data tree. |
+| `sound` | 30 | Audio assets. |
+| `music` | 3 | Music assets. |
+| `myfont` | 7 | Font assets. |
+| `mymap` | 6 | Map-related files; formats/records still need decoding. |
+
+The scale trees are not identical: for example, `x3` contains 265 files in `mapBackGround` and 856 in `t`; `x4` contains 265 `mapBackGround` files but no `t` directory in this artifact. Do not assume these folders map one-to-one to server opcodes until the loader and file formats are traced.
+
+The 87 extensionless files and the single text asset require format identification. Some are likely structured binary data, but that is not yet a confirmed classification.
+
+## Android resource inventory
+
+The decoded `res/` tree contains 218 files: 134 XML, 82 PNG, one extensionless file and one `.binarypb`. Many are standard AndroidX / Google Play / Billing resources; the game-specific subset must be separated by reference analysis rather than by appearance alone.
+
+## What this inventory does and does not establish
+
+### Confirmed from the APK and decoded tree
+
+1. The reference package/version/hash above.
+2. One `classes.dex`, 580 decoded Smali classes, 2,895 methods and 3,970 fields in the extracted Smali tree.
+3. No `lib/*` native library entries in the APK ZIP.
+4. The manifest components, permissions, launcher activity and landscape-sensor orientation.
+5. The asset/resource counts and extension distribution.
+
+### Not yet established
+
+- A complete semantic map for all 580 classes and 2,895 methods.
+- The full call graph from launcher through every screen and game subsystem.
+- Whether every declared permission and embedded Google component is exercised.
+- Meaning and binary schema of all extensionless asset files.
+- Whether any code is downloaded or dynamically loaded after startup.
+- Server-side semantics for any client packet or field without server evidence.
+
+## Next inventory passes
+
+1. Build a class index containing descriptor, superclass, interfaces, fields, method signatures and outgoing/incoming references for every Smali file.
+2. Separate first-party game classes from AndroidX, Google Play Billing, Google Play Services and other embedded libraries.
+3. Trace launcher startup and app lifecycle, while avoiding duplicate work on the already-reserved UI framework.
+4. Identify every socket/stream, thread, timer, preference store, file/cache path and external intent.
+5. Decode extensionless assets and map their loaders to the corresponding game data models.
+6. Cross-link each functional screen/system to its outbound messages, inbound parser branch and state mutation.
+7. Mark each item confirmed/probable/unknown and record exact original Smali path/method evidence.
+
+This document is intentionally a structural baseline. It does not claim that the client has been fully understood; that remains the overall project objective.
