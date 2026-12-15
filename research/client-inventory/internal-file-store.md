@@ -73,7 +73,7 @@ The login UI `h0/d` reads/writes `acc`, `pass` and `check`; `b0/y` contains a lo
 | `area_select` | Byte-array state written by `b0/F`; exact semantics unresolved. |
 | `ImageSource` | Byte-array state written by `b0/o`; exact semantics unresolved. |
 
-The exact binary schemas for these cache files are separate from their key names and remain to be mapped. Do not infer the meaning of the file contents solely from the logical key.
+The exact binary schemas for these cache files are separate from their key names and remain to be mapped. For `NRlink3`, the server-list serializer is partially understood: it writes a header byte, server count, then UTF name, UTF host, short port and three byte fields per entry. `NRlink_extra` stores additional per-server metadata. See [embedded server endpoints](server-endpoint-inventory.md) for the parser and default endpoints. Do not infer the meaning of other file contents solely from their logical key.
 
 ## 3. Cache cleanup / preservation routine: `LM/a.e()`
 
