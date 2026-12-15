@@ -91,3 +91,18 @@ Other references in `M/a` read this flag and show the localized “download in p
 The subcommand-3 branch also stores `ResVersion` and sends O(3) without an explicit comparison of `F` against expected file count `E`. A truncated packet rejected by the new frame guard will not increment `F`; however, if a later subcommand-3 packet is still delivered, the inspected branch does not locally reject completion on that basis. Whether the server can send such a sequence is unknown.
 
 **Do not add an unconditional reset to the frame guard yet.** The server may resume/retry a transfer, and clearing the flag on every connection transition could allow unrelated actions during an active transfer. This state needs a controlled disconnect/reconnect test or a confirmed terminal-failure transition before changing it.
+
+
+## 7. Separate connection watchdog, resource pacing, and socket-read behavior
+
+There is a distinct 20-second connection-setup watchdog:
+
+- The connection-start path in `androidx/activity/a.run()` starts `LG/i` with run-mode 5, then marks `Lg0/b.f=true` and `e=true` while it creates the socket.
+- `LG/i.run()` mode 5 sleeps `0x4e20` ms (20,000 ms), then checks `Lg0/b.f`. If it is still true, it closes/resets the connection flags and calls `La0/a.m(Z)`.
+- The socket-connect method `androidx/activity/a.a()` creates the socket, sends the initial outer -27 packet, and sets `Lg0/b.f=false` after that send is queued. Thus this watchdog covers connection setup/initial packet queuing; it is not shown to wait for the server's resource-completion O(3) response and should not be described as a download timeout.
+
+The resource parser has a separate, conditional per-file pacing delay in outer -74 subcommand 2: when static mode field `LM/a.m` equals 3 or 5, it sleeps for `fileLength / 100` milliseconds after writing/caching the file. For a 2 MiB file this is roughly 20.97 seconds. The existing `remove_resource_download_delay.py` removes this sleep call for all modes. This can delay the single network-reader thread from processing subsequent frames, but a server-side timeout is not proven from client code alone.
+
+A full-tree search found no `Socket.setSoTimeout` call. Therefore the receive thread has no explicit Java socket read timeout in the inspected code. If a peer leaves the connection open but stops sending midway through a frame, `G/i.b()` can remain blocked in `DataInputStream.read()`; the new EOF length guard only handles an actual EOF/closed connection, not a still-open stalled stream. Any read-timeout/watchdog change should be a separate candidate after measuring the real stall behavior, not bundled into the frame-length guard.
+
+**Interpretation:** the observed client has three distinct mechanisms, not one shared timeout: (1) a 20-second connection-setup watchdog, (2) a conditional per-file sleep in resource processing, and (3) a blocking socket read with no explicit `SO_TIMEOUT`. Which one matches the user's device symptom still requires runtime timestamps/logs.
