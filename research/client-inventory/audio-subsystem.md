@@ -76,7 +76,7 @@ No byte-identical duplicate sound files were found in this directory.
 
 - `b0/G.g()` calls `h0/c.i()` when the game sound-enabled flag `Lf0/a.j1` is true, then updates the associated audio/menu state.
 - `b0/y.o1()` contains the user-facing sound toggle path. Turning sound on calls `h0/c.i()` and persists the `isPlaySound` setting through `LM/a.Z(...)` → `LM/a.Y(...)`, which writes a one-byte file named `isPlaySound2.5.0` in the app's internal files directory. Turning it off pauses/releases MediaPlayers, clears the SoundPool/MediaPlayer arrays and writes the disabled value through the same file path.
-- `Z/V` reads/writes the shared `LM/a.g` MediaPlayer array and invokes `LM/a.K()` to switch tracks during scene/music-state transitions. Its update method directly pauses/starts player index 1 under its state conditions.
+- `Z/V` reads/writes the shared `LM/a.g` MediaPlayer array and invokes `LM/a.K()` to switch tracks during scene/music-state transitions. Its update method directly pauses/starts player index 0 under its state conditions.
 - The two direct `LM/a.K()` callsites (`Z/V.<init>` and `b0/l.f`) pass track index 0 and loop flag false.
 - `h0/c.k()` pauses music player index 2; several game-state methods in `b0/e` call it during specific transitions.
 
@@ -95,7 +95,7 @@ The loader allocates 39 sound slots and tries IDs 0–38, but the packaged `asse
 ### Additional loader observations
 
 - The three music slots are separate `MediaPlayer` objects. `LM/a.K()` pauses all currently playing slots before starting the selected one, so that helper enforces one active track at a time.
-- Player index 1 is also manipulated directly by `Z/V.b()`; player index 2 is paused by `h0/c.k()`. Their complete scene/state semantics remain to be mapped.
+- Player index 0 is also manipulated directly by `Z/V.b()`; player index 2 is paused by `h0/c.k()`. A full search found no direct `MediaPlayer.start()` callsite for indices 1 or 2. The only two `LM/a.K()` callsites both pass index 0 and loop=false; indices 1 and 2 are loaded but no start path for them is established in this Smali tree.
 - Each of the 39 sound slots owns a separate `SoundPool` configured with maxStreams 1, rather than one shared pool with 39 samples. The per-index design is confirmed from the constructor loop.
 - The `SoundPool.OnLoadCompleteListener` implementation in `g0/c` is empty; no callback-driven readiness state is maintained there.
 
@@ -121,3 +121,8 @@ Other callsites pass a register-derived ID and remain to be mapped: `Z/h.o()`, `
 The packaged asset directory has no sound files for IDs 31–38, but the code directly attempts IDs **31, 33, 34, 37 and 38** in `Z/h`. The loader's corresponding slots fall through both extension attempts and store sample ID `-1`. The playback helper later passes that sample ID to `SoundPool.play()`; actual platform behavior has not been runtime-tested, but these calls cannot resolve to a packaged sound asset in this APK.
 
 This strengthens the earlier count mismatch: some missing indices are not merely unused reserved slots; at least five are referenced by effect code. IDs 32, 35 and 36 are also missing, but no fixed direct callsite for those three was found in the 28-callsite pass.
+
+
+### Track-index reachability check
+
+A full-tree search found only two direct `MediaPlayer.start()` instructions: `LM/a.K()` and `Z/V.b()`. The only two callsites of `LM/a.K(trackIndex, loop)` pass `trackIndex=0` and `loop=false`; `Z/V.b()` also checks, pauses and starts array index 0. `h0/c.k()` pauses array index 2, but no corresponding start call for index 2 was found. No direct start call for indices 1 or 2 was found. Thus the APK packages and prepares three music assets, but static callsites only establish playback of track 0; tracks 1 and 2 may be legacy/reserved or dynamically reached through an unobserved mechanism, and are not classified as used.
