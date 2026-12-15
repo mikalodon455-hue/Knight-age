@@ -1,8 +1,8 @@
-# Multi-slot upgrade-style screen and auto-run worker
+# Multi-slot currency-gated screen and auto-run worker
 
 ## Evidence source
 
-Original Chú Bé Rồng Online 2.5.0 Smali tree. Main classes: `b0/i` (screen/state object) and `b0/h` (Runnable worker). The exact localized feature name is not established, so this report calls it an **upgrade-style multi-slot screen** based on the visible text/resource and currency checks.
+Original Chú Bé Rồng Online 2.5.0 Smali tree. Main classes: `b0/i` (screen/state object) and `b0/h` (Runnable worker). The exact localized feature name is not established, so this report calls it a **multi-slot currency-gated screen** based on the slot array, currency checks and action flow.
 
 ## Screen identity and data model
 
@@ -12,7 +12,7 @@ Original Chú Bé Rồng Online 2.5.0 Smali tree. Main classes: `b0/i` (screen/s
 - It loads assets `/e/e_0.png`, `/e/e_1.png`, `/e/e_2.png`, `/e/nut2.png` and `/e/nut3.png`.
 - The global localized string table includes `Upgrade`, `Sedang mengupgrade` and `Kamu baru saja mengupgrade`; this screen uses the localized insufficient-currency phrase `Z/Y.i` ("Uang tidak") and appends `Z/Y.u1` ("gold") or `Z/Y.v1` ("gem").
 
-The strings and currency checks strongly indicate an upgrade-related feature, but the exact item category and server-side transaction are not identified here.
+The currency checks and randomized slot state are confirmed. The global localized strings `Upgrade`, `Sedang mengupgrade` and `Kamu baru saja mengupgrade` are referenced by `b0/y` / `Z/u`, not directly by `b0/i`; they are not sufficient to name this particular screen. Its feature category and server-side transaction remain unresolved.
 
 ## Slot action: `b0/i.n(int slot)`
 
@@ -54,3 +54,8 @@ The worker is constructed with the singleton `b0/i` and launched by `b0/i.o(2)`.
 - Trace the server message handlers that populate `b0/i.h`, `i`, `j`, `q`, `s`, `x` and `y`.
 - Trace how `b0/b.d` is rendered and whether it is only an animation or a server-confirmed result.
 - Determine whether the seven-slot auto-run action sends any requests indirectly through later state transitions.
+
+
+### Outbound action boundary
+
+The static worker calls `b0/i.j(Q)` after a seven-slot pass. That method calls `b0/e.G0(Lb0/l.u1[13], 0)`. `G0` is a general UI action dispatcher and contains branches that send outer message opcode `-0x2d` through `La0/b.C0(byte)`, but the runtime type of `Lb0/l.u1[13]` and the exact branch taken by this screen have not been established. Do not assign opcode `-0x2d` to this screen's action until that object/type branch is traced.
