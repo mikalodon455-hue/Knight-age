@@ -1,0 +1,114 @@
+# Original client internal file store and cache cleanup
+
+## Scope and evidence
+
+This note covers the original Chú Bé Rồng Online 2.5.0 Smali file-store helper `LM/a` and first-party callers. It describes app-private file I/O, not Android SharedPreferences and not the Google DataTransport SQLite database.
+
+## 1. Generic storage helper
+
+### File naming and location
+
+- `LM/a.C(key)` calls `MainActivity.openFileInput(key + "2.5.0")`, reads the entire file into a byte array and returns null on any exception.
+- `LM/a.Y(key, bytes)` calls `MainActivity.openFileOutput(key + "2.5.0", 0)`, writes the byte array and closes the stream. Mode `0` is `MODE_PRIVATE`.
+- `LM/a.D(key)` reads through `C(key)` and returns the first byte, or `-1` when the file is absent/unreadable.
+- `LM/a.E(key)` reads through `C(key)` and decodes the bytes as a UTF-8 string.
+- `LM/a.Z(value, key)` converts the integer to one byte and writes it through `Y(key, bytes)`.
+- `LM/a.a0(key, value)` converts the string to UTF-8 and writes it through `Y(key, bytes)`.
+
+Thus a logical key such as `acc` maps to the internal file `acc2.5.0`; `isPlaySound` maps to `isPlaySound2.5.0`. These files live under the app's internal files directory, not external/shared storage.
+
+The helper writes raw bytes/UTF-8. No encryption or Android Keystore use was found in these helper methods. This is a static code observation; device-level file encryption is outside this inspection.
+
+## 2. Identified logical keys
+
+The following literal keys were found at first-party callsites of `LM/a.C/D/E/Y/Z/a0`. This is a confirmed subset, not a guarantee that every dynamic key has been enumerated.
+
+### Login and server selection
+
+| Logical key | Stored type / use |
+|---|---|
+| `acc` | UTF-8 account/username string. |
+| `pass` | UTF-8 password string. |
+| `check` | One-byte remember/checkbox state. |
+| `svselect` | One-byte selected-server index/state. |
+| `NRlink3` | Byte-array server-link/config data. |
+| `NRlink_extra` | Additional byte-array server-link/config data. |
+
+The login UI `h0/d` and game/account UI `b0/y` read/write `acc`, `pass` and `check`; `b0/E` reads/writes `svselect` and stores `NRlink3` / `NRlink_extra`.
+
+### Local options and display state
+
+| Logical key | Stored type / use |
+|---|---|
+| `isPlaySound` | One-byte sound-enabled flag. |
+| `lowGraphic` | One-byte low-graphics flag. |
+| `serverchat` | One-byte server-chat option. |
+| `analog` | One-byte control/analog option. |
+| `isPaintAura`, `isPaintAura2` | One-byte aura/effect display flags. |
+| `viewchat` | One-byte chat-view option. |
+| `clienttype` | One-byte client-type state. |
+| `lastZoomlevel` | One-byte zoom-level state. |
+| `levelScreenKN` | One-byte screen/level option. |
+| `fake`, `aa` | String keys seen in a first-party `b0/e` write path; exact semantics unresolved. |
+
+### Resource and downloaded-data caches
+
+| Logical key | Observed writer / interpretation |
+|---|---|
+| `NR_dart` | `a0/a` writes byte-array data from a network input stream. |
+| `NR_arrow` | `a0/a` writes byte-array data from a network input stream. |
+| `NR_effect` | `a0/a` writes byte-array data from a network input stream. |
+| `NR_image` | `a0/a` writes byte-array data from a network input stream. |
+| `NR_part` | `a0/a` writes byte-array data from a network input stream. |
+| `NR_skill` | `a0/a` writes byte-array data from a network input stream. |
+| `NRitem0`, `NRitem1`, `NRitem100`, `NRitem101` | Item/resource cache byte arrays written by `a0/a`. |
+| `NRitemVersion` | Item cache version marker. |
+| `NRskillVersion` | Skill cache version marker. |
+| `NRmapVersion` | Map cache version marker. |
+| `NRdataVersion` | General resource-data version marker. |
+| `bgItem`, `Small` | Additional resource/data byte arrays. |
+| `area_select` | Byte-array state written by `b0/F`; exact semantics unresolved. |
+| `ImageSource` | Byte-array state written by `b0/o`; exact semantics unresolved. |
+
+The exact binary schemas for these cache files are separate from their key names and remain to be mapped. Do not infer the meaning of the file contents solely from the logical key.
+
+## 3. Cache cleanup / preservation routine: `LM/a.e()`
+
+The routine:
+1. Gets `MainActivity.getFilesDir()` and lists files.
+2. Reads the current values for `svselect`, `acc`, `pass` and `check` through the version-suffixed helper.
+3. Iterates the files in the internal files directory.
+4. Deletes files whose names are not exactly one of `2.5.0`, `svselect`, `acc`, `pass`, `check`.
+5. Rewrites the saved `svselect`, `acc`, `pass` and `check` values through `LM/a.Z/a0`.
+
+Because normal helper-created files use the suffix `2.5.0`, the cleanup loop can delete the suffixed copies; the routine then re-writes the four selected values under their current suffixed names. The net observed behavior is a broad internal-file/cache cleanup that preserves server selection and login/remember state, while other settings and cached resource files may be discarded.
+
+### Callsites
+
+- `b0/E.e(ILjava/lang/Object;)`: invoked in server-selection / connection-transition handling after the socket wrapper is closed and connection flags are reset.
+- `b0/E.e(ILjava/lang/Object;)`: a second callback branch invokes cleanup before updating server-selection state.
+- `b0/y.e(ILjava/lang/Object;)`: invokes cleanup in a UI/game callback branch associated with the `levelScreenKN` state.
+- `a0/a.n(LY/a;)`: invokes cleanup in a server-message branch before writing `clienttype` and `lastZoomlevel`.
+
+These callsites show that cleanup is not only an app-install event; it can occur during server selection and in response to a server-driven client state transition. The exact user-visible meaning of every trigger remains to be mapped.
+
+## 4. Network-provided resource cache writes
+
+`a0/a` contains multiple methods that read byte arrays from `DataInputStream` and write them through `LM/a.Y`. Confirmed logical names include `NR_dart`, `NR_arrow`, `NR_effect`, `NR_image`, `NR_part`, `NR_skill`, `NRitem0`, `NRitem1`, `NRitem100`, `NRitem101` and their version markers.
+
+In one resource-update method, the client writes `NR_part` and `NR_skill`, then attempts to delete a relative-path file named `NRdata` with `new File("NRdata").delete()`. This deletion is not routed through `MainActivity.getFilesDir()`; its effective filesystem location and success are not established by static code.
+
+## 5. Storage boundaries
+
+- No first-party SQLite schema/helper was found; the only `SQLiteOpenHelper` subclass is the Google DataTransport event store documented in [embedded Android integrations](embedded-android-integrations.md).
+- Login credentials and options use app-private version-suffixed files through `LM/a`, not Android SharedPreferences.
+- Downloaded game resource blobs are stored through the same file helper, but are logically separate from the credentials/settings keys.
+- The cleanup routine can remove resource caches and most other versioned files while retaining the four selected server/login values.
+- The password is written as raw UTF-8 by the helper. No app-layer encryption is visible in this path; this note does not claim anything about Android's device-level encryption.
+
+## Remaining work
+
+- Trace every dynamic key passed to `LM/a.C/D/E/Y/Z/a0` and complete the key inventory.
+- Identify all callers/triggers of `LM/a.e()` and determine the exact state transition associated with each.
+- Map each `NR_*` / `NRitem*` cache key to its server opcode, version marker, binary format and runtime consumer.
+- Verify which files are recreated after cleanup and whether any cached files are downloaded again automatically.
