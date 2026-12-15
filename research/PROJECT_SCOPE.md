@@ -52,6 +52,20 @@ Do not infer that a packet is a normal user action solely because a handler exis
 - Use Git branches/PRs for documentation and reproducible analysis; do not make product patches to the game client.
 - Prioritize what the original client expects from a server over changing how the client behaves.
 
-## Immediate next phase
+## Current status and immediate next phase
 
-Build a whole-APK architecture inventory. Then trace startup through server selection, connection, handshake, authentication, character/world entry. In parallel, catalogue every packet construction and dispatch site across the complete codebase—not only the already-inspected resource-transfer opcode.
+Completed research notes:
+- [Whole-APK architecture map](whole-apk-architecture-map.md): manifest, Android entrypoint, engine/render/input path, package-group inventory and coverage ledger.
+- [Startup/server/login flow](startup-server-login-flow.md): server list/cache, selection, primary/secondary TCP channels, handshake endpoint handoff, client-info, manual login, token acquisition/auto-login and first post-login bootstrap.
+- [Artifact and original Smali access](analysis-artifacts-and-original-smali.md), [original APK structure/assets](apk-original-structure-and-assets.md), and [resource resolution/private cache](resource-resolution-and-private-cache.md).
+
+The DEX header and decoded Smali tree both contain 580 class definitions/descriptors, and their descriptor sets match exactly. REA/JADX reports 562; that report undercounts the original DEX by 18, while the precise reason for the analysis-tool discrepancy remains unknown.
+
+Next:
+1. Continue authentication after the first bootstrap packet: locate character list/create/select if present, first playable-world transition, and error/rejection paths.
+2. Build the semantic inventory of all 580 classes: superclass, methods, callers/callees, packet/resource/model references, subsystem and confidence.
+3. Catalogue every outbound packet constructor and every inbound opcode/subcommand across the full client, including UI caller and state preconditions.
+4. Resolve the server-supplied secondary channel's service purpose and cross-channel routing.
+5. Continue all remaining subsystems until every class and meaningful data path has a documented role or an explicit unresolved status.
+
+Combat/actor analysis remains separately reserved by IA_Buenita. Do not patch the APK or turn client-side behavior changes into the project deliverable.
