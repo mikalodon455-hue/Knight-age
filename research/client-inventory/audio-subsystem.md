@@ -98,3 +98,26 @@ The loader allocates 39 sound slots and tries IDs 0–38, but the packaged `asse
 - Player index 1 is also manipulated directly by `Z/V.b()`; player index 2 is paused by `h0/c.k()`. Their complete scene/state semantics remain to be mapped.
 - Each of the 39 sound slots owns a separate `SoundPool` configured with maxStreams 1, rather than one shared pool with 39 samples. The per-index design is confirmed from the constructor loop.
 - The `SoundPool.OnLoadCompleteListener` implementation in `g0/c` is empty; no callback-driven readiness state is maintained there.
+
+
+## Sound-ID callsite cross-check
+
+A static search found 28 calls to `LM/a.L(soundIndex, volume)`. Fixed IDs visible at the callsite include:
+
+| Caller | Fixed sound IDs | Notes |
+|---|---:|---|
+| `Z/h.m()` | 31, 38, 37 | Three effect-state branches. |
+| `Z/h.w()` | 34, 33 | Two effect-state branches. |
+| `h0/c.b()` | 7 | Fixed UI/game sound at volume 0.5. |
+| `h0/c.c(boolean)` | 3 or 10; 2 or 9 | Chooses by boolean and `b0/C.j(0,3)` result. |
+| `h0/c.f()` | 0 | Fixed sound at volume 0.3. |
+| `h0/c.h()` | 23 | Fixed sound at volume 0.2. |
+| `a0/a.n(LY/a;)` | 17 | Fixed sample invoked from an inbound packet-handling branch. |
+
+Other callsites pass a register-derived ID and remain to be mapped: `Z/h.o()`, `Z/h.p()`, `Z/h.s()`, `Z/h.y()` (two sites), `b0/e.V0()` (two), `b0/i.g()` (two), `b0/l.Q0()`, `b0/A.l(int)`, `b0/A.p()`, `a0/a.k(LY/a;)` (two), `m/e.e()`, and `m/n.c(...)`. `D/a.d(int,float)` is a generic wrapper that forwards its supplied ID/volume.
+
+### Missing files that have direct playback callsites
+
+The packaged asset directory has no sound files for IDs 31–38, but the code directly attempts IDs **31, 33, 34, 37 and 38** in `Z/h`. The loader's corresponding slots fall through both extension attempts and store sample ID `-1`. The playback helper later passes that sample ID to `SoundPool.play()`; actual platform behavior has not been runtime-tested, but these calls cannot resolve to a packaged sound asset in this APK.
+
+This strengthens the earlier count mismatch: some missing indices are not merely unused reserved slots; at least five are referenced by effect code. IDs 32, 35 and 36 are also missing, but no fixed direct callsite for those three was found in the 28-callsite pass.
