@@ -78,7 +78,7 @@ A repository-wide call-site search in the original decoded tree finds three dire
 |---|---:|---|
 | `b0/y.o1()` | `b0/y.smali:53242` | Main controller selection branch initializes D=8, then prepares/opens its `h0/b` text-input component. This is a UI path; it is not an inbound packet parser. |
 | `b0/l.h()` | `b0/l.smali:33947` | Under the `Lf0/a.y[11]` flag, with no active `b0/l.v` and an F2 current message whose `b0/p.c` sender exists, calls `h1()` then `n1()`, clears flag slot 11, and invokes `Lf0/a.d()`. The code proves this conditional UI refresh/open sequence; the business meaning of the flag itself is not assigned here. |
-| `b0/q.d()` | `b0/q.smali:1117` | The F2/general feed update method decrements its `n` counter; when that counter reaches zero, it calls `h1()` and `n1()`. Record this as a timer-driven D8 reset/refresh path, not as a server acknowledgment. |
+| `b0/q.d()` | `b0/q.smali:1117` | The shared `b0/q.d()` feed-update method decrements that instance's `n` counter; when it reaches zero, it calls `h1()` and `n1()`. The method is generic to `b0/q`, so do not claim this trigger is exclusive to F2 without proving which instance reaches the branch at runtime. Record it only as a local timer-driven D8 reset/refresh path, not as a server acknowledgment. |
 
 The inbound 0x5C handler itself does not call `h1()`: after inserting an identified private message, it calls `P()` only when the primary controller is already active in D=8, recalculating the inbox geometry. This distinction separates **opening/resetting D8** from **refreshing an already-open D8 list**.
 
