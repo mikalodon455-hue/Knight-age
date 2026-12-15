@@ -1475,3 +1475,11 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - The profile validator has a code-observed label mismatch: it applies `Z/Y.r5` email/phone validation to field `h` (labelled full name), while field `l` (labelled phone) is only checked nonempty. Do not silently swap the fields.
 - Incoming outer `-125` (`0x83`) opens generic `b0/g`: UTF title, byte count, then repeated UTF label + byte state. It may show a list or a single text prompt depending on `LM/a.m` and count. Client reply is outer `-125`, byte count, repeated UTF selected/entered values.
 - This generic prompt is a candidate existing-character selector only when the server supplies a matching title/options; the APK does not hard-code that meaning.
+
+
+### 470. Server-fed UI panel state: marker overlay and ship panel
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md), sections 5.3–5.4.
+
+- Incoming outer `-127` (`0x81`) is handled by `M/a.U`. Submode 0 reads byte count, that many shorts, then byte + int + short and calls `b0/i.i(shorts, byte, int, short)`. Submode 1 reads byte count and that many shorts, sets `b0/i.i=3`, and stores the array in `b0/i.H`. The class draws `b0/b` marker records associated with `b0/e` entities and animates through `b0/h`; exact user-facing purpose remains open.
+- Incoming outer `-105` (`0x97`) updates `b0/K`: sets `o=0`, reads a short into `p`, stores currentTimeMillis in `q`, reads a byte into `h`, then calls `b0/K.f()`. The class loads ship/submarine graphics; the exact meaning of `p/h` remains unknown.
