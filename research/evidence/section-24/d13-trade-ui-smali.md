@@ -131,3 +131,16 @@ The current successful Actions artifact (workflow run **49393138274**, artifact 
 - Whole files `a0/b.smali`, `b0/y.smali`, `Z/Y.smali`, `Z/l.smali`, and `Z/q.smali` are byte-identical between the two decoded trees. The whole `a0/a.smali` is not identical; only the D13 parser block and its dispatch table are confirmed unchanged here.
 
 This targeted cross-check supports the client-side D13 parser/action reconstruction in both APKs without implying that the resource optimization changed or validated server behavior. No runtime test was performed.
+
+
+## 11. Callback 0x1B59 reachability re-check
+
+A second pass over the original D13 UI construction path confirms the existing reachability limit:
+
+- `0x1B58`: one handler literal at `b0/y.smali:35717` and one constructor literal at `b0/y.smali:81010`. The constructor is in the Inventory-selection method `x()`, with the selected `Z/l` as payload.
+- `0x1B59`: one literal at `b0/y.smali:36064`, inside listener method `e(int,Object)` only. The handler expects a `Z/l`, removes it from primary Give vector `d0`, and sends /4.
+- `0x1B5A`: handler literal at `b0/y.smali:36139` and constructor literal at `b0/y.smali:54481`. The constructor is in the D13 ready/confirm popup path.
+
+The D13 Inventory menu construction in `b0/y.x()` creates 0x1B58; the D13 ready/confirm popup in `b0/y.o1()` creates 0x1B5A. The D13 row/input branch also creates other state-specific callbacks, but this pass found no 0x1B59 constructor there, no 0x1B58→0x1B59 arithmetic derivation, and no separate D13-local callback object carrying 0x1B59. Generic callback forwarding/copying exists elsewhere in the app, but no concrete chain from those generic paths to a D13 0x1B59 payload was established.
+
+**Disposition:** retain 0x1B59 as a handler-only branch with no demonstrated normal user-facing trigger. This does not prove that the branch is impossible at runtime; it means the complete D13 local construction paths reviewed here do not expose it. Reopen only if a concrete runtime or data-driven callback source is found.
