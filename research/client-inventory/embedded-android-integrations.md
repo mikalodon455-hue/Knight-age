@@ -221,3 +221,18 @@ The `G/` directory is also mixed-use. In addition to Google Play Services classe
 - Both classes have additional mode-specific branches. Do not label the whole class or package as game code solely because one mode is used by the game, and do not label it pure GMS solely because other modes reference Google APIs.
 
 This is another reason to classify the DEX by exact constructor, mode and method path rather than package prefix alone.
+
+
+### Handshake ordering and stored-credential login
+
+The connection worker and packet parser establish this static sequence:
+
+1. `G/i` reads an inbound frame. If its outer opcode is `-0x1b` (decimal -27), it consumes it as the special handshake rather than passing it to `La0/a.n()`.
+2. `G/i.a(LY/a;)` reads a key length, reads that many key bytes into `g0/b.n`, cumulatively XORs each subsequent byte with the preceding byte, and sets `g0/b.m=true`. It then reads a UTF host string and integer port into `LH/g.d` / `LH/g.e`; if the reconnect flag is set and the current connection is inactive, it calls `g0/b.f(port, host)`.
+3. After the handshake, ordinary inbound packets reach `La0/a.n()`, which calls `M/a.V(packet)`. The `M/a.V` branch for outer opcode `-0x66` (decimal -102) reads a subcommand byte; when it equals 1, the client reads stored `acc` and `pass` and calls `La0/b.V(acc, pass, 0)`.
+4. `La0/b.V()` constructs outer message opcode `-0x1d` (decimal -29), writes subcommand byte 0, then UTF account, UTF password, UTF version `2.5.0`, and trailing byte 0. It queues the message through `g0/b.j()`.
+5. The outgoing writer `g0/b.a(LY/a;)` checks `g0/b.m`. When true, it transforms both frame-length bytes and every payload byte using the key array via `g0/b.k(byte)` before writing. The inbound reader applies the corresponding inverse transform.
+
+The game connection is created with `java.net.Socket(host, port)`; no `SSLSocket` or TLS wrapper was found in the game transport path. The post-handshake transform is a custom cyclic XOR stream transform, not TLS and not evidence of modern cryptographic protection. Thus the login packet is not written as raw plaintext after the handshake, but its protection is this custom XOR mechanism; do not describe it as secure encryption.
+
+This sequence also establishes that the saved credentials are sent only after the server handshake path and a subsequent server login command, rather than automatically at the instant the TCP socket is created.
