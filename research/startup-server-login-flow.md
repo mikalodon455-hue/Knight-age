@@ -337,7 +337,7 @@ The sequence is a static call-path synthesis. Exact temporal ordering between th
 - What does `LM/a.l` represent, and when is it populated?
 - What are the exact meanings of the optional per-server flags `b0/E.t/u`?
 - What are the exact meanings of the four `b0/l.d2/e2/f2/g2` bytes and the discarded fifth byte in outer `-28/4`?
-- Whether existing characters are selected through a separate list or are sent directly in the map snapshot; character creation is confirmed via outer 2 → b0/j → outer -28/subcommand 2.
+- Whether existing characters are selected through a separate list or through the generic outer -125 prompt; character creation is confirmed via outer 2 → b0/j → outer -28/subcommand 2.
 - Whether outer -28/subcommand 10 is always the first world-entry snapshot or is also reused for map changes; runtime order is not yet confirmed.
 - Which server response/error path handles rejected credentials, expired token, blocked server, maintenance, version mismatch or banned account?
 - Which failure responses correspond to bad credentials, expired token, blocked server, maintenance, version mismatch or banned account?
