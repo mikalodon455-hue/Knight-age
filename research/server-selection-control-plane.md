@@ -21227,6 +21227,21 @@ The three string tabs `Pesan`, `Teman`, and `Musuh` belong to states 8, 11, and 
 Exact excerpts and hashes: `research/evidence/section-24/d8-private-message-inbox-smali.md`.
 
 
+### 458.8. D8 entry/refresh call sites and 0x2C directionality
+
+The original decoded tree contains three direct callers of `b0/y.h1()` (D=8 initializer):
+
+- `b0/y.o1()` at line 53242: a main-controller selection branch initializes D=8 and then prepares its `h0/b` text-input component.
+- `b0/l.h()` at line 33947: under pending flag slot `Lf0/a.y[11]`, with no active `b0/l.v` and an F2 current message whose sender entity exists, it calls `h1()` and `n1()`, clears that flag slot, and invokes `Lf0/a.d()`. The flag's domain meaning is not independently named.
+- `b0/q.d()` at line 1117: when the F2 queue's `n` counter decrements to zero, it calls `h1()` and `n1()`. This is a local timer-driven reset/refresh path, not a packet acknowledgment.
+
+By contrast, the inbound 0x5C private-message handler calls `P()` only if the primary controller is already active in D=8; it refreshes geometry without reinitializing/opening the screen.
+
+**Directional opcode collision:** outer 0x2C is used client→server by general chat as a single modified-UTF string (`b0/l.b`), while server→client the parser reads int32 peer ID + modified-UTF and appends to that peer's `Z/j` history (`a0/a.n :cond_1a9`). These are different directional schemas; no ACK/echo correlation is proven. Private direct-message sending remains outer -72 with int32 peer ID + modified-UTF, and no inbound -72 handler was found.
+
+Exact call-site/source hashes and expanded evidence: `research/evidence/section-24/d8-private-message-inbox-smali.md` §8.
+
+
 ## 459. D=4 “Peta”: local world-map viewer and quest/search marker
 
 ### 459.1. Main-menu entry and state initializer
