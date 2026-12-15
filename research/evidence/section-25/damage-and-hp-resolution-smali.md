@@ -34,8 +34,8 @@ In the skill path, `K` is the resource counter checked against skill costs. In t
 Source: `a0/a.smali`, packed-switch branches `:pswitch_58` and `:pswitch_59` (outer -10 and -11; around lines 39940–40210).
 
 - **Outer -10:** reads an attack-actor index into the world actor vector, a player entity ID, a long representing the new player HP, and a long representing the new resource value. The parser derives the HP delta as current `L - receivedHP`, stores that delta on the attack actor's `E` field, and writes the received resource value into the player's `K`.
-- If the attack actor is already in its hit/impact state (`Y`), the parser calls `player.z(delta, 0, false, true)` immediately. Otherwise it calls `actor.z(player)`, which binds the target and lets the actor's update/animation path apply the stored amount later.
-- **Outer -11:** reads an attack-actor index and two long deltas. If the actor is already at impact, it calls `player.z(hpDelta, resourceDelta, false, true)`; otherwise it stores the values in the actor's `E/F` fields and binds the player target for deferred application.
+- If the actor's `Y` gate is true, the parser calls `player.z(delta, 0, false, true)` immediately. Otherwise it calls `actor.z(player)`, which binds the target and lets the actor's update/state path apply the stored amount later. `Y` is not established as an impact-frame flag.
+- **Outer -11:** reads an attack-actor index and two long deltas. If the actor's `Y` gate is true, it calls `player.z(hpDelta, resourceDelta, false, true)`; otherwise it stores the values in the actor's `E/F` fields and binds the player target for deferred application. `Y` is an immediate/deferred gate, not a proven impact-frame label.
 
 This is not a local damage formula: the -10 branch derives a delta from a received new-HP value, while the -11 branch consumes received deltas.
 
@@ -43,14 +43,14 @@ This is not a local damage formula: the -10 branch derives a delta from a receiv
 
 Source: `a0/a.smali:29594–30724`, `:pswitch_2b`, mode 2.
 
-The packet identifies an actor player and a target player, then supplies two long fields. The client resolves the actor's current `F0` attack object. If that object is already in its impact state, the target player receives `z(damage, 0, false, true)`; otherwise the damage amount is stored on the attack object and `actorObject.z(targetPlayer)` schedules it through the actor's animation state. The second long is consumed by this branch but is not used in the observed damage application.
+The packet identifies an actor player and a target player, then supplies two long fields. The client resolves the actor's current `F0` attack object. If that object has `Y=true`, the target player receives `z(firstLong, 0, false, true)`; otherwise the first long is stored on the attack object and `actorObject.z(targetPlayer)` binds the target for deferred state/frame processing. The second long is consumed but unused in this branch. `Y` is not a proven impact-frame label. The second long is consumed by this branch but is not used in the observed damage application.
 
 ### Actor timing
 
 Source: `b0/u.smali:1606–4594`, `4717–5413`, and `9204–9355`.
 
 - `b0/u.z(player)` binds the player as target, sets the actor's target flag, and enters its attack state.
-- The generic actor update methods `D()` / `F()` consume the stored `E/F` values at their impact-state transition and call the player's `z(...)` sink.
+- The generic actor update methods `D()` / `F()` consume stored `E/F` values at their own state/frame gates and call the player's `z(...)` sink. The `Y` boolean is used by parser branches to choose immediate versus deferred handling; it should not be renamed as the impact frame itself.
 - The actor's `E/F` long fields are written by inbound parser paths; the original Smali search found no separate local damage-formula writer for those fields.
 
 Thus packet arrival and HP mutation need not occur in the same frame: the client can defer the received amount until the actor animation reaches its impact state.
