@@ -30,6 +30,8 @@ This note inventories external web navigation found in the original decoded Smal
 4. `Z/Y.a(B)`, `Z/S.b()` and `Z/Q.b()` include password-recovery URLs in displayed strings. Do not claim these are clickable until the UI event/click handling is confirmed.
 5. The shared helper also has variable-URL callsites:
 - `m/b.e(eventId, value)` opens the supplied string when `eventId == 1000`.
+- `b0/B.e(eventId, value)` opens the supplied string when `eventId == 1000` (direct equality branch at `b0/B.smali:1498`).
+- `h0/d.e(eventId, value)` opens the supplied string when `eventId == 1000` (first entry of its packed switch at `h0/d.smali:3140`).
 - `f0/a.e(eventId, value)` opens the supplied string when `eventId == 0x22B1` (sparse-switch entry at `f0/a.smali:15307`).
 Both classes implement the shared `Z/i` callback interface; `Z/c` dispatches that interface. The origin of the URL string at these event IDs has not yet been traced. This literal-only inventory is not a complete inventory of all browser destinations.
 
@@ -54,6 +56,8 @@ These three paths must not be conflated when documenting server communication or
 | Callback | Event ID | Value type | Confirmed action | Open question |
 |---|---:|---|---|---|
 | `m/b.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`. | Which UI/packet producer supplies the string? |
+| `b0/B.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`. | Which account/settings UI producer supplies the string? |
+| `h0/d.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`, then returns to the login form flow. | Which login UI producer supplies the string? |
 | `f0/a.e(int,Object)` | 8881 (`0x22B1`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`, then clears a controller reference. | Which UI/packet producer supplies the string, and can it be server-controlled? |
 
 The event IDs are local callback dispatch values, not outer TCP opcodes. Do not list them as server packet IDs without tracing the callback producer.
