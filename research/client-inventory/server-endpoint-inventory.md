@@ -127,10 +127,11 @@ Two first-party parser methods update the server list from packet data:
 - If the byte equals 2, reads a UTF server-list string.
 - Stores it in `b0/E.v`, appends the two local/private entries through `M/a.b()`, and parses/caches it through `b0/E.m(String)`.
 - Reads one additional byte and sets `a0/a.e=true`.
-- This method is called from `a0/a.n()`; the outer packet opcode is not assigned in this note.
+- This method is called from `a0/a.n()` when the inbound outer opcode is `-0x1d` (decimal -29). In this direction, subcommand byte 2 means server-list refresh; this is distinct from the client-to-server login message using the same outer opcode with subcommand byte 0.
 
-### `a0/a.r(byte, LY/a;)` when the supplied byte is `0x7F`
+### `a0/a.r(byte, LY/a;)` from outer opcode `0x18`, subcommand `0x7F`
 
+- The outer opcode `0x18` dispatches to `a0/a.y()`, which reads the subcommand byte; value `0x7F` calls `a0/a.r(0x7F, packet)`.
 - Calls `f0/a.j()` before parsing.
 - Reads a UTF server-list string, stores it in `b0/E.v`, appends the local/private entries and parses it through `b0/E.m(String)`.
 - Reads a signed-byte metadata count and allocates parallel `b0/E.q[]` and `b0/E.r[]` arrays.
