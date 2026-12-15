@@ -85,11 +85,17 @@ Lifecycle caution: `g0/e.surfaceDestroyed()` sets the static `g0/e.f` flag false
 | `b0/E` | Server list/configuration and selected endpoint state; writes chosen host/port into `LH/g.b/c` and selects server-specific client configuration. | `b0/E.smali`; see [startup-server-login-flow.md](startup-server-login-flow.md). |
 | `b0/F`, `b0/G` | Region/server-type selector and startup-logo state machine; `b0/G` loads `NRlink3` and restores `svselect`. | `b0/F.smali`, `b0/G.smali`; see startup flow. |
 | `b0/j` | Character-creation screen; validates a 5–15 character name and sends outer `-28`/subcommand `2` with name and two mapped selection bytes. | `b0/j.smali`; activated by inbound outer type `2` in `a0/a.n`; see startup flow. |
+| `b0/B` | Account/profile form; server opens it with outer `0x2a` + mode byte, client replies with nine UTF values. | `b0/B.smali`, `M/a.smali`; see [ui-screen-and-account-flows.md](ui-screen-and-account-flows.md). |
+| `b0/g` | Generic server-driven list/input prompt; outer `-125` carries title, count and item labels/state bytes; reply is count + UTF values. Possible existing-character selector, not proven. | `b0/g.smali`, `M/a.smali`, `a0/b.smali`; see UI/account flow doc. |
+| `b0/A`, `b0/D` | Radar and world-map UI panels, respectively. | `b0/A.smali`, `b0/D.smali`; callers and full activation graph pending. |
+| `b0/K`, `b0/i` | Vehicle/ship panel candidate and animated interactive panel; exact controls/semantics pending. | `b0/K.smali`, `b0/i.smali`, `b0/h.smali`. |
+| `b0/v`, `b0/f` | External links surface and minimal/abstract screen subclass. | `b0/v.smali`, `b0/f.smali`. |
 | `Z/Q`, `Z/S` | Vietnamese/English localization tables, including character-name labels and validation messages. | `Z/Q.smali`, `Z/S.smali`.
 | `H/g` | Shared connection/config callback holder: default host `112.213.94.23`, default port `0x386d` (14445), negotiation response fields, engine reference, finish/open-URL helpers. | Defaults are overwritten by server selection in `b0/E`; do not assume the default endpoint is always selected. |
 | `b0/l` | Central world/model manager, including actor collections and world update methods. | `b0/l.smali`; see existing world/actor sections. |
 | `b0/e`, `b0/u` and subclasses | Player/mob entity and actor state/update families; combat/HP behavior is being documented by IA_Buenita in separate sections. | Do not duplicate the active combat reservation. |
-| `m/*` | Includes timed effect/projectile object families used in world update/draw paths. | Specific projectile/effect path documented in section 25; full group inventory pending. |
+| `m/*` | Includes timed effect/projectile object families used in world update/draw paths; distinct from the skill projectile class Z/E and the b0/d effectdata wrapper. | Specific projectile/effect path documented in section 25; full group inventory pending. |
+| `Z/E` | Skill-projectile visual class stored in the per-entity b0/e.z2 slot (cross-referenced from IA_Buenita's combat trace); distinct from m/* and b0/d. | Z/E.smali and b0/e.z2; see IA_Buenita's combat/protocol notes.
 | `M/a`, `h0/c`, `d0/a` | App-private resource/cache access, packaged asset decoding and bitmap wrapper/loading. | See `resource-resolution-and-private-cache.md`. |
 | `La0/b` | Shared generic collection/context helper used across engine, UI and resource paths; also carries the global display scale field `h`. | Multiple roles are evident; its full method contract remains to be mapped. |
 | `LZ/M` | Canvas/drawing context wrapper used by the SurfaceView renderer. | Confirmed in `g0/e.onDraw`; remaining graphics helpers need tracing. |
@@ -248,4 +254,4 @@ This outline is a dependency map, not a fully proven chronological startup trace
 
 ## Related end-to-end startup trace
 
-See [startup-server-login-flow.md](startup-server-login-flow.md) for the boot gate, cached/built-in server-list formats, server selection, primary and secondary TCP channel setup, manual and token-based login packet layouts, token refresh, and first post-login initialization packet.
+See [startup-server-login-flow.md](startup-server-login-flow.md) for the boot gate, cached/built-in server-list formats, server selection, primary and secondary TCP channel setup, manual and token-based login packet layouts, token refresh, character creation and first map snapshot. See [ui-screen-and-account-flows.md](ui-screen-and-account-flows.md) for the full h0/k subclass inventory, account/profile form and generic server-driven list/input prompt.
