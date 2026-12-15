@@ -12,11 +12,11 @@ This note inventories external web navigation found in the original decoded Smal
 
 | URL / pattern | Smali callsite | Observed use |
 |---|---|---|
-| `http://ngocrongonline.com` | `h0/d.d(La0/b;)`, `h0/d.e(ILjava/lang/Object;)`, `b0/B.e(ILjava/lang/Object;)`, `b0/E.e(ILjava/lang/Object;)` | Login/account/menu callbacks or link dialogs open the official-looking game website. |
+| `http://ngocrongonline.com` | `h0/d.d(La0/b;)`, `h0/d.e(ILjava/lang/Object;)`, `b0/B.e(ILjava/lang/Object;)`, `b0/E.e(ILjava/lang/Object;)` | Login/account/menu callbacks or link dialogs open a game website URL. |
 | `http://ngocrongonline.com/` | `h0/d.e(...)`, `b0/E.e(...)`, `b0/v.f()` | Same site with trailing slash; `b0/v` selects a destination based on `LZ/Y.r5`. |
 | `http://dragonball.indonaga.com/` | `b0/v.f()` | Region/variant-selected external site when `LZ/Y.r5 == 2`. |
 | `http://world.teamobi.com/games-page-0.html` | `b0/v.f()` | Region/variant-selected game listing when `LZ/Y.r5 == 1`. |
-| `http://dragonball.indonaga.com/coda/?username=` + login username | `b0/y.o1()` | Builds a code/redemption-style web URL using the username from `h0/d.h`, then opens it through `LH/g.d()` when the region/variant byte is 4. |
+| `http://dragonball.indonaga.com/coda/?username=` + login username | `b0/y.o1()` | Builds a URL with a `coda` path and appends the username from `h0/d.h`, then opens it through `LH/g.d()` when the region/variant byte is 4. The path's server-side purpose is not established. |
 | `http://ngocrongonline.com/matkhau` | Text in `Z/Y.a(B)`, `Z/S.b()`, `Z/Q.b()` | Password-recovery instructions shown as text. These occurrences are not themselves calls to the browser helper. |
 | `http://dragonball.indonaga.com` | `Z/Y.a(B)` | Static link string in a regional/menu routine; the method's exact action branch needs a closer event-level trace. |
 | `http://world.teamobi.com` | `Z/Y.a(B)` | Static link string in the same routine. |
