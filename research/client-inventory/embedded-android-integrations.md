@@ -127,3 +127,29 @@ The remaining platform-derived classes in the 580-class inventory include Androi
 | `DISABLE_KEYGUARD` | `MainActivity.onCreate()` obtains `KeyguardManager.newKeyguardLock()` and calls `disableKeyguard()`. | Direct callsite found. |
 | `com.android.vending.BILLING` | `InapV3` binds to `com.android.vending.billing.InAppBillingService.BIND`. | Direct callsite found. |
 | App-defined dynamic-receiver permission | Manifest declaration only; no matching game-specific dynamic receiver registration was established in this pass. | Registration/use still needs tracing. |
+
+
+## 8. High-confidence third-party class-family attribution
+
+The following top-level Smali families contain direct library identifiers and should be excluded from the first-party game feature count unless a first-party callsite is demonstrated:
+
+| Smali family | Evidence | Classification |
+|---|---|---|
+| `A/*` | `com.google.android.datatransport.events`, EventStoreConfig, PersistedEvent, SQLiteEventStore tables | Google DataTransport event store and dependency injection/runtime. |
+| `r/*` | `CctTransportBackend`, HTTP `POST`, backend URL/config strings, transport-context SQL | Google CCT (Clearcut/Cloud logging transport) backend. |
+| `z/*` | `Uploader`, JobInfoScheduler, ConnectivityManager, device metadata and retry SQL | DataTransport upload/scheduling implementation. |
+| `t/*` | `EventInternal`, `EncodedPayload`, `TransportContext`, `ClientMetrics` and dropped-event model fields | DataTransport event/model classes. |
+| `w/*` | `REASON_UNKNOWN`, `MESSAGE_TOO_OLD`, `CACHE_FULL`, `PAYLOAD_TOO_BIG`, `MAX_RETRIES_REACHED` | DataTransport dropped-event reason enum. |
+| `X/*`, `U/*`, `q/*` | `com.google.firebase.encoders.proto.Protobuf`, field descriptors, encoding strategies and `Encoding` | Protobuf/Firebase encoder support. |
+| `E/*`, `H/*`, `G/*` | `GoogleApiAvailability`, `GmsClient`, `IGmsServiceBroker`, Google certificate checks and API callback handlers | Google Play Services support code. |
+| `androidx/*` | AndroidX activity, lifecycle, core, saved-state and parcelization types | AndroidX support libraries. |
+| `com/android/vending/billing/*` | `IInAppBillingService`, `InapV3`, `AndroidInappBilling` | Play Billing AIDL/wrapper integration. |
+
+This attribution is based on class strings, type references and method behavior, not merely on the top-level folder name. Some obfuscated classes can be shared utility code; the table identifies the evidenced library family, not a complete dependency graph.
+
+## 9. Remaining dependency audit
+
+- Finish the complete package-by-package attribution for the remaining short top-level directories.
+- Establish which Google Play Services APIs are actually invoked by the game rather than merely packaged.
+- Trace CCT event producers and verify whether app-specific game data is ever attached to telemetry events.
+- Keep DataTransport telemetry, Play Billing and the game's own socket protocol as three distinct systems in all future documentation.
