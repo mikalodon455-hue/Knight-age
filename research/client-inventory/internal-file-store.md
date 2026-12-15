@@ -134,3 +134,14 @@ In one resource-update method, the client writes `NR_part` and `NR_skill`, then 
 - `M/a.e()` reads these values before its cleanup pass and rewrites them afterward, so the cleanup deliberately retains the saved login state.
 
 The stored password is therefore not byte-for-byte identical to the user's input if the input contained uppercase characters or surrounding whitespace; the code normalizes it to lowercase/trimmed form before saving. The file helper then writes those normalized bytes as UTF-8 without an app-layer encryption step.
+
+
+### Stored credentials to login-packet handoff
+
+The login path in `M/a.V(LY/a;)` reads the stored `acc` and `pass` strings and calls `La0/b.V(acc, pass, 0)`. That method creates a `LY/a` message with outer opcode `-0x1d` (decimal -29), writes subcommand byte `0`, then serializes:
+1. UTF account string;
+2. UTF password string;
+3. UTF client version string `2.5.0`;
+4. one trailing byte (the supplied value, 0 in this callsite).
+
+The message is queued through `g0/b.j()`. This confirms that the saved, lowercased/trimmed credentials feed the login packet. This file-store note does not determine whether the subsequent TCP frame layer encrypts or otherwise transforms the packet on the wire; that must be established from the transport/framing code.
