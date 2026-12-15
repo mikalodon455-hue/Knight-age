@@ -77,3 +77,17 @@ The patch script's local assertions pass. The original and baseline optimized ve
 5. Do not treat a successful build as proof of a playable game or a successful resource download.
 
 No runtime test has been performed yet.
+
+
+## 6. Transfer-active flag on disconnect and completion guard
+
+The static search of the original 580-file Smali tree finds only two writes to `La0/a.c`:
+
+- subcommand 2 sets it `true` before parsing the file path/length/payload;
+- subcommand 3 sets it `false` before reading/storing the final resource version and sending O(3).
+
+Other references in `M/a` read this flag and show the localized “download in progress” error rather than proceeding with the guarded operation. The existing connection-error callback `La0/a.m(Z)` does not write `La0/a.c`; the global search found no separate local reset. Therefore, if the connection fails after at least one subcommand-2 packet but before subcommand 3, the active-transfer flag can remain true until a later completion packet or process reset. The proposed frame guard prevents dispatching the truncated frame, but by itself does not clear this flag.
+
+The subcommand-3 branch also stores `ResVersion` and sends O(3) without an explicit comparison of `F` against expected file count `E`. A truncated packet rejected by the new frame guard will not increment `F`; however, if a later subcommand-3 packet is still delivered, the inspected branch does not locally reject completion on that basis. Whether the server can send such a sequence is unknown.
+
+**Do not add an unconditional reset to the frame guard yet.** The server may resume/retry a transfer, and clearing the flag on every connection transition could allow unrelated actions during an active transfer. This state needs a controlled disconnect/reconnect test or a confirmed terminal-failure transition before changing it.
