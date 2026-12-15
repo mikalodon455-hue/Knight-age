@@ -13,6 +13,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 5. [Audio subsystem](audio-subsystem.md) — MediaPlayer/SoundPool loading, all packaged sound/music metadata, playback callsites, missing-but-referenced sound IDs and effect throttling.
 6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys, downloaded resource caches and cleanup/preservation behavior.
 7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot currency checks and timed background worker; exact feature semantics remain unresolved.
+8. [Embedded server endpoints](server-endpoint-inventory.md) — default IP/DNS variants, extra local entries, dynamic list parser and selected-server connection handoff.
 
 ## Evidence and limits
 
