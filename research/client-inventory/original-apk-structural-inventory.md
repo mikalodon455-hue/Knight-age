@@ -29,6 +29,7 @@ Direct inspection of `input/game-original.apk`:
 | Decoded Smali method declarations | 2,895 |
 | Decoded Smali field declarations | 3,970 |
 | Decoded assets | 2,842 files |
+| Raw APK ZIP entries under `res/` | 124 files |
 | Decoded Android resources | 218 files |
 
 **Interpretation:** the inspected APK contains a single Dalvik bytecode file and no packaged ABI-specific native libraries. A full Smali scan found no `.method native` declarations, no `System.loadLibrary` / `Runtime.loadLibrary` calls, and no `DexClassLoader`, `PathClassLoader`, `InMemoryDexClassLoader` or `BaseDexClassLoader` use. The only `ClassLoader.loadClass()` call checks for `com.google.android.instantapps.supervisor.InstantAppsRuntime` and catches `ClassNotFoundException`; it is not evidence of downloading/loading game code. This remains a static scan and does not rule out native code supplied by the Android platform.
@@ -76,7 +77,7 @@ The manifest declares Google Play Billing Client version `7.0.0` and Google Play
 
 The original `classes.dex` header reports `class_defs_size=580`, `method_ids_size=4,083` and `field_ids_size=4,053`. This matches the 580 decoded `.smali` files in the one `smali/` tree; the 2,895 `.method` declarations and 3,970 `.field` declarations are defined-method/field declarations in decoded Smali and are not the same metric as DEX method/field ID table sizes. The REA/JADX package report in the same artifact reports `class_count=562` and `raw_class_count=562`, an 18-class undercount relative to the DEX header and Apktool output. For the DEX class-definition count, the header and decoded files agree at 580; the reason REA/JADX reports 562 remains an engine/reporting discrepancy to investigate. The top-level directory names are heavily abbreviated/obfuscated; they must not be treated as semantic package names without call-graph evidence.
 
-The REA package report also reports `resource_count=3012`, which matches the APK ZIP entry count, not the 218 decoded files under `res/`. Treat these as different measurement scopes until the REA field definition is verified.
+The raw APK ZIP contains 2,842 files under `assets/`, 124 files under `res/`, one DEX and 45 other non-directory entries (including manifest/resource-table/metadata). Apktool expands/decodes the 124 raw `res/` entries into 218 files under decoded `res/`, so those counts use different scopes. The REA package report's `resource_count=3012` matches the total APK ZIP entry count, not the number of decoded Android resources.
 
 | Top-level directory | Classes | Method declarations | Field declarations |
 |---|---:|---:|---:|
