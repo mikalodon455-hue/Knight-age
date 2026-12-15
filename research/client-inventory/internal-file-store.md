@@ -157,3 +157,8 @@ The message is queued through `g0/b.j()`. This confirms that the saved, lowercas
 - `a0/a` has a response/clear path that writes an empty string to the current `userAo{index}` key.
 
 This is separate from the global `acc` and `pass` keys. The dynamic suffix is the selected server index, so the client maintains a per-server username alongside the global remembered credentials.
+
+
+### `fake` marker behavior
+
+`b0/e.M0()` writes the literal string `aa` under key `fake` when `Lb0/e.q0.c > 10`. In `MainActivity.onCreate()`, when `clienttype == 7`, the app reads `fake`; if the file is absent/unreadable it loads `/mainImage/wait.png`. If a value is returned, the code compares the returned String object to the literal empty string using reference equality (`if-ne`), not `String.equals()`. Since `LM/a.E()` constructs a new UTF-8 String from file bytes, that comparison is normally true even if the contents are empty. This makes the branch behave primarily like a presence check rather than a reliable content comparison. The exact product meaning of this marker remains unknown.
