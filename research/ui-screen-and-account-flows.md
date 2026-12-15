@@ -143,11 +143,15 @@ The class accesses /mymap/, /mymap/mapTable and /mapBackGround/. This is a separ
 
 ### 5.3 Vehicle panel: b0/K
 
-The class references myTexture2dfutherShip.png and taungam.png, and has state updated from network-driven code. This strongly suggests a ship/submarine or vehicle surface, but the precise controls and the corresponding server messages have not yet been established.
+The class references myTexture2dfutherShip.png and taungam.png. Incoming outer -105 (0x97) in M/a.V resets its o field, reads a short into p, records currentTimeMillis into q, reads a byte into h, and calls b0/K.f(). This confirms a server-driven state update/activation. The exact meanings of p and h, and the precise controls, remain unresolved.
 
-### 5.4 Animated panel: b0/i
+### 5.4 Animated marker/selection panel: b0/i
 
-The class stores an array of b0/b records, uses /e/e_0.png, e_1.png, e_2.png, nut2.png, nut3.png, and starts an animation helper thread b0/h. Its precise user-facing function is unresolved. It must not be called an emote, skill or target menu until the caller and event semantics are traced.
+The class stores b0/b records associated with b0/e entities, draws markers using b0/J.C and text via h0/h.b, uses /e/e_0.png, e_1.png, e_2.png, nut2.png and nut3.png, and has an animation helper thread b0/h. It is server-driven by incoming outer -127 (0x81), handled by M/a.U:
+- submode 0: byte count, count shorts, then byte, int, short; calls b0/i.i(shorts, byte, int, short) to initialize its layout/state;
+- submode 1: byte count, count shorts; sets b0/i.i = 3 and stores the short array in H.
+
+This confirms a server-fed world-marker/selection overlay with animated presentation, but not its exact user-facing meaning (map/party/teleport/etc.). Do not call it an emote or skill panel without further evidence.
 
 ### 5.5 Web links: b0/v
 
@@ -182,8 +186,9 @@ This graph lists confirmed activation edges and server-driven prompts. It does n
 3. Is there any separate existing-character list screen besides the generic b0/g prompt?
 4. Which menu buttons/callers activate b0/A, b0/D, b0/K, b0/i, and b0/v?
 5. What is the precise role of b0/i and its b0/h animation thread?
-6. Which exact server message updates b0/K and what are its payload fields?
-7. Why does b0/B validate the full-name-labeled h field as phone/email according to Z/Y.r5, while the phone-labeled l field is only checked for nonempty?
-8. Are the four unretained profile input objects and four empty packet placeholders intentionally legacy fields or an incomplete form?
+6. What do the short p and byte h fields mean in the outer -105 update for b0/K? 
+7. What does outer -127's marker/selection overlay represent to the user (and which menu opens it)?
+8. Why does b0/B validate the full-name-labeled h field as phone/email according to Z/Y.r5, while the phone-labeled l field is only checked for nonempty?
+9. Are the four unretained profile input objects and four empty packet placeholders intentionally legacy fields or an incomplete form?
 
 Next work should follow the generic list prompt's real login context and map the response to character creation/world entry; then continue caller tracing for the remaining world/UI panels. No APK modifications are part of this task.
