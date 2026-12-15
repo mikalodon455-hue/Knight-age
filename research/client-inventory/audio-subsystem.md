@@ -126,3 +126,13 @@ This strengthens the earlier count mismatch: some missing indices are not merely
 ### Track-index reachability check
 
 A full-tree search found only two direct `MediaPlayer.start()` instructions: `LM/a.K()` and `Z/V.b()`. The only two callsites of `LM/a.K(trackIndex, loop)` pass `trackIndex=0` and `loop=false`; `Z/V.b()` also checks, pauses and starts array index 0. `h0/c.k()` pauses array index 2, but no corresponding start call for index 2 was found. No direct start call for indices 1 or 2 was found. Thus the APK packages and prepares three music assets, but static callsites only establish playback of track 0; tracks 1 and 2 may be legacy/reserved or dynamically reached through an unobserved mechanism, and are not classified as used.
+
+
+### Default and persisted sound-enabled state
+
+- `b0/G.g()` reads `LM/a.D("isPlaySound")`.
+- `LM/a.D()` calls `LM/a.C()`, which reads the app-internal file `isPlaySound2.5.0` and returns its first byte; missing/unreadable file returns `-1`.
+- If a byte exists, `b0/G.g()` sets `Lf0/a.j1=true` only when the byte equals 1; any other value sets false. If the file is absent, the flag retains its static default false.
+- The sound toggle in `b0/y.o1()` writes the selected byte back through `LM/a.Z()` / `LM/a.Y()`.
+
+Thus sound is off by default for a fresh internal-files directory, and the persisted one-byte setting controls whether `h0/c.i()` initializes audio. This is a local file setting, not Android SharedPreferences.
