@@ -216,3 +216,8 @@ The key distinction is now explicit: `m/n` is a moving projectile that may apply
 ## Follow-up from Section 28 — special actor damage arrays traced
 
 [Section 28 evidence](evidence/section-28/special-multitarget-actor-modes.md) maps the array-bearing modes for outer 0x65/0x66 and the `b0/x` / `b0/s` consumers. These paths resolve player IDs plus long amounts, store them on actor controllers, and later call `b0/e.z` at animation-state gates. Non-array transitions and semantic mode names remain open; the observed `b0/s.l1` target/amount producer is outer 0x33.
+
+
+## Follow-up from Section 29 — non-array modes and effectdata/100 traced
+
+[Section 29 evidence](evidence/section-29/special-actor-transitions-effectdata100.md) maps the principal non-array transitions of the 0x65/0x66 controllers and the effectdata/100 consumer: outer 0x65 mode 6 initializes `b0/d.W0` (`m/f`), and `b0/d.v()` draws it. The outer 0x65 mode-4 null-array exception is also recorded. Semantic mode names and broader asset contents remain open.
