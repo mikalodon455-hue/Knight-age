@@ -113,7 +113,7 @@ The following statements are superseded or narrowed by the integrated evidence:
 
 1. **D=10 end-to-end is now covered in §8:** entry callers, request order, renderer, input/callback dispatch, dynamic -30/0x3F menu rows, local actions, and response/list lifecycle.
 2. **The -79 cross-context and -30 response-association boundaries are documented in §§8, 11 and 14**, including the distinct current-state references and conditional stale-list risks. No runtime timing claim is made.
-3. Resolve the remaining visible-path question for -86/4 only if a dynamic construction path for callback `0x1B59` can be found; the handler exists, but no constructor was found in the original 580-file Smali tree.
+3. **-86/4 / callback `0x1B59` reachability is now closed as handler-only:** the full D13 local construction paths were rechecked. `0x1B58` has its Inventory constructor, `0x1B5A` has its ready/confirm constructor, and `0x1B59` appears only in the listener handler; no D13 constructor or `0x1B58→0x1B59` derivation was found. Generic callback forwarding exists elsewhere, but no concrete chain to this D13 handler was established. Do not present /4 removal as a confirmed visible UI action; reopen only with concrete runtime/data-driven evidence.
 4. Keep server-side trade validation, finalization, and actual transaction outcome explicitly unknown until server evidence exists.
 5. Runtime-test only if a suitable test environment is available; do not convert the static conditional /7→M()→/3 path into a claimed observed runtime behavior.
 
