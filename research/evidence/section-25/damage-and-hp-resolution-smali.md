@@ -128,7 +128,7 @@ Still open:
 
 - The server-side meaning/acceptance rules for each outer opcode and submode.
 - Whether a given target-list emission is paired with one specific damage event or with a separate server simulation step.
-- The non-array transition/reset submodes and semantic labels of the 0x65/0x66 families. Their array-bearing modes and delayed damage consumers are mapped in §463. The mixed target-list event is outer -4; §462 confirms outer -112 is a separate actor/global-control handler.
+- The semantic labels and any untraced variants of the 0x65/0x66 families. Their array-bearing modes are mapped in §463; principal non-array transitions and effectdata/100 runtime use are mapped in §464. The mixed target-list event is outer -4; §462 confirms outer -112 is a separate actor/global-control handler.
 - The remaining `b0/s` mode semantics; its observed target/amount producer is now mapped to outer 0x33 in §463.
 - The remaining effect/render chain through `Lm/n.c` and effect resources.
 - Runtime verification on a live server/device. No such test is claimed here.
