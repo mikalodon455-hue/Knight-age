@@ -1422,3 +1422,16 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - `b0/d.I()` creates `m/f`, loads effectdata/100 data and image, and sets actor dimensions/state. `b0/d.v()` draws it through `m/f.a(...)`; the stored damage arrays are still applied separately by `b0/d.F()`.
 - Outer 0x65 mode 4 passes null arrays to `b0/d.J(...,4)`; that setter dereferences the null array in its mode-4 branch. `M/a.V` catches the exception, so a successful mode-4 damage operation is not demonstrated.
 - `b0/l.g()` catches exceptions in its protected actor-update segment and prints the stack trace; this is a static containment observation, not a runtime crash claim.
+
+
+### 465. Startup, selected server, secondary channel and token login
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md).
+
+- `b0/G` loads cached `NRlink3` or parses the built-in server list, restores `svselect`, and commits the selected host/port/config through `b0/E.i()` into `H/g.b/c`; the selected endpoint replaces the default fallback values.
+- Primary `g0/b.t` connects asynchronously. Its key-negotiation response supplies a second UTF host and int port; `G/i.a()` uses those values to connect `g0/b.u`. Both channel objects share the `a0/a.d()` parser singleton. The secondary service's semantic purpose remains unknown.
+- Both channels send client-info outer `-29`/subcommand `2`; inbound outer `-29`/subcommand `2` instead carries a UTF server-list string and trailing byte. Direction and payload shape must distinguish them.
+- Manual login is outer `-29`/subcommand `1` with UTF username and password, optionally followed by the server-specific `userAo{index}` token and UTF `"a"`.
+- With no saved account/token, the client requests a token using outer `-101` (UTF empty string + byte 1). The server's outer `-101` UTF token response is stored as `userAo{index}` and triggers outer `-29`/subcommand `0` (UTF token, UTF empty, UTF `"2.5.0"`, byte 1). A saved token can enter this second stage directly.
+- Outer `-28`/subcommand `4` performs the first broad post-login cache/world bootstrap. It reads four version-like bytes into `b0/l.d2/e2/f2/g2`, consumes a fifth byte, loads `NRmap`, `NRskill` and `NRitem0/1/100/101` cache families, then reads a byte count and that many longs into `b0/l.P1`. A separate character-list/create/select exchange has not yet been identified.
+- This trace is static; it does not prove server-side acceptance or the exact runtime ordering of asynchronous channel setup and UI transitions.
