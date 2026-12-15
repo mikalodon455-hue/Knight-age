@@ -106,3 +106,16 @@ The resource parser has a separate, conditional per-file pacing delay in outer -
 A full-tree search found no `Socket.setSoTimeout` call. Therefore the receive thread has no explicit Java socket read timeout in the inspected code. If a peer leaves the connection open but stops sending midway through a frame, `G/i.b()` can remain blocked in `DataInputStream.read()`; the new EOF length guard only handles an actual EOF/closed connection, not a still-open stalled stream. Any read-timeout/watchdog change should be a separate candidate after measuring the real stall behavior, not bundled into the frame-length guard.
 
 **Interpretation:** the observed client has three distinct mechanisms, not one shared timeout: (1) a 20-second connection-setup watchdog, (2) a conditional per-file sleep in resource processing, and (3) a blocking socket read with no explicit `SO_TIMEOUT`. Which one matches the user's device symptom still requires runtime timestamps/logs.
+
+
+## 8. EOF guard exception path and socket cleanup
+
+A final control-flow check confirms the proposed `EOFException` is handled by the existing receive-thread lifecycle rather than escaping as an uncaught thread failure:
+
+- In `G/i.run()` (reader mode), the call to `G/i.b()` is inside the outer `try` region whose `catch_5` handles `Exception`. The inner `catch_4` is narrower and only wraps packet-specific processing after a `LY/a` object has been returned; an exception thrown by `b()` goes directly to `catch_5`.
+- `catch_5` proceeds to the existing connection teardown path. When the connection object remains present, it eventually calls `Lg0/b.c()`.
+- `Lg0/b.c()` clears the connection flags `e` and `f`, closes the underlying socket, nulls the socket wrapper, and closes the data streams in its existing cleanup path.
+
+Therefore, on actual EOF before the declared frame length, the candidate guard rejects the packet, enters the normal reader-thread connection-failure cleanup, and does not dispatch the malformed `LY/a` to `a0/a.n()`.
+
+This does **not** solve the separate live-stall case: if the peer keeps the socket open and never supplies more bytes, `read()` can remain blocked and no EOFException is produced. It also does not reset resource-transfer flag `La0/a.c`; that state question remains separately documented in §6 and requires reconnect/runtime validation.
