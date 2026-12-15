@@ -96,3 +96,16 @@ These exceptions mean a package-prefix filter can incorrectly remove game transp
 | `V(packet)` | Handles selected server responses, including per-server username storage and saved-credential auto-login branches. |
 
 This class explains why a class-level call graph alone can be misleading: a single hub contains persistence, server selection, audio, telemetry-string decoding and login orchestration. Use the subsystem documents for the detailed behavior of each method family.
+
+
+### `b0/E` server-selection method family
+
+`b0/E` is another central first-party class:
+- Constructor selects the client-type-dependent default IP/DNS list and appends the two local/private entries through `M/a.b()`.
+- `m(String)` parses and serializes a comma-separated server list into `NRlink3` / `NRlink_extra`.
+- `i()` applies the selected name/host/port/type fields and hands off to `f0/a.f()` for connection startup.
+- `k(index, persist)` changes the selected index and optionally persists `svselect`.
+- `j()` handles selected-server account state and the login-form/auto-login decision.
+- `n()` builds the server-selection UI and checks the per-server `userAo{index}` value.
+
+See [embedded server endpoints](server-endpoint-inventory.md) for the actual default literals and parser layout.
