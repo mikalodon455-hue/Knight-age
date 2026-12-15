@@ -153,3 +153,8 @@ This attribution is based on class strings, type references and method behavior,
 - Establish which Google Play Services APIs are actually invoked by the game rather than merely packaged.
 - Trace CCT event producers and verify whether app-specific game data is ever attached to telemetry events.
 - Keep DataTransport telemetry, Play Billing and the game's own socket protocol as three distinct systems in all future documentation.
+
+
+### Runtime permission request caveat
+
+A full Smali search found only the generic AndroidX permission helper `g/b.b(Activity, String[], int)`, called by `androidx/activity/result/b`. There is no literal `READ_PHONE_STATE` permission string or app-specific permission request call in the decoded Smali tree; the permission name appears only in the manifest. This is a static observation, not proof that the OS never grants the permission or that the telemetry path is always reached. The behavior of `getSimOperator()` when permission is absent has not been runtime-tested here, so no crash or data-collection claim is made from this alone.
