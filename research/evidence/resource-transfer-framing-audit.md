@@ -1,0 +1,79 @@
+# Resource transfer framing audit — Chú Bé Rồng Online 2.5.0
+
+## Scope and artifact identity
+
+- Target: Chú Bé Rồng Online, package `com.bluedragonss.boysss`, version 2.5.0 / versionCode 292.
+- Current successful baseline Actions run: **49393138274**; artifact: **16812042801**.
+- Original APK SHA-256: `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448` (matches the handoff).
+- Baseline optimized APK SHA-256: `1a52fba00927e70596ba5236a556cf5854202e8b60088402182653eb69d40b8f`.
+- Baseline artifact comparison: 580 original / 580 optimized Smali files; 571 unchanged, 9 changed, none added/removed.
+
+The untouched original APK and `decoded-original` tree remain unmodified.
+
+## 1. Outer frame reader: the truncation gap
+
+The network receive path is `G/i.b()` → `LY/a(B,[B)` → `G/i.run()` → `La0/a.n(LY/a)` for normal server packets.
+
+In `G/i.b()`:
+
+1. It reads the outer opcode byte from the socket stream.
+2. The special-opcode set includes signed **-74 / 0xB6**. These special frames use a three-byte length instead of the ordinary unsigned-short length. Each length byte is transformed when the cipher flag is active, then offset by 0x80; the assembled length is little-endian 24-bit:
+   `((third + 0x80) << 16) | ((second + 0x80) << 8) | (first + 0x80)`.
+3. It allocates a byte array of the declared length in `v2`.
+4. It reads from the socket in a loop and accumulates the actual received count in `v7`.
+5. The loop exits either when `v7 >= v2` or when `read()` returns -1. On EOF, it exits without checking `v7 == v2`.
+6. It then optionally decrypts the entire allocated array and constructs `LY/a(opcode, buffer)`, even if the buffer was only partly filled. The unread tail remains zero-filled.
+
+The constructor `LY/a(B,[B)` wraps the entire array in `ByteArrayInputStream`. Thus the downstream parser sees the zero-filled tail as available bytes. The inner `readFully` patch cannot detect a socket-level truncation that was already padded by the outer frame reader.
+
+The existing `G/i.run()` loop dispatches the resulting `LY/a` to `La0/a.n()` (except the separate -27 handshake path). Exceptions thrown while reading a frame are caught by the existing connection-state path; parser exceptions are handled separately.
+
+**Static conclusion:** the baseline frame reader can forward a short socket read as a full-length, zero-padded packet. This is a concrete client-side integrity gap, not proof that it caused the reported device failure.
+
+## 2. Outer -74 resource-transfer protocol
+
+The inbound parser's sparse-switch maps outer `-0x4A` (-74 / 0xB6) to its resource-transfer branch. That branch reads one subcommand byte:
+
+| Subcommand | Client-side parsing/action | Client response |
+|---|---|---|
+| 0 | Read server resource version; compare against local `ResVersion`; choose the existing-resource or update-screen path. | No `O()` response in this branch. |
+| 1 | Read a signed short into expected file count `b0/E.E`. | `a0/b.O(2)`. |
+| 2 | Mark resource transfer active; read UTF path, keep its final path segment, read int32 file length, allocate payload, read bytes, write/cache file, increment `F`, compute `D = F * 100 / E`. | No per-file `O()` response. |
+| 3 | Clear the active-transfer flag; read int32 resource version, store `ResVersion`, reset/reload UI/resource state. | `a0/b.O(3)`. |
+
+`a0/b.O(B)` creates an outbound packet with outer -74 and exactly one subcommand byte. The O(2) and O(3) messages are part of the observed client protocol and must not be removed or silently altered.
+
+The inspected subcommand-3 completion branch stores `ResVersion` without an explicit `F == E` check. This is a static observation; whether the server guarantees the sequence/count is a separate, unverified server-side question.
+
+## 3. What the existing download patches do — and do not do
+
+- `fix_partial_resource_reads.py` changes the inner resource payload read from `read(byte[],off,len)` to `readFully(byte[],off,len)`. This prevents silently accepting a short read **within the packet buffer**.
+- It does not close the outer frame-reader gap above: `G/i.b()` can pass a zero-padded array whose allocated length matches the header even though fewer bytes arrived from the socket.
+- `reuse_identical_downloaded_resources.py` compares the complete incoming file bytes against the existing private file before deciding whether to rewrite it.
+- `remove_resource_download_delay.py` removes the artificial per-file `Thread.sleep(J)` call from the resource branch. The completion O(3) and count O(2) responses remain in the parser.
+- `fix_resource_download_screen_state.py` resets/re-derives the `J/C` resource-presence flags on the update entry paths; the existing renderer uses those flags to choose the download/update screen.
+
+## 4. Dedicated candidate fix
+
+Branch: `fix/resource-frame-length-guard-20261214`  
+Draft PR: https://github.com/mikalodon455-hue/Knight-age/pull/3
+
+The candidate patch adds one check in `G/i.b()`, immediately after the body-read loop and before decryption/dispatch:
+
+- require actual bytes read `v7` to equal declared frame length `v2`;
+- otherwise throw `EOFException`;
+- let the existing `G/i.run()` exception/connection path handle the incomplete frame.
+
+The guard applies to all frame types because every frame must satisfy its declared length. It does not modify the -74 subcommands, file payload parser, progress counters, or O(2)/O(3) responses.
+
+The patch script's local assertions pass. The original and baseline optimized versions of `G/i.smali` are byte-identical (SHA-256 `09d78d6ab6432af13fe93ba86d703d6f52eaf9d1ca84d286c8fcd87822b365ec`); `g0/b.smali` is also byte-identical (SHA-256 `1cd620e49a755c9cd6772a4cc1d5a7c7499114ce70c10e80854bc2ca8e30527e`). Therefore this gap is not already addressed by the current optimized artifact.
+
+## 5. Remaining verification
+
+1. Confirm the dedicated branch's workflow actually runs with the new patch step.
+2. Inspect the new artifact's Smali comparison: `G/i.smali` should be the additional changed file, and the new REA original/optimized method reports for `G.i.b` should be present.
+3. Verify Apktool assembly, zipalign, signature, and APK verification.
+4. Test on-device with a complete resource transfer and, if safely reproducible, a deliberately truncated frame. Confirm the existing connection recovery path is appropriate and that a valid transfer still sends O(2)/O(3) in the original order.
+5. Do not treat a successful build as proof of a playable game or a successful resource download.
+
+No runtime test has been performed yet.
