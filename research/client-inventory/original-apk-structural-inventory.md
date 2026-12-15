@@ -150,6 +150,8 @@ The raw APK ZIP contains 2,842 files under `assets/`, 124 files under `res/`, on
 
 The `androidx/` subtree is also not a pure library boundary: `androidx/activity/a` is a dual-use Runnable with one AndroidX ActivityResult constructor and another constructor used by `g0/b` to create the game's TCP socket connection. Its network-mode method opens the game socket and starts the `G/m` writer and `G/i` reader threads. See [embedded Android integrations](embedded-android-integrations.md#10-mixed-use-class-inside-the-androidx-namespace-game-tcp-connect-thread). This is why package names alone are not sufficient for first-party/dependency classification.
 
+The `G/` subtree is also mixed-use: `G/m` (Runnable mode 2) is the game outbound-message queue worker and `G/i` (Runnable mode 4) is the game inbound socket-frame reader/dispatcher, even though other `G/*` classes are Google Play Services support code. See [embedded Android integrations](embedded-android-integrations.md#10-mixed-use-class-inside-the-androidx-namespace-game-tcp-connect-thread) and its mixed-use `G/` note. Package-prefix counts are not dependency boundaries.
+
 The `com/` subtree's 100 classes break down as follows:
 - `com/google/android/`: 86 classes.
 - `com/android/vending/`: 11 classes.
