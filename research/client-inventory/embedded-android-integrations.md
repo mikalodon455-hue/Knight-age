@@ -236,3 +236,8 @@ The connection worker and packet parser establish this static sequence:
 The game connection is created with `java.net.Socket(host, port)`; no `SSLSocket` or TLS wrapper was found in the game transport path. The post-handshake transform is a custom cyclic XOR stream transform, not TLS and not evidence of modern cryptographic protection. Thus the login packet is not written as raw plaintext after the handshake, but its protection is this custom XOR mechanism; do not describe it as secure encryption.
 
 This sequence establishes the **auto-login** path: stored credentials are sent after the handshake and a subsequent server opcode `-0x66` / subcommand 1. It is not the only login entry path: direct UI/account callbacks in `h0/d.e()`, `h0/d.j()`, `b0/E.j()` and `b0/E.e()` also call the same `La0/b.V()` message builder. Their exact ordering relative to the handshake depends on the surrounding connection/UI state and is not generalized here.
+
+
+### Additional mixed-use helper: `M/a`
+
+`M/a` is not a single-purpose game class or a clean third-party package. Its methods include the first-party app-private file store/audio controls documented elsewhere, but `r/a.<clinit>` also calls `M/a.F(String,String)` to interleave obfuscated strings into the CCT telemetry endpoint constants. Therefore classify `M/a` method-by-method: file persistence/audio methods are first-party game support; the string-interleave method is reused by the embedded CCT backend. The class name/package alone does not establish ownership for every method.
