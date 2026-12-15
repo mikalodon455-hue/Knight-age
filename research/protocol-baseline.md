@@ -1465,3 +1465,13 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - Static mapping matrix: `[[64,30,31],[9,29,32],[6,27,28]]`. The client maintains row/column indices 0–2; the exact user-facing meaning of each option remains unconfirmed.
 - Inbound outer type `1` reads a boolean: false reads UTF text and displays it; true clears `userAo{serverIndex}` and restores the login form. Do not label boolean true as a successful login without further evidence.
 - Existing-character selection remains unresolved; outer `-28`/subcommand `10` is the first concrete map/world snapshot identified.
+
+
+### 469. Account profile form and generic server-driven list/input prompt
+
+**Evidence:** [`research/ui-screen-and-account-flows.md`](ui-screen-and-account-flows.md).
+
+- Incoming outer `0x2a` plus one mode byte opens `b0/B`; submit event `0x7d8` sends outer `0x2a` with nine UTF strings: contact field, full-name-labeled field, birth day, four empty placeholders, birth year, birth month. The active UI draws five retained fields; four extra constructor-created input objects are not stored/drawn/submitted.
+- The profile validator has a code-observed label mismatch: it applies `Z/Y.r5` email/phone validation to field `h` (labelled full name), while field `l` (labelled phone) is only checked nonempty. Do not silently swap the fields.
+- Incoming outer `-125` (`0x83`) opens generic `b0/g`: UTF title, byte count, then repeated UTF label + byte state. It may show a list or a single text prompt depending on `LM/a.m` and count. Client reply is outer `-125`, byte count, repeated UTF selected/entered values.
+- This generic prompt is a candidate existing-character selector only when the server supplies a matching title/options; the APK does not hard-code that meaning.
