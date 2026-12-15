@@ -1445,3 +1445,12 @@ REA #37's Smali reveals that `NR_effect` is a structured table: signed-short gro
 - `a0/a.g` reads local-player position fields, a count of `Z/X` map records and a count of `b0/u` world-entity records. It creates `b0/d` for records with `C==0x46`; the effectdata selector is the actor's `b0/u.G` (second int constructor argument), not the entity-loop index (first int argument).
 - The end of `a0/a.g` updates `b0/J.u` and map state, calls `f0/a.g()`/ `f0/a.j()`, sets `b0/E.y`, and returns to the outer handler.
 - This is the first concrete server-fed map/scene snapshot found. It may also serve map transitions; whether it is always the first packet after login and whether a separate character-selection flow exists remain open.
+
+
+### 467. Server-triggered credential reauthentication
+
+**Evidence:** [`research/startup-server-login-flow.md`](startup-server-login-flow.md), section 4.4.
+
+- Incoming outer `-102` is handled by `LM/a.V`; it reads one byte. Value 0 returns without a request; value 1 clears the local token-login flag and reads saved `acc`/`pass`.
+- For value 1, the client sends outer `-29`/subcommand `0`: UTF account, UTF password, UTF `"2.5.0"`, byte 0.
+- Therefore `-29/0` is a shared request subcommand with at least two payload modes: token + empty string + version + byte 1; or account + password + version + byte 0. The reason the server asks for reauthentication is not inferable from client code alone.
