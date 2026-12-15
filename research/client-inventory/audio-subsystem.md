@@ -61,7 +61,7 @@ No byte-identical duplicate sound files were found in this directory.
 - Allocates a three-element `MediaPlayer[]` in `LM/a.g`.
 - For music indices 0, 1 and 2, attempts `AssetManager.openFd("music/" + index + ".mp3")`; if that fails, tries the same path with `.wav`.
 - Uses the `AssetFileDescriptor` file descriptor, start offset and length with `MediaPlayer.setDataSource(fd, offset, length)`, then calls `prepare()`.
-- Allocates 39 `SoundPool` instances and a 39-element sample-ID array in `LM/a.h` and `LM/a.i`.
+- Allocates 39 `SoundPool` instances using constructor arguments `(1, 3, 0)` (one max stream per pool, stream type 3, quality 0) and a 39-element sample-ID array in `LM/a.h` and `LM/a.i`.
 - For sound indices 0 through 38, tries `sound/{index}.wav`, then `sound/{index}.mp3`. If both paths fail with an I/O error, stores sample ID `-1` for that index.
 - Registers `g0/c` as `OnLoadCompleteListener`; its callback is currently empty.
 
@@ -76,8 +76,9 @@ No byte-identical duplicate sound files were found in this directory.
 
 - `b0/G.g()` calls `h0/c.i()` when the game sound-enabled flag `Lf0/a.j1` is true, then updates the associated audio/menu state.
 - `b0/y.o1()` contains the user-facing sound toggle path. Turning sound on calls `h0/c.i()` and persists the `isPlaySound` setting. Turning it off pauses/releases MediaPlayers, clears the SoundPool/MediaPlayer arrays and persists the disabled setting.
-- `Z/V` reads/writes the shared `LM/a.g` MediaPlayer array and invokes `LM/a.K()` to switch tracks during scene/music-state transitions.
-- Several game-state methods in `b0/e` call `h0/c.k()` to pause music player index 2 during specific transitions.
+- `Z/V` reads/writes the shared `LM/a.g` MediaPlayer array and invokes `LM/a.K()` to switch tracks during scene/music-state transitions. Its update method directly pauses/starts player index 1 under its state conditions.
+- The two direct `LM/a.K()` callsites (`Z/V.<init>` and `b0/l.f`) pass track index 0 and loop flag false.
+- `h0/c.k()` pauses music player index 2; several game-state methods in `b0/e` call it during specific transitions.
 
 ## Confirmed mismatch between loader capacity and packaged files
 
@@ -89,3 +90,11 @@ The loader allocates 39 sound slots and tries IDs 0–38, but the packaged `asse
 - Trace all `LM/a.K(trackIndex, loop)` callers and determine which scenes select tracks 0/1/2.
 - Verify whether the missing IDs are intentionally reserved, legacy holes or assets expected from an external update.
 - Runtime-test playback, load failures, mute behavior and lifecycle cleanup only with the original client in a controlled environment.
+
+
+### Additional loader observations
+
+- The three music slots are separate `MediaPlayer` objects. `LM/a.K()` pauses all currently playing slots before starting the selected one, so that helper enforces one active track at a time.
+- Player index 1 is also manipulated directly by `Z/V.b()`; player index 2 is paused by `h0/c.k()`. Their complete scene/state semantics remain to be mapped.
+- Each of the 39 sound slots owns a separate `SoundPool` configured with maxStreams 1, rather than one shared pool with 39 samples. The per-index design is confirmed from the constructor loop.
+- The `SoundPool.OnLoadCompleteListener` implementation in `g0/c` is empty; no callback-driven readiness state is maintained there.
