@@ -46,7 +46,7 @@ The exact server-side meanings of modes 1 and 2 are not named by the client. The
 
 The CAPTCHA screen has two image sources:
 
-- Static local background: `Z/w.<static>` is initialized from `/mainImage/myTexture2dmobCapcha.png` through `M/a.z()`. The filename is the direct basis for identifying this UI as CAPTCHA-related.
+- Static local background: `Z/w.a` is initialized from `/mainImage/myTexture2dmobCapcha.png` through `M/a.z()`. The filename is the direct basis for identifying this UI as CAPTCHA-related.
 - Dynamic challenge image: the mode-0 byte blob is decoded into a `d0/a` image object and stored in `b0/l.j3`.
 
 The text state is separate from the image:
@@ -59,7 +59,7 @@ The client does not derive `l0` from the image or OCR the image; both arrive as 
 
 ## 3. Tap selection and outbound character packet
 
-`b0/l.Q0()` handles CAPTCHA input when `v != null` and the controller's `U()` gate permits input.
+`b0/l.h()` dispatches into `b0/l.Q0()`, which handles CAPTCHA input when `v != null` and the controller's `U()` gate permits input.
 
 For each character index in `l0`:
 1. Reset `q0[index]=0`.
@@ -80,7 +80,7 @@ Starting from `"-----"`, this shifts the remaining dash placeholders left and ac
 
 ## 4. Render and mode transitions
 
-`b0/l.m0(canvas)` is the world-screen draw path for this overlay. When `v) is non-null it:
+`b0/l.d(canvas)` reaches `b0/l.m0(canvas)`, the world-screen draw path for this overlay. When `v) is non-null it:
 - positions the challenge image relative to the local player's world `p/q` coordinates and the current map offsets `h1/i1`;
 - draws the dynamic image `j3` and the local background `Z/w.a`;
 - draws the current `r0` answer string and the selectable `l0` characters using the bitmap-font helper `h0/j`;
