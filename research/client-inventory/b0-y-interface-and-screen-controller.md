@@ -46,12 +46,9 @@ For example, `T(La0/b;)`:
 - calls `b0/l.f0(La0/b;)` to draw world-manager content in one of its branches;
 - uses the facade's image/text/primitive drawing methods extensively.
 
-In this context `La0/b` is used as a graphics/drawing context, not necessarily as a network writer. The same obfuscated class is also the outbound packet builder in the separate `a0/b` class; keep the two descriptors distinct:
-- `La0/b`: drawing/UI facade;
-- `La0/b` is not the packet class; the packet builder is `a0/b` (descriptor `La0/b;`), while drawing methods here accept the separate object descriptor `La0/b;`? 
-The actual type descriptor in these method signatures is `La0/b;`; inspect the declaration and method bodies before classifying individual calls. In this Smali namespace, `La0/b` is the network facade used by the rest of the client; its methods `P/Q/D0` and drawing methods are overloaded responsibilities. Therefore do not infer that every call to it inside a render method queues a packet.
+The parameter is the same class descriptor `La0/b;` that contains the outbound packet-builder methods documented in the TCP inventory. The class is mixed-use: it also exposes drawing-context operations such as `P()`, `Q()`, `D0(int,int)`, image/text/primitive drawing methods, and it stores a `g0/b` transport reference in its `a` field. Consequently, calls to `La0/b` from a render callback are not automatically network sends. Classify each invoked method by its body: graphics methods mutate draw state or render assets, while packet methods instantiate `LY/a` and queue it through `g0/b.j()`.
 
-The method-family split is established by its method bodies: render callbacks invoke coordinate, image, text and primitive routines; packet builders queue a `LY/a` object through `g0/b.j()`. A complete descriptor-level split of every facade method remains part of the callsite audit.
+This is an important obfuscation/architecture boundary: one facade object combines rendering and network serialization APIs. The TCP inventory's outbound opcode list covers the packet-producing methods; the UI/render call graph must keep graphics calls separate.
 
 ## 4. Direct outbound packet-builder callsites
 
