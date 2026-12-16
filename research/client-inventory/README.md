@@ -23,9 +23,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 15. [Entity model and spawn packet](entity-model-and-spawn-packet.md) — shared entity class hierarchy, opcode -5 record construction and base entity field sequence.
 16. [Entity lifecycle, movement and action updates](entity-lifecycle-movement-and-action-updates.md) — opcodes -6/-7/-8 for removal/movement/state and first-pass mapping of transient action-object opcodes -9 through -13.
 17. [Local-player movement packet](local-player-movement-packet.md) — client-to-server opcode -7, coordinate/flag payload, last-reported position cache and the distinction from inbound -7.
-18. [Skill-slot protocol and transient action-object subtypes](skill-slot-protocol-and-transient-action-subtypes.md) — KSkill/OSkill/CSkill mapping, ten-slot arrays, outbound slot serialization and concrete transient subclasses selected from b0/u records.
-19. [World-entry packet and scene initialization](world-entry-and-scene-initialization.md) — inbound opcode 2, deferred NR_part/NR_image parsing and the scene/map manager handoff.
-20. [b0/y interface and screen-controller reconnaissance](b0-y-interface-and-screen-controller.md) — UI callback interfaces, render-method family, event IDs and direct outbound packet callsites.
+18. [NR_part / NR_image deferred-load callsites](nr-part-and-image-deferred-load-callers.md) — exact callers and guards for the shared table loader, cross-referenced to the established resource and world-entry reports.
 
 ## Evidence and limits
 
