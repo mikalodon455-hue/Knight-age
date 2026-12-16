@@ -1,0 +1,52 @@
+# Original client inventory
+
+This folder contains an independent, evidence-based inventory of the original Chú Bé Rồng Online 2.5.0 APK. It is not a modification or optimization of the client.
+
+**Reference APK:** package `com.bluedragonss.boysss`, version `2.5.0` (versionCode `292`), SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`.
+
+## Documents
+
+1. [Original APK structural inventory](original-apk-structural-inventory.md) — APK/DEX/Smali counts, manifest, permissions, Smali groups, native/dynamic-loader scan and assets.
+2. [Embedded Android integrations](embedded-android-integrations.md) — Play Billing handoff, opcode 0x72, DataTransport/CCT backend and dependency boundaries.
+3. [Smali call-graph reconnaissance](original-smali-callgraph-reconnaissance.md) — class-to-class invocation graph and high-connectivity hubs.
+4. [External web navigation](external-web-navigation.md) — ACTION_VIEW helper and external URL references.
+5. [Audio subsystem](audio-subsystem.md) — music/SFX loading, callsites and missing-but-referenced sound IDs.
+6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys and cache cleanup.
+7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot checks and timed worker; exact feature semantics remain unresolved.
+8. [Embedded server endpoints](server-endpoint-inventory.md) — static endpoint variants, dynamic server-list parser, exact `NRlink3` decoder and per-server `NRlink_extra` metadata.
+9. [TCP transport, framing, handshake and opcode index](tcp-transport-framing-and-opcode-index.md) — socket lifecycle, reader/writer workers, 16-bit and special 24-bit frame lengths, rolling XOR key negotiation and outbound opcode catalog.
+10. [Map, tile-table and effect asset formats](map-tile-and-effect-asset-formats.md) — packaged map 39–41 grids, decoration records and effect sprite/frame data.
+11. [Bitmap font and image decoder](bitmap-font-and-image-decoder.md) — Vietnamese glyph repertoire, 224-glyph bitmap metadata, scale-specific atlases, TTF fallback and seven-byte image XOR transform.
+12. [Dynamic image and effect resource protocol](dynamic-image-and-effect-resource-protocol.md) — named-image/effect request and response structures with nested 32-bit blob lengths.
+13. [Account bootstrap and login flow](account-login-request-response.md) — per-server/global credential paths, opcodes -101/-102, credential packet -29 and inbound status opcode 1.
+14. [Versioned resource bundle and readiness acknowledgement](versioned-resource-bundle-and-ready-ack.md) — opcode -87 six-blob package, version equality gate, local table reload and outbound opcode -28/subcommand 13.
+15. [Entity model and spawn packet](entity-model-and-spawn-packet.md) — shared entity class hierarchy, opcode -5 record construction and base entity field sequence.
+16. [Entity lifecycle, movement and action updates](entity-lifecycle-movement-and-action-updates.md) — opcodes -6/-7/-8 for removal/movement/state and first-pass mapping of transient action-object opcodes -9 through -13.
+17. [Local-player movement packet](local-player-movement-packet.md) — client-to-server opcode -7, coordinate/flag payload, last-reported position cache and the distinction from inbound -7.
+18. [NR_part / NR_image deferred-load callsites](nr-part-and-image-deferred-load-callers.md) — exact callers and guards for the shared table loader, cross-referenced to the established resource and world-entry reports.
+19. [Game-surface frame tick](game-surface-frame-tick-f0-a.md) — frame-thread cadence, f0/a.a() update orchestration, deferred map-image requests, timed messages and active-screen hooks.
+20. [MainActivity lifecycle and Android input bridge](main-activity-lifecycle-and-input-bridge.md) — root view startup, fullscreen/display scaling, custom text-input handoff, key handling, resume restoration and destruction order.
+21. [World-entry map-cache fallback and screen transition](world-entry-map-cache-fallback-and-screen-transition.md) — original-APK cross-check of normal local-map loading, outer-10 fallback request, retained outer-`-24` packet replay through outer-`-28`/10, shared scene-tail parsing and screen activation.
+22. [Timed world-scene event object Z/u and opcode -34](timed-world-event-z-u-opcode-34.md) — deep-dive supplement to protocol-baseline sections 375–377: type-4 scene-record creation, H1 lifecycle, Z/G hit/countdown path, timed progress state, choice-menu callback chain and outbound -34/0x16 messages.
+
+## Evidence and limits
+
+- Source artifact: original analysis artifact ID `16835765677`, workflow run `49443539419`.
+- DEX class definitions: 580, verified from the DEX header and Apktool output. REA/JADX reports 562; that undercount is recorded as an unresolved tool discrepancy.
+- No APK, Smali or workflow code was changed.
+- All claims are static unless a document explicitly says otherwise. Packaged code and a reachable static callsite do not prove that a path runs in a normal session.
+- The folder is a growing inventory, not a declaration that the whole client is already understood.
+
+## Coverage still required
+
+- Complete first-party class/method map for all 580 class definitions.
+- Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
+- Full world-screen runtime: `b0/l.g()` update, `b0/l.d()` rendering, `b0/l.h()` input, and all remaining entity/effect/action subfunctions and exceptional branches. The `Z/u` timed-event branch is now documented separately; it does not close the world runtime.
+- Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
+- Full callsite map for dynamic audio IDs and complete music scene/state semantics.
+- Remaining custom binary asset formats and all effect variants with loader schemas.
+- Full semantic mapping of entity/action fields and all inbound/outbound opcode payloads.
+- Full movement input timing/rate rules and all client-to-server gameplay actions.
+- Runtime verification of static hypotheses using the original client, where possible.
+
+Use the original APK hash above when comparing any evidence. Do not mix the original APK with the optimized test APK or infer runtime behavior from the optimized artifact.
