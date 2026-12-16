@@ -31,6 +31,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 23. [World-surface touch routing, target selection and click-to-move](world-touch-target-selection-and-click-movement.md) — b0/n target interface, registry priority, b0/u eligibility, Z/G and b0/q hit tests, Z/X zone callbacks, Z/y waypoint creation, map-bit collision correction and the existing -7 movement sender.
 24. [Entity effect sprite-group lookup: h2 and outer -63](entity-effect-sprite-group-opcode-minus-63.md) — original-APK deep dive extending protocol-baseline sections 183–185: lazy h2 lookup, -63 request/response, La/b.g cache, b0/e.d0 frame selection and separation from -66 effectdata / -62 pending assets.
 25. [Item/appearance catalogue and pending sprite-group loader: -47/-46/-62](item-catalogue-pending-assets-opcodes-minus-47-minus-46-minus-62.md) — original-APK completion of protocol-baseline sections 251–255: La/a catalogue records, La/b pending vector, exact -62 response parser, lazy icon requests and b0/I loading/preview overlay.
+26. [Data-driven effect instance lifecycle and world render](data-driven-effect-instance-lifecycle-and-world-render.md) — supplement to the effect asset/protocol reports: m/e instance constructors, m/f definition cache, global m/c layer pass, entity V3/P1/Q1 updates, six update modes, frame rendering, cleanup and h2 effect attachment.
 
 ## Evidence and limits
 
