@@ -33,7 +33,7 @@ This note inventories external web navigation found in the original decoded Smal
 - `b0/B.e(eventId, value)` opens the supplied string when `eventId == 1000` (direct equality branch at `b0/B.smali:1498`).
 - `h0/d.e(eventId, value)` opens the supplied string when `eventId == 1000` (first entry of its packed switch at `h0/d.smali:3140`).
 - `f0/a.e(eventId, value)` opens the supplied string when `eventId == 0x22B1` (sparse-switch entry at `f0/a.smali:15307`).
-Both classes implement the shared `Z/i` callback interface; `Z/c` dispatches that interface. The origin of the URL string at these event IDs has not yet been traced. This literal-only inventory is not a complete inventory of all browser destinations.
+Both classes implement the shared `Z/i` callback interface; `Z/c` dispatches that interface. The origin of the `m/b` URL is now traced: inbound outer `-70` (`0xBA`) mode 1 reads two UTF strings; the first is passed as the event-1000 value and the second is the visible button label. The `f0/a` callback 8881 (`0x22B1`) origin remains unresolved. This literal-only inventory is not a complete inventory of all browser destinations.
 
 ## Separation from network transport
 
@@ -45,7 +45,7 @@ These three paths must not be conflated when documenting server communication or
 
 ## Remaining checks
 
-- Trace the source of the variable URL passed from `m/b` and `f0/a`.
+- Trace the source of the variable URL passed from `f0/a` callback 8881 (`0x22B1`).
 - Verify which account/login UI event opens the recovery/help link and whether it is actually clickable.
 - Determine whether the external sites redirect to HTTPS in current production, without treating that as a property of the APK.
 - Confirm whether the coda endpoint is still active; static code alone does not establish server availability or redemption semantics.
@@ -55,7 +55,7 @@ These three paths must not be conflated when documenting server communication or
 
 | Callback | Event ID | Value type | Confirmed action | Open question |
 |---|---:|---|---|---|
-| `m/b.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`. | Which UI/packet producer supplies the string? |
+| `m/b.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`, then finishes the Activity and resets the UI. | Resolved: outer -70 mode 1 supplies first UTF as URL value and second UTF as button label. |
 | `b0/B.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`. | Which account/settings UI producer supplies the string? |
 | `h0/d.e(int,Object)` | 1000 (`0x3E8`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`, then returns to the login form flow. | Which login UI producer supplies the string? |
 | `f0/a.e(int,Object)` | 8881 (`0x22B1`) | Casts `Object` to `String` | Opens the supplied URL through `LH/g.d()`, then clears a controller reference. | Which UI/packet producer supplies the string, and can it be server-controlled? |
