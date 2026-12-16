@@ -7,12 +7,14 @@ Evidence: direct static inspection of the original decoded Smali.
 ## Prior-document reconciliation
 
 This report follows, rather than duplicates, the existing resource and entity work:
+- `protocol-baseline.md` sections 49–50 and 187 already summarize the NR_dart schema and m/n projectile path, but explicitly label the underlying REA #38 source as the optimized APK. This report independently cross-checks the same path against the original APK hash above and adds the exact target callback, sentinel branches, audio and render/particle path. It is an original-APK validation supplement, not a claim that the concept was undocumented.
+- `protocol-baseline.md` section 189 separately describes the entity-owned `Z/E` NR_dart consumer. That is a different consumer/lifecycle from the global `m/n` object documented here and remains a separate cross-check target.
 - `versioned-resource-bundle-and-ready-ack.md` sections 1–2: outer -87 writes `NR_dart` and the version gate invokes `b0/l.w0()`.
 - `nr-effect-transient-frame-animations-m-o-m-g.md`: `m/n` can spawn `m/o` impact animations, whose NR_effect frame table and lifecycle are documented there.
 - `entity-lifecycle-movement-and-action-updates.md`: documents transient action-object opcodes and the broader `b0/u` model, but not the complete `m/n) projectile flight.
 - `audio-subsystem.md`: identifies the relevant packaged sound IDs and the generic playback path.
 
-The projectile's main sprite/trail definitions come from `NR_dart`, not `NR_effect`. Its impact visuals may then use `m/o` and `NR_effect`. These are connected but distinct resource formats.
+The projectile's main sprite/trail definitions come from `NR_dart`, not `NR_effect`. Its impact visuals may then use `m/o` and `NR_effect`. These are connected but distinct resource formats. Also keep this global `m/n` projectile distinct from the separate entity-owned `Z/E` path that consumes the same `NR_dart` table (protocol-baseline section 189).
 
 ## 1. Resource pipeline: NR_dart → Z/d[]
 
