@@ -87,7 +87,7 @@ It then reads that many payload bytes and applies the rolling XOR transform if c
 
 ## 4. Outbound outer-opcode builder index
 
-The following opcode values are directly established from `new LY/a(opcode)` in `a0/b`. Method signatures are kept because semantic names are not established for every obfuscated method. Payload column lists DataOutputStream write calls in source order; it does not yet annotate every argument's semantic meaning.
+The following opcode values are directly established from `new LY/a(opcode)` in `a0/b`. Method signatures are kept because semantic names are not established for every obfuscated method. The payload column is a first-pass list of primitive write calls; where a builder has conditional branches, the table is not a single fixed sequence. The movement builder `i()` is now separately traced in [local-player-movement-packet.md](local-player-movement-packet.md).
 
 | Outer opcode (signed / hex) | Builder method | Payload write types |
 |---|---|---|
@@ -134,7 +134,7 @@ The following opcode values are directly established from `new LY/a(opcode)` in 
 | -28 / 0xE4 | `a0(byte)` | byte |
 | -23 / 0xE9 | `h0()` | no explicit payload writes |
 | -20 / 0xEC | `f0(int)` | short |
-| -7 / 0xF9 | `i()` | byte, byte, short, short |
+| -7 / 0xF9 | `i()` | byte flag, short x, optional short y |
 | 6 / 0x06 | `g(byte,int)` | byte, short |
 | 7 / 0x07 | `o0(byte,byte,short)` | byte, byte, short |
 | 11 / 0x0B | `l0(int)` | short |
