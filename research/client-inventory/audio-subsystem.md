@@ -1,6 +1,10 @@
 # Original client audio subsystem
 
 ## Evidence source
+## Scope and cross-document boundary
+
+PR #2 section 16 documents the user-facing local-settings sound toggle. This report follows the underlying audio engine, asset slots, persistence key, music-player reachability and all direct SoundPool callers. Calls originating inside combat/effect systems (including Z/h, m/n and m/e) are recorded here only as sound ID/volume edges; their state machines remain in their assigned reports and reservations. The current callsite table is therefore an audio cross-cut, not a second analysis of those callers.
+
 
 Original Chú Bé Rồng Online 2.5.0 APK, SHA-256 `10b01c8476e4345f6b01d8422c35244c2b2d7bbac7e5714fae636a75f9437448`. Asset files were inspected directly; durations/codecs were read with ffprobe. Runtime playback has not been tested.
 
