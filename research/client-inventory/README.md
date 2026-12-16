@@ -9,11 +9,12 @@ This folder contains an independent, evidence-based inventory of the original Ch
 1. [Original APK structural inventory](original-apk-structural-inventory.md) — APK/DEX/Smali counts, manifest, permissions, all top-level Smali group counts, native/dynamic-loader scan and assets.
 2. [Embedded Android integrations](embedded-android-integrations.md) — Play Billing handoff, opcode 0x72, Google DataTransport/CCT backend, permission callsites and mixed-use dependency classes.
 3. [Smali call-graph reconnaissance](original-smali-callgraph-reconnaissance.md) — static class-to-class invocation graph, high-connectivity hubs and architecture implications.
-4. [External web navigation](external-web-navigation.md) — ACTION_VIEW helper, static external URL references and dynamic callback event IDs.
-5. [Audio subsystem](audio-subsystem.md) — MediaPlayer/SoundPool loading, all packaged sound/music metadata, playback callsites, missing-but-referenced sound IDs and effect throttling.
-6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys, downloaded resource caches and cleanup/preservation behavior.
-7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot currency checks and timed background worker; exact feature semantics remain unresolved.
-8. [Embedded server endpoints](server-endpoint-inventory.md) — default IP/DNS variants, extra local entries, dynamic list parser and selected-server connection handoff.
+4. [External web navigation](external-web-navigation.md) — ACTION_VIEW helper and external URL references.
+5. [Audio subsystem](audio-subsystem.md) — music/SFX loading, callsites and missing-but-referenced sound IDs.
+6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys and cache cleanup.
+7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot checks and timed worker; exact feature semantics remain unresolved.
+8. [Embedded server endpoints](server-endpoint-inventory.md) — default IP/DNS variants, dynamic list parser and selected-server handoff.
+9. [TCP transport, framing, handshake and opcode index](tcp-transport-framing-and-opcode-index.md) — socket lifecycle, reader/writer workers, 16-bit and special 24-bit frame lengths, rolling XOR key negotiation, login request and first-pass outbound opcode catalog.
 
 ## Evidence and limits
 
