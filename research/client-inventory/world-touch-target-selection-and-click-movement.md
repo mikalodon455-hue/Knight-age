@@ -121,7 +121,7 @@ The scene-tail parser `a0/a.g(LY/a;)` creates `Z/X` records from map-scene data.
 The constructor selects a label callback ID (1 or 2) and initial label activation flags based on the map/mode branch. This is why not every `Z/X` rectangle is necessarily visible or clickable. The shared label collection also contains labels from `Z/u`; do not assume every `Z/G` belongs to `Z/X`.
 
 The click path is shared:
-1. `b0/l.r(x,y)` tests the point against each `Z/G` rectangle.
+1. `b0/l.r(x,y)` tests the point against each `Z/G` rectangle. There is an additional guard: if the label's stored height `d` is at most 24 pixels, `b0/J.c()` is true and the local player's `B0` byte is nonzero, the hit is rejected before checking the label's `k` activation flag.
 2. If the label is active (`k == true`), it sets `i = 10`.
 3. `Z/G.c()`, called by the world update, decrements positive `i`; at zero it calls the attached `Z/c.d()`.
 4. For a `Z/X` label, the callback reaches `Z/X.e(1 or 2,Object)`.
