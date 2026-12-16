@@ -45,7 +45,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 - Complete first-party class/method map for all 580 class definitions.
 - Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
 - Full world-screen runtime: `b0/l.g()` update, `b0/l.d()` rendering, `b0/l.h()` input, and all remaining entity/effect/action subfunctions and exceptional branches. The `Z/u` event, world-surface target/movement, h2/-63 sprite group and -47/-46/-62 item-resource branches are documented separately; they do not close the world runtime.
-- Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
+- Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research. The data-driven m/e/m/f effect lifecycle is now covered; the separate m/o transient-effect family and its producers remain open.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
 - Remaining custom binary asset formats and all effect variants with loader schemas.
 - Full semantic mapping of entity/action fields and all inbound/outbound opcode payloads.
