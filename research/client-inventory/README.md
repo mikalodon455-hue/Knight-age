@@ -36,6 +36,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 28. [NR_dart projectile flight, trails and entity hit completion](nr-dart-projectile-flight-and-impact-callback.md) — original-APK validation supplement to protocol-baseline sections 49–50/187: Z/d parser, m/n steering and fixed-point substeps, particle trails, -1/-100 terminal sentinels, b0/e.z K/L callback, m/o impact effects and producer inventory.
 29. [Entity-owned NR_dart projectile: Z/E descriptor lifecycle](entity-owned-nr-dart-projectile-z-e-descriptor-lifecycle.md) — original-APK validation supplement to protocol-baseline section 189: NR_skill Z/M/Z/L selector, k>=100 → w1[k-100], b0/e.z2 owner slot, O0/c0 update-render, 20px arrival, I0.z callback, u0 attachment rebuild and input gates.
 30. [Entity-owned NR_arrow helper: Z/b descriptor lifecycle](entity-owned-nr-arrow-helper-z-b-descriptor-lifecycle.md) — original-APK validation supplement to protocol-baseline section 188: NR_arrow three-sprite parser, Z/L.k 1–99 selector, y2 owner slot, two-update interpolation, unreachable divisor-2 branch, direction renderer and u0 attachment rebuild.
+31. [Descriptor target collections, D2 linked animations and selection roundtrip](descriptor-target-collections-d2-linked-animation-roundtrip.md) — original-APK closure of L0/M0 producers, inbound 0x36/-60 assignments, u0 local serializers, D2/Z/g one-shot child activation and frame draw, plus K0/R0/n0 two-slot marker animation.
 
 ## Evidence and limits
 
