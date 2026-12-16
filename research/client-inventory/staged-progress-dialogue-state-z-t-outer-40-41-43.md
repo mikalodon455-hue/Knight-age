@@ -19,7 +19,7 @@ Related reports:
 `Z/T` is a compact state holder stored as `b0/e.q0` on the local-player entity. Its fields:
 - `c:S`: mode/type selector;
 - `a:I`: current stage/index;
-- `d/e:String`: two primary text strings;
+- `d/e:String[]`: two primary text strings wrapped into line arrays by the constructor using `h0/j` fonts;
 - `f:String[]`: one per-entry string array;
 - `b:short[]`: per-entry short values/thresholds;
 - `h:S`: current progress value;
@@ -31,8 +31,8 @@ Inbound outer 40 (`0x28), handler `pswitch_41`, constructs the object from this 
 |---:|---|---|
 | 1 | signed short | `Z/T.c` |
 | 2 | signed byte | `Z/T.a` |
-| 3 | UTF | `Z/T.d`, passed through `b0/C.c()` |
-| 4 | UTF | `Z/T.e`, passed through `b0/C.c()` |
+| 3 | UTF | sanitized input string wrapped by the constructor into `Z/T.d:String[]` using `h0/j.r` |
+| 4 | UTF | sanitized input string wrapped by the constructor into `Z/T.e:String[]` using `h0/j.v` |
 | 5 | signed byte | entry count `n` |
 | 6 | repeated UTF | `Z/T.f[i]` |
 | 7 | repeated signed byte | static `b0/e.Q1[i]` |
@@ -104,7 +104,7 @@ The exact user-facing meaning of each mode value is not established by the clien
 These are not the `Z/T.b[]` progress thresholds; they are the parallel static per-stage arrays populated by outer 40.
 
 `b0/y.r0(canvas)` renders the staged panel from `q0`:
-- primary strings `d/e`;
+- wrapped primary text lines `d[]/e[]`;
 - per-entry strings `f[]`;
 - stage text `g[]) where consumed by the local stage routine;
 - current stage index `a`;
