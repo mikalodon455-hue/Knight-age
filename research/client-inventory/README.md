@@ -23,6 +23,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 15. [Entity model and spawn packet](entity-model-and-spawn-packet.md) — shared entity class hierarchy, opcode -5 record construction and base entity field sequence.
 16. [Entity lifecycle, movement and action updates](entity-lifecycle-movement-and-action-updates.md) — opcodes -6/-7/-8 for removal/movement/state and first-pass mapping of transient action-object opcodes -9 through -13.
 17. [Local-player movement packet](local-player-movement-packet.md) — client-to-server opcode -7, coordinate/flag payload, last-reported position cache and the distinction from inbound -7.
+18. [Skill-slot protocol and transient action-object subtypes](skill-slot-protocol-and-transient-action-subtypes.md) — KSkill/OSkill/CSkill mapping, ten-slot arrays, outbound slot serialization and concrete transient subclasses selected from b0/u records.
 
 ## Evidence and limits
 
