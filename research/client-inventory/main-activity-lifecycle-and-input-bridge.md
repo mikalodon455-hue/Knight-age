@@ -41,7 +41,12 @@ These are not ordinary gameplay UI callbacks. They bridge the game packet layer 
 
 ## 3. Native text-input bridge
 
-`MainActivity.c(int, g0/g)` stores a numeric input mode and the active custom EditText reference in static fields, then starts a new `p/a` thread with mode 0. This is the Activity-side entry into the keyboard/input bridge.
+`MainActivity.c(int, g0/g)` stores a numeric input mode and the active custom EditText reference in static fields, then starts a new `p/a` thread with constructor mode 0. The `p/a.run()` implementation prepares a Looper and sends an empty message to the Activity's `p/b` Handler; its constructor mode does not select the UI operation. The Handler reads the shared `MainActivity.i` value:
+- 1: adds the custom `g0/g` EditText to the overlay `RelativeLayout`, resets the mode, requests focus, enables focus-in-touch-mode and asks `InputMethodManager.showSoftInput(...)` to display the keyboard;
+- 2: removes the active EditText from the overlay, resets the mode and clears the active EditText reference;
+- 0 or another value: performs no overlay operation.
+
+This resolves the helper boundary: `p/a` is a message-posting Thread wrapper; `p/b` performs the actual view/IME operation on the Handler's Looper. The Activity-side entry into the keyboard/input bridge is therefore asynchronous and mode-driven.
 
 `MainActivity.dispatchTouchEvent(MotionEvent)` has a special path only while `g0/g.f` indicates that the custom text input is active:
 - iterates the registered `h0/i` input-field objects in the global `La0/b` collection;
@@ -90,7 +95,7 @@ The Activity's own `run()` method is empty; it is not the game frame loop. The f
 
 **Unresolved**
 - Exact semantics of every display-scale threshold and all root-view child dimensions.
-- Full `p/a` and `p/b` thread/Handler mode semantics; this report records only the Activity call boundary.
+- Whether the unusual helper Thread/Looper construction is required on all supported Android versions; its visible Handler operations are now mapped.
 - Whether the duplicate `super.onCreate` invocation is present in the original source or is a build/bytecode artifact; the APK Smali itself contains two calls.
 - Whether process-kill ordering causes a reproducible billing cleanup leak on target Android versions.
 - Full Activity pause/stop/configuration-change behavior: no custom `onPause`, `onStop` or `onConfigurationChanged` override is declared in this class.
