@@ -45,7 +45,7 @@ This establishes the mapping contract but not the complete semantic distinction 
 
 `b0/l.Z(byte[])` uses the first byte as a skill identifier. It scans the local player's `n0` vector for a `Z/K` whose nested `Z/N.a` matches. If found, it stores that object in the local player's `p0` field. If no payload or no match is available, it falls back to the first entry when one exists.
 
-After choosing the current skill, it calls `a0/b.r0(int)` with the selected skill identifier. This is a separate outbound notification from the slot-array serialization.
+After choosing the current skill, it calls `a0/b.r0(int)` with the selected skill identifier. That builder sends outer opcode `0x22` (decimal 34) with the skill identifier as one signed short. This is a separate outbound notification from the slot-array serialization.
 
 ## 2. Outbound slot serialization
 
