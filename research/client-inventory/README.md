@@ -26,6 +26,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 18. [NR_part / NR_image deferred-load callsites](nr-part-and-image-deferred-load-callers.md) — exact callers and guards for the shared table loader, cross-referenced to the established resource and world-entry reports.
 19. [Game-surface frame tick](game-surface-frame-tick-f0-a.md) — frame-thread cadence, f0/a.a() update orchestration, deferred map-image requests, timed messages and active-screen hooks.
 20. [MainActivity lifecycle and Android input bridge](main-activity-lifecycle-and-input-bridge.md) — root view startup, fullscreen/display scaling, custom text-input handoff, key handling, resume restoration and destruction order.
+21. [World-entry map-cache fallback and screen transition](world-entry-map-cache-fallback-and-screen-transition.md) — original-APK cross-check of normal local-map loading, outer-10 fallback request, retained outer-`-24` packet replay through outer-`-28`/10, shared scene-tail parsing and screen activation.
 
 ## Evidence and limits
 
@@ -39,6 +40,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 
 - Complete first-party class/method map for all 580 class definitions.
 - Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
+- Full world-screen runtime: `b0/l.g()` update, `b0/l.d()` rendering, `b0/l.h()` input, and their entity/effect/action subfunctions and exceptional branches.
 - Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
 - Remaining custom binary asset formats and all effect variants with loader schemas.
