@@ -6,7 +6,7 @@ Evidence: direct static inspection of the original decoded Smali.
 
 ## Prior-document reconciliation
 
-`protocol-baseline.md` section 163 already records outer 40/41/43 and the `Z/T` state object. This report validates those handlers in the original APK and follows the state into its text UI, NPC appearance, map-zone gates and entity overlay. It does not rename the system as a quest/tutorial because the client does not provide an authoritative feature label.
+`protocol-baseline.md` section 163 already records outer 40/41/43 and the `Z/T` state object. This report validates those handlers in the original APK and follows the state into its text UI, NPC appearance, map-zone gates and entity overlay. Sections 389–390 already document `b0/l.t0()` context-menu actions (Challenge, Practice and Invite clan); those progression gates consume the same `b0/l.M/N()` accessors traced here. It does not rename the system as a quest/tutorial because the client does not provide an authoritative feature label.
 
 Related reports:
 - `dialogue-popup-choice-ui-m-b-and-network-callbacks.md` — `m/b` text/popup renderer used by the stage message path.
@@ -101,7 +101,7 @@ The exact user-facing meaning of each mode value is not established by the clien
 - `N()` returns `b0/e.Q1[q0.a]` as a byte;
 - if `q0` is null, both return -1.
 
-These are not the `Z/T.b[]` progress thresholds; they are the parallel static per-stage arrays populated by outer 40.
+These are not the `Z/T.b[]` progress thresholds; they are the parallel static per-stage arrays populated by outer 40. They are also consumed by `b0/l.t0()` when it builds the context menu for a secondary entity; the Challenge/Practice/Invite-clan packet branches and callbacks are already documented in protocol-baseline sections 389–390.
 
 `b0/y.r0(canvas)` renders the staged panel from `q0`:
 - wrapped primary text lines `d[]/e[]`;
