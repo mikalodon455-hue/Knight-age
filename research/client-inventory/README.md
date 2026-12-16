@@ -25,6 +25,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 17. [Local-player movement packet](local-player-movement-packet.md) — client-to-server opcode -7, coordinate/flag payload, last-reported position cache and the distinction from inbound -7.
 18. [Skill-slot protocol and transient action-object subtypes](skill-slot-protocol-and-transient-action-subtypes.md) — KSkill/OSkill/CSkill mapping, ten-slot arrays, outbound slot serialization and concrete transient subclasses selected from b0/u records.
 19. [World-entry packet and scene initialization](world-entry-and-scene-initialization.md) — inbound opcode 2, deferred NR_part/NR_image parsing and the scene/map manager handoff.
+20. [b0/y interface and screen-controller reconnaissance](b0-y-interface-and-screen-controller.md) — UI callback interfaces, render-method family, event IDs and direct outbound packet callsites.
 
 ## Evidence and limits
 
