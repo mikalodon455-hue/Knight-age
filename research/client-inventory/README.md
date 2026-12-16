@@ -25,6 +25,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 17. [Local-player movement packet](local-player-movement-packet.md) — client-to-server opcode -7, coordinate/flag payload, last-reported position cache and the distinction from inbound -7.
 18. [NR_part / NR_image deferred-load callsites](nr-part-and-image-deferred-load-callers.md) — exact callers and guards for the shared table loader, cross-referenced to the established resource and world-entry reports.
 19. [Game-surface frame tick](game-surface-frame-tick-f0-a.md) — frame-thread cadence, f0/a.a() update orchestration, deferred map-image requests, timed messages and active-screen hooks.
+20. [MainActivity lifecycle and Android input bridge](main-activity-lifecycle-and-input-bridge.md) — root view startup, fullscreen/display scaling, custom text-input handoff, key handling, resume restoration and destruction order.
 
 ## Evidence and limits
 
