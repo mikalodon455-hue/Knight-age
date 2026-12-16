@@ -6,16 +6,18 @@ This folder contains an independent, evidence-based inventory of the original Ch
 
 ## Documents
 
-1. [Original APK structural inventory](original-apk-structural-inventory.md) — APK/DEX/Smali counts, manifest, permissions, all top-level Smali group counts, native/dynamic-loader scan and assets.
-2. [Embedded Android integrations](embedded-android-integrations.md) — Play Billing handoff, opcode 0x72, Google DataTransport/CCT backend, permission callsites and mixed-use dependency classes.
-3. [Smali call-graph reconnaissance](original-smali-callgraph-reconnaissance.md) — static class-to-class invocation graph, high-connectivity hubs and architecture implications.
+1. [Original APK structural inventory](original-apk-structural-inventory.md) — APK/DEX/Smali counts, manifest, permissions, Smali groups, native/dynamic-loader scan and assets.
+2. [Embedded Android integrations](embedded-android-integrations.md) — Play Billing handoff, opcode 0x72, DataTransport/CCT backend and dependency boundaries.
+3. [Smali call-graph reconnaissance](original-smali-callgraph-reconnaissance.md) — class-to-class invocation graph and high-connectivity hubs.
 4. [External web navigation](external-web-navigation.md) — ACTION_VIEW helper and external URL references.
 5. [Audio subsystem](audio-subsystem.md) — music/SFX loading, callsites and missing-but-referenced sound IDs.
 6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys and cache cleanup.
 7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot checks and timed worker; exact feature semantics remain unresolved.
 8. [Embedded server endpoints](server-endpoint-inventory.md) — default IP/DNS variants, dynamic list parser and selected-server handoff.
 9. [TCP transport, framing, handshake and opcode index](tcp-transport-framing-and-opcode-index.md) — socket lifecycle, reader/writer workers, 16-bit and special 24-bit frame lengths, rolling XOR key negotiation, login request and first-pass outbound opcode catalog.
-10. [Map, tile-table and effect asset formats](map-tile-and-effect-asset-formats.md) — packaged map 39–41 binary structure, 32×22 cell grids, three-short decoration records, effect sprite/frame data and missing-effect request path.
+10. [Map, tile-table and effect asset formats](map-tile-and-effect-asset-formats.md) — packaged map 39–41 grids, decoration records and effect sprite/frame data.
+11. [Bitmap font and image decoder](bitmap-font-and-image-decoder.md) — Vietnamese glyph repertoire, 224-glyph bitmap metadata, scale-specific atlases, TTF fallback and seven-byte image XOR transform.
+12. [Dynamic image and effect resource protocol](dynamic-image-and-effect-resource-protocol.md) — outbound named-image/effect requests and inbound payload structures, including nested 32-bit blob lengths.
 
 ## Evidence and limits
 
@@ -31,7 +33,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 - Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
 - Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
-- Remaining custom binary asset formats, including font descriptors and all effect variants, with loader schemas.
+- Remaining custom binary asset formats and all effect variants with loader schemas.
 - Full `NRlink3` / `NRlink_extra` consumer map and semantic names for their per-server flags/metadata.
 - Runtime verification of static hypotheses using the original client, where possible.
 
