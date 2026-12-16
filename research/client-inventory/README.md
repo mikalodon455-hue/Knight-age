@@ -34,6 +34,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 26. [Data-driven effect instance lifecycle and world render](data-driven-effect-instance-lifecycle-and-world-render.md) — supplement to the effect asset/protocol reports: m/e instance constructors, m/f definition cache, global m/c layer pass, entity V3/P1/Q1 updates, six update modes, frame rendering, cleanup and h2 effect attachment.
 27. [NR_effect transient frame animations: m/o and m/g](nr-effect-transient-frame-animations-m-o-m-g.md) — closes the NR_effect → b0/l.y1 → m/o/m/g path: binary frame records, six m/d manager vectors, fixed/entity/action anchors, per-frame update/removal, render caps, reset and producer callsite inventory.
 28. [NR_dart projectile flight, trails and entity hit completion](nr-dart-projectile-flight-and-impact-callback.md) — original-APK validation supplement to protocol-baseline sections 49–50/187: Z/d parser, m/n steering and fixed-point substeps, particle trails, -1/-100 terminal sentinels, b0/e.z K/L callback, m/o impact effects and producer inventory.
+29. [Entity-owned NR_dart projectile: Z/E descriptor lifecycle](entity-owned-nr-dart-projectile-z-e-descriptor-lifecycle.md) — original-APK validation supplement to protocol-baseline section 189: NR_skill Z/M/Z/L selector, k>=100 → w1[k-100], b0/e.z2 owner slot, O0/c0 update-render, 20px arrival, I0.z callback, u0 attachment rebuild and input gates.
 
 ## Evidence and limits
 
@@ -48,7 +49,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 - Complete first-party class/method map for all 580 class definitions.
 - Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
 - Full world-screen runtime: `b0/l.g()` update, `b0/l.d()` rendering, `b0/l.h()` input, and all remaining entity/effect/action subfunctions and exceptional branches. The `Z/u` event, world-surface target/movement, h2/-63 sprite group and -47/-46/-62 item-resource branches are documented separately; they do not close the world runtime.
-- Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research. The data-driven m/e/m/f effect lifecycle is now covered; the separate m/o transient-effect family and its producers remain open.
+- Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research. The global m/n and entity-owned Z/E NR_dart consumers are now cross-checked against the original APK; the NR_arrow/Z/b sibling for 1–99 descriptors remains open. The data-driven m/e/m/f effect lifecycle is now covered; the separate m/o transient-effect family and its producers remain open.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
 - Remaining custom binary asset formats and all effect variants with loader schemas.
 - Full semantic mapping of entity/action fields and all inbound/outbound opcode payloads.
