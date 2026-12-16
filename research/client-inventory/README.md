@@ -27,7 +27,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 19. [Game-surface frame tick](game-surface-frame-tick-f0-a.md) — frame-thread cadence, f0/a.a() update orchestration, deferred map-image requests, timed messages and active-screen hooks.
 20. [MainActivity lifecycle and Android input bridge](main-activity-lifecycle-and-input-bridge.md) — root view startup, fullscreen/display scaling, custom text-input handoff, key handling, resume restoration and destruction order.
 21. [World-entry map-cache fallback and screen transition](world-entry-map-cache-fallback-and-screen-transition.md) — original-APK cross-check of normal local-map loading, outer-10 fallback request, retained outer-`-24` packet replay through outer-`-28`/10, shared scene-tail parsing and screen activation.
-22. [Timed world-scene event object Z/u and opcode -34](timed-world-event-z-u-opcode-34.md) — type-4 scene-record creation, H1 update/render lifecycle, shared Z/G hit label, timed progress state, server-supplied choice menu and outbound -34/0x16 messages.
+22. [Timed world-scene event object Z/u and opcode -34](timed-world-event-z-u-opcode-34.md) — deep-dive supplement to protocol-baseline sections 375–377: type-4 scene-record creation, H1 lifecycle, Z/G hit/countdown path, timed progress state, choice-menu callback chain and outbound -34/0x16 messages.
 
 ## Evidence and limits
 
