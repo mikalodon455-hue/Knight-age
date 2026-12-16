@@ -53,8 +53,6 @@ The `b0/E` constructor selects one of two hardcoded server-list strings based on
 
 ### Two additional entries prepended by `LM/a.b()`
 
-The helper prepends these entries to the selected default string:
-
 | Display name | Host | Port | Fourth field |
 |---|---|---:|---:|
 | `38` | `192.168.216.38` | 20000 | 0 |
@@ -80,54 +78,58 @@ The parser:
 
 The parser is called from multiple first-party classes: `a0/a.i(LY/a;)`, `a0/a.r(byte,LY/a;)`, `b0/B.e(...)`, `b0/E.e(...)`, `b0/G.g()` and `h0/d.e(...)`. Thus the list can be supplied or refreshed through inbound packet handlers and UI/account callbacks; the hardcoded defaults are not necessarily the only list used at runtime.
 
-## 3. Selected-server application
+## 3. Exact NRlink3 cache decoder
 
-- `b0/E.k(index, persist)` updates the selected index `b0/E.B`; when `persist=true`, it writes the index under `svselect`.
-- `b0/E.i()` applies the selected array entry:
-  - host → `LH/g.b`;
-  - port → `LH/g.c`;
-  - fourth field/region-type byte → `Z/Y.a(byte)`;
-  - display name → `h0/d.I`.
-- `f0/a.f()` is the immediate connection handoff: if `g0/b.i()` reports no active/pending connection, it calls `g0/b.f(LH/g.c, LH/g.b)` (port, host), which starts the TCP connection path documented in [embedded Android integrations](embedded-android-integrations.md).
+`b0/G.g()` increments a static call counter and performs the cached-list load when it reaches 30 and its one-shot guard is not already set. The exact frequency of calls to this method still needs to be established, so do not equate 30 calls with 30 seconds or 30 frames.
 
-## 4. Local server-selection state
+When `NRlink3` exists, the decoder reads:
+1. one leading byte, passed to `Z/Y.a(byte)`;
+2. one byte server count;
+3. for each server:
+   - UTF display name;
+   - UTF host;
+   - signed short port;
+   - signed byte region/type;
+   - optional signed byte flag A (defaults to 0 if absent);
+   - optional signed byte flag B (defaults to 0 if absent);
+4. one trailing byte stored in `b0/E.m`.
 
-- The selected index is stored through `LM/a.Z(index, "svselect")`, producing internal file `svselect2.5.0`.
-- The server-selection screen also reads `userAo{index}` and the global `acc` / `pass` keys to determine whether account information is available for that selected server.
-- `b0/E.j()` uses the selected server and saved account state to decide whether to call the login packet builder `La0/b.V()` or return to the login form.
-- `ResVersion` is read by `b0/E` and parsed as an integer in resource/update handling; it is separate from the server-list host/port fields.
-- The client-type value is also read by `a0/b` when constructing a client/server negotiation message.
+The parsed values populate `b0/E.k[]`, `l[]`, `n[]`, `p[]`, `t[]`, `u[]` and `m`. The selected-server application method `b0/E.i()` then maps the chosen array entry to:
+- host → `LH/g.b`;
+- port → `LH/g.c`;
+- region/type byte → `Z/Y.a(byte)`;
+- display name → `h0/d.I`.
 
-## 5. Boundaries and open questions
+This confirms the binary cache is not just a copy of the input text: it is a compact persisted representation that can be decoded into the same server-selection arrays.
 
-- These endpoints are static APK contents, not a live server-status check.
-- The DNS and numeric-IP variants may be old or environment-specific; no current resolution/availability is claimed.
-- The semantics of the fourth, fifth and sixth per-server fields are not fully named; only their storage and use as byte flags are confirmed.
-- The client-type value is one-byte state loaded from the app-private `clienttype2.5.0` file and can be changed by server-message handling.
-- The two extra local/private entries are present in the concatenated list but their purpose is unknown.
-- The exact dynamic source and validation of strings passed to `b0/E.m(String)` remain to be mapped.
-- The `NRlink3` / `NRlink_extra` binary cache formats need a full decoder and version/consumer trace.
+## 4. NRlink_extra writer and current consumer status
 
+`a0/a.r(0x7F, packet)` reads a signed-byte metadata count, then one signed-byte flag per server. For each flag greater than -1, it creates a `b0/e` object and reads four signed shorts into `e2`, `g2`, `f2`, `h2`, followed by one UTF string into `X`. It stores the arrays in `b0/E.q[]` and `b0/E.r[]`, then calls `b0/E.p()`.
 
+`b0/E.p()` serializes that data to app-private key `NRlink_extra`:
+- one byte count;
+- one flag byte per entry;
+- for entries with flag > -1 and an object present: four shorts and one UTF string.
 
-### Server-driven client-type update
+The selected server's `b0/e` metadata is passed to `b0/D.i(b0/e)`, which copies `z`, `e2`, `d2`, `g2`, `f2`, `h2` and `X` into a working object and rebuilds associated map/resource state. The semantic labels of these fields are still unknown. A direct literal search finds `NRlink_extra` only at its writer; no direct read callsite has yet been identified. The actual persistence consumer may be indirect or absent in this APK build.
+
+## 5. Server-driven client-type update
 
 In the `a0/a.n(LY/a;)` dispatcher, inbound outer opcode `-0x5c` (decimal -92) reads one byte and stores it in `LM/a.m`, then persists it under `clienttype`. The same branch persists the current zoom value under `lastZoomlevel`. If the `NRdataVersion` file is present, it calls the broad `LM/a.e()` cleanup routine before rewriting those values.
 
 This confirms that the IP-vs-DNS default-list choice is driven by a persisted client-type byte that can be changed by a server message. The endpoint list itself may be refreshed through separate calls to `b0/E.m(String)`; do not conflate client-type selection with server-list replacement.
 
-
 ## 6. Server-driven list refresh packet paths
 
-Two first-party parser methods update the server list from packet data:
+Two first-party parser methods update the server list from packet data.
 
 ### `a0/a.i(LY/a;)`
 
 - Reads one byte from the packet.
 - If the byte equals 2, reads a UTF server-list string.
-- Stores it in `b0/E.v`, appends the two local/private entries through `M/a.b()`, and parses/caches it through `b0/E.m(String)`.
+- Stores it in `b0/E.v`, appends the two local/private entries through `LM/a.b()`, and parses/caches it through `b0/E.m(String)`.
 - Reads one additional byte and sets `a0/a.e=true`.
-- This method is called from `a0/a.n()` when the inbound outer opcode is `-0x1d` (decimal -29). In this direction, subcommand byte 2 means server-list refresh; this is distinct from the client-to-server login message using the same outer opcode with subcommand byte 0.
+- This method is called from `a0/a.n()` when inbound outer opcode is `-0x1d` (decimal -29). In this direction, subcommand byte 2 means server-list refresh; this is distinct from the client-to-server login message using the same outer opcode with subcommand byte 0.
 
 ### `a0/a.r(byte, LY/a;)` from outer opcode `0x18`, subcommand `0x7F`
 
@@ -140,7 +142,6 @@ Two first-party parser methods update the server list from packet data:
 
 This confirms that the dynamic list is not merely a string replacement: the client also receives per-server metadata records used by the server-selection UI. The semantics of the four shorts, flag and UTF string remain unresolved.
 
-
 ### Other subcommands of outer opcode `0x18`
 
 The same `a0/a.y()` dispatcher has other branches in addition to the server-list subcommand:
@@ -148,3 +149,13 @@ The same `a0/a.y()` dispatcher has other branches in addition to the server-list
 - Subcommand `2`: reads an integer, byte and short; requests/caches a `banner_{short}` resource through `m/l.b()` and stores a small `int → "short,byte"` metadata mapping in `f0/a.q0`. This is a banner-related update path.
 
 This confirms outer opcode `0x18` is a multiplexed UI/config message, not exclusively a server-list packet.
+
+## 7. Boundaries and open questions
+
+- These endpoints are static APK contents, not a live server-status check.
+- The DNS and numeric-IP variants may be old or environment-specific; no current resolution/availability is claimed.
+- The semantics of the fourth, fifth and sixth per-server fields are not fully named; only their storage and use as byte flags are confirmed.
+- The client-type value is one-byte state loaded from the app-private `clienttype2.5.0` file and can be changed by server-message handling.
+- The two extra local/private entries are present in the concatenated list but their purpose is unknown.
+- The exact dynamic source and validation of strings passed to `b0/E.m(String)` remain to be mapped.
+- The consumer of `NRlink_extra` has not yet been found; the current evidence confirms its writer and selected-server metadata object, not a direct cache read.
