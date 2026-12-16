@@ -37,6 +37,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 29. [Entity-owned NR_dart projectile: Z/E descriptor lifecycle](entity-owned-nr-dart-projectile-z-e-descriptor-lifecycle.md) — original-APK validation supplement to protocol-baseline section 189: NR_skill Z/M/Z/L selector, k>=100 → w1[k-100], b0/e.z2 owner slot, O0/c0 update-render, 20px arrival, I0.z callback, u0 attachment rebuild and input gates.
 30. [Entity-owned NR_arrow helper: Z/b descriptor lifecycle](entity-owned-nr-arrow-helper-z-b-descriptor-lifecycle.md) — original-APK validation supplement to protocol-baseline section 188: NR_arrow three-sprite parser, Z/L.k 1–99 selector, y2 owner slot, two-update interpolation, unreachable divisor-2 branch, direction renderer and u0 attachment rebuild.
 31. [Descriptor target collections, D2 linked animations and selection roundtrip](descriptor-target-collections-d2-linked-animation-roundtrip.md) — original-APK closure of L0/M0 producers, inbound 0x36/-60 assignments, u0 local serializers, D2/Z/g one-shot child activation and frame draw, plus K0/R0/n0 two-slot marker animation.
+32. [Dialogue message, popup and choice UI: m/b lifecycle](dialogue-popup-choice-ui-m-b-and-network-callbacks.md) — original-APK closure of outer 0x26/-70/0x20 presentation modes, multi-page timer, choice-list callback 0x2b31, server-supplied external URL, markup, scrolling, input and overlay rendering.
 
 ## Evidence and limits
 
@@ -49,7 +50,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 ## Coverage still required
 
 - Complete first-party class/method map for all 580 class definitions.
-- Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
+- Full first-party method-to-method graph and packet opcode → handler → state → consumer map. The m/b dialogue/popup path and outer -70 external URL source are now traced; the f0/a callback-8881 variable URL source remains open.
 - Full world-screen runtime: `b0/l.g()` update, `b0/l.d()` rendering, `b0/l.h()` input, and all remaining entity/effect/action subfunctions and exceptional branches. The `Z/u` event, world-surface target/movement, h2/-63 sprite group and -47/-46/-62 item-resource branches are documented separately; they do not close the world runtime.
 - Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research. The global m/n and entity-owned Z/E NR_dart consumers are now cross-checked against the original APK; the NR_arrow/Z/b sibling for 1–99 descriptors is now also cross-checked against the original APK. The data-driven m/e/m/f effect lifecycle is now covered; the separate m/o transient-effect family and its producers remain open.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
