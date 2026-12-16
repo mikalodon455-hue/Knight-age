@@ -24,6 +24,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 16. [Entity lifecycle, movement and action updates](entity-lifecycle-movement-and-action-updates.md) — opcodes -6/-7/-8 for removal/movement/state and first-pass mapping of transient action-object opcodes -9 through -13.
 17. [Local-player movement packet](local-player-movement-packet.md) — client-to-server opcode -7, coordinate/flag payload, last-reported position cache and the distinction from inbound -7.
 18. [NR_part / NR_image deferred-load callsites](nr-part-and-image-deferred-load-callers.md) — exact callers and guards for the shared table loader, cross-referenced to the established resource and world-entry reports.
+19. [Game-surface frame tick](game-surface-frame-tick-f0-a.md) — frame-thread cadence, f0/a.a() update orchestration, deferred map-image requests, timed messages and active-screen hooks.
 
 ## Evidence and limits
 
