@@ -14,10 +14,12 @@ This folder contains an independent, evidence-based inventory of the original Ch
 6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys and cache cleanup.
 7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot checks and timed worker; exact feature semantics remain unresolved.
 8. [Embedded server endpoints](server-endpoint-inventory.md) — default IP/DNS variants, dynamic list parser and selected-server handoff.
-9. [TCP transport, framing, handshake and opcode index](tcp-transport-framing-and-opcode-index.md) — socket lifecycle, reader/writer workers, 16-bit and special 24-bit frame lengths, rolling XOR key negotiation, login request and first-pass outbound opcode catalog.
+9. [TCP transport, framing, handshake and opcode index](tcp-transport-framing-and-opcode-index.md) — socket lifecycle, reader/writer workers, 16-bit and special 24-bit frame lengths, rolling XOR key negotiation and outbound opcode catalog.
 10. [Map, tile-table and effect asset formats](map-tile-and-effect-asset-formats.md) — packaged map 39–41 grids, decoration records and effect sprite/frame data.
 11. [Bitmap font and image decoder](bitmap-font-and-image-decoder.md) — Vietnamese glyph repertoire, 224-glyph bitmap metadata, scale-specific atlases, TTF fallback and seven-byte image XOR transform.
-12. [Dynamic image and effect resource protocol](dynamic-image-and-effect-resource-protocol.md) — outbound named-image/effect requests and inbound payload structures, including nested 32-bit blob lengths.
+12. [Dynamic image and effect resource protocol](dynamic-image-and-effect-resource-protocol.md) — named-image/effect request and response structures with nested 32-bit blob lengths.
+13. [Account bootstrap and login flow](account-login-request-response.md) — per-server/global credential paths, opcodes -101/-102, credential packet -29 and inbound status opcode 1.
+14. [Versioned resource bundle and readiness acknowledgement](versioned-resource-bundle-and-ready-ack.md) — opcode -87 six-blob package, version equality gate, local table reload and outbound opcode -28/subcommand 13.
 
 ## Evidence and limits
 
