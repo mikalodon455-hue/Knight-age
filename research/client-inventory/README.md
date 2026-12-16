@@ -29,6 +29,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 21. [World-entry map-cache fallback and screen transition](world-entry-map-cache-fallback-and-screen-transition.md) — original-APK cross-check of normal local-map loading, outer-10 fallback request, retained outer-`-24` packet replay through outer-`-28`/10, shared scene-tail parsing and screen activation.
 22. [Timed world-scene event object Z/u and opcode -34](timed-world-event-z-u-opcode-34.md) — deep-dive supplement to protocol-baseline sections 375–377: type-4 scene-record creation, H1 lifecycle, Z/G hit/countdown path, timed progress state, choice-menu callback chain and outbound -34/0x16 messages.
 23. [World-surface touch routing, target selection and click-to-move](world-touch-target-selection-and-click-movement.md) — b0/n target interface, registry priority, b0/u eligibility, Z/G and b0/q hit tests, Z/X zone callbacks, Z/y waypoint creation, map-bit collision correction and the existing -7 movement sender.
+24. [Entity effect sprite-group lookup: h2 and outer -63](entity-effect-sprite-group-opcode-minus-63.md) — original-APK deep dive extending protocol-baseline sections 183–185: lazy h2 lookup, -63 request/response, La/b.g cache, b0/e.d0 frame selection and separation from -66 effectdata / -62 pending assets.
 
 ## Evidence and limits
 
@@ -42,7 +43,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 
 - Complete first-party class/method map for all 580 class definitions.
 - Full first-party method-to-method graph and packet opcode → handler → state → consumer map.
-- Full world-screen runtime: `b0/l.g()` update, `b0/l.d()` rendering, `b0/l.h()` input, and all remaining entity/effect/action subfunctions and exceptional branches. The `Z/u` event and world-surface target/movement branches are now documented separately; they do not close the world runtime.
+- Full world-screen runtime: `b0/l.g()` update, `b0/l.d()` rendering, `b0/l.h()` input, and all remaining entity/effect/action subfunctions and exceptional branches. The `Z/u` event, world-surface target/movement and h2/-63 sprite-group branches are documented separately; they do not close the world runtime.
 - Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
 - Remaining custom binary asset formats and all effect variants with loader schemas.
