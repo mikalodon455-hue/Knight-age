@@ -102,26 +102,49 @@ The loader allocates 39 sound slots and tries IDs 0–38, but the packaged `asse
 
 ## Sound-ID callsite cross-check
 
-A static search found 28 calls to `LM/a.L(soundIndex, volume)`. Fixed IDs visible at the callsite include:
+A fresh full-tree search of the original Smali confirms **28 direct calls** to `LM/a.L(soundIndex, volume)`. The table below includes the constant/register values at each callsite and keeps callers from other agents' reserved systems at the sound-ID boundary only.
 
-| Caller | Fixed sound IDs | Notes |
-|---|---:|---|
-| `Z/h.m()` | 31, 38, 37 | Three effect-state branches. |
-| `Z/h.w()` | 34, 33 | Two effect-state branches. |
-| `h0/c.b()` | 7 | Fixed UI/game sound at volume 0.5. |
-| `h0/c.c(boolean)` | 3 or 10; 2 or 9 | Chooses by boolean and `b0/C.j(0,3)` result. |
-| `h0/c.f()` | 0 | Fixed sound at volume 0.3. |
-| `h0/c.h()` | 23 | Fixed sound at volume 0.2. |
-| `a0/a.n(LY/a;)` | 17 | Fixed sample invoked from an inbound packet-handling branch. |
+| Caller | Call count | Sound ID(s) | Volume | Callsite context |
+|---|---:|---|---|---|
+| `h0/c.b()` | 1 | 7 | 0.5 | Fixed convenience wrapper. |
+| `h0/c.c(boolean)` | 2 | 3 or 10; 2 or 9 | 0.5 | Two branches selected by the boolean and `b0/C.j(0,3)`. |
+| `h0/c.f()` | 1 | 0 | 0.3 | Fixed convenience wrapper. |
+| `h0/c.h()` | 1 | 23 | 0.2 | Fixed convenience wrapper. |
+| `b0/e.V0()` | 2 | 1; 24 | `G()`; 0.2 | Entity movement/step branch; checks the entity's horizontal viewport range and throttles on `f0/a.M % 8 == 0`. The ID-1 branch uses the entity's `G()` volume; the alternate state uses ID 24 at 0.2. |
+| `b0/i.g()` | 2 | 1; 19 | 0.2; 0.5 | Entity-AI update branches. ID 19 is additionally gated by a 15-frame modulo check. |
+| `b0/l.Q0()` | 1 | 8 | 0.5 | World input/selection branch. This is a shared dispatcher; the sound is not exclusive to the CAPTCHA branch. |
+| `b0/A.l(int)` | 1 | 28 | 0.5 | Panel action branch. |
+| `b0/A.p()` | 1 | 29 | 0.5 | Panel action branch. |
+| `a0/a.k(LY/a;)` | 2 | 20 | 0.5 | Called while handling inbound outer `-30` (`0xE2`) skill/configuration data. |
+| `a0/a.n(LY/a;)` | 1 | 17 | 0.5 | Called from inbound outer `-95` (`0xA1`) actor/player state handling. |
+| `m/n.c(...)` | 1 | 14 or 16 | 0.2 | Projectile terminal branch chooses one of two IDs from its state condition. |
+| `m/e.e()` | 1 | 30 | 0.5 | Data-driven effect-instance branch. |
+| `Z/h.m()` | 3 | 31, 38, 37 | 0.5 | Three effect-state branches; detailed state semantics remain in IA_Buenita's Z/h report. |
+| `Z/h.o()` | 1 | 32 | 0.5 | Effect-state branch. |
+| `Z/h.p()` | 1 | 35 | 0.5 | Effect-state branch. |
+| `Z/h.s()` | 1 | 30 | 0.5 | Effect-state branch. |
+| `Z/h.w()` | 2 | 34, 33 | 0.5 | Two effect-state branches. |
+| `Z/h.y()` | 2 | 36 at the first site; second site uses the same register on a path-dependent branch | 0.5 | The first site is initialized with ID 36. I have not re-opened Z/h control flow to assign the second site's value; request a cross-check from the owner of that reserved system. |
+| `D/a.d(int,float)` | 1 | Caller-supplied | Caller-supplied | Generic forwarding wrapper; not a new fixed sound ID. |
 
-Other callsites pass a register-derived ID and remain to be mapped: `Z/h.o()`, `Z/h.p()`, `Z/h.s()`, `Z/h.y()` (two sites), `b0/e.V0()` (two), `b0/i.g()` (two), `b0/l.Q0()`, `b0/A.l(int)`, `b0/A.p()`, `a0/a.k(LY/a;)` (two), `m/e.e()`, and `m/n.c(...)`. `D/a.d(int,float)` is a generic wrapper that forwards its supplied ID/volume.
+The two direct `LM/a.K(trackIndex, loop)` callsites remain unchanged from the prior census: both pass track index 0 and `loop=false`. `b0/l.f()` starts track 0 when the MediaPlayer array exists; `Z/V` also restarts track 0 when it is not playing. No start path for music indices 1 or 2 is established.
 
 ### Missing files that have direct playback callsites
 
-The packaged asset directory has no sound files for IDs 31–38, but the code directly attempts IDs **31, 33, 34, 37 and 38** in `Z/h`. The loader's corresponding slots fall through both extension attempts and store sample ID `-1`. The playback helper later passes that sample ID to `SoundPool.play()`; actual platform behavior has not been runtime-tested, but these calls cannot resolve to a packaged sound asset in this APK.
+The loader allocates 39 SoundPool slots (IDs 0–38), but the packaged assets contain no sound files for IDs 31–38. The original code now has direct playback callsites for **every missing ID in that range**:
 
-This strengthens the earlier count mismatch: some missing indices are not merely unused reserved slots; at least five are referenced by effect code. IDs 32, 35 and 36 are also missing, but no fixed direct callsite for those three was found in the 28-callsite pass.
+| Missing ID | Direct caller |
+|---:|---|
+| 31 | `Z/h.m()` |
+| 32 | `Z/h.o()` |
+| 33 | `Z/h.w()` |
+| 34 | `Z/h.w()` |
+| 35 | `Z/h.p()` |
+| 36 | `Z/h.y()` first site |
+| 37 | `Z/h.m()` |
+| 38 | `Z/h.m()` |
 
+For each missing slot, both extension attempts fail and the loader stores sample ID `-1`. The playback helper later passes that sample ID to `SoundPool.play()`; actual platform behavior has not been runtime-tested, but these calls cannot resolve to a packaged sound asset in this APK. ID 5 is also absent but has no direct playback callsite in the 28-call census.
 
 ### Track-index reachability check
 
