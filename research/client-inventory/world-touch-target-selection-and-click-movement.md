@@ -138,7 +138,7 @@ The zone queries `b0/e.O()` and `b0/e.P()` both:
 - test whether local-player `p/q` lies inside the record's `[a,c] × [b,d]` rectangle;
 - require `e == true`, then distinguish `f == true` (`O()`) from `f == false` (`P()`).
 
-The two outbound empty messages `-33` and `-23` are already catalogued in `protocol-baseline.md` section 198. No receiver was found in the inspected `M/a.V` or `a0/a.n` dispatchers, so their server-side meaning remains unknown.
+The two outbound empty messages `-33` and `-23` are already catalogued in `protocol-baseline.md` section 198. No receiver was found in the inspected `M/a.V` or `a0/a.n` dispatchers, so their server-side meaning remains unknown. The upstream stage gate in `b0/e.O/P()` is now traced in `staged-progress-dialogue-state-z-t-outer-40-41-43.md`: when `q0.c == 0`, these zone records are withheld until `q0.a >= 6`.
 
 ## 6. Message-panel hit testing is a separate route
 
