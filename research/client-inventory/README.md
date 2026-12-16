@@ -33,6 +33,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 25. [Item/appearance catalogue and pending sprite-group loader: -47/-46/-62](item-catalogue-pending-assets-opcodes-minus-47-minus-46-minus-62.md) — original-APK completion of protocol-baseline sections 251–255: La/a catalogue records, La/b pending vector, exact -62 response parser, lazy icon requests and b0/I loading/preview overlay.
 26. [Data-driven effect instance lifecycle and world render](data-driven-effect-instance-lifecycle-and-world-render.md) — supplement to the effect asset/protocol reports: m/e instance constructors, m/f definition cache, global m/c layer pass, entity V3/P1/Q1 updates, six update modes, frame rendering, cleanup and h2 effect attachment.
 27. [NR_effect transient frame animations: m/o and m/g](nr-effect-transient-frame-animations-m-o-m-g.md) — closes the NR_effect → b0/l.y1 → m/o/m/g path: binary frame records, six m/d manager vectors, fixed/entity/action anchors, per-frame update/removal, render caps, reset and producer callsite inventory.
+28. [NR_dart projectile flight, trails and entity hit completion](nr-dart-projectile-flight-and-impact-callback.md) — original-APK validation supplement to protocol-baseline sections 49–50/187: Z/d parser, m/n steering and fixed-point substeps, particle trails, -1/-100 terminal sentinels, b0/e.z K/L callback, m/o impact effects and producer inventory.
 
 ## Evidence and limits
 
