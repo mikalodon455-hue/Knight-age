@@ -36,7 +36,7 @@ There is no direct `m/e` inheritance relationship: `m/e) extends a different bas
 |---|---|---|
 | `m/d.a` | `m/g.c()` | Fixed-position two-pass `NR_effect` animation |
 | `m/d.b` | `m/o.c/d/f/g()`, `m/n.c()`, `m/b.d()` | Mixed transient animation, projectile and dialogue/popup objects |
-| `m/d.c` | No producer found | Initialized and traversed, but no static add/remove callsite found |
+| `m/d.c` | No producer found | Deferred-removal queue: `b0/l.g()` removes each queued object from vector `b`, then removes it from `c`; no code that adds to `c` was found |
 | `m/d.d` | No producer found | Initialized/traversed; cleared by UI reset paths and referenced by `m/b` cleanup |
 | `m/d.e` | No producer found | Initialized and traversed; cleared by world reset |
 | `m/d.f` | No producer found | Initialized and traversed; cleared by world reset |
@@ -67,7 +67,7 @@ The fact that one class is stored in `m/d.b` does not mean it is rendered by eve
 ## 5. Reset and cross-screen cleanup
 
 Observed list cleanup:
-- `b0/l.A0()` clears vectors `a,b,d,e,f`; it does not clear `c` in the inspected body.
+- `b0/l.A0()` clears vectors `a,b,d,e,f`; it does not clear the deferred-removal queue `c` in the inspected body.
 - `b0/l.s0()` clears vector `b` during its own world/UI transition path.
 - `b0/t.c()` clears vectors `b) and `d) when the choice-list UI is activated.
 - `Z/c.d()` clears vectors `d) and `b) on the relevant callback branch.
@@ -96,13 +96,13 @@ The `m/d` manager is an object-list dispatcher, not a universal effect-definitio
 **Confirmed statically**
 - Four direct `m/d` subclasses exist in the original APK: `m/g`, `m/o`, `m/n), `m/b`.
 - Additions found: `m/g` → vector a; `m/o/m/n/m/b` → vector b.
-- The world tick updates all six vectors; separate UI/screen controllers also update vector b.
+- The world tick drains `c` as a deferred-removal queue and updates five vectors (`a,b,d,e,f`); separate UI/screen controllers also update vector b.
 - World, UI and SurfaceView renderers consume different vectors and deliberately special-case `m/b`.
 - The reset/cleanup methods listed above have different vector coverage; `m/d.c` is not cleared by `b0/l.A0()`.
 
 **Unresolved**
 - Whether the no-producer vectors `c/e/f` and the clear-only vector `d` are legacy remnants or have a dynamic/reflection producer.
-- Whether iteration order/removal during update causes skipped entries under particular runtime conditions.
+- Whether iteration order/removal during update causes skipped entries under particular runtime conditions, and why the deferred-removal vector `c` has no producer in the static graph.
 - Exact lifecycle interactions when multiple screen controllers update the shared vector b during transitions.
 - Runtime verification of overlay draw order and list reset timing.
 
