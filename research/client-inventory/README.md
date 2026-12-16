@@ -22,6 +22,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 14. [Versioned resource bundle and readiness acknowledgement](versioned-resource-bundle-and-ready-ack.md) — opcode -87 six-blob package, version equality gate, local table reload and outbound opcode -28/subcommand 13.
 15. [Entity model and spawn packet](entity-model-and-spawn-packet.md) — shared entity class hierarchy, opcode -5 record construction and base entity field sequence.
 16. [Entity lifecycle, movement and action updates](entity-lifecycle-movement-and-action-updates.md) — opcodes -6/-7/-8 for removal/movement/state and first-pass mapping of transient action-object opcodes -9 through -13.
+17. [Local-player movement packet](local-player-movement-packet.md) — client-to-server opcode -7, coordinate/flag payload, last-reported position cache and the distinction from inbound -7.
 
 ## Evidence and limits
 
@@ -39,6 +40,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
 - Remaining custom binary asset formats and all effect variants with loader schemas.
 - Full semantic mapping of entity/action fields and all inbound/outbound opcode payloads.
+- Full movement input timing/rate rules and all client-to-server gameplay actions.
 - Runtime verification of static hypotheses using the original client, where possible.
 
 Use the original APK hash above when comparing any evidence. Do not mix the original APK with the optimized test APK or infer runtime behavior from the optimized artifact.
