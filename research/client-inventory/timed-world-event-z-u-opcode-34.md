@@ -10,6 +10,8 @@ This report closes one specific world-scene branch: the special entity class `Z/
 
 The code does not establish the feature's official in-game name. I call it a **timed scene-event object** only as a neutral description of its observable client behavior. Do not infer that it is a quest, minigame, reward, or particular activity without server-side or runtime evidence.
 
+Prior-document reconciliation: the concise actor/protocol summaries already exist in `research/protocol-baseline.md` sections 375–377 (and the scene parser in `research/server-selection-control-plane.md` section 41). This report is a **deep-dive supplement**, not a claim that those earlier findings were absent. It adds the exact shared-label hit-test/countdown path, timer/progress state transitions, render dependencies, reset behavior and the `b0/t` option-selection callback chain.
+
 This report complements, rather than replaces:
 - `world-entry-map-cache-fallback-and-screen-transition.md` — the outer `-24` scene-tail path that creates scene records;
 - `entity-model-and-spawn-packet.md` and `entity-lifecycle-movement-and-action-updates.md` — the shared `b0/e` / `Z/z` entity model and world lifecycle;
@@ -103,7 +105,7 @@ The menu behavior is confirmed in `b0/t`:
 
 The callback ID `0xd8e48` is handled by `f0/a.e(ILjava/lang/Object;)`. It sends `a0/b.Y(4, b0/t.c, 0)`, which constructs outer opcode `0x16` with exactly three payload bytes: `4`, the selected option index, and `0`.
 
-The option text and selected index are client-observed. The server-side interpretation of opcode `0x16` and its three values is not established here.
+The option text and selected index are client-observed. The server-side interpretation of opcode `0x16` and its three values is not established here. Also, `0x16` is a shared action envelope: protocol-baseline sections 378–380 document other menu/action families using the same opcode with different payload sources. The `[4, selectedIndex, 0]` form is specific to this `Z/u` choice-list callback, not the global meaning of `0x16`.
 
 ### Subcommand 2 — progress update
 
