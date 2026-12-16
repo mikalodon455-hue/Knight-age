@@ -29,12 +29,19 @@ A tree-wide exact-reference scan found three direct callsites:
 
 No other direct `invoke-static {}, Lb0/l;->R()V` callsites were found in the decoded Smali tree.
 
-## 3. What the guards establish
+## 3. The V0 gate lifecycle
 
-- `b0/l.V0` is a shared gate that suppresses repeat parsing of these two local tables. The direct callers do not set it themselves in the snippets above; its writer/clear lifecycle must be traced separately before assigning a stronger name such as “loaded”.
-- The character-creation path can invoke the loader before activating `b0/j`, but only while `V0` is false.
-- The map/world reset path skips the loader while the one-shot marker `b0/j.o` is true. This is consistent with the marker being consumed later by `b0/l.f()`, as documented in Section 05.
-- The map-panel path can also invoke the same loader; therefore `NR_part`/`NR_image` parsing is not exclusive to the first world-entry snapshot.
+The global `b0/l.V0` flag is not just a local “already parsed” boolean. Its direct writers show it participates in the broader resource/world transition:
+
+- Initial field value is false.
+- In the inbound outer `-28` / subcommand `4` version comparison, each mismatch between one of the four server version bytes and its local counterpart sets `V0=true` and sends the corresponding resource request. If all four match, the parser can continue through the cached-resource path and invoke `b0/l.y0()`.
+- Inbound outer `-112` (`0x90`) has a branch that sets `V0=false` before sending its follow-up control message.
+- `b0/l.f()`, the world-manager activation method, sets `V0=true` as part of its final state transition.
+- The two guarded callers (`a0/a.n` opcode 2 and `a0/a.f(byte)`) call `R()` only while `V0=false`. The map-panel caller `b0/D.i` calls it unconditionally.
+
+This proves that V0 is shared with the resource-version/bootstrap state machine and the world-manager activation state; it should not be renamed simply to “NR_part loaded” without a wider state analysis.
+
+The other guard in `a0/a.f(byte)`, `b0/j.o`, is the one-shot character-creation transition marker described in Section 05. It suppresses this particular reload while the character-creation-to-world handoff is pending. The opcode-2 path itself opens the lowercase `b0/j` character-creation screen; it is not the first playable-world snapshot. The first concrete map/world snapshot is outer `-28` / subcommand `10`, as documented in Section 06.
 
 These are call-order observations, not proof of when the server originally delivered or updated the files. The files are persisted by the resource-bundle path and parsed later by these consumers.
 
