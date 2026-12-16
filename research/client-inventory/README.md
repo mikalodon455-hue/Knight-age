@@ -13,13 +13,15 @@ This folder contains an independent, evidence-based inventory of the original Ch
 5. [Audio subsystem](audio-subsystem.md) — music/SFX loading, callsites and missing-but-referenced sound IDs.
 6. [Internal file store](internal-file-store.md) — app-private versioned files, account/settings keys and cache cleanup.
 7. [Multi-slot currency-gated screen and auto worker](upgrade-screen-auto-worker.md) — seven-slot checks and timed worker; exact feature semantics remain unresolved.
-8. [Embedded server endpoints](server-endpoint-inventory.md) — default IP/DNS variants, dynamic list parser and selected-server handoff.
+8. [Embedded server endpoints](server-endpoint-inventory.md) — static endpoint variants, dynamic server-list parser, exact `NRlink3` decoder and per-server `NRlink_extra` metadata.
 9. [TCP transport, framing, handshake and opcode index](tcp-transport-framing-and-opcode-index.md) — socket lifecycle, reader/writer workers, 16-bit and special 24-bit frame lengths, rolling XOR key negotiation and outbound opcode catalog.
 10. [Map, tile-table and effect asset formats](map-tile-and-effect-asset-formats.md) — packaged map 39–41 grids, decoration records and effect sprite/frame data.
 11. [Bitmap font and image decoder](bitmap-font-and-image-decoder.md) — Vietnamese glyph repertoire, 224-glyph bitmap metadata, scale-specific atlases, TTF fallback and seven-byte image XOR transform.
 12. [Dynamic image and effect resource protocol](dynamic-image-and-effect-resource-protocol.md) — named-image/effect request and response structures with nested 32-bit blob lengths.
 13. [Account bootstrap and login flow](account-login-request-response.md) — per-server/global credential paths, opcodes -101/-102, credential packet -29 and inbound status opcode 1.
 14. [Versioned resource bundle and readiness acknowledgement](versioned-resource-bundle-and-ready-ack.md) — opcode -87 six-blob package, version equality gate, local table reload and outbound opcode -28/subcommand 13.
+15. [Entity model and spawn packet](entity-model-and-spawn-packet.md) — shared entity class hierarchy, opcode -5 record construction and base entity field sequence.
+16. [Entity lifecycle, movement and action updates](entity-lifecycle-movement-and-action-updates.md) — opcodes -6/-7/-8 for removal/movement/state and first-pass mapping of transient action-object opcodes -9 through -13.
 
 ## Evidence and limits
 
@@ -36,7 +38,7 @@ This folder contains an independent, evidence-based inventory of the original Ch
 - Remaining non-combat gameplay, UI, account, world, map, resource and cache flows not already documented in the project baseline or parallel research.
 - Full callsite map for dynamic audio IDs and complete music scene/state semantics.
 - Remaining custom binary asset formats and all effect variants with loader schemas.
-- Full `NRlink3` / `NRlink_extra` consumer map and semantic names for their per-server flags/metadata.
+- Full semantic mapping of entity/action fields and all inbound/outbound opcode payloads.
 - Runtime verification of static hypotheses using the original client, where possible.
 
 Use the original APK hash above when comparing any evidence. Do not mix the original APK with the optimized test APK or infer runtime behavior from the optimized artifact.
