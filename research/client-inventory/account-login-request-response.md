@@ -7,11 +7,12 @@ Original Chú Bé Rồng Online 2.5.0 APK, package `com.bluedragonss.boysss`, ve
 Primary code:
 - `b0/E.smali` — selected-server and saved-account decision flow.
 - `a0/b.smali` — outbound login and bootstrap builders.
-- `a0/a.smali` — inbound opcode 1 and login/account UI dispatch.
+- `a0/a.smali` — inbound outer-opcode dispatch.
+- `M/a.smali` — early inbound handlers for several account and UI opcodes.
 - `h0/d.smali` — login/account UI state and credential submission.
 - `LM/a.smali` — versioned app-private key/value file helpers.
 
-## 1. Selected-server entry and bootstrap
+## 1. Selected-server entry and bootstrap request
 
 The server-selection screen stores the selected index under `svselect`. The chosen server is applied to host, port, region/type and display-name fields before `f0/a.f()` starts the TCP connection.
 
@@ -23,13 +24,31 @@ After selection, `b0/E.j()`:
 - if neither exists, it sends `La0/b.W()`;
 - if account state exists, it moves to the login UI path, where `h0/d.j()` can submit credentials through `La0/b.V(account,password,clientType)`.
 
-The `W()` request is outer opcode `-0x65` (`0x9B`) with payload:
+The `W()` request is outer opcode `-0x65` (`-101`, `0x9B`) with payload:
 1. modified UTF-8 empty string;
 2. byte value 1.
 
-The exact server-side meaning of this packet is not established. Its observed client role is a no-saved-account/bootstrap path: the corresponding inbound opcode 1 branch either displays a server-provided message or transitions into the login/account UI. Do not label it as a credential login request.
+## 2. Server response to opcode -101 and automatic per-server login
 
-## 2. Outbound credential login request
+The early inbound handler `M/a.V(LY/a;)` handles outer opcode `-101` in its `:pswitch_9` branch. It:
+1. reads one modified UTF-8 string;
+2. writes that string to app-private key `userAo{selectedIndex}`;
+3. invokes `La0/b.y0()` (connection/session helper);
+4. sends `La0/b.V(receivedString, emptyString, 1)`.
+
+This is a distinct, server-directed auto-login path: the server supplies a per-server account string, which the client stores and then uses as the account field with an empty password and client-type/flow byte 1. The exact server-side meaning of the supplied string (account alias, token-like identifier or another credential) is not established by the client code.
+
+The response opcode is the same signed opcode `-101` as the request, but the client request payload (empty UTF + byte 1) and the response payload (one UTF string) are different directional schemas.
+
+## 3. Server-triggered global credential auto-login: opcode -102
+
+The same `M/a.V(LY/a;)` dispatcher handles outer opcode `-102` (`0x9A`) in its `:pswitch_a` branch. It reads one byte:
+- 0: no further action in this branch;
+- 1: clears the login UI flag `h0/d.y`, reads global `acc` and `pass` from local storage, and sends `La0/b.V(acc, pass, 0)`.
+
+This is a separate server-triggered auto-login path using globally saved credentials and client-type/flow byte 0. It is not the same as the per-server `-101` path.
+
+## 4. Outbound credential login request
 
 `La0/b.V(String account, String password, byte clientType)` creates outer opcode `-29` (`0xE3`) and writes:
 
@@ -39,7 +58,7 @@ The exact server-side meaning of this packet is not established. Its observed cl
 | 2 | modified UTF-8 string | account |
 | 3 | modified UTF-8 string | password |
 | 4 | modified UTF-8 string | literal client version `2.5.0` |
-| 5 | byte | client type |
+| 5 | byte | clientType |
 
 The client queues this packet through the normal TCP writer. It is sent only after the transport handshake has enabled normal traffic on the selected connection.
 
@@ -47,9 +66,9 @@ The password is passed directly to `DataOutputStream.writeUTF` in the observed b
 
 The login UI method `h0/d.j()` reads `acc` and `pass`, checks for empty values, and either toggles the UI to request missing information or sends `V(account,password,flag)`. The flag passed by this path is the UI state `h0/d.y`; other callsites may use a different byte value.
 
-## 3. Inbound outer opcode 1: bootstrap/account UI transition
+## 5. Inbound outer opcode 1: status/UI transition
 
-The main inbound dispatcher `a0/a.n(LY/a;)` has a direct branch for outer opcode `0x01`. This branch must not yet be treated as the definitive response to the credential packet `0xE3`: the no-saved-account path sends the distinct `0x9B` bootstrap request and then enters the same UI transition.
+The main inbound dispatcher `a0/a.n(LY/a;)` has a direct branch for outer opcode `0x01`. This is separate from the `-101` and `-102` account handlers above.
 
 The payload begins with one boolean.
 
@@ -70,34 +89,34 @@ If the boolean is true:
 3. calls `f0/a.j()` to clear the global transient dialog/message state;
 4. calls `h0/d.j()` to refresh/transition the login/account UI.
 
-The true branch does not parse a character ID, session token, account profile or world-entry payload after the boolean. The subsequent `h0/d.j()` method checks local account/password fields and can submit `0xE3` if credentials are available. This strongly supports interpreting opcode 1 as a bootstrap/account-login UI transition rather than proof that a character has already authenticated and entered the world.
+The true branch does not parse a character ID, session token, account profile or world-entry payload after the boolean. The subsequent `h0/d.j()` method checks local account/password fields and can submit `0xE3` if credentials are available. The exact preceding request/state that elicits opcode 1 has not yet been conclusively linked.
 
-## 4. Credential storage boundary
+## 6. Credential storage boundary
 
 The login flow reads these keys through `LM/a.E(key)`:
 - `acc`: global saved account;
 - `pass`: global saved password;
-- `userAo{serverIndex}`: per-server account marker/record;
+- `userAo{serverIndex}`: per-server account marker/record supplied/updated in the `-101` path;
 - `svselect`: selected server index.
 
-The key/value helper stores data in app-private versioned files; it is not Android SharedPreferences. The exact semantics of `userAo{index}` are not fully established. The opcode-1 true branch writes it as an empty string, while the selection flow tests whether it is present/non-empty. Describe it as a per-server login marker/state value, not definitively as a username.
+The key/value helper stores data in app-private versioned files; it is not Android SharedPreferences. The exact semantics of `userAo{index}` are not fully established. The `-101` handler stores a server-provided string there and immediately uses it as the account field with empty password; opcode 1 later writes it as an empty string. Describe it as a per-server login credential/marker, not definitively as a username.
 
-## 5. Confirmed and unresolved
+## 7. Confirmed and unresolved
 
 **Confirmed from the client**
 - outbound credential request outer opcode `-29`, subcommand 0, with account, password, version and client-type fields;
-- separate bootstrap request outer opcode `-101` (`0x9B`) with empty UTF string and byte 1;
-- inbound outer opcode 1 begins with a boolean;
-- false status is followed by a UTF message;
-- true status clears the per-server marker and triggers the local account/login UI transition;
-- the login UI can send the `0xE3` credential request after this transition.
+- outbound bootstrap request outer opcode `-101`, with empty UTF string and byte 1;
+- inbound opcode `-101` reads one UTF string, stores it under `userAo{index}`, then sends credential request `-29` with that string, empty password and type byte 1;
+- inbound opcode `-102` reads a byte and, when it is 1, sends `-29` with locally stored `acc/pass` and type byte 0;
+- inbound opcode 1 begins with a boolean; false is followed by a UTF message, true clears the per-server marker and triggers the local account/login UI transition.
 
 **Not established**
-- whether opcode 1 is only the response to `0x9B`, or can also be emitted in response to another preceding state;
+- semantic meaning of the per-server string returned by opcode `-101`;
+- exact preceding request/state for inbound opcode 1;
 - server-side credential validation or password storage;
 - whether the password is hashed or transformed server-side;
 - session-token issuance, expiry, refresh or anti-replay rules;
 - the full response to the `0xE3` credential request;
 - character-list, character-create, character-select and world-entry packet sequence.
 
-The private server specification must not invent these server-side details. Next, trace every `La0/b.V()` callsite and correlate its timing with inbound opcodes and the subsequent character/world state machine.
+The private server specification must not invent these server-side details. Next, correlate every `La0/b.V()` callsite with its inbound trigger and trace the first character/world packets after credential submission.
